@@ -6,8 +6,8 @@
 import { registerCategory, registerEntry } from '../core/registry';
 import { spurGear } from './spur-gear';
 import { helicalBevel } from './helical-bevel';
-import { bevelPreview, planetaryPreview, spurPairPreview, wormPreview } from './previews';
-import { mechanismPreview } from '../three/thumbs';
+import { bevelPreview, planetaryPreview, wormPreview } from './previews';
+import { gearLibraryPreview, mechanismLibraryPreview } from './libraryPreviews';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -41,7 +41,8 @@ registerCategory({
   },
   thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">${gear(44, 40, 20, 14)}${gear(81, 40, 13, 9)}
     <circle ${line} cx="44" cy="40" r="5"/><circle ${line} cx="81" cy="40" r="4"/></svg>`,
-  preview: spurPairPreview,
+  // A small library of gear drive types, not one of the models inside.
+  preview: gearLibraryPreview,
 });
 
 registerCategory({
@@ -57,7 +58,8 @@ registerCategory({
     ${gear(42, 38, 9, 9, thin)}${gear(66, 38, 15, 14, thin)}
     <path ${line} d="M4 38 H33 M66 38 H116" stroke-dasharray="5 3 1.5 3"/>
   </svg>`,
-  preview: { ...mechanismPreview(helicalBevel), dir: [1.25, 0.8, 0.9] },
+  // The classic machine mechanisms, not one of the models inside.
+  preview: mechanismLibraryPreview,
 });
 
 // ---------------------------------------------------------------- Gear drives
