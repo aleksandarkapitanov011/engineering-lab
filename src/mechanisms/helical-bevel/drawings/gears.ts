@@ -25,7 +25,7 @@ function keyedBore(x: number, y: number, r: number, b: number, t2: number, k: nu
   );
 }
 
-const HUB_NOTES: Record<string, DrawingNote> = {
+export const HUB_NOTES: Record<string, DrawingNote> = {
   bore: N(
     L('Отвор H7', 'Bore H7'),
     L(

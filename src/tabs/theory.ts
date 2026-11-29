@@ -638,7 +638,7 @@ function coverPhoto(mech: Mechanism): HTMLElement {
     'figure',
     { class: 'nb-photo' },
     h('span', { class: 'nb-photo-tape', 'aria-hidden': 'true' }),
-    h('div', { class: 'nb-cover-badge', 'aria-hidden': 'true' }, h('span', null, 'i ='), h('b', null, fmt(transmissionRatio(mech.kinematics), 0))),
+    h('div', { class: 'nb-cover-badge', 'aria-hidden': 'true' }, h('span', null, 'i ='), h('b', null, fmt(transmissionRatio(mech.kinematics), Number.isInteger(transmissionRatio(mech.kinematics)) ? 0 : 1))),
     img,
     h('figcaption', null, t('nbPhoto')),
   );
