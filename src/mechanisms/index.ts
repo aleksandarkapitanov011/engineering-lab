@@ -3,12 +3,14 @@
  * that exports a `Mechanism` (with its `category`), import it here and register it (replacing its
  * teaser if it had one). The app shell never needs to change.
  */
+import type { Preview3D } from '../core/types';
 import { registerCategory, registerEntry } from '../core/registry';
 import { spurGear } from './spur-gear';
 import { helicalBevel } from './helical-bevel';
 import { bevelGearPair } from './bevel-gear';
 import { planetaryPreview, wormPreview } from './previews';
 import { gearLibraryPreview, mechanismLibraryPreview } from './libraryPreviews';
+import * as dp from './domainPreviews';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -103,3 +105,78 @@ registerEntry({
   preview: planetaryPreview,
   pro: true,
 });
+
+// ---------------------------------------------------------------- Other engineering fields (models to come)
+
+/** A planned model of a folder: shown with its picture and "Soon" until the model is built. */
+const planned = (category: string, id: string, title: [string, string], subtitle: [string, string], thumbnail: string, preview: Preview3D): void =>
+  registerEntry({
+    kind: 'teaser',
+    id,
+    category,
+    title: { bg: title[0], en: title[1] },
+    subtitle: { bg: subtitle[0], en: subtitle[1] },
+    thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">${thumbnail}</svg>`,
+    preview,
+    pro: true,
+  });
+
+const airfoil = (x: number, y: number, c: number, attrs = line): string =>
+  `<path ${attrs} d="M${x} ${y} C${x + c * 0.1} ${y - c * 0.16} ${x + c * 0.45} ${y - c * 0.16} ${x + c} ${y + c * 0.04} C${x + c * 0.5} ${y + c * 0.03} ${x + c * 0.1} ${y + c * 0.08} ${x} ${y} Z"/>`;
+
+registerCategory({
+  id: 'fluids',
+  title: { bg: 'Динамика на флуидите', en: 'Fluid dynamics' },
+  subtitle: {
+    bg: 'Обтичане на крила и лопатки, турбини и помпи: налягане, скорост и сили от потока',
+    en: 'Flow past wings and blades, turbines and pumps: pressure, velocity and the forces of the flow',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">${airfoil(28, 42, 64)}
+    <path ${thin} d="M6 26 C40 22 70 18 114 26 M6 34 C40 30 70 26 114 36 M6 52 C40 54 70 54 114 50 M6 60 C40 62 70 62 114 58"/></svg>`,
+  preview: dp.fluidLibraryPreview,
+});
+planned('fluids', 'airfoil', ['Обтичане на крило', 'Flow past a wing'], ['Профил NACA, подемна сила и съпротивление', 'NACA profile, lift and drag'],
+  `${airfoil(26, 42, 70)}<path ${thin} d="M4 30 C40 24 74 20 116 30 M4 54 C40 58 74 58 116 52"/><path ${line} d="M60 34 V12 M56 16 L60 12 L64 16"/>`, dp.airfoilPreview);
+planned('fluids', 'wind-turbine', ['Вятърна турбина', 'Wind turbine'], ['Лопатки, ъгъл на атака и мощност от вятъра', 'Blades, angle of attack and power from the wind'],
+  `<path ${line} d="M60 34 L58 76 H62 Z"/><circle ${line} cx="60" cy="32" r="4"/><path ${line} d="M60 28 L64 4 M63 34 L84 46 M57 34 L36 46"/><path ${thin} d="M6 20 H30 M4 30 H28 M8 40 H30"/>`, dp.windTurbinePreview);
+planned('fluids', 'pipe-flow', ['Течение в тръба', 'Pipe flow'], ['Ламинарно и турбулентно, загуби на налягане', 'Laminar and turbulent, pressure losses'],
+  `<path ${line} d="M6 24 H114 M6 56 H114"/><path ${thin} d="M30 26 Q52 40 30 54 M60 26 Q90 40 60 54 M90 26 Q112 40 90 54"/><path ${thin} d="M10 40 H24 M20 36 L24 40 L20 44"/>`, dp.pipeFlowPreview);
+
+registerCategory({
+  id: 'motors',
+  title: { bg: 'Електродвигатели', en: 'Electric motors' },
+  subtitle: {
+    bg: 'Постояннотокови, асинхронни, синхронни и стъпкови двигатели: как полето върти ротора',
+    en: 'DC, induction, synchronous and stepper motors: how the field turns the rotor',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true"><rect ${line} x="20" y="20" width="60" height="38" rx="6"/>
+    <path ${thin} d="M30 20 V58 M40 20 V58 M50 20 V58 M60 20 V58 M70 20 V58"/><path ${line} d="M80 39 H104 M26 58 V66 H40 V58 M60 58 V66 H74 V58"/><rect ${line} x="40" y="12" width="20" height="8"/></svg>`,
+  preview: dp.motorLibraryPreview,
+});
+planned('motors', 'dc-motor', ['Постояннотоков двигател', 'DC motor'], ['Котва, колектор и четки, магнити', 'Armature, commutator and brushes, magnets'],
+  `<circle ${line} cx="60" cy="40" r="30"/><circle ${line} cx="60" cy="40" r="14"/><path ${line} d="M30 28 A32 32 0 0 1 42 14 M90 52 A32 32 0 0 1 78 66"/><text x="22" y="44" font-size="11" fill="currentColor">N</text><text x="92" y="44" font-size="11" fill="currentColor">S</text>`, dp.dcMotorPreview);
+planned('motors', 'induction-motor', ['Асинхронен двигател', 'Induction motor'], ['Въртящо се поле, ротор тип „катерица“, хлъзгане', 'Rotating field, squirrel cage rotor, slip'],
+  `<ellipse ${line} cx="34" cy="40" rx="10" ry="22"/><ellipse ${line} cx="86" cy="40" rx="10" ry="22"/><path ${thin} d="M34 18 H86 M34 62 H86 M34 26 L86 30 M34 40 L86 44 M34 54 L86 58"/>`, dp.inductionMotorPreview);
+planned('motors', 'stepper-motor', ['Стъпков двигател', 'Stepper motor'], ['Стъпки, полюси и задържащ момент', 'Steps, poles and holding torque'],
+  `<circle ${line} cx="60" cy="40" r="30"/>${Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * Math.PI * 2;
+    return `<path ${thin} d="M${(60 + 18 * Math.cos(a)).toFixed(1)} ${(40 + 18 * Math.sin(a)).toFixed(1)} L${(60 + 28 * Math.cos(a)).toFixed(1)} ${(40 + 28 * Math.sin(a)).toFixed(1)}"/>`;
+  }).join('')}<circle ${line} cx="60" cy="40" r="10"/>`, dp.stepperPreview);
+
+registerCategory({
+  id: 'structures',
+  title: { bg: 'Метални конструкции', en: 'Steel structures' },
+  subtitle: {
+    bg: 'Ферми, рамки, кранове и мостове – напрежения и деформации с метода на крайните елементи',
+    en: 'Trusses, frames, cranes and bridges – stresses and deflections with the finite element method',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true"><path ${line} d="M6 56 H114 M20 30 H100 M6 56 L20 30 L34 56 L48 30 L62 56 L76 30 L90 56 L100 30 L114 56"/>
+    <path ${thin} d="M2 64 H18 M102 64 H118"/></svg>`,
+  preview: dp.structureLibraryPreview,
+});
+planned('structures', 'truss-bridge', ['Ферма на мост', 'Truss bridge'], ['Усилия в прътите и провисване (FEM)', 'Member forces and deflection (FEM)'],
+  `<path ${line} d="M6 56 H114 M20 30 H100 M6 56 L20 30 L34 56 L48 30 L62 56 L76 30 L90 56 L100 30 L114 56"/>`, dp.trussBridgePreview);
+planned('structures', 'jib-crane', ['Конзолен кран', 'Jib crane'], ['Огъване, устойчивост и заваръчни шевове', 'Bending, buckling and welds'],
+  `<path ${line} d="M30 74 V8 M30 14 H108 M30 40 L60 14"/><path ${thin} d="M90 14 V40 M84 40 H96 L90 50 Z"/><path ${line} d="M20 74 H40"/>`, dp.jibCranePreview);
+planned('structures', 'portal-frame', ['Рамка на хале', 'Portal frame'], ['Колони и ригели, натоварване от сняг и вятър', 'Columns and rafters, snow and wind loads'],
+  `<path ${line} d="M16 72 V30 L60 10 L104 30 V72"/><path ${thin} d="M24 4 V14 M40 2 V12 M80 2 V12 M96 4 V14"/><path ${thin} d="M2 40 H12 M8 36 L12 40 L8 44"/>`, dp.portalFramePreview);

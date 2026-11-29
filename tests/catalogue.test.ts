@@ -3,8 +3,8 @@ import '../src/mechanisms';
 import { catalogue, categories, entriesIn, getCategory, registerEntry } from '../src/core/registry';
 
 describe('catalogue folders', () => {
-  it('has the gear drives and mechanisms folders, in that order', () => {
-    expect(categories().map((c) => c.id)).toEqual(['gears', 'mechanisms']);
+  it('has the folders of the five fields, in that order', () => {
+    expect(categories().map((c) => c.id)).toEqual(['gears', 'mechanisms', 'fluids', 'motors', 'structures']);
   });
 
   it('every entry sits in a known folder and every folder has entries', () => {
