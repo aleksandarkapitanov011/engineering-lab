@@ -5,6 +5,7 @@
  */
 import type { DrawingNote } from '../core/types';
 import { arrowHead, f, line, note, text, textWidth, ts } from './svgdraw';
+import { lt } from '../i18n';
 
 export type GSym = 'runout' | 'totalRunout' | 'perp' | 'parallel' | 'cyl' | 'circ' | 'flat' | 'sym' | 'position' | 'coax';
 
@@ -208,7 +209,8 @@ export function undercutDetail(cx: number, cy: number, k: number, h: number, let
   s += arrowHead(ax, ay, Math.atan2(ay - ky, ax - kx), 2.6);
   s += text(mirror ? kx - 1 : kx + 1, ky - 1, 'R0,6', { size: 3, anchor: mirror ? 'end' : 'start' });
   const xm = (X(x0) + X(x1)) / 2;
-  s += text(xm, Y(yb) + 9, 'DIN 509 – F0,6×0,3', { size: 3 });
+  // Say what it is: the standard of the grinding undercut, not of the centre holes (those are ISO 6411).
+  s += text(xm, Y(yb) + 9, lt({ bg: 'Канавка за шлифоване DIN 509 – F0,6×0,3', en: 'Grinding undercut DIN 509 – F0.6×0.3' }), { size: 3 });
   s += text(xm, Y(h + 3.2), `${letter} (${k}:1)`, { size: 4.4, cls: 'title-big' });
   const left = Math.min(X(x0), X(x1));
   return note('detail', s, { x: left - 2, y: Y(h + 4.2), w: (x1 - x0) * k + 4, h: (h + 4.2 - yb) * k + 12 });
