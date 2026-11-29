@@ -4,7 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#15171b" />
-    <meta name="description" content="Engineering Lab: интерактивна 3D лаборатория за механизми" />
+    <meta name="description" content="Безплатна интерактивна 3D лаборатория по машинни елементи: зъбни предавки, редуктори и механизми с анимации, сили и якостни проверки (FEM), сглобяване, технически чертежи по ISO, теория и тестове. На български и английски." />
+    <link rel="canonical" href="https://aleksandarkapitanov011.github.io/engineering-lab/" />
+    <!-- Link previews (Viber, Messenger, Facebook, LinkedIn, X) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Engineering Lab" />
+    <meta property="og:locale" content="bg_BG" />
+    <meta property="og:url" content="https://aleksandarkapitanov011.github.io/engineering-lab/" />
+    <meta property="og:title" content="Engineering Lab – 3D лаборатория по машинни елементи" />
+    <meta property="og:description" content="Зъбни предавки, редуктори и механизми в 3D: сили, якост (FEM), сглобяване, технически чертежи, теория и тестове." />
+    <meta property="og:image" content="https://aleksandarkapitanov011.github.io/engineering-lab/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Engineering Lab: 3D модели на предавки, механизми, двигатели, конструкции и обтичане" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Engineering Lab – 3D лаборатория по машинни елементи" />
+    <meta name="twitter:image" content="https://aleksandarkapitanov011.github.io/engineering-lab/og-image.jpg" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2040%2040%27%3E%3Crect%20width%3D%2740%27%20height%3D%2740%27%20rx%3D%279%27%20fill%3D%27%2315171b%27%2F%3E%3Cpath%20d%3D%27M20.00%207.40L20.79%207.42L22.37%202.96L25.11%203.58L24.64%208.28L27.41%209.81L28.03%2010.29L31.93%207.61L33.79%209.72L30.64%2013.25L31.98%2016.11L32.20%2016.87L36.93%2016.99L37.20%2019.78L32.58%2020.79L31.98%2023.89L31.72%2024.64L35.47%2027.52L34.04%2029.93L29.71%2028.03L27.41%2030.19L26.75%2030.64L28.10%2035.18L25.52%2036.29L23.13%2032.20L20.00%2032.60L19.21%2032.58L17.63%2037.04L14.89%2036.42L15.36%2031.72L12.59%2030.19L11.97%2029.71L8.07%2032.39L6.21%2030.28L9.36%2026.75L8.02%2023.89L7.80%2023.13L3.07%2023.01L2.80%2020.22L7.42%2019.21L8.02%2016.11L8.28%2015.36L4.53%2012.48L5.96%2010.07L10.29%2011.97L12.59%209.81L13.25%209.36L11.90%204.82L14.48%203.71L16.87%207.80ZM25.4%2020A5.4%205.4%200%201%200%2014.6%2020A5.4%205.4%200%201%200%2025.4%2020Z%27%20fill%3D%27%23ff7a1a%27%20fill-rule%3D%27evenodd%27%2F%3E%3Ccircle%20cx%3D%2720%27%20cy%3D%2720%27%20r%3D%272.6%27%20fill%3D%27%23ffb16e%27%2F%3E%3C%2Fsvg%3E" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
@@ -12,10 +27,32 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Eng Lab" />
-    <title>Engineering Lab</title>
+    <title>Engineering Lab – интерактивна 3D лаборатория по машинни елементи</title>
+    <style>
+      /* Text shown before the app starts (and to readers without JavaScript). */
+      .static-intro { max-width: 720px; margin: 0 auto; padding: 32px 20px; font: 16px/1.55 system-ui, sans-serif; color: #c9d1da; background: #15171b; }
+      .static-intro h1 { color: #ff7a1a; margin: 0 0 12px; }
+      .static-intro h2 { color: #e8ecf1; font-size: 18px; margin: 24px 0 8px; }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- Shown only until the app starts (it replaces this); readable by search engines and tools without JavaScript. -->
+      <main class="static-intro">
+        <h1>Engineering Lab</h1>
+        <p>Интерактивна 3D лаборатория по машинни елементи. Всеки модел се върти, разглобява и сглобява, а към него има сили и якостни проверки (метод на крайните елементи), технически чертежи по ISO, теория и тест.</p>
+        <h2>Каталог</h2>
+        <ul>
+          <li><strong>Предавки</strong> – цилиндрична зъбна предавка, конична предавка; скоро: червячна предавка.</li>
+          <li><strong>Механизми</strong> – цилиндрично-коничен редуктор; скоро: планетарен редуктор.</li>
+          <li><strong>Динамика на флуидите</strong> – скоро: обтичане на крило, вятърна турбина, течение в тръба.</li>
+          <li><strong>Електродвигатели</strong> – скоро: постояннотоков, асинхронен и стъпков двигател.</li>
+          <li><strong>Метални конструкции</strong> – скоро: ферма на мост, конзолен кран, рамка на хале.</li>
+        </ul>
+        <p>Engineering Lab is an interactive 3D lab for machine elements: gear drives, gearboxes and mechanisms with forces, FEM stresses, assembly, ISO technical drawings, theory and quizzes (Bulgarian and English).</p>
+        <noscript><p>Приложението изисква JavaScript. / The app needs JavaScript.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
