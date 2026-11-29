@@ -219,7 +219,7 @@ function gearSvg(): string {
     number: 'EL-BG-003',
     author: 'Engineering Lab',
     date: '2026',
-    sheet: '3/3',
+    sheet: '3/5',
     mass: `${nb(vol * 7.85e-6, 2)} kg`,
   });
   return s + sheetEnd();

@@ -328,7 +328,7 @@ function assemblySvg(): string {
     number: 'EL-BG-001',
     author: 'Engineering Lab',
     date: '2026',
-    sheet: '1/3',
+    sheet: '1/5',
     mass: '≈ 6 kg',
   });
   return s + sheetEnd();

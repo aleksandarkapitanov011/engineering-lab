@@ -5,37 +5,8 @@ import { gearOutline, type Pt } from '../../core/involute';
 import { ballBearing, circlePath, creased, extrudeCentered, keyedBorePath, merge, roundedRect, steppedShaft } from '../../three/geom';
 import { castLettering, decal, nameplateTexture, rotationSticker } from '../../three/decals';
 import { bevelGear } from '../helical-bevel/geometry';
-import {
-  AXIS_Y,
-  B,
-  BACKLASH,
-  BRG_6004,
-  BRG_6005,
-  BRG_6006,
-  DAE1,
-  DAE2,
-  DE1,
-  DE2,
-  DELTA1,
-  DELTA2,
-  GEAR2_HUB,
-  I,
-  KEY2,
-  M,
-  RE,
-  S1_BRG_A,
-  S1_BRG_B,
-  S2_BRG_A,
-  S2_BRG_B,
-  SHAFT1,
-  SHAFT1_KEYWAY,
-  SHAFT2,
-  SHAFT2_KEYWAY,
-  SHAFT2_OUT_KEYWAY,
-  WALL_T,
-  Z1,
-  Z2,
-} from './params';
+import { BACKLASH, BRG_6004, BRG_6005, BRG_6006, DAE1, DAE2, DE1, DE2, KEY2, M, RE, WALL_T } from './params';
+import { DEFAULT_LAYOUT, type BevelLayout } from './layout';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const n = (v: number, d = 1): string => (Math.round(v * 10 ** d) / 10 ** d).toString().replace('.', ',');
@@ -47,10 +18,10 @@ export const GEAR_COLOR = '#c4913f';
 const segs = (list: [number, number, number][]) => list.map(([z0, z1, d]) => ({ z0, z1, r: d / 2 }));
 
 /** Heel outline of a straight bevel gear: the spur outline with the tooth height projected on the heel plane. */
-export function bevelHeel(z: number, delta: number, phase: number): Pt[] {
-  const rp = (M * z) / 2;
+export function bevelHeel(z: number, delta: number, phase: number, m = M): Pt[] {
+  const rp = (m * z) / 2;
   const c = Math.cos(delta);
-  return gearOutline({ m: M, z, backlash: BACKLASH, phase, flankSegments: 6, tipSegments: 2, rootSegments: 3 }).map(([x, y]) => {
+  return gearOutline({ m, z, backlash: BACKLASH, phase, flankSegments: 6, tipSegments: 2, rootSegments: 3 }).map(([x, y]) => {
     const r = Math.hypot(x, y);
     const k = (rp + (r - rp) * c) / r;
     return [x * k, y * k] as Pt;
@@ -58,15 +29,15 @@ export function bevelHeel(z: number, delta: number, phase: number): Pt[] {
 }
 
 /** Back-cone data of a bevel gear for bevelGear(): pitch radius at the heel and its projected root radius. */
-export function bevelCone(z: number, delta: number): { rp: number; tanDelta: number; rMin: number } {
-  const rp = (M * z) / 2;
-  return { rp, tanDelta: Math.tan(delta), rMin: rp - 1.25 * M * Math.cos(delta) - 0.01 };
+export function bevelCone(z: number, delta: number, m = M): { rp: number; tanDelta: number; rMin: number } {
+  const rp = (m * z) / 2;
+  return { rp, tanDelta: Math.tan(delta), rMin: rp - 1.25 * m * Math.cos(delta) - 0.01 };
 }
 
 /** Local z of the flat back face of a bevel gear (behind the heel, inside the root circle). */
-export function backFaceZ(z: number, delta: number): number {
-  const c = bevelCone(z, delta);
-  return RE * Math.cos(delta) + (c.rp - c.rMin) * c.tanDelta;
+export function backFaceZ(z: number, delta: number, m = M, re = RE): number {
+  const c = bevelCone(z, delta, m);
+  return re * Math.cos(delta) + (c.rp - c.rMin) * c.tanDelta;
 }
 
 function keyGeometry(shaftR: number, k: { b: number; h: number; t1: number; L: number }, zc: number): THREE.BufferGeometry {
@@ -85,15 +56,22 @@ function bearing(b: typeof BRG_6004, kit: Kit): THREE.Object3D {
  * Base plate with four pillow supports (two per shaft), bolted bearing caps, the nameplate and the
  * direction stickers. Supports of shaft 1 stand across X, supports of shaft 2 across Z.
  */
-function baseGroup(kit: Kit): THREE.Group {
+function baseGroup(kit: Kit, Lay: BevelLayout): THREE.Group {
+  // Dimensions of this design (the module constants are those of the default one).
+  const AXIS_Y = Lay.axisY;
+  const S1_BRG_A = Lay.brg1A;
+  const S1_BRG_B = Lay.brg1B;
+  const S2_BRG_A = Lay.brg2A;
+  const S2_BRG_B = Lay.brg2B;
+  const M = Lay.m;
+  const Z1 = Lay.z1;
+  const Z2 = Lay.z2;
+  const I = Lay.i;
   const g = new THREE.Group();
   const iron = kit.paint('#4f6878', 0.28, 0.58);
   const capPaint = kit.paint('#3e5463', 0.3, 0.5);
   // Plate: x ∈ [−138, 62], z ∈ [−62, 130], top face at y = 0.
-  const x0 = -138;
-  const x1 = 62;
-  const z0 = -62;
-  const z1 = 130;
+  const { x0, x1, z0, z1 } = Lay.plate;
   const plate = extrudeCentered(roundedRect(x1 - x0, z1 - z0, 8), 8, { bevel: 0.8, curveSegments: 6 });
   plate.rotateX(-Math.PI / 2);
   plate.translate((x0 + x1) / 2, -4, (z0 + z1) / 2);
@@ -217,14 +195,38 @@ function bearingPart(id: string, body: string, z: number, b: typeof BRG_6004, sl
   };
 }
 
-export function makeParts(): PartDef[] {
+export function makeParts(Lay: BevelLayout = DEFAULT_LAYOUT): PartDef[] {
+  // Dimensions of this design (the module constants are those of the default one).
+  const AXIS_Y = Lay.axisY;
+  const S1_BRG_A = Lay.brg1A;
+  const S1_BRG_B = Lay.brg1B;
+  const S2_BRG_A = Lay.brg2A;
+  const S2_BRG_B = Lay.brg2B;
+  const M = Lay.m;
+  const Z1 = Lay.z1;
+  const Z2 = Lay.z2;
+  const I = Lay.i;
+  const B = Lay.b;
+  const RE = Lay.re;
+  const DELTA1 = Lay.delta1;
+  const DELTA2 = Lay.delta2;
+  const DE1 = Lay.de1;
+  const DE2 = Lay.de2;
+  const DAE1 = Lay.dae1;
+  const DAE2 = Lay.dae2;
+  const SHAFT1 = Lay.shaft1;
+  const SHAFT1_KEYWAY = Lay.key1;
+  const SHAFT2 = Lay.shaft2;
+  const SHAFT2_KEYWAY = Lay.key2;
+  const SHAFT2_OUT_KEYWAY = Lay.keyOut;
+  const GEAR2_HUB = { r: 22, z1: Lay.hubEnd2 };
   const list: PartDef[] = [
     {
       id: 'base',
       fixed: true,
       position: [0, 0, 0],
       explode: { offset: [0, 0, 0], order: 0 },
-      build: ({ materials }) => baseGroup(materials),
+      build: ({ materials }) => baseGroup(materials, Lay),
       meta: {
         name: L('Основа с лагерни опори', 'Base plate with bearing supports'),
         label: L('Основа', 'Base'),
@@ -249,8 +251,8 @@ export function makeParts(): PartDef[] {
       build: ({ materials }) => {
         const grp = new THREE.Group();
         grp.add(new THREE.Mesh(steppedShaft(segs(SHAFT1), 0.8, SHAFT1_KEYWAY), materials.steel()));
-        const heel = bevelHeel(Z1, DELTA1, 0);
-        grp.add(new THREE.Mesh(bevelGear(heel, RE * Math.cos(DELTA1), (RE - B) / RE, bevelCone(Z1, DELTA1)), materials.paint(PINION_COLOR, 0.55, 0.35)));
+        const heel = bevelHeel(Z1, DELTA1, 0, M);
+        grp.add(new THREE.Mesh(bevelGear(heel, RE * Math.cos(DELTA1), (RE - B) / RE, bevelCone(Z1, DELTA1, M)), materials.paint(PINION_COLOR, 0.55, 0.35)));
         return grp;
       },
       meta: {
@@ -342,17 +344,23 @@ export function makeParts(): PartDef[] {
       approach: [0, 0, -50],
       build: ({ materials }) => {
         const zHeel = RE * Math.cos(DELTA2);
-        const cone = bevelCone(Z2, DELTA2);
-        const zBack = backFaceZ(Z2, DELTA2);
+        const cone = bevelCone(Z2, DELTA2, M);
+        const zBack = backFaceZ(Z2, DELTA2, M, RE);
         const bore = (): THREE.Path => keyedBorePath(14, KEY2.b, KEY2.t2);
-        const teeth = bevelGear(bevelHeel(Z2, DELTA2, Math.PI + Math.PI / Z2), zHeel, (RE - B) / RE, cone, [bore()]);
+        const teeth = bevelGear(bevelHeel(Z2, DELTA2, Math.PI + Math.PI / Z2, M), zHeel, (RE - B) / RE, cone, [bore()]);
         // Web behind the teeth with lightening holes, then the hub up to the shoulder of the shaft.
         const web = new THREE.Shape();
-        web.absarc(0, 0, DE2 / 2 - 5, 0, Math.PI * 2, false);
+        const webR = Math.max(GEAR2_HUB.r + 2, DE2 / 2 - 5);
+        web.absarc(0, 0, webR, 0, Math.PI * 2, false);
         web.holes.push(bore());
-        for (let i = 0; i < 6; i++) {
-          const a = ((i + 0.5) / 6) * Math.PI * 2;
-          web.holes.push(circlePath(5.5, 34 * Math.cos(a), 34 * Math.sin(a)));
+        // Lightening holes where the web is wide enough (34 / ø11 on the default gear).
+        const hr = Math.min(5.5, (webR - GEAR2_HUB.r) / 2 - 2.5);
+        const hR = DE2 === 100 ? 34 : (webR + GEAR2_HUB.r) / 2;
+        if (hr >= 3) {
+          for (let i = 0; i < 6; i++) {
+            const a = ((i + 0.5) / 6) * Math.PI * 2;
+            web.holes.push(circlePath(hr, hR * Math.cos(a), hR * Math.sin(a)));
+          }
         }
         const webGeo = extrudeCentered(web, 4, { bevel: 0.4, curveSegments: 48 });
         webGeo.translate(0, 0, zBack + 2);

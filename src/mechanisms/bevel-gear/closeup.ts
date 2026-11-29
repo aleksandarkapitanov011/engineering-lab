@@ -9,7 +9,7 @@ import type { CloseUpDef, CloseUpOverlay, LText } from '../../core/types';
 import { contactDistances, lineOfAction } from '../../core/involute';
 import { labelSprite } from '../../three/forceArrows';
 import { lt } from '../../i18n';
-import { AXIS_Y, B as BB, DELTA1 as DELTA3, DELTA2 as DELTA4, M as MB, RE, Z1 as Z3, Z2 as Z4 } from './params';
+import { DEFAULT_LAYOUT, type BevelLayout } from './layout';
 
 const ORANGE = '#ff7a1a';
 const WHITE = '#ffffff';
@@ -17,24 +17,13 @@ const GREY = '#9aa6b2';
 const L = (bg: string, en: string): LText => ({ bg, en });
 const nb = (v: number, d = 0): string => v.toLocaleString('bg-BG', { minimumFractionDigits: d, maximumFractionDigits: d });
 
-/** Virtual (Tredgold) numbers of teeth at the back cone. */
-export const ZV1 = Z3 / Math.cos(DELTA3);
-export const ZV2 = Z4 / Math.cos(DELTA4);
-const RV3 = RE * Math.tan(DELTA3);
-const RV4 = RE * Math.tan(DELTA4);
+/** Virtual (Tredgold) numbers of teeth at the back cone (default design). */
+export const ZV1 = DEFAULT_LAYOUT.zv1;
+export const ZV2 = DEFAULT_LAYOUT.zv2;
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
-const APEX = V(0, AXIS_Y, 0);
-/** Pitch cone generator of the mesh (from the apex to the heel), in the plane of the axes. */
-const G = V(-Math.cos(DELTA3), 0, Math.sin(DELTA3));
-/** Back-cone direction at the heel, from the pinion side to the gear side. */
-const N = V(Math.sin(DELTA3), 0, Math.cos(DELTA3));
 /** Tangential direction: for n₁ > 0 the pinion flank at the mesh moves along +Y. */
 const T = V(0, 1, 0);
-const PH = APEX.clone().addScaledVector(G, RE); // heel pitch point
-const C3 = PH.clone().addScaledVector(N, -RV3); // centre of the virtual pinion (on the pinion axis)
-const C4 = PH.clone().addScaledVector(N, RV4); // centre of the virtual gear (on the gear axis)
-const TOE = (RE - BB) / RE;
 
 function material(color: string, opacity = 1): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity });
@@ -49,7 +38,7 @@ function segment(p0: THREE.Vector3, p1: THREE.Vector3, radius: number, mat: THRE
 }
 
 /** Arc of a circle in the heel plane (centre c, radius r) between angles a0…a1 measured from N towards T. */
-function arc(c: THREE.Vector3, r: number, a0: number, a1: number, tube: number, mat: THREE.Material, dashed = false): THREE.Object3D {
+function arc(N: THREE.Vector3, c: THREE.Vector3, r: number, a0: number, a1: number, tube: number, mat: THREE.Material, dashed = false): THREE.Object3D {
   const g = new THREE.Group();
   const n = dashed ? 28 : 1;
   for (let i = 0; i < n; i++) {
@@ -65,7 +54,21 @@ function arc(c: THREE.Vector3, r: number, a0: number, a1: number, tube: number, 
   return g;
 }
 
-export function createCloseUp(): CloseUpDef {
+export function createCloseUp(Lay: BevelLayout = DEFAULT_LAYOUT): CloseUpDef {
+  const { delta1: DELTA3, delta2: DELTA4, re: RE, b: BB, m: MB, z1: Z3, axisY: AXIS_Y } = Lay;
+  const ZV1 = Lay.zv1;
+  const ZV2 = Lay.zv2;
+  const RV3 = RE * Math.tan(DELTA3);
+  const RV4 = RE * Math.tan(DELTA4);
+  const APEX = V(0, AXIS_Y, 0);
+  /** Pitch cone generator of the mesh (from the apex to the heel), in the plane of the axes. */
+  const G = V(-Math.cos(DELTA3), 0, Math.sin(DELTA3));
+  /** Back-cone direction at the heel, from the pinion side to the gear side. */
+  const N = V(Math.sin(DELTA3), 0, Math.cos(DELTA3));
+  const PH = APEX.clone().addScaledVector(G, RE); // heel pitch point
+  const C3 = PH.clone().addScaledVector(N, -RV3); // centre of the virtual pinion (on the pinion axis)
+  const C4 = PH.clone().addScaledVector(N, RV4); // centre of the virtual gear (on the gear axis)
+  const TOE = (RE - BB) / RE;
   // Virtual spur pair at the heel (outer module), pinion centre C3, gear centre C4 along +N.
   const loa = lineOfAction(MB, ZV1, ZV2, 20, 0, 0.08);
   const toWorld = (p: [number, number]): THREE.Vector3 => C3.clone().addScaledVector(N, p[0]).addScaledVector(T, p[1]);
@@ -121,10 +124,10 @@ export function createCloseUp(): CloseUpDef {
       // Virtual pitch and base circles (only the arcs near the mesh).
       const rb3 = RV3 * Math.cos(loa.alpha);
       const rb4 = RV4 * Math.cos(loa.alpha);
-      group.add(arc(C3, RV3, -0.9, 0.9, t * 0.8, mats.pitch));
-      group.add(arc(C4, RV4, Math.PI - 0.45, Math.PI + 0.45, t * 0.8, mats.pitch));
-      group.add(arc(C3, rb3, -0.9, 0.9, t * 0.7, mats.base, true));
-      group.add(arc(C4, rb4, Math.PI - 0.45, Math.PI + 0.45, t * 0.7, mats.base, true));
+      group.add(arc(N, C3, RV3, -0.9, 0.9, t * 0.8, mats.pitch));
+      group.add(arc(N, C4, RV4, Math.PI - 0.45, Math.PI + 0.45, t * 0.8, mats.pitch));
+      group.add(arc(N, C3, rb3, -0.9, 0.9, t * 0.7, mats.base, true));
+      group.add(arc(N, C4, rb4, Math.PI - 0.45, Math.PI + 0.45, t * 0.7, mats.base, true));
       // Line of action, active part.
       const T1 = at(0);
       const T2 = at(loa.L);

@@ -94,6 +94,16 @@ describe('English translation', () => {
   walk(catalogue(), out);
   walk(categories(), out);
   for (const e of catalogue()) if (e.kind === 'mechanism' && e.id !== 'spur-gear') exercise(e, out);
+  // Every other lab too (its presets regenerate the mechanism).
+  for (const e of catalogue()) {
+    if (e.kind !== 'mechanism' || e.id === 'spur-gear' || !e.lab) continue;
+    for (const p of e.lab.params) if (p.format) for (const v of p.options ?? [p.min!, p.default, p.max!]) out.push(tr(p.format(v)));
+    for (const pr of e.lab.presets) {
+      const r = e.lab.evaluate({ ...Object.fromEntries(e.lab.params.map((p) => [p.id, p.default])), ...pr.values });
+      walk({ values: r.values, warnings: r.warnings }, out);
+      exercise(r.mechanism, out);
+    }
+  }
 
   afterAll(() => {
     if (process.env.DUMP_MISSING) writeFileSync(process.env.DUMP_MISSING, JSON.stringify([...missing].sort(), null, 1));

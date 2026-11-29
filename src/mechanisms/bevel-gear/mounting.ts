@@ -18,7 +18,8 @@ import { lt } from '../../i18n';
 import { cssColour, rainbow } from '../../three/colormap';
 import { labelSprite } from '../../three/forceArrows';
 import { computeBevel } from './forces';
-import { AXIS_Y, B as BB, DELTA1 as DELTA3, DELTA2 as DELTA4, MOUNT_A1, MOUNT_A2, RE } from './params';
+import { MOUNT_A1, MOUNT_A2 } from './params';
+import { DEFAULT_LAYOUT, type BevelLayout } from './layout';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const nb = (v: number, d = 0): string => v.toLocaleString('bg-BG', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -37,11 +38,16 @@ export const MOUNT = {
   A4: MOUNT_A2,
 };
 
-const RI = RE - BB;
-const RMID = RE - BB / 2;
 const N = 121;
-const Rs = Array.from({ length: N }, (_, i) => RI + (BB * i) / (N - 1));
-const ease = (R: number): number => MOUNT.crown * ((R - RMID) / (BB / 2)) ** 2;
+/** Cone distances along the face (toe … heel) and the lengthwise crowning of a design. */
+function grid(Lay: BevelLayout): { RE: number; BB: number; RI: number; RMID: number; Rs: number[]; ease: (R: number) => number } {
+  const RE = Lay.re;
+  const BB = Lay.b;
+  const RI = RE - BB;
+  const RMID = RE - BB / 2;
+  const Rs = Array.from({ length: N }, (_, i) => RI + (BB * i) / (N - 1));
+  return { RE, BB, RI, RMID, Rs, ease: (R) => MOUNT.crown * ((R - RMID) / (BB / 2)) ** 2 };
+}
 
 export interface BevelMount {
   /** Approach normal to the pitch cone (+ = deeper into mesh), mm. */
@@ -57,10 +63,17 @@ export interface BevelMount {
   R2: number;
   Rc: number;
   KHb: number;
+  /** Outer cone distance, face width and inner cone distance of the design. */
+  re: number;
+  bb: number;
+  ri: number;
 }
 
 /** Contact of the bevel pair with the gears displaced along their axes by dA3, dA4 (+ = away from the apex). */
-export function analyseBevelMount(dA3: number, dA4: number, Fn: number): BevelMount {
+export function analyseBevelMount(dA3: number, dA4: number, Fn: number, Lay: BevelLayout = DEFAULT_LAYOUT): BevelMount {
+  const { RE, BB, RI, RMID, Rs, ease } = grid(Lay);
+  const DELTA3 = Lay.delta1;
+  const DELTA4 = Lay.delta2;
   const da = -(dA3 * Math.sin(DELTA3) + dA4 * Math.sin(DELTA4));
   const U = da * Math.sin(ALPHA);
   // Backlash: both flanks, the nominal one scaled with R, plus the crowning at the ends.
@@ -102,11 +115,18 @@ export function analyseBevelMount(dA3: number, dA4: number, Fn: number): BevelMo
     R2: loaded.length ? loaded[loaded.length - 1] : RMID,
     Rc,
     KHb: Math.max(...w) / wMean,
+    re: RE,
+    bb: BB,
+    ri: RI,
   };
 }
 
 /** Developed flank of a gear tooth (toe left, heel right) with the contact pattern and the load curve. */
 function patternPlot(m: BevelMount): StressPlot {
+  const RE = m.re;
+  const RI = m.ri;
+  const BB = m.bb;
+  const RMID = RI + BB / 2;
   return {
     label: L('Отпечатък на контакта върху зъба на z₂', 'Contact pattern on a tooth of z₂'),
     draw(ctx, w, h, colour) {
@@ -181,7 +201,11 @@ function patternPlot(m: BevelMount): StressPlot {
 }
 
 /** Pattern along the contact line in 3D (static: the mesh line does not move). */
-function createOverlay(m: BevelMount, dA3: number, dA4: number): MountingOverlay {
+function createOverlay(m: BevelMount, dA3: number, dA4: number, Lay: BevelLayout): MountingOverlay {
+  const RE = m.re;
+  const RI = m.ri;
+  const AXIS_Y = Lay.axisY;
+  const DELTA3 = Lay.delta1;
   const group = new THREE.Group();
   const apex = new THREE.Vector3(0, AXIS_Y, 0);
   const g = new THREE.Vector3(-Math.cos(DELTA3), 0, Math.sin(DELTA3));
@@ -248,7 +272,10 @@ function createOverlay(m: BevelMount, dA3: number, dA4: number): MountingOverlay
   };
 }
 
-export function createMounting(): MountingDef {
+export function createMounting(Lay: BevelLayout = DEFAULT_LAYOUT): MountingDef {
+  const AXIS_Y = Lay.axisY;
+  const MOUNT_A1 = Lay.mountA1;
+  const MOUNT_A2 = Lay.mountA2;
   const fmtA = (v: number): string => `${signed(v, 2)} mm`;
   return {
     title: L('Монтажни грешки на коничната двойка', 'Mounting errors of the bevel pair'),
@@ -294,7 +321,7 @@ export function createMounting(): MountingDef {
       { label: L('Двете навън', 'Both too far'), values: { dA3: 0.3, dA4: 0.3 } },
       { label: L('Заклинване', 'Jamming'), values: { dA3: -0.15, dA4: -0.15 } },
     ],
-    camera: { target: [-37, AXIS_Y, 15], dir: [0.12, 1, 0.42], radius: 38 },
+    camera: { target: [-0.85 * Lay.rm * Math.cos(Lay.delta1), AXIS_Y, Lay.rm * Math.sin(Lay.delta1)], dir: [0.12, 1, 0.42], radius: Math.max(30, Lay.re * 0.7) },
     focusParts: ['shaft1', 'gear2'],
     patternTitle: L('Отпечатък на контакта по зъба', 'Contact pattern along the tooth'),
     patternNote: L(
@@ -302,9 +329,11 @@ export function createMounting(): MountingDef {
       'This is the tooth of the gear after marking paste and a turn under load – the standard check when mounting bevel gears. The colour is the load relative to the mean; the orange curve on top is the load w along the tooth. The teeth are slightly crowned (12 µm at the ends), so with correct mounting the pattern sits in the middle.',
     ),
     evaluate(v, n1): MountingResult {
-      const r = computeBevel({ P: v.P, n1: Math.max(n1, 10), KA: 1 });
+      const r = computeBevel({ P: v.P, n1: Math.max(n1, 10), KA: 1 }, Lay);
       const Fn = r.Ft / Math.cos(ALPHA);
-      const m = analyseBevelMount(v.dA3, v.dA4, Fn);
+      const m = analyseBevelMount(v.dA3, v.dA4, Fn, Lay);
+      const RI = m.ri;
+      const BB = m.bb;
       const pos = (m.Rc - RI) / BB;
       const warnings: LabWarning[] = [];
       if (m.jam) {
@@ -351,7 +380,7 @@ export function createMounting(): MountingDef {
         ),
       });
       const values: LabValue[] = [
-        { label: L('Монтажни разстояния z₁ / z₂', 'Mounting distances z₁ / z₂'), value: `${nb(MOUNT.A3 + v.dA3, 2)} / ${nb(MOUNT.A4 + v.dA4, 2)} mm` },
+        { label: L('Монтажни разстояния z₁ / z₂', 'Mounting distances z₁ / z₂'), value: `${nb(MOUNT_A1 + v.dA3, 2)} / ${nb(MOUNT_A2 + v.dA4, 2)} mm` },
         { label: L('Сближаване по нормалата Δa = −ΣΔA·sin δ', 'Approach along the normal Δa = −ΣΔA·sin δ'), value: `${signed(m.da * 1000, 0)} µm` },
         { label: L('Хлабина jn (най-малката, към широкия край)', 'Backlash jn (smallest, referred to the heel)'), value: m.jam ? '< 0' : `${nb(m.jn, 3)} mm` },
         {
@@ -370,7 +399,7 @@ export function createMounting(): MountingDef {
           s2: { origin: [0, AXIS_Y, v.dA4], axis: [0, 0, 1], phase: 0 },
         },
         plot: patternPlot(m),
-        createOverlay: () => createOverlay(m, v.dA3, v.dA4),
+        createOverlay: () => createOverlay(m, v.dA3, v.dA4, Lay),
       };
     },
   };

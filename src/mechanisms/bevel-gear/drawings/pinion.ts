@@ -180,7 +180,7 @@ function pinionSvg(): string {
     number: 'EL-BG-002',
     author: 'Engineering Lab',
     date: '2026',
-    sheet: '2/3',
+    sheet: '2/5',
     mass: `${nb(steelMass([{ s0: 30, s1: 55, d: 36 }, ...SH1]), 2)} kg`,
   });
   return s + sheetEnd();

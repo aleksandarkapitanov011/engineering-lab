@@ -14,32 +14,8 @@ import { deg } from '../../core/involute';
 import { lewisY, Z_E } from '../spur-gear/forces';
 import { contactRatio, solveShaft, type ShaftDef, type ShaftResult } from '../helical-bevel/forces';
 import { lt } from '../../i18n';
-import {
-  ALPHA,
-  AXIS_Y,
-  B,
-  BRG_6004,
-  BRG_6005,
-  BRG_6006,
-  DELTA1,
-  DELTA2,
-  I,
-  KEY2,
-  KEY_IN,
-  KEY_OUT,
-  MM,
-  RM,
-  S1_BRG_A,
-  S1_BRG_B,
-  S2_BRG_A,
-  S2_BRG_B,
-  SHAFT1,
-  SHAFT1_KEYWAY,
-  SHAFT2,
-  SHAFT2_OUT_KEYWAY,
-  Z1,
-  Z2,
-} from './params';
+import { ALPHA, BRG_6004, BRG_6005, BRG_6006, KEY2, KEY_IN, KEY_OUT } from './params';
+import { DEFAULT_LAYOUT, type BevelLayout } from './layout';
 
 export const ETA = 0.97;
 
@@ -55,12 +31,6 @@ export const REQUIRED = { bending: 1.5, contact: 1.1, key: 1.0, shaft: 1.0 };
 /** Standard IEC motor powers, kW. */
 export const MOTOR_KW = [0.18, 0.25, 0.37, 0.55, 0.75, 1.1, 1.5, 2.2, 3];
 
-/** Mean pitch diameters. */
-export const DM1 = 2 * RM * Math.sin(DELTA1);
-export const DM2 = 2 * RM * Math.sin(DELTA2);
-/** Mean point of the mesh (world): on the pitch generator in the plane of the axes, on the gear side. */
-export const P_MESH: Vec3 = [-RM * Math.cos(DELTA1), AXIS_Y, RM * Math.sin(DELTA1)];
-
 // ------------------------------------------------------------------------------------------ vectors
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -70,29 +40,39 @@ const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0
 const len = (a: Vec3): number => Math.hypot(a[0], a[1], a[2]);
 const unit = (a: Vec3): Vec3 => mul(a, 1 / (len(a) || 1));
 
-/** The two shafts. Shaft 1: the bearing next to the pinion (B) takes the axial force; shaft 2: A. */
-export const SHAFTS: ShaftDef[] = [
-  {
-    id: 's1',
-    O: [0, AXIS_Y, 0],
-    u: [-1, 0, 0],
-    segs: SHAFT1,
-    A: { s: S1_BRG_B, brg: BRG_6005 },
-    B: { s: S1_BRG_A, brg: BRG_6004 },
-    fixed: 'A',
-    coupling: (SHAFT1_KEYWAY.z0 + SHAFT1_KEYWAY.z1) / 2,
-  },
-  {
-    id: 's2',
-    O: [0, AXIS_Y, 0],
-    u: [0, 0, 1],
-    segs: SHAFT2,
-    A: { s: S2_BRG_A, brg: BRG_6006 },
-    B: { s: S2_BRG_B, brg: BRG_6005 },
-    fixed: 'A',
-    coupling: (SHAFT2_OUT_KEYWAY.z0 + SHAFT2_OUT_KEYWAY.z1) / 2,
-  },
-];
+/** Geometry of one design: mean pitch diameters, the mean point of the mesh and the two shafts. */
+export function geometryOf(L: BevelLayout): { DM1: number; DM2: number; P_MESH: Vec3; SHAFTS: ShaftDef[] } {
+  const DM1 = 2 * L.rm * Math.sin(L.delta1);
+  const DM2 = 2 * L.rm * Math.sin(L.delta2);
+  // Mean point on the pitch generator in the plane of the axes, on the gear side.
+  const P_MESH: Vec3 = [-L.rm * Math.cos(L.delta1), L.axisY, L.rm * Math.sin(L.delta1)];
+  // Shaft 1: the bearing next to the pinion (B) takes the axial force; shaft 2: A.
+  const SHAFTS: ShaftDef[] = [
+    {
+      id: 's1',
+      O: [0, L.axisY, 0],
+      u: [-1, 0, 0],
+      segs: L.shaft1,
+      A: { s: L.brg1B, brg: BRG_6005 },
+      B: { s: L.brg1A, brg: BRG_6004 },
+      fixed: 'A',
+      coupling: (L.key1.z0 + L.key1.z1) / 2,
+    },
+    {
+      id: 's2',
+      O: [0, L.axisY, 0],
+      u: [0, 0, 1],
+      segs: L.shaft2,
+      A: { s: L.brg2A, brg: BRG_6006 },
+      B: { s: L.brg2B, brg: BRG_6005 },
+      fixed: 'A',
+      coupling: (L.keyOut.z0 + L.keyOut.z1) / 2,
+    },
+  ];
+  return { DM1, DM2, P_MESH, SHAFTS };
+}
+/** The default design. */
+export const { DM1, DM2, P_MESH, SHAFTS } = geometryOf(DEFAULT_LAYOUT);
 /** Names of the bearings in the order of SHAFTS[i].A / .B (solveShaft wants A at the smaller s). */
 export const BRG_NAMES: [string, string][] = [
   ['B₁', 'A₁'],
@@ -131,7 +111,9 @@ export interface BevelForces {
 }
 
 /** Pure calculation, independent of rendering (unit tested). */
-export function computeBevel(inp: BevelInputs): BevelForces {
+export function computeBevel(inp: BevelInputs, Lay: BevelLayout = DEFAULT_LAYOUT): BevelForces {
+  const { DM1, DM2, P_MESH, SHAFTS } = geometryOf(Lay);
+  const { delta1: DELTA1, delta2: DELTA2, b: B, mm: MM, i: I, z1: Z1, z2: Z2 } = Lay;
   const a = deg(ALPHA);
   const n1 = inp.n1;
   const omega1 = (2 * Math.PI * Math.abs(n1)) / 60;
@@ -186,7 +168,9 @@ const C_FR = '#3c9dff';
 const C_FA = '#b072ff';
 const C_R = '#2fbf71';
 
-export function createForces(): ForcesDef {
+export function createForces(Lay: BevelLayout = DEFAULT_LAYOUT): ForcesDef {
+  const { DM1, DM2, P_MESH, SHAFTS } = geometryOf(Lay);
+  const { mm: MM, z1: Z1, z2: Z2 } = Lay;
   return {
     title: L('Сили и якостна проверка', 'Forces and strength check'),
     intro: L(
@@ -253,7 +237,7 @@ export function createForces(): ForcesDef {
           ],
         };
       }
-      const r = computeBevel({ P: inputs.P, n1: inputRpm, KA: inputs.KA });
+      const r = computeBevel({ P: inputs.P, n1: inputRpm, KA: inputs.KA }, Lay);
       const CH = MATERIALS.caseHardened;
       const check = (label: LText, formula: LText, stress: number, limit: number, required: number, note?: LText): StrengthCheck => ({
         label,

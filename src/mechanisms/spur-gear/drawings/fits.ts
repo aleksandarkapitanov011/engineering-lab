@@ -189,19 +189,30 @@ function diagram(x: number, y: number, spec: FitSpec): string {
 }
 
 export function fitsSvg(): string {
+  return fitsSheetSvg(
+    FITS,
+    [
+      ['Колело z₁ – вал 1', 'ø20 H7/k6', 'EL-SG-001/002', FITS[0]],
+      ['Колело z₂ – вал 2', 'ø25 H7/k6', 'EL-SG-003/004', FITS[0]],
+      ['Лагери – валове', 'ø20 k6, ø25 k6', '6004, 6005', FITS[1]],
+      ['Лагери – опори', 'ø42 H7, ø47 H7', '6004, 6005', FITS[2]],
+      ['Шпонки – валове', '6 N9, 8 N9 / h9', 'ISO 773', FITS[3]],
+    ],
+    { number: 'EL-SG-005', sheet: '6/6' },
+  );
+}
+
+/**
+ * A fits sheet: up to six tolerance-zone diagrams and the summary table of the joints
+ * (rows: joint, fit, parts, the spec the numbers come from). Texts are Bulgarian, translated by tr().
+ */
+export function fitsSheetSvg(fits: FitSpec[], rows: [string, string, string, FitSpec][], o: { number: string; sheet: string }): string {
   let s = sheetStart();
   const xs = [28, 152, 276];
   const ys = [16, 118];
-  FITS.forEach((spec, i) => (s += diagram(xs[i % 3], ys[Math.floor(i / 3)], spec)));
+  fits.forEach((spec, i) => (s += diagram(xs[i % 3], ys[Math.floor(i / 3)], spec)));
 
   // Summary table of the assembly.
-  const rows: [string, string, string, FitSpec][] = [
-    ['Колело z₁ – вал 1', 'ø20 H7/k6', 'EL-SG-001/002', FITS[0]],
-    ['Колело z₂ – вал 2', 'ø25 H7/k6', 'EL-SG-003/004', FITS[0]],
-    ['Лагери – валове', 'ø20 k6, ø25 k6', '6004, 6005', FITS[1]],
-    ['Лагери – опори', 'ø42 H7, ø47 H7', '6004, 6005', FITS[2]],
-    ['Шпонки – валове', '6 N9, 8 N9 / h9', 'ISO 773', FITS[3]],
-  ];
   const tx = 26;
   const ty = 222;
   const cw = [52, 38, 36, 34, 34];
@@ -234,10 +245,10 @@ export function fitsSvg(): string {
     name: 'Сглобки и допуски',
     material: 'ISO 286-1/-2, ISO 492',
     scale: '—',
-    number: 'EL-SG-005',
+    number: o.number,
     author: 'Engineering Lab',
     date: '2026',
-    sheet: '6/6',
+    sheet: o.sheet,
   });
   return s + sheetEnd();
 }
