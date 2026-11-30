@@ -11,6 +11,7 @@ import { bevelGearPair } from './bevel-gear';
 import { planetaryPreview, wormPreview } from './previews';
 import { gearLibraryPreview, mechanismLibraryPreview } from './libraryPreviews';
 import * as dp from './domainPreviews';
+import * as vp from './vehiclePreviews';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -180,3 +181,17 @@ planned('structures', 'jib-crane', ['Конзолен кран', 'Jib crane'], [
   `<path ${line} d="M30 74 V8 M30 14 H108 M30 40 L60 14"/><path ${thin} d="M90 14 V40 M84 40 H96 L90 50 Z"/><path ${line} d="M20 74 H40"/>`, dp.jibCranePreview);
 planned('structures', 'portal-frame', ['Рамка на хале', 'Portal frame'], ['Колони и ригели, натоварване от сняг и вятър', 'Columns and rafters, snow and wind loads'],
   `<path ${line} d="M16 72 V30 L60 10 L104 30 V72"/><path ${thin} d="M24 4 V14 M40 2 V12 M80 2 V12 M96 4 V14"/><path ${thin} d="M2 40 H12 M8 36 L12 40 L8 44"/>`, dp.portalFramePreview);
+
+// ---------------------------------------------------------------- Vehicles (models to come)
+planned('mechanisms', 'differential', ['Диференциал', 'Differential'], ['Как колелата в завой се въртят с различни обороти', 'How the wheels turn at different speeds in a bend'],
+  `<circle ${line} cx="60" cy="40" r="26"/><circle ${line} cx="60" cy="40" r="11"/><path ${line} d="M4 40 H34 M86 40 H116 M60 14 V4"/><path ${thin} d="M49 40 H71 M60 29 V51"/>`, vp.differentialPreview);
+planned('mechanisms', 'car-engine', ['Автомобилен двигател', 'Car engine'], ['Четиритактов редови двигател: бутала, колянов вал, газоразпределение', 'Four-stroke inline engine: pistons, crankshaft, valve train'],
+  `<rect ${line} x="20" y="10" width="80" height="40" rx="3"/><path ${thin} d="M30 10 V50 M50 10 V50 M70 10 V50 M90 10 V50"/><path ${line} d="M14 64 H106 M30 64 L36 50 M50 64 L44 50 M70 64 L76 50 M90 64 L84 50"/>`, vp.carEnginePreview);
+planned('mechanisms', 'manual-gearbox', ['Скоростна кутия', 'Manual gearbox'], ['Пет предавки, синхронизатори и превключване', 'Five gears, synchronisers and shifting'],
+  `<path ${line} d="M4 30 H116 M4 58 H116"/><rect ${line} x="14" y="20" width="8" height="20"/><rect ${line} x="34" y="22" width="8" height="16"/><rect ${line} x="54" y="24" width="8" height="12"/><rect ${line} x="74" y="25" width="8" height="10"/><rect ${line} x="14" y="50" width="8" height="16"/><rect ${line} x="34" y="48" width="8" height="20"/><path ${line} d="M60 8 V2 M56 2 H64"/>`, vp.manualGearboxPreview);
+planned('fluids', 'jet-engine', ['Самолетен двигател', 'Jet engine'], ['Турбовентилаторен двигател: вентилатор, компресор, горивна камера, турбина', 'Turbofan: fan, compressor, combustor, turbine'],
+  `<path ${line} d="M10 16 L96 22 L110 34 L96 46 L10 52 Z"/><path ${thin} d="M24 18 V50 M30 18 V50 M50 26 V42 M56 26 V42 M62 26 V42 M80 28 V40"/><path ${line} d="M68 30 H76 V38 H68 Z"/>`, vp.jetEnginePreview);
+planned('fluids', 'airplane', ['Самолет', 'Airplane'], ['Подемна сила, съпротивление, стабилност и управление', 'Lift, drag, stability and control'],
+  `<path ${line} d="M8 40 Q14 34 26 34 H96 L112 22 L110 36 Q114 40 106 42 H26 Q14 44 8 40 Z"/><path ${line} d="M50 38 L76 64 H86 L68 38 M50 36 L72 16 H80 L66 36"/>`, vp.airplanePreview);
+planned('fluids', 'f1-car', ['Болид от Формула 1', 'Formula 1 car'], ['Притискаща сила, крила и съпротивление на въздуха', 'Downforce, wings and air drag'],
+  `<path ${line} d="M8 50 H112 M14 50 L20 40 H48 L58 30 H70 L78 40 H104 L110 50"/><circle ${line} cx="30" cy="54" r="9"/><circle ${line} cx="92" cy="54" r="10"/><path ${line} d="M96 26 H116 M106 26 V38 M4 56 H22"/><path ${thin} d="M10 20 C40 14 80 14 116 18"/>`, vp.f1Preview);
