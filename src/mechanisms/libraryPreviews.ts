@@ -46,7 +46,7 @@ const ring = (cx: number, cy: number, r: number, n = 72): [number, number][] =>
 
 // ---------------------------------------------------------------- gear drives
 /** Rack (pitch line on y = 0, teeth up) and a pinion meshing with it. */
-function rackAndPinion(kit: MaterialKit): THREE.Group {
+export function rackAndPinion(kit: MaterialKit): THREE.Group {
   const m = 3;
   const z = 16;
   const p = Math.PI * m;
@@ -107,7 +107,7 @@ export const gearLibraryPreview: Preview3D = {
 
 // ---------------------------------------------------------------- machine mechanisms
 /** Belt drive: two pulleys with flanges and a flat belt around them (in the x–y plane). */
-function beltDrive(kit: MaterialKit): THREE.Group {
+export function beltDrive(kit: MaterialKit): THREE.Group {
   const g = new THREE.Group();
   const R1 = 30;
   const R2 = 17;
@@ -170,7 +170,7 @@ function crankSlider(kit: MaterialKit): THREE.Group {
 }
 
 /** Cam and follower: a pear-shaped cam on its shaft, a roller follower in its guide above. */
-function camFollower(kit: MaterialKit): THREE.Group {
+export function camFollower(kit: MaterialKit): THREE.Group {
   const g = new THREE.Group();
   const base = 18;
   const lift = 14;

@@ -12,6 +12,7 @@ import { planetaryPreview, wormPreview } from './previews';
 import { gearLibraryPreview, mechanismLibraryPreview } from './libraryPreviews';
 import * as dp from './domainPreviews';
 import * as vp from './vehiclePreviews';
+import * as mp from './morePreviews';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -195,3 +196,25 @@ planned('fluids', 'airplane', ['Самолет', 'Airplane'], ['Подемна �
   `<path ${line} d="M8 40 Q14 34 26 34 H96 L112 22 L110 36 Q114 40 106 42 H26 Q14 44 8 40 Z"/><path ${line} d="M50 38 L76 64 H86 L68 38 M50 36 L72 16 H80 L66 36"/>`, vp.airplanePreview);
 planned('fluids', 'f1-car', ['Болид от Формула 1', 'Formula 1 car'], ['Притискаща сила, крила и съпротивление на въздуха', 'Downforce, wings and air drag'],
   `<path ${line} d="M8 50 H112 M14 50 L20 40 H48 L58 30 H70 L78 40 H104 L110 50"/><circle ${line} cx="30" cy="54" r="9"/><circle ${line} cx="92" cy="54" r="10"/><path ${line} d="M96 26 H116 M106 26 V38 M4 56 H22"/><path ${thin} d="M10 20 C40 14 80 14 116 18"/>`, vp.f1Preview);
+
+// ---------------------------------------------------------------- Six models in every folder (models to come)
+planned('gears', 'helical-gear', ['Косозъба предавка', 'Helical gear pair'], ['Наклонени зъби: по-тиха работа и осова сила', 'Inclined teeth: quieter running and an axial force'],
+  `${gear(44, 40, 20, 14)}${gear(81, 40, 13, 9)}<path ${thin} d="M30 26 L58 54 M36 22 L62 48 M72 32 L90 50 M70 40 L84 54"/>`, mp.helicalPairPreview);
+planned('gears', 'rack-pinion', ['Зъбна рейка', 'Rack and pinion'], ['Въртене в праволинейно движение – като кормилото на кола', 'Rotation into straight motion – like a car steering'],
+  `${gear(60, 30, 16, 12)}<path ${line} d="M6 56 H114 M6 66 H114"/><path ${thin} d="M12 56 L15 50 H19 L22 56 M30 56 L33 50 H37 L40 56 M48 56 L51 50 H55 L58 56 M66 56 L69 50 H73 L76 56 M84 56 L87 50 H91 L94 56 M102 56 L105 50 H109 L112 56"/>`, mp.rackPinionPreview);
+planned('gears', 'chain-drive', ['Верижна предавка', 'Chain drive'], ['Звездни колела и ролкова верига – като при велосипеда', 'Sprockets and a roller chain – like on a bicycle'],
+  `<circle ${line} cx="30" cy="40" r="14"/><circle ${line} cx="88" cy="40" r="24"/><path ${line} d="M30 26 L88 16 M30 54 L88 64"/><circle ${thin} cx="30" cy="40" r="4"/><circle ${thin} cx="88" cy="40" r="6"/>`, mp.chainDrivePreview);
+planned('mechanisms', 'cam-mechanism', ['Гърбичен механизъм', 'Cam mechanism'], ['Гърбица и повдигач: закон на движение, скорост и ускорение', 'Cam and follower: motion law, velocity and acceleration'],
+  `<path ${line} d="M60 70 C36 70 34 44 46 34 C54 26 66 26 74 34 C86 44 84 70 60 70 Z"/><circle ${line} cx="60" cy="54" r="5"/><circle ${line} cx="60" cy="22" r="6"/><path ${line} d="M60 16 V2 M52 8 H68"/>`, mp.camPreview);
+planned('motors', 'pmsm', ['Синхронен двигател с постоянни магнити', 'Permanent-magnet synchronous motor'], ['Магнити на ротора, синхронни обороти, висок КПД', 'Rotor magnets, synchronous speed, high efficiency'],
+  `<circle ${line} cx="60" cy="40" r="30"/><circle ${line} cx="60" cy="40" r="17"/><path ${thin} d="M60 23 V57 M43 40 H77 M48 28 L72 52 M72 28 L48 52"/><text x="56" y="20" font-size="9" fill="currentColor">N</text><text x="56" y="68" font-size="9" fill="currentColor">S</text>`, mp.pmsmPreview);
+planned('motors', 'ev-drive', ['Двигател на електромобил', 'Electric car drive'], ['Двигател, редуктор и инвертор в един блок', 'Motor, reduction gear and inverter in one unit'],
+  `<rect ${line} x="10" y="30" width="50" height="30" rx="8"/><rect ${line} x="60" y="22" width="22" height="44" rx="3"/><rect ${line} x="14" y="14" width="42" height="12"/><path ${line} d="M82 50 H114"/><path ${thin} d="M8 20 C2 30 2 40 8 46"/>`, mp.evDrivePreview);
+planned('motors', 'alternator', ['Генератор (алтернатор)', 'Alternator'], ['Как въртенето става електричество – индукция и токоизправяне', 'How rotation becomes electricity – induction and rectification'],
+  `<circle ${line} cx="52" cy="40" r="28"/><path ${thin} d="M52 12 V68 M24 40 H80 M32 20 L72 60 M72 20 L32 60"/><rect ${line} x="80" y="30" width="10" height="20"/><path ${line} d="M90 40 H114"/>`, mp.alternatorPreview);
+planned('structures', 'transmission-tower', ['Кула на далекопровод', 'Transmission tower'], ['Пространствена ферма под вятър и тежестта на проводниците', 'Space truss under wind and the weight of the conductors'],
+  `<path ${line} d="M40 76 L54 6 H66 L80 76 M44 56 H76 M48 36 H72 M51 20 H69 M44 56 L72 36 M76 56 L48 36"/><path ${line} d="M20 20 H100 M28 34 H92"/><path ${thin} d="M20 20 V28 M100 20 V28 M28 34 V42 M92 34 V42"/>`, mp.towerPreview);
+planned('structures', 'overhead-crane', ['Мостов кран', 'Overhead crane'], ['Главна греда, количка и провисване под товар', 'Main girder, trolley and deflection under load'],
+  `<path ${line} d="M10 76 V20 M110 76 V20 M6 18 H114 M6 26 H114"/><rect ${line} x="52" y="12" width="16" height="8"/><path ${thin} d="M60 26 V52"/><path ${line} d="M54 52 H66 L60 60 Z"/>`, mp.overheadCranePreview);
+planned('structures', 'pressure-vessel', ['Резервоар под налягане', 'Pressure vessel'], ['Обвивка, дъна и щуцер: напрежения от налягането (FEM)', 'Shell, heads and nozzle: stresses from the pressure (FEM)'],
+  `<path ${line} d="M24 24 H96 C112 24 112 56 96 56 H24 C8 56 8 24 24 24 Z"/><path ${line} d="M64 24 V12 M58 12 H70 M34 56 L28 70 H48 L42 56 M86 56 L80 70 H100 L94 56"/>`, mp.pressureVesselPreview);

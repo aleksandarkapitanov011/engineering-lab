@@ -9,7 +9,8 @@ describe('catalogue folders', () => {
 
   it('every entry sits in a known folder and every folder has entries', () => {
     for (const e of catalogue()) expect(getCategory(e.category)).toBeDefined();
-    for (const c of categories()) expect(entriesIn(c.id).length).toBeGreaterThan(0);
+    // Every folder shows at least six models (built or planned).
+    for (const c of categories()) expect(entriesIn(c.id).length).toBeGreaterThanOrEqual(6);
   });
 
   it('the spur gear pair is a gear drive; the helical-bevel gearbox is a mechanism', () => {

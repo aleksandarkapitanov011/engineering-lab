@@ -17,7 +17,7 @@ const MOTOR_BLUE = '#3f6f9f';
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
 /** Box beam between two points (square section a × a). */
-function beam(p0: THREE.Vector3, p1: THREE.Vector3, a: number, mat: THREE.Material): THREE.Mesh {
+export function beam(p0: THREE.Vector3, p1: THREE.Vector3, a: number, mat: THREE.Material): THREE.Mesh {
   const g = new THREE.BoxGeometry(a, p0.distanceTo(p1) + a * 0.6, a);
   const m = new THREE.Mesh(g, mat);
   m.position.copy(p0).add(p1).multiplyScalar(0.5);
@@ -26,7 +26,7 @@ function beam(p0: THREE.Vector3, p1: THREE.Vector3, a: number, mat: THREE.Materi
 }
 
 /** Material coloured like a FEM result (0 = blue … 1 = red). */
-const femColour = (u: number): THREE.Material =>
+export const femColour = (u: number): THREE.Material =>
   new THREE.MeshStandardMaterial({ color: cssColour(rainbow(Math.min(1, Math.max(0, u)))), metalness: 0.3, roughness: 0.45 });
 
 /** Cylinder along x from x0 to x1. */
@@ -170,7 +170,7 @@ export const pipeFlowPreview: Preview3D = { dir: [0.3, 0.35, 1], build: pipeFlow
 
 // ================================================================ electric motors
 /** Stator lamination stack: a ring with open slots on the inside, along z. */
-function statorRing(ri: number, ro: number, slots: number, len: number): THREE.BufferGeometry {
+export function statorRing(ri: number, ro: number, slots: number, len: number): THREE.BufferGeometry {
   const s = new THREE.Shape();
   s.absarc(0, 0, ro, 0, Math.PI * 2, false);
   const hole = new THREE.Path();
