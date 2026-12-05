@@ -355,3 +355,19 @@ export function threadedRod(r: number, len: number, p = Math.max(0.5, r * 0.3)):
   g.dispose();
   return merge([out, ...caps]);
 }
+
+/**
+ * Grease nipple (DIN 71412, straight), standing on y = 0 along +y, scaled by `k` (1 ≈ M8: hex 9 mm).
+ * Hex body with a thread stub under it, a neck and the ball head the grease gun clips onto.
+ */
+export function greaseNipple(k = 1): THREE.BufferGeometry {
+  const thread = threadedRod(3.4 * k, 2.4 * k, 1 * k);
+  thread.translate(0, 1.2 * k, 0);
+  const hex = hexBolt(5.2 * k, 3.6 * k, { nut: true });
+  hex.translate(0, 2.4 * k + 1.8 * k, 0);
+  const neck = new THREE.CylinderGeometry(1.6 * k, 2.1 * k, 2.6 * k, 20);
+  neck.translate(0, 6 * k + 1.3 * k, 0);
+  const ball = new THREE.SphereGeometry(2.4 * k, 20, 14);
+  ball.translate(0, 6 * k + 2.6 * k + 1.6 * k, 0);
+  return merge([thread, hex, neck, ball]);
+}

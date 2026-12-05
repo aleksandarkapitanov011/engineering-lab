@@ -1139,7 +1139,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       // Printed labels and engraved plates would glow under the studio key light: tone them down.
       scene.root.traverse((o) => {
         const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-        if (mat?.map && mat.transparent && o.renderOrder === 3) mat.color.setScalar(0.62);
+        if (mat?.map && mat.transparent && o.renderOrder === 3) mat.color.setScalar(0.85);
       });
     }
     scene.inputAngle = inputAngle;

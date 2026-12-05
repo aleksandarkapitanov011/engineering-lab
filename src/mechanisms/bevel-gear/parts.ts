@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { LText, PartDef } from '../../core/types';
 import { gearOutline, type Pt } from '../../core/involute';
-import { ballBearing, circlePath, creased, extrudeCentered, hexBolt, keyedBorePath, merge, roundedRect, steppedShaft } from '../../three/geom';
+import { ballBearing, circlePath, creased, extrudeCentered, greaseNipple, hexBolt, keyedBorePath, merge, roundedRect, steppedShaft } from '../../three/geom';
 import { castLettering, decal, nameplateTexture, rotationSticker } from '../../three/decals';
 import { bevelGear } from '../helical-bevel/geometry';
 import { BACKLASH, BRG_6004, BRG_6005, BRG_6006, DAE1, DAE2, DE1, DE2, KEY2, M, RE, WALL_T } from './params';
@@ -81,15 +81,11 @@ function baseGroup(kit: Kit, Lay: BevelLayout): THREE.Group {
   const pillow = (D: number): THREE.BufferGeometry => {
     const w = D / 2 + 9;
     const s = new THREE.Shape();
-    s.moveTo(-w - 6, 0);
-    s.lineTo(w + 6, 0);
-    s.lineTo(w + 6, 7);
-    s.lineTo(w, 12);
+    s.moveTo(-w, 0);
+    s.lineTo(w, 0);
     s.lineTo(w, AXIS_Y);
     s.absarc(0, AXIS_Y, w, 0, Math.PI, false);
-    s.lineTo(-w, 12);
-    s.lineTo(-w - 6, 7);
-    s.lineTo(-w - 6, 0);
+    s.lineTo(-w, 0);
     s.holes.push(circlePath(D / 2 + 0.15, 0, AXIS_Y));
     return extrudeCentered(s, WALL_T, { bevel: 0.6, curveSegments: 40 });
   };
@@ -98,13 +94,24 @@ function baseGroup(kit: Kit, Lay: BevelLayout): THREE.Group {
     const w = D / 2 + 9;
     return [-1, 1].map((sg) => {
       const b = hexBolt(4.2, 4);
-      b.translate(sg * (w + 1), 9, 0);
+      b.translate(sg * (w + 6), 7 + 2, 0);
       return b;
+    });
+  };
+  /** Cast foot pads at both sides of a support, wider than the wall (room for the bolt and washer). */
+  const pads = (D: number): THREE.BufferGeometry[] => {
+    const w = D / 2 + 9;
+    return [-1, 1].map((sg) => {
+      const p = extrudeCentered(roundedRect(12, 22, 2), 7, { bevel: 0.6, curveSegments: 4 });
+      p.rotateX(-Math.PI / 2);
+      p.translate(sg * (w + 6), 3.5, 0);
+      return p;
     });
   };
   const walls: THREE.BufferGeometry[] = [];
   const caps: THREE.BufferGeometry[] = [];
   const steel: THREE.BufferGeometry[] = [];
+  const nipples: THREE.BufferGeometry[] = [];
   /**
    * One support in its local frame (wall across local z, centred on z = 0) with a bolted cap on the side
    * `dir` (a ring with a hole for the shaft or its shoulder), moved into place by `place`.
@@ -115,7 +122,12 @@ function baseGroup(kit: Kit, Lay: BevelLayout): THREE.Group {
       list.push(geo);
     };
     add(walls, pillow(D));
+    for (const p of pads(D)) add(walls, p);
     for (const f of feet(D)) add(steel, f);
+    // Grease nipple (DIN 71412) on top of the support.
+    const n = greaseNipple(0.75);
+    n.translate(0, AXIS_Y + D / 2 + 9 - 0.4, 0);
+    add(nipples, n);
     const r = D / 2 + 8;
     const s = new THREE.Shape();
     s.absarc(0, 0, r, 0, Math.PI * 2, false);
@@ -151,6 +163,7 @@ function baseGroup(kit: Kit, Lay: BevelLayout): THREE.Group {
   g.add(new THREE.Mesh(merge(walls), iron));
   g.add(new THREE.Mesh(merge(caps), capPaint));
   g.add(new THREE.Mesh(merge(steel), kit.darkSteel()));
+  g.add(new THREE.Mesh(merge(nipples), kit.paint('#c9a54e', 0.85, 0.28)));
 
   // Markings: nameplate on the plate in front of the mesh, cast lettering on the front edge, direction stickers.
   for (const d of [

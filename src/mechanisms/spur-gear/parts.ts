@@ -15,6 +15,7 @@ import {
   shapeFromPoints,
   steppedShaft,
   hexBolt,
+  greaseNipple,
 } from '../../three/geom';
 import { castLettering, decal, nameplateTexture } from '../../three/decals';
 import type { Layout } from './layout';
@@ -152,7 +153,24 @@ function baseGroup(
       w.translate(0, 0, z);
       g.add(new THREE.Mesh(w, iron));
     }
+    // Cast foot pads at both outer ends of the support (wider than the wall, room for the bolt and washer).
+    for (const x of [-36, A + 36]) {
+      const pad = extrudeCentered(roundedRect(12, 22, 2), 7, { bevel: 0.6, curveSegments: 4 });
+      pad.rotateX(-Math.PI / 2);
+      pad.translate(x, 3.5, z);
+      g.add(new THREE.Mesh(pad, iron));
+    }
   }
+  // Grease nipples (DIN 71412) on top of the supports, to grease the bearings.
+  const nipples: THREE.BufferGeometry[] = [];
+  for (const z of [WALL_A_Z, WALL_B_Z]) {
+    for (const cx of [0, A]) {
+      const n = greaseNipple(0.75);
+      n.translate(cx, AXIS_Y + 30 - 0.4, z);
+      nipples.push(n);
+    }
+  }
+  g.add(new THREE.Mesh(merge(nipples), kit.paint('#c9a54e', 0.85, 0.28)));
   // Bolted bearing caps on the outer faces of the supports (with a hole for the shaft).
   const caps: THREE.BufferGeometry[] = [];
   const capBolts: THREE.BufferGeometry[] = [];
@@ -182,12 +200,12 @@ function baseGroup(
   }
   g.add(new THREE.Mesh(merge(caps), capPaint));
   g.add(new THREE.Mesh(merge(capBolts), kit.darkSteel()));
-  // Hex bolts fixing each support to the plate.
+  // Hex bolts through the foot pads into the base plate.
   const bolts: THREE.BufferGeometry[] = [];
   for (const z of [WALL_A_Z, WALL_B_Z]) {
-    for (const x of [-22, A + 22]) {
+    for (const x of [-36, A + 36]) {
       const b = hexBolt(4.2, 4);
-      b.translate(x, 2 + 0.01, z + WALL_T / 2 + 6);
+      b.translate(x, 7 + 2, z);
       bolts.push(b);
     }
   }
