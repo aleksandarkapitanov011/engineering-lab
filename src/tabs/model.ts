@@ -11,6 +11,7 @@ import { solveSpeeds } from '../core/kinematics';
 import { fmt, lt, t, tr } from '../i18n';
 import { Viewer, webglAvailable } from '../three/viewer';
 import { MechanismScene } from '../three/mechanismScene';
+import { createCinematicKit } from '../three/cinematic';
 import { ForceArrows } from '../three/forceArrows';
 import { cssColour, legendGradient, rainbow, scaleValue, type StressMode } from '../three/colormap';
 import { h, fromHTML } from '../ui/dom';
@@ -1133,7 +1134,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       inputAngle = scene.inputAngle;
       scene.dispose();
     }
-    scene = new MechanismScene(mech);
+    scene = new MechanismScene(mech, cinematic ? createCinematicKit() : undefined);
     if (cinematic) {
       // Printed labels and engraved plates would glow under the studio key light: tone them down.
       scene.root.traverse((o) => {

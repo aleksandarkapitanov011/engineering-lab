@@ -10,7 +10,7 @@ import { createMaterialKit } from './materials';
 import { MechanismScene } from './mechanismScene';
 
 /** Bump when a preview model or the look changes, so cached images are redrawn. */
-const VERSION = 8;
+const VERSION = 9;
 /** Default picture size (catalogue cards); other sizes can be asked per picture. */
 const W = 704;
 const H = 320;

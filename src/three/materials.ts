@@ -19,25 +19,24 @@ export interface MaterialKit {
   translucent(color: string, opacity: number): THREE.Material;
 }
 
-/**
- * Clean, glossy, physically based materials in true colours: polished steel, zinc-plated bolts and keys,
- * chrome bearings, metallic gears (paint with metalness ≥ 0.5) and enamel with a thin clear coat on
- * cast parts (bases, housings, caps).
- */
 export function createMaterialKit(): MaterialKit {
-  const std = (p: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial(p);
-  const phys = (p: THREE.MeshPhysicalMaterialParameters): THREE.MeshPhysicalMaterial => new THREE.MeshPhysicalMaterial(p);
+  const std = (p: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial =>
+    new THREE.MeshStandardMaterial(p);
   return {
-    steel: () => std({ color: '#c9cdd1', metalness: 1, roughness: 0.24 }),
-    darkSteel: () => std({ color: '#bfc5cb', metalness: 1, roughness: 0.32 }),
-    bearingSteel: () => std({ color: '#dfe3e7', metalness: 1, roughness: 0.14 }),
-    chrome: () => std({ color: '#eef1f4', metalness: 1, roughness: 0.08 }),
-    paint: (color, metalness = 0.35, roughness = 0.42) =>
-      metalness >= 0.5
-        ? std({ color, metalness: 0.85, roughness: Math.min(roughness, 0.3) })
-        : phys({ color, metalness: 0, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.22 }),
+    steel: () => std({ color: '#b9bec4', metalness: 0.9, roughness: 0.32 }),
+    darkSteel: () => std({ color: '#6f757c', metalness: 0.85, roughness: 0.45 }),
+    bearingSteel: () => std({ color: '#d2d6da', metalness: 0.95, roughness: 0.18 }),
+    chrome: () => std({ color: '#f1f3f5', metalness: 1, roughness: 0.08 }),
+    paint: (color, metalness = 0.35, roughness = 0.42) => std({ color, metalness, roughness }),
     translucent: (color, opacity) =>
-      phys({ color, metalness: 0, roughness: 0.1, transparent: true, opacity: Math.min(1, opacity * 0.9), depthWrite: false, clearcoat: 0.6, clearcoatRoughness: 0.08 }),
+      std({
+        color,
+        metalness: 0.1,
+        roughness: 0.6,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+      }),
   };
 }
 

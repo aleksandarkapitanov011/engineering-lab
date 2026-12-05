@@ -53,6 +53,8 @@ export class Viewer {
   private hemi!: THREE.HemisphereLight;
   private key!: THREE.DirectionalLight;
   private rim!: THREE.DirectionalLight;
+  /** Key light of the realistic mode: a spotlight that throws a pool of light (created when first needed). */
+  private spot: THREE.SpotLight | null = null;
   /** Cinematic (realistic) mode: studio environment and floor. */
   private cinema = false;
   private studioEnv: THREE.Texture | null = null;
@@ -66,7 +68,7 @@ export class Viewer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.localClippingEnabled = true;
     this.canvas = this.renderer.domElement;
@@ -176,22 +178,32 @@ export class Viewer {
       this.cinema = true;
       this.studioEnv ??= studioEnvironment(this.renderer);
       this.scene.environment = this.studioEnv;
-      this.scene.environmentIntensity = 0.85;
-      this.scene.background = new THREE.Color('#121418');
+      this.scene.environmentIntensity = 0.7;
+      this.scene.background = new THREE.Color('#08090b');
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      // Neutral tone mapping keeps paint colours true (ACES shifts and bleaches them).
-      this.renderer.toneMapping = THREE.NeutralToneMapping;
-      this.renderer.toneMappingExposure = 1.05;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.0;
       if (mobile) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-      this.hemi.intensity = 0.35;
-      this.key.color.set('#fff7ee');
-      this.key.intensity = 2.3;
-      this.key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
-      this.key.shadow.radius = 4;
-      this.key.shadow.map?.dispose();
-      this.key.shadow.map = null;
-      this.rim.color.set('#dbe7ff');
-      this.rim.intensity = 1.0;
+      this.hemi.intensity = 0.12;
+      // The directional key steps back; a spotlight from above-front throws a pool of light with soft shadows.
+      this.key.intensity = 0;
+      this.key.castShadow = false;
+      if (!this.spot) {
+        const s = new THREE.SpotLight('#fff4e6', 4.5, 0, 0.25, 0.8, 0);
+        s.castShadow = true;
+        s.shadow.bias = -0.0004;
+        s.shadow.normalBias = 0.5;
+        s.shadow.camera.near = 100;
+        s.shadow.camera.far = 1500;
+        this.spot = s;
+        this.scene.add(s, s.target);
+      }
+      this.spot.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+      this.spot.shadow.radius = 5;
+      this.spot.visible = true;
+      this.aimSpot();
+      this.rim.color.set('#a9c8ff');
+      this.rim.intensity = 2.0;
       if (this.grid) this.grid.visible = false;
       if (shadowObj) shadowObj.visible = false;
       this.placeCinemaFloor();
@@ -202,10 +214,12 @@ export class Viewer {
       this.scene.environment = this.envTex;
       this.scene.environmentIntensity = 0.85;
       this.renderer.shadowMap.type = THREE.PCFShadowMap;
-      this.renderer.toneMapping = THREE.NeutralToneMapping;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.05;
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.hemi.intensity = 0.55;
+      this.key.castShadow = true;
+      if (this.spot) this.spot.visible = false;
       this.key.color.set('#ffffff');
       this.key.intensity = 2.2;
       this.key.shadow.mapSize.set(1024, 1024);
@@ -234,7 +248,18 @@ export class Viewer {
     this.requestRender();
   }
 
+  /** Puts the spotlight above and in front of the model (around the floor centre) and aims it at the model. */
+  private aimSpot(): void {
+    if (!this.spot) return;
+    const c = new THREE.Vector3(this.gridCenter[0], this.gridY, this.gridCenter[2]);
+    const t = this.controls.target;
+    this.spot.position.set(t.x + 260, this.gridY + 520, t.z + 330);
+    this.spot.target.position.set(t.x, (t.y + c.y) / 2, t.z);
+    this.spot.target.updateMatrixWorld();
+  }
+
   private placeCinemaFloor(): void {
+    this.aimSpot();
     if (this.cinemaFloor) {
       this.scene.remove(this.cinemaFloor);
       this.cinemaFloor.geometry.dispose();

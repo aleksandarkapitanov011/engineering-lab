@@ -2277,7 +2277,7 @@ input[type='range'] {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(#000 0 7%, transparent 7% 93%, #000 93% 100%);
+  background: linear-gradient(#000 0 7%, transparent 7% 93%, #000 93% 100%), radial-gradient(ellipse at 50% 48%, transparent 45%, rgba(0, 0, 0, 0.55) 100%);
   animation: cinema-in 0.8s ease-out;
 }
 .model-tab.cinema .cinema-exit {

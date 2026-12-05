@@ -1,20 +1,40 @@
 /**
- * Realistic mode: a soft studio environment for reflections, a key and a rim light with soft shadows,
- * and a dark floor that fades out. The materials are the normal ones. No post-processing (phones).
+ * Realistic mode: deep-gloss materials, a studio environment with narrow bright strips (long highlights on
+ * shafts and gears), a spotlight that throws a pool of light with soft shadows onto a dark floor and a cool
+ * rim light. Cheap on purpose: no post-processing, so it stays smooth on phones.
  */
 import * as THREE from 'three';
-import { createMaterialKit } from './materials';
+import type { MaterialKit } from './materials';
 
 const std = (p: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial(p);
+const phys = (p: THREE.MeshPhysicalMaterialParameters): THREE.MeshPhysicalMaterial => new THREE.MeshPhysicalMaterial(p);
 
-/** The realistic mode uses the normal (glossy, true-colour) materials; only the light changes. */
-export const createCinematicKit = createMaterialKit;
+/**
+ * Materials of the realistic mode: polished steel, zinc-plated bolts, chrome bearings, oiled metallic gears
+ * (paint with metalness ≥ 0.5) and deep-gloss enamel on cast parts.
+ */
+export function createCinematicKit(): MaterialKit {
+  return {
+    steel: () => std({ color: '#dde1e5', metalness: 1, roughness: 0.22 }),
+    darkSteel: () => std({ color: '#c9ced3', metalness: 1, roughness: 0.24 }),
+    bearingSteel: () => std({ color: '#e4e7ea', metalness: 1, roughness: 0.1 }),
+    chrome: () => std({ color: '#f2f4f6', metalness: 1, roughness: 0.04 }),
+    paint: (color, metalness = 0.35, roughness = 0.42) =>
+      metalness >= 0.5
+        ? // Oiled metallic part: metal body under a thin glossy oil film.
+          phys({ color, metalness: 0.9, roughness: Math.min(roughness, 0.24), clearcoat: 0.6, clearcoatRoughness: 0.05 })
+        : // Deep-gloss enamel: coloured base under a thick, smooth clear coat.
+          phys({ color, metalness: 0, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 }),
+    translucent: (color, opacity) =>
+      phys({ color, metalness: 0, roughness: 0.05, transparent: true, opacity: Math.min(1, opacity * 0.9), depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 }),
+  };
+}
 
 /** Soft studio environment for reflections: a big top softbox, two dimmer strips and a dark room. */
 export function studioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#4a5058');
-  const room = new THREE.Mesh(new THREE.BoxGeometry(40, 20, 40), new THREE.MeshBasicMaterial({ color: '#555c65', side: THREE.BackSide }));
+  scene.background = new THREE.Color('#1d2126');
+  const room = new THREE.Mesh(new THREE.BoxGeometry(40, 20, 40), new THREE.MeshBasicMaterial({ color: '#272b31', side: THREE.BackSide }));
   room.position.y = 6;
   scene.add(room);
   const panel = (w: number, h: number, intensity: number, pos: THREE.Vector3): void => {
@@ -23,10 +43,19 @@ export function studioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture 
     m.lookAt(0, 0, 0);
     scene.add(m);
   };
-  panel(16, 12, 2.4, new THREE.Vector3(0, 15, 2)); // soft top light
-  panel(3, 12, 1.6, new THREE.Vector3(-16, 6, -6)); // strip, back left
-  panel(3, 12, 1.4, new THREE.Vector3(16, 6, -4)); // strip, right
-  panel(12, 5, 0.9, new THREE.Vector3(4, 3, 16)); // fill from the front
+  panel(14, 9, 1.4, new THREE.Vector3(0, 15, 2)); // softbox above
+  panel(1.2, 14, 5, new THREE.Vector3(-16, 6, -6)); // narrow strip, back left: long highlights
+  panel(1.2, 14, 4.5, new THREE.Vector3(16, 6, -4)); // narrow strip, right
+  panel(1, 12, 3.5, new THREE.Vector3(-7, 6, 17)); // thin strip behind the camera: highlights along the shafts
+  panel(30, 0.5, 3, new THREE.Vector3(0, 1.5, -19)); // horizon line
+  panel(10, 4, 0.6, new THREE.Vector3(5, 3, 16)); // faint fill from the front
+  panel(9, 12, 1.3, new THREE.Vector3(-15, 5, 9)); // big soft panel front left: metals read silver, not black
+  panel(9, 12, 1.1, new THREE.Vector3(15, 5, 9)); // big soft panel front right
+  // A light grey sweep under the model: what polished round parts reflect on their lower half.
+  const sweep = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffffff').multiplyScalar(0.55), side: THREE.DoubleSide }));
+  sweep.rotation.x = -Math.PI / 2;
+  sweep.position.y = -3.5;
+  scene.add(sweep);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const tex = pmrem.fromScene(scene, 0.04).texture;
   pmrem.dispose();
@@ -57,7 +86,7 @@ export function studioFloor(size: number): THREE.Mesh {
   alpha.needsUpdate = true;
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(size, size, 1, 1),
-    std({ color: '#2a2e33', metalness: 0, roughness: 0.75, alphaMap: alpha, transparent: true, depthWrite: false }),
+    std({ color: '#16191c', metalness: 0, roughness: 0.7, alphaMap: alpha, transparent: true, depthWrite: false }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;

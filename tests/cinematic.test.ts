@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createMaterialKit as createCinematicKit } from '../src/three/materials';
+import { createCinematicKit } from '../src/three/cinematic';
 import { hexBolt, threadedRod, greaseNipple } from '../src/three/geom';
 import { MechanismScene } from '../src/three/mechanismScene';
 import { spurGear } from '../src/mechanisms/spur-gear';
 
-describe('glossy true-colour materials', () => {
+describe('realistic mode materials', () => {
   it('gives clean physically based materials: glossy enamel, metallic gears, polished metals', () => {
     const kit = createCinematicKit();
     const lacquer = kit.paint('#4f6878', 0.28, 0.58) as THREE.MeshPhysicalMaterial;
-    const gear = kit.paint('#c4913f', 0.6, 0.38) as THREE.MeshStandardMaterial;
+    const gear = kit.paint('#c4913f', 0.6, 0.38) as THREE.MeshPhysicalMaterial;
     expect(lacquer).toBeInstanceOf(THREE.MeshPhysicalMaterial);
-    expect(lacquer.clearcoat).toBeGreaterThan(0); // enamel with a clear coat
+    expect(lacquer.clearcoat).toBe(1); // deep-gloss enamel
     expect(lacquer.color.getHexString()).toBe('4f6878'); // true colour, not darkened or bleached
     expect(gear.metalness).toBeGreaterThan(0.5);
     expect((kit.chrome() as THREE.MeshStandardMaterial).roughness).toBeLessThan(0.15);
