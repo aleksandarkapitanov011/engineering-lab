@@ -2261,6 +2261,13 @@ input[type='range'] {
 }
 
 /* ---------- Cinematic mode ---------- */
+.model-tab .viewport::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, transparent 50%, rgba(0, 0, 0, 0.5) 100%);
+}
 .cinema-bars,
 .cinema-exit {
   display: none;

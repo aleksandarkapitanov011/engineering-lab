@@ -252,6 +252,11 @@ export class MechanismScene {
       off.add(ap);
     }
     wrapper.position.set(...def.position).add(off);
+    if (def.drive) {
+      const inner = content.children[0];
+      if (inner) def.drive(inner, angle);
+      return;
+    }
     content.rotation.z = angle;
     if (def.spin) {
       const inner = content.children[0];
@@ -382,6 +387,28 @@ export class MechanismScene {
         s.mat.needsUpdate = true;
       }
     }
+  }
+
+  /**
+   * Toggle of a group of parts: 'shown', 'ghost' (see-through, taps go through it) or 'hidden'.
+   * Changes the parts' own look, so highlight / focus fade from it and come back to it.
+   */
+  setPartsState(ids: string[], state: 'shown' | 'ghost' | 'hidden'): void {
+    for (const id of ids) {
+      const p = this.parts.get(id);
+      if (!p) continue;
+      p.wrapper.visible = state !== 'hidden';
+      for (const s of p.mats) {
+        const own = (s.mat.userData.own ??= { opacity: s.opacity, transparent: s.transparent, depthWrite: s.depthWrite }) as { opacity: number; transparent: boolean; depthWrite: boolean };
+        const ghost = state === 'ghost';
+        s.opacity = ghost ? Math.min(own.opacity, 0.16) : own.opacity;
+        s.transparent = ghost || own.transparent;
+        s.depthWrite = ghost ? false : own.depthWrite;
+      }
+      for (const m of p.meshes) m.castShadow = state === 'shown' && !p.mats[0]?.transparent;
+    }
+    if (this.highlighted) this.highlight(this.highlighted);
+    else this.focus(this.focusIds);
   }
 
   /** Keeps the given parts as they are and fades everything else (no emissive glow). */

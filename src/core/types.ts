@@ -60,6 +60,18 @@ export interface PartDef {
   approach?: Vec3;
   /** Pre-installed in the assembly game (e.g. base plate). */
   fixed?: boolean;
+  /**
+   * Custom motion instead of spinning with the body: called every frame with the body angle (rad) and the
+   * part's built object (e.g. chain links running round their sprockets).
+   */
+  drive?(obj: THREE.Object3D, angle: number): void;
+}
+
+/** An extra button in the Model tab that takes a group of parts away: see-through first, then off. */
+export interface PartToggle {
+  id: string;
+  label: LText;
+  parts: string[];
 }
 
 export interface KinematicBody {
@@ -435,6 +447,8 @@ export interface Mechanism {
   closeUp?: CloseUpDef;
   /** Optional parameter lab for the Model tab. */
   lab?: LabDef;
+  /** Buttons that make groups of parts see-through or take them off (e.g. the fairings of a motorcycle). */
+  toggles?: PartToggle[];
   /** Optional forces & strength check for the Model tab. */
   forces?: ForcesDef;
   id: string;

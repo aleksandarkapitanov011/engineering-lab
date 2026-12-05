@@ -599,7 +599,31 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const mountBtn = base.mounting ? toolBtn(icons.mount, t('mount')) : null;
   const measureBtn = base.measure ? toolBtn(icons.caliper, t('measure')) : null;
   const cinemaBtn = toolBtn(icons.film, t('cinema'));
-  const toolList = h('div', { class: 'tool-rail' }, cinemaBtn, explodeBtn, labelsBtn, sectionBtn, labBtn, forcesBtn, closeUpBtn, stressBtn, mountBtn, measureBtn);
+  // Part toggles (e.g. the fairings): shown → see-through → off → shown.
+  type ToggleState = 'shown' | 'ghost' | 'hidden';
+  const toggleStates = new Map<string, ToggleState>();
+  const toggleBtns = (base.toggles ?? []).map((tg) => {
+    const b = toolBtn(icons.layers, lt(tg.label));
+    const caption = b.querySelector('span')!;
+    toggleStates.set(tg.id, 'shown');
+    b.addEventListener('click', () => {
+      const next: ToggleState = { shown: 'ghost', ghost: 'hidden', hidden: 'shown' }[toggleStates.get(tg.id) ?? 'shown'] as ToggleState;
+      toggleStates.set(tg.id, next);
+      b.setAttribute('aria-pressed', String(next !== 'shown'));
+      caption.textContent = next === 'shown' ? lt(tg.label) : `${lt(tg.label)}: ${t(next === 'ghost' ? 'toggleGhost' : 'toggleOff')}`;
+      scene?.setPartsState(tg.parts, next);
+      anchorsAt = 0;
+      viewer?.requestRender();
+    });
+    return b;
+  });
+  const applyToggles = (): void => {
+    for (const tg of mech.toggles ?? []) {
+      const st = toggleStates.get(tg.id) ?? 'shown';
+      if (st !== 'shown') scene?.setPartsState(tg.parts, st);
+    }
+  };
+  const toolList = h('div', { class: 'tool-rail' }, cinemaBtn, ...toggleBtns, explodeBtn, labelsBtn, sectionBtn, labBtn, forcesBtn, closeUpBtn, stressBtn, mountBtn, measureBtn);
   // On a phone the tools fold under one button, so they do not cover the model.
   const toolIcon = h('span', { class: 'tool-toggle-icon', html: icons.tools });
   const toolBadge = h('span', { class: 'tool-badge', hidden: true });
@@ -1108,8 +1132,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     if (on && panel !== 'none') sheet.close();
     el.classList.toggle('cinema', on);
     cinemaBtn.setAttribute('aria-pressed', String(on));
-    viewer.setCinematic(on);
-    buildScene(false);
+    viewer.setAutoRotate(on);
     updateReadouts();
     // A lower, closer camera than the working view: the model fills the frame like a product shot.
     const iso = mech.camera.views.iso;
@@ -1134,8 +1157,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       inputAngle = scene.inputAngle;
       scene.dispose();
     }
-    scene = new MechanismScene(mech, cinematic ? createCinematicKit() : undefined);
-    if (cinematic) {
+    scene = new MechanismScene(mech, createCinematicKit());
+    {
       // Printed labels and engraved plates would glow under the studio key light: tone them down.
       scene.root.traverse((o) => {
         const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
@@ -1153,6 +1176,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     else viewer.viewFrom(viewer.viewDirection(), mech.camera.target, radius, bigChange);
     scene.setExploded(exploded);
     scene.setSection(section);
+    applyToggles();
     if (selected && mech.parts.some((p) => p.id === selected)) scene.highlight(selected);
     else selected = null;
     if (panel === 'forces') forcesPanel?.refresh();
@@ -1192,6 +1216,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
         return;
       }
       viewer = new Viewer(viewport, ctx.theme());
+      // The model is shown in the studio: spotlight, soft shadows, dark floor, studio materials.
+      viewer.setStudio(true);
       arrows = new ForceArrows();
       viewer.scene.add(arrows.group);
       arrows.set(lastArrows);

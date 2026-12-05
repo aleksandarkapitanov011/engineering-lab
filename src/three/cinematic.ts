@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import type { MaterialKit } from './materials';
+import { FINISHES, withFinish } from './finish';
 
 const std = (p: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial(p);
 const phys = (p: THREE.MeshPhysicalMaterialParameters): THREE.MeshPhysicalMaterial => new THREE.MeshPhysicalMaterial(p);
@@ -15,16 +16,16 @@ const phys = (p: THREE.MeshPhysicalMaterialParameters): THREE.MeshPhysicalMateri
  */
 export function createCinematicKit(): MaterialKit {
   return {
-    steel: () => std({ color: '#dde1e5', metalness: 1, roughness: 0.22 }),
-    darkSteel: () => std({ color: '#c9ced3', metalness: 1, roughness: 0.24 }),
-    bearingSteel: () => std({ color: '#e4e7ea', metalness: 1, roughness: 0.1 }),
-    chrome: () => std({ color: '#f2f4f6', metalness: 1, roughness: 0.04 }),
+    steel: () => withFinish(std({ color: '#d9dde1', metalness: 1, roughness: 0.27 }), FINISHES.ground),
+    darkSteel: () => withFinish(std({ color: '#c3c8cd', metalness: 1, roughness: 0.32 }), FINISHES.zinc),
+    bearingSteel: () => withFinish(std({ color: '#e2e5e8', metalness: 1, roughness: 0.13 }), FINISHES.polished),
+    chrome: () => withFinish(std({ color: '#eff1f3', metalness: 1, roughness: 0.07 }), FINISHES.polished),
     paint: (color, metalness = 0.35, roughness = 0.42) =>
       metalness >= 0.5
-        ? // Oiled metallic part: metal body under a thin glossy oil film.
-          phys({ color, metalness: 0.9, roughness: Math.min(roughness, 0.24), clearcoat: 0.6, clearcoatRoughness: 0.05 })
-        : // Deep-gloss enamel: coloured base under a thick, smooth clear coat.
-          phys({ color, metalness: 0, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 }),
+        ? // Oiled metallic part: hobbed metal under a thin oil film.
+          withFinish(phys({ color, metalness: 0.9, roughness: Math.min(Math.max(roughness, 0.26), 0.3), clearcoat: 0.5, clearcoatRoughness: 0.1 }), FINISHES.gear)
+        : // Enamel on a casting: coloured base under a clear coat with a slight orange peel.
+          withFinish(phys({ color, metalness: 0, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.12 }), FINISHES.enamel),
     translucent: (color, opacity) =>
       phys({ color, metalness: 0, roughness: 0.05, transparent: true, opacity: Math.min(1, opacity * 0.9), depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03 }),
   };

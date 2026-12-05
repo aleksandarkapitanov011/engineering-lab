@@ -171,6 +171,22 @@ export class Viewer {
    * The materials of the parts are swapped by the caller (it rebuilds the scene with the cinematic kit).
    */
   setCinematic(on: boolean): void {
+    this.setStudio(on);
+    this.setAutoRotate(on);
+  }
+
+  /** Slow orbit around the model (presentation mode). */
+  setAutoRotate(on: boolean): void {
+    this.controls.autoRotate = on;
+    this.controls.autoRotateSpeed = 0.45;
+    this.requestRender();
+  }
+
+  /**
+   * Studio look: spotlight with soft shadows, cool rim light, studio reflections and a dark floor that fades
+   * out. The caller builds the scene with the studio materials (createCinematicKit).
+   */
+  setStudio(on: boolean): void {
     if (on === this.cinema) return;
     const shadowObj = this.scene.getObjectByName('floor-shadow');
     if (on) {
@@ -207,8 +223,6 @@ export class Viewer {
       if (this.grid) this.grid.visible = false;
       if (shadowObj) shadowObj.visible = false;
       this.placeCinemaFloor();
-      this.controls.autoRotate = true;
-      this.controls.autoRotateSpeed = 0.45;
     } else {
       this.cinema = false;
       this.scene.environment = this.envTex;
@@ -235,7 +249,6 @@ export class Viewer {
       }
       if (this.grid) this.grid.visible = true;
       if (shadowObj) shadowObj.visible = true;
-      this.controls.autoRotate = false;
       this.setTheme(this.theme);
     }
     // The shadow type is compiled into every material.
