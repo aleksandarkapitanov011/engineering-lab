@@ -230,3 +230,128 @@ export function ballBearing(
   g.add(inner, outer, ballMesh);
   return g;
 }
+
+/**
+ * Hex bolt head (or nut) the size of `new CylinderGeometry(r, r, h, 6)`, centred on y = 0 with its axis
+ * along +y, so it drops in where a plain hexagonal prism was used. Bottom up: an optional washer, the round
+ * bearing face, the hexagon (corner radius r) and the 30° chamfer on top that cuts the corners into the
+ * typical arcs on every flat. `nut` chamfers both ends and leaves the washer out.
+ */
+export function hexBolt(r: number, h: number, o: { washer?: boolean; nut?: boolean } = {}): THREE.BufferGeometry {
+  const washer = o.washer ?? !o.nut;
+  const af = r * Math.sqrt(3); // across flats
+  const rc = (af / 2) * 0.97; // chamfer circle, just inside the flats
+  const tan30 = Math.tan(Math.PI / 6);
+  const tw = washer ? 0.16 * h : 0;
+  const face = o.nut ? 0 : 0.07 * h;
+  const y0 = -h / 2 + tw + face;
+  const y1 = h / 2;
+  const drop = (rho: number): number => Math.max(0, rho - rc) * tan30;
+  // Perimeter of the hexagon, 10 samples per flat.
+  const per: THREE.Vector2[] = [];
+  for (let k = 0; k < 6; k++) {
+    const a0 = (k * Math.PI) / 3;
+    const a1 = ((k + 1) * Math.PI) / 3;
+    const c0 = new THREE.Vector2(r * Math.cos(a0), r * Math.sin(a0));
+    const c1 = new THREE.Vector2(r * Math.cos(a1), r * Math.sin(a1));
+    for (let i = 0; i < 10; i++) per.push(c0.clone().lerp(c1, i / 10));
+  }
+  const n = per.length;
+  const tri: number[] = [];
+  const push = (...vs: THREE.Vector3[]): void => {
+    for (const v of vs) tri.push(v.x, v.y, v.z);
+  };
+  const at = (p: THREE.Vector2, y: number, scale = 1): THREE.Vector3 => new THREE.Vector3(p.x * scale, y, p.y * scale);
+  for (let i = 0; i < n; i++) {
+    const p = per[i];
+    const q = per[(i + 1) % n];
+    const rp = p.length();
+    const rq = q.length();
+    const bp = at(p, y0 + (o.nut ? drop(rp) : 0));
+    const bq = at(q, y0 + (o.nut ? drop(rq) : 0));
+    const tp = at(p, y1 - drop(rp));
+    const tq = at(q, y1 - drop(rq));
+    push(bp, tq, bq, bp, tp, tq); // flat
+    const cp = at(p, y1, Math.min(1, rc / rp));
+    const cq = at(q, y1, Math.min(1, rc / rq));
+    push(tp, cq, tq, tp, cp, cq); // top chamfer
+    push(new THREE.Vector3(0, y1, 0), cq, cp); // top
+    if (o.nut) {
+      const dp = at(p, y0, Math.min(1, rc / rp));
+      const dq = at(q, y0, Math.min(1, rc / rq));
+      push(bp, bq, dq, bp, dq, dp);
+      push(new THREE.Vector3(0, y0, 0), dp, dq);
+    } else {
+      push(new THREE.Vector3(0, y0, 0), bp, bq);
+    }
+  }
+  const head = new THREE.BufferGeometry();
+  head.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3));
+  head.computeVertexNormals();
+  const parts = [creased(head, 28)];
+  if (face > 0) {
+    const f = new THREE.CylinderGeometry(rc, rc, face, 40);
+    f.translate(0, -h / 2 + tw + face / 2, 0);
+    parts.push(f);
+  }
+  if (washer) {
+    // Washer with rounded outer edge.
+    const ro = af * 0.62;
+    const w = new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(r * 0.6, -h / 2),
+        new THREE.Vector2(ro - tw * 0.3, -h / 2),
+        new THREE.Vector2(ro, -h / 2 + tw * 0.5),
+        new THREE.Vector2(ro - tw * 0.3, -h / 2 + tw),
+        new THREE.Vector2(r * 0.6, -h / 2 + tw),
+      ],
+      48,
+    );
+    parts.push(w);
+  }
+  return merge(parts);
+}
+
+/**
+ * Threaded rod (ISO metric, 60° V thread drawn as a helix), radius r, length len, pitch p, centred on y = 0
+ * along +y like a CylinderGeometry. The ends are chamfered.
+ */
+export function threadedRod(r: number, len: number, p = Math.max(0.5, r * 0.3)): THREE.BufferGeometry {
+  const seg = 40;
+  const rows = Math.max(8, Math.round((len / p) * 10));
+  const depth = 0.54 * p;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let j = 0; j <= rows; j++) {
+    const y = -len / 2 + (len * j) / rows;
+    const end = Math.min(1, (Math.min(y + len / 2, len / 2 - y) / (0.6 * p)) ** 0.6); // chamfer
+    for (let i = 0; i <= seg; i++) {
+      const th = (i / seg) * Math.PI * 2;
+      const f = ((y / p - th / (Math.PI * 2)) % 1 + 1) % 1;
+      const rad = (r - depth * Math.abs(2 * f - 1)) * (0.85 + 0.15 * end);
+      pos.push(rad * Math.cos(th), y, -rad * Math.sin(th));
+    }
+  }
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < seg; i++) {
+      const a = j * (seg + 1) + i;
+      const b = a + seg + 1;
+      idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  // End caps.
+  const caps = [-1, 1].map((s) => {
+    const c = new THREE.CircleGeometry(r * 0.86 - depth, seg);
+    c.rotateX(s > 0 ? -Math.PI / 2 : Math.PI / 2);
+    c.translate(0, (s * len) / 2, 0);
+    c.deleteAttribute('uv');
+    return c;
+  });
+  const out = g.toNonIndexed();
+  g.dispose();
+  return merge([out, ...caps]);
+}

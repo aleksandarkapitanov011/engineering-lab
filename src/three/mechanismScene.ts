@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { BodyPose, Mechanism, PartDef, Vec3 } from '../core/types';
 import { speedFactors } from '../core/kinematics';
 import { createGhostKit, createMaterialKit, type MaterialKit } from './materials';
-import { merge } from './geom';
+import { creased, merge } from './geom';
 import { srgbToLinear } from './colormap';
 
 interface MatState {
@@ -65,6 +65,7 @@ export class MechanismScene {
   constructor(
     private readonly mech: Mechanism,
     kit: MaterialKit = createMaterialKit(),
+    smooth = false,
   ) {
     const factors = speedFactors(mech.kinematics);
     this.plane = new THREE.Plane(new THREE.Vector3(...mech.section.normal), mech.section.constant);
@@ -106,6 +107,11 @@ export class MechanismScene {
       const mats: MatState[] = [];
       const caps: THREE.Mesh[] = [];
       for (const m of meshes) {
+        // Extrusions and lathes come with one flat normal per facet: smooth across shallow angles.
+        if (smooth && !m.geometry.userData.smooth) {
+          m.geometry = creased(m.geometry, 34);
+          m.geometry.userData.smooth = true;
+        }
         const mat = m.material as THREE.MeshStandardMaterial;
         mats.push({ mat, opacity: mat.opacity, transparent: mat.transparent, depthWrite: mat.depthWrite });
         m.castShadow = !mat.transparent;

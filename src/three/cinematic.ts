@@ -165,13 +165,15 @@ float wFine = 0.5, wBlot = 0.5, wChipM = 0.0, wRustM = 0.0, wOilM = 0.0, wTurn =
   // Rust only where the lacquer is gone, plus faint stains.
   wRustM = uRust * clamp(wChipM * (0.3 + 0.7 * g2.r) + smoothstep(0.84, 0.94, g2.b * 0.6 + wBlot * 0.5) * 0.15, 0.0, 1.0);
   wOilM = uOil * smoothstep(0.35, 0.75, wBlot);
-  // Turned surfaces: fine rings around the local z axis (shafts and gear bodies turn about z).
-  wTurn = 0.5 + 0.5 * sin(vObjPos.z * 9.0 + wFine * 6.0);
+  // Turned surfaces: fine rings around the local z axis (about 0,15 mm apart), faded out where they would
+  // be smaller than a pixel (otherwise they alias into coarse stripes).
+  float ph = vObjPos.z * 42.0;
+  wTurn = 0.5 + 0.5 * sin(ph) * clamp(1.0 - fwidth(ph) * 0.6, 0.0, 1.0);
   vec3 rustCol = mix(vec3(0.32, 0.13, 0.05), vec3(0.55, 0.27, 0.10), g1.g);
   diffuseColor.rgb = mix(diffuseColor.rgb, uUnder * (0.85 + 0.3 * wFine), wChipM);
   diffuseColor.rgb = mix(diffuseColor.rgb, rustCol, wRustM);
   diffuseColor.rgb *= 1.0 - 0.28 * wOilM;
-  diffuseColor.rgb *= 0.94 + 0.12 * wFine;
+  diffuseColor.rgb *= 1.0 + (wFine - 0.5) * 2.0 * uRough;
 }
 #endif`,
       )
@@ -179,7 +181,7 @@ float wFine = 0.5, wBlot = 0.5, wChipM = 0.0, wRustM = 0.0, wOilM = 0.0, wTurn =
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
 #ifndef USE_COLOR
-roughnessFactor = clamp(roughnessFactor + (wFine - 0.5) * 2.0 * uRough + uTurned * (wTurn - 0.5) * 0.18 + wRustM * 0.5 + wChipM * 0.1 - wOilM * 0.25, 0.04, 1.0);
+roughnessFactor = clamp(roughnessFactor + (wFine - 0.5) * 2.0 * uRough + uTurned * (wTurn - 0.5) * 0.1 + wRustM * 0.5 + wChipM * 0.1 - wOilM * 0.25, 0.04, 1.0);
 #endif`,
       )
       .replace(
@@ -217,12 +219,13 @@ export function createCinematicKit(): MaterialKit {
       weather(phys({ color: '#c3c8cd', metalness: 1, roughness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.2 }), {
         ...NO_WEAR,
         scale: 0.12,
-        rough: 0.06,
+        rough: 0.025,
         turned: 1,
         oil: 0.25,
       }),
     darkSteel: () =>
-      weather(phys({ color: '#5e646b', metalness: 0.9, roughness: 0.48 }), { ...NO_WEAR, scale: 0.15, rough: 0.12, rust: 0.35, chip: 0.4, bump: 0.6 }),
+      // Black-oxide bolts, nuts and keys: smooth satin, a little wear on the corners.
+      weather(phys({ color: '#6b7178', metalness: 0.95, roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.25 }), { ...NO_WEAR, scale: 0.3, rough: 0.05, chip: 0.25, rust: 0.12, under: new THREE.Color('#c9ced3') }),
     bearingSteel: () => weather(phys({ color: '#dfe3e7', metalness: 1, roughness: 0.14, clearcoat: 0.4, clearcoatRoughness: 0.08 }), { ...NO_WEAR, turned: 0.6, rough: 0.03 }),
     chrome: () => phys({ color: '#f5f7f9', metalness: 1, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03 }),
     paint: (color, metalness = 0.35, roughness = 0.42) => {

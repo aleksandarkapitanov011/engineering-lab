@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { LText, PartDef } from '../../core/types';
 import { gearOutline, type Pt } from '../../core/involute';
-import { ballBearing, circlePath, creased, extrudeCentered, keyedBorePath, merge, roundedRect, steppedShaft } from '../../three/geom';
+import { ballBearing, circlePath, creased, extrudeCentered, hexBolt, keyedBorePath, merge, roundedRect, steppedShaft } from '../../three/geom';
 import { castLettering, decal, nameplateTexture, rotationSticker } from '../../three/decals';
 import { bevelGear } from '../helical-bevel/geometry';
 import { BACKLASH, BRG_6004, BRG_6005, BRG_6006, DAE1, DAE2, DE1, DE2, KEY2, M, RE, WALL_T } from './params';
@@ -97,7 +97,7 @@ function baseGroup(kit: Kit, Lay: BevelLayout): THREE.Group {
   const feet = (D: number): THREE.BufferGeometry[] => {
     const w = D / 2 + 9;
     return [-1, 1].map((sg) => {
-      const b = new THREE.CylinderGeometry(4.2, 4.2, 4, 6);
+      const b = hexBolt(4.2, 4);
       b.translate(sg * (w + 1), 9, 0);
       return b;
     });
@@ -125,8 +125,8 @@ function baseGroup(kit: Kit, Lay: BevelLayout): THREE.Group {
     add(caps, c);
     for (let i = 0; i < 4; i++) {
       const a = Math.PI / 4 + (i * Math.PI) / 2;
-      const bolt = new THREE.CylinderGeometry(2.4, 2.4, 2.2, 6);
-      bolt.rotateX(Math.PI / 2);
+      const bolt = hexBolt(2.4, 2.2);
+      bolt.rotateX((dir * Math.PI) / 2);
       bolt.translate((r - 4.5) * Math.cos(a), AXIS_Y + (r - 4.5) * Math.sin(a), dir * (WALL_T / 2 + 6.1));
       add(steel, bolt);
     }

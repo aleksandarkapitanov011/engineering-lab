@@ -14,6 +14,7 @@ import {
   roundedRect,
   shapeFromPoints,
   steppedShaft,
+  hexBolt,
 } from '../../three/geom';
 import { castLettering, decal, nameplateTexture } from '../../three/decals';
 import type { Layout } from './layout';
@@ -172,8 +173,8 @@ function baseGroup(
       caps.push(cap);
       for (let i = 0; i < 4; i++) {
         const a = Math.PI / 4 + (i * Math.PI) / 2;
-        const b = new THREE.CylinderGeometry(2.4, 2.4, 2.2, 6);
-        b.rotateX(Math.PI / 2);
+        const b = hexBolt(2.4, 2.2);
+        b.rotateX((dir * Math.PI) / 2);
         b.translate(cx + (r - 4.5) * Math.cos(a), AXIS_Y + (r - 4.5) * Math.sin(a), z + dir * 6.1);
         capBolts.push(b);
       }
@@ -185,7 +186,7 @@ function baseGroup(
   const bolts: THREE.BufferGeometry[] = [];
   for (const z of [WALL_A_Z, WALL_B_Z]) {
     for (const x of [-22, A + 22]) {
-      const b = new THREE.CylinderGeometry(4.2, 4.2, 4, 6);
+      const b = hexBolt(4.2, 4);
       b.translate(x, 2 + 0.01, z + WALL_T / 2 + 6);
       bolts.push(b);
     }

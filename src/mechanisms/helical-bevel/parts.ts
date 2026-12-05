@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { LText, PartDef } from '../../core/types';
 import { gearOutline, type Pt } from '../../core/involute';
-import { ballBearing, circlePath, extrudeCentered, keyedBorePath, roundedRect, steppedShaft } from '../../three/geom';
+import { ballBearing, circlePath, extrudeCentered, hexBolt, keyedBorePath, roundedRect, steppedShaft, threadedRod } from '../../three/geom';
 import { bevelGear, helicalGear, merge, wallPlate } from './geometry';
 import { castLettering, decal, nameplateTexture, rotationSticker, sightGlassTexture, warningSticker } from '../../three/decals';
 import {
@@ -140,7 +140,7 @@ function endCap(r: number, hole: number, len: number): { cap: THREE.BufferGeomet
   const bolts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-    const b = new THREE.CylinderGeometry(2.6, 2.6, 2.4, 6);
+    const b = hexBolt(2.6, 2.4);
     b.rotateX(Math.PI / 2);
     b.translate((r - 5) * Math.cos(a), (r - 5) * Math.sin(a), len / 2 + 1.2);
     bolts.push(b);
@@ -274,8 +274,8 @@ function housingGroup(kit: Parameters<PartDef['build']>[0]['materials'], part: '
   const cPainted: THREE.BufferGeometry[] = [];
   let onCover = true;
   /** Hex head + washer, standing on a surface at `at` with the bolt axis `axis` (outwards). */
-  const bolt = (at: THREE.Vector3, axis: 'x' | 'y' | 'z', sign: 1 | -1, r = 2.6, h = 2.2): void => {
-    const head = new THREE.CylinderGeometry(r, r, h, 6);
+  const bolt = (at: THREE.Vector3, axis: 'x' | 'y' | 'z', sign: 1 | -1, r = 2.6, h = 2.2, nut = false): void => {
+    const head = hexBolt(r, h, { washer: false, nut });
     const wash = new THREE.CylinderGeometry(r * 1.4, r * 1.4, 0.7, 20);
     head.translate(0, 0.7 + h / 2, 0);
     wash.translate(0, 0.35, 0);
@@ -312,7 +312,7 @@ function housingGroup(kit: Parameters<PartDef['build']>[0]['materials'], part: '
     [-29, 19],
     [29, 19],
   ]) bolt(new THREE.Vector3(lx + dx, yRoof + 5.2, lz + dz), 'y', 1);
-  const ventHex = new THREE.CylinderGeometry(5.5, 5.5, 3.5, 6);
+  const ventHex = hexBolt(5.5, 3.5, { nut: true });
   ventHex.translate(lx, yRoof + 7, lz);
   const ventNeck = new THREE.CylinderGeometry(3, 3, 3, 16);
   ventNeck.translate(lx, yRoof + 10.2, lz);
@@ -357,9 +357,9 @@ function housingGroup(kit: Parameters<PartDef['build']>[0]['materials'], part: '
   lower.push(base);
   for (const x of [xL - 12, xR + 12]) {
     for (const z of [zB + 14, zF - 14]) {
-      bolt(new THREE.Vector3(x, BASE_T, z), 'y', 1, 5, 4.2);
-      const stud = new THREE.CylinderGeometry(2.6, 2.6, 5, 12);
-      stud.translate(x, BASE_T + 7.5, z);
+      bolt(new THREE.Vector3(x, BASE_T, z), 'y', 1, 5, 4.2, true);
+      const stud = threadedRod(3, 6, 1.25);
+      stud.translate(x, BASE_T + 7.9, z);
       steel.push(stud);
     }
   }
@@ -369,7 +369,7 @@ function housingGroup(kit: Parameters<PartDef['build']>[0]['materials'], part: '
   drainRing.rotateZ(-Math.PI / 2);
   drainRing.translate(xR + 0.6, BASE_T + 14, 40);
   copper.push(drainRing);
-  const drain = new THREE.CylinderGeometry(5.5, 5.5, 4.5, 6);
+  const drain = hexBolt(5.5, 4.5, { washer: false });
   drain.rotateZ(-Math.PI / 2);
   drain.translate(xR + 3.4, BASE_T + 14, 40);
   steel.push(drain);
