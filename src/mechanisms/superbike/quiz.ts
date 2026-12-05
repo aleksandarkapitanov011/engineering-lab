@@ -1,0 +1,47 @@
+import type { QuizQuestion } from '../../core/types';
+import { I_FINAL, I_TOTAL, TRAIL, Z_F, Z_R } from './params';
+
+const L = (bg: string, en: string) => ({ bg: bg.replace(/(\d)\.(\d)/g, '$1,$2'), en });
+
+export const quiz: QuizQuestion[] = [
+  {
+    q: L(`Предното зъбно колело има ${Z_F} зъба, задното – ${Z_R}. Колко е предавателното отношение на веригата?`, `The front sprocket has ${Z_F} teeth, the rear one ${Z_R}. What is the ratio of the chain drive?`),
+    options: [L(I_FINAL.toFixed(2), I_FINAL.toFixed(2)), L((Z_F / Z_R).toFixed(2), (Z_F / Z_R).toFixed(2)), L(`${Z_R - Z_F}`, `${Z_R - Z_F}`), L(`${Z_R + Z_F}`, `${Z_R + Z_F}`)],
+    correct: 0,
+    explain: L(`i = z₂/z₁ = ${Z_R}/${Z_F} = ${I_FINAL.toFixed(2)}: задното колело се върти ${I_FINAL.toFixed(2)} пъти по-бавно от предното зъбно колело.`, `i = z₂/z₁ = ${Z_R}/${Z_F} = ${I_FINAL.toFixed(2)}: the rear wheel turns ${I_FINAL.toFixed(2)} times slower than the front sprocket.`),
+  },
+  {
+    q: L('Как се получава общото предавателно отношение от двигателя до колелото?', 'How is the total ratio from the engine to the wheel found?'),
+    options: [L('Произведение на първичната, предавката и веригата', 'Product of the primary drive, the gear and the chain'), L('Сбор на трите отношения', 'Sum of the three ratios'), L('Само от предавката', 'From the gear alone'), L('Средно аритметично', 'Their average')],
+    correct: 0,
+    explain: L(`Отношенията се умножават: i = 1.65 · 1.19 · 2.65 ≈ ${I_TOTAL.toFixed(1)}.`, `The ratios multiply: i = 1.65 · 1.19 · 2.65 ≈ ${I_TOTAL.toFixed(1)}.`),
+  },
+  {
+    q: L('Какво е „следа“ (trail) при предното колело?', 'What is the trail of the front wheel?'),
+    options: [
+      L('Разстоянието от допира на гумата до точката, в която оста на кормилото пресича пътя', 'The distance from the tyre contact to where the steering axis meets the road'),
+      L('Разстоянието между двете оси', 'The distance between the two axles'),
+      L('Ходът на вилката', 'The fork travel'),
+      L('Ширината на гумата', 'The width of the tyre'),
+    ],
+    correct: 0,
+    explain: L(`Тук следата е ≈ ${Math.round(TRAIL)} mm. Допирът е зад оста на кормилото, затова колелото само се изправя – като колелцето на количка за пазаруване.`, `Here the trail is ≈ ${Math.round(TRAIL)} mm. The contact is behind the steering axis, so the wheel straightens itself – like a shopping trolley castor.`),
+  },
+  {
+    q: L('Съпротивлението на въздуха расте с квадрата на скоростта. Как расте мощността, нужна да го преодолееш?', 'Air drag grows with the square of the speed. How does the power needed to overcome it grow?'),
+    options: [L('С куба на скоростта', 'With the cube of the speed'), L('Линейно', 'Linearly'), L('С квадрата', 'With the square'), L('Не зависи от скоростта', 'It does not depend on speed')],
+    correct: 0,
+    explain: L('P = F·v = ½ρ·c·A·v³. Двойно по-бързо – осем пъти повече мощност. Затова обтекателите са толкова важни.', 'P = F·v = ½ρ·c·A·v³. Twice as fast needs eight times the power. That is why the fairings matter so much.'),
+  },
+  {
+    q: L('Защо вилката е обърната (USD) – дебелите тръби горе?', 'Why is the fork upside down (USD) – thick tubes at the top?'),
+    options: [
+      L('Там огъващият момент е най-голям, а отдолу масата под пружината е по-малка', 'The bending moment is largest there, and the unsprung mass at the bottom is smaller'),
+      L('За да изглежда по-добре', 'Only for looks'),
+      L('За да е по-евтина', 'To make it cheaper'),
+      L('За да е по-мек ходът', 'To make the travel softer'),
+    ],
+    correct: 0,
+    explain: L('При спиране вилката е конзола, запъната в скобите: моментът е най-голям горе. Леките тънки тръби отдолу намаляват неподресорената маса и колелото следва пътя по-добре.', 'Under braking the fork is a cantilever held in the clamps: the moment is largest at the top. The light thin tubes at the bottom cut the unsprung mass, so the wheel follows the road better.'),
+  },
+];
