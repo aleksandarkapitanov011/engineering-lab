@@ -160,28 +160,6 @@ export class Viewer {
     }
   }
 
-  /** Cinematic mode is on. */
-  isCinematic(): boolean {
-    return this.cinema;
-  }
-
-  /**
-   * Cinematic (realistic) mode: soft studio reflections, a key and a rim light with soft shadows, true-colour
-   * tone mapping, a fading dark floor instead of the grid and a slow orbit. No post-processing (phones).
-   * The materials of the parts are swapped by the caller (it rebuilds the scene with the cinematic kit).
-   */
-  setCinematic(on: boolean): void {
-    this.setStudio(on);
-    this.setAutoRotate(on);
-  }
-
-  /** Slow orbit around the model (presentation mode). */
-  setAutoRotate(on: boolean): void {
-    this.controls.autoRotate = on;
-    this.controls.autoRotateSpeed = 0.45;
-    this.requestRender();
-  }
-
   /**
    * Studio look: spotlight with soft shadows, cool rim light, studio reflections and a dark floor that fades
    * out. The caller builds the scene with the studio materials (createCinematicKit).
