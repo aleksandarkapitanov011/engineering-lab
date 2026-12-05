@@ -40,6 +40,7 @@ export const icons = {
   stress: wrap('<path d="M3 20 12 4l9 16z"/><path d="M7.5 12h9M12 4v16M7.5 12 12 20l4.5-8"/>'),
   forces: wrap('<path d="M12 12V3.5M12 3.5 9 6.5M12 3.5l3 3M12 12h8.5M20.5 12l-3-3M20.5 12l-3 3"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M5 19l3.5-3.5" stroke-dasharray="2 2"/>'),
   sliders: wrap('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/>'),
+  film: wrap('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5 21 7.5v9l-5-3"/><path d="M6.5 6V4.5M9.5 6V4.5M12.5 6V4.5"/>'),
   expand: wrap('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
 };
 

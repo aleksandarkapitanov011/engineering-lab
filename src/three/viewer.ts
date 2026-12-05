@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Vec3 } from '../core/types';
 import type { Theme } from '../core/storage';
+import { CinematicFX, isMobileDevice, studioEnvironment, studioFloor } from './cinematic';
 
 export type FrameHandler = (dt: number) => boolean;
 
@@ -49,6 +50,13 @@ export class Viewer {
   private down: { x: number; y: number; time: number; id: number } | null = null;
   private multiTouch = false;
   private disposed = false;
+  private hemi!: THREE.HemisphereLight;
+  private key!: THREE.DirectionalLight;
+  private rim!: THREE.DirectionalLight;
+  /** Cinematic mode: post-processing chain, studio environment and floor (null when off). */
+  private fx: CinematicFX | null = null;
+  private studioEnv: THREE.Texture | null = null;
+  private cinemaFloor: THREE.Mesh | null = null;
 
   constructor(
     private readonly host: HTMLElement,
@@ -99,8 +107,10 @@ export class Viewer {
 
   private setupLights(): void {
     const hemi = new THREE.HemisphereLight('#ffffff', '#3b3f45', 0.55);
+    this.hemi = hemi;
     this.scene.add(hemi);
     const key = new THREE.DirectionalLight('#ffffff', 2.2);
+    this.key = key;
     key.position.set(140, 260, 180);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -116,6 +126,7 @@ export class Viewer {
     key.target.position.set(30, 0, 0);
     this.scene.add(key, key.target);
     const rim = new THREE.DirectionalLight('#cfe0ff', 0.7);
+    this.rim = rim;
     rim.position.set(-200, 120, -160);
     this.scene.add(rim);
   }
@@ -141,6 +152,96 @@ export class Viewer {
     this.gridCenter = center;
     this.gridSize = size;
     this.rebuildGrid();
+    if (this.fx) {
+      shadow.visible = false;
+      this.placeCinemaFloor();
+    }
+  }
+
+  /** Cinematic mode is on. */
+  isCinematic(): boolean {
+    return !!this.fx;
+  }
+
+  /**
+   * Cinematic mode: studio reflections, warm key and cool rim light with soft shadows, a fading concrete
+   * floor instead of the grid, post-processing (AO, bloom, depth of field, grade) and a slow orbit.
+   * The materials of the parts are swapped by the caller (it rebuilds the scene with the cinematic kit).
+   */
+  setCinematic(on: boolean): void {
+    if (on === !!this.fx) return;
+    const shadowObj = this.scene.getObjectByName('floor-shadow');
+    if (on) {
+      const w = Math.max(1, this.host.clientWidth);
+      const h = Math.max(1, this.host.clientHeight);
+      const mobile = isMobileDevice();
+      this.fx = new CinematicFX(this.renderer, this.scene, this.camera, w, h, mobile);
+      this.studioEnv ??= studioEnvironment(this.renderer);
+      this.scene.environment = this.studioEnv;
+      this.scene.environmentIntensity = 0.8;
+      this.scene.background = new THREE.Color('#0b0d10');
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.toneMappingExposure = 1.0;
+      this.hemi.intensity = 0.18;
+      this.key.color.set('#fff0dc');
+      this.key.intensity = 2.7;
+      this.key.shadow.mapSize.set(mobile ? 1536 : 2048, mobile ? 1536 : 2048);
+      this.key.shadow.radius = 4;
+      this.key.shadow.map?.dispose();
+      this.key.shadow.map = null;
+      this.rim.color.set('#9fc2ff');
+      this.rim.intensity = 2.2;
+      if (this.grid) this.grid.visible = false;
+      if (shadowObj) shadowObj.visible = false;
+      this.placeCinemaFloor();
+      this.controls.autoRotate = true;
+      this.controls.autoRotateSpeed = 0.45;
+    } else {
+      this.fx?.dispose();
+      this.fx = null;
+      this.scene.environment = this.envTex;
+      this.scene.environmentIntensity = 0.85;
+      this.renderer.shadowMap.type = THREE.PCFShadowMap;
+      this.renderer.toneMappingExposure = 1.05;
+      this.hemi.intensity = 0.55;
+      this.key.color.set('#ffffff');
+      this.key.intensity = 2.2;
+      this.key.shadow.mapSize.set(1024, 1024);
+      this.key.shadow.map?.dispose();
+      this.key.shadow.map = null;
+      this.rim.color.set('#cfe0ff');
+      this.rim.intensity = 0.7;
+      if (this.cinemaFloor) {
+        this.scene.remove(this.cinemaFloor);
+        this.cinemaFloor.geometry.dispose();
+        (this.cinemaFloor.material as THREE.Material).dispose();
+        this.cinemaFloor = null;
+      }
+      if (this.grid) this.grid.visible = true;
+      if (shadowObj) shadowObj.visible = true;
+      this.controls.autoRotate = false;
+      this.setTheme(this.theme);
+    }
+    // The shadow type is compiled into every material.
+    this.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (Array.isArray(m)) m.forEach((x) => (x.needsUpdate = true));
+      else if (m) m.needsUpdate = true;
+    });
+    this.resize();
+    this.requestRender();
+  }
+
+  private placeCinemaFloor(): void {
+    if (this.cinemaFloor) {
+      this.scene.remove(this.cinemaFloor);
+      this.cinemaFloor.geometry.dispose();
+      (this.cinemaFloor.material as THREE.Material).dispose();
+    }
+    const size = Math.max(600, this.gridSize * 1.4);
+    this.cinemaFloor = studioFloor(size);
+    this.cinemaFloor.position.set(this.gridCenter[0], this.gridY - 0.02, this.gridCenter[2]);
+    this.scene.add(this.cinemaFloor);
   }
 
   private gridY = 0;
@@ -162,11 +263,13 @@ export class Viewer {
     const mat = this.grid.material as THREE.Material;
     mat.transparent = true;
     mat.opacity = 0.55;
+    this.grid.visible = !this.fx;
     this.scene.add(this.grid);
   }
 
   setTheme(theme: Theme): void {
     this.theme = theme;
+    if (this.fx) return; // the cinematic studio keeps its own dark background
     this.scene.background = new THREE.Color(THEME_COLORS[theme].bg);
     this.rebuildGrid();
     this.requestRender();
@@ -300,6 +403,7 @@ export class Viewer {
       this.camera.clearViewOffset();
     }
     this.camera.updateProjectionMatrix();
+    this.fx?.setSize(w, h);
     this.requestRender();
   }
 
@@ -321,9 +425,11 @@ export class Viewer {
     }
     // Damping keeps emitting 'change' while the camera settles.
     this.controls.update(dt);
+    if (this.fx) active = true; // grain and the slow orbit keep moving
     if (active || this.needsRender) {
       this.needsRender = false;
-      this.renderer.render(this.scene, this.camera);
+      if (this.fx) this.fx.render(dt, this.camera.position.distanceTo(this.controls.target));
+      else this.renderer.render(this.scene, this.camera);
     }
   };
 
@@ -343,6 +449,8 @@ export class Viewer {
       if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
       else mat?.dispose();
     });
+    this.fx?.dispose();
+    this.studioEnv?.dispose();
     this.envTex.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

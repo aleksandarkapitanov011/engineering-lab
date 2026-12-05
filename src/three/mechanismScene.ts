@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { BodyPose, Mechanism, PartDef, Vec3 } from '../core/types';
 import { speedFactors } from '../core/kinematics';
-import { createGhostKit, createMaterialKit } from './materials';
+import { createGhostKit, createMaterialKit, type MaterialKit } from './materials';
 import { merge } from './geom';
 import { srgbToLinear } from './colormap';
 
@@ -62,8 +62,10 @@ export class MechanismScene {
   /** Parts that stand still although their body turns (e.g. a gear slipping on a shaft without its key). */
   private readonly frozen = new Map<string, number>();
 
-  constructor(private readonly mech: Mechanism) {
-    const kit = createMaterialKit();
+  constructor(
+    private readonly mech: Mechanism,
+    kit: MaterialKit = createMaterialKit(),
+  ) {
     const factors = speedFactors(mech.kinematics);
     this.plane = new THREE.Plane(new THREE.Vector3(...mech.section.normal), mech.section.constant);
 

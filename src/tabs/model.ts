@@ -4,12 +4,14 @@
  *   - parameter lab (regenerates the model live),
  *   - forces & strength check (3D force arrows, safety factors).
  */
+import type * as THREE from 'three';
 import type { AppContext, TabSpec, TabView } from '../app/context';
 import type { CloseUpDef, CloseUpOverlay, ForceGroup, ForcesDef, LabDef, LabParam, LabResult, MeasureOverlay, Mechanism, MountingDef, MountingOverlay, MountingResult, PartDef, StrengthCheck, StressDef, StressResult } from '../core/types';
 import { solveSpeeds } from '../core/kinematics';
 import { fmt, lt, t, tr } from '../i18n';
 import { Viewer, webglAvailable } from '../three/viewer';
 import { MechanismScene } from '../three/mechanismScene';
+import { createCinematicKit } from '../three/cinematic';
 import { ForceArrows } from '../three/forceArrows';
 import { cssColour, legendGradient, rainbow, scaleValue, type StressMode } from '../three/colormap';
 import { h, fromHTML } from '../ui/dom';
@@ -596,7 +598,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const stressBtn = base.stress ? toolBtn(icons.stress, t('stress')) : null;
   const mountBtn = base.mounting ? toolBtn(icons.mount, t('mount')) : null;
   const measureBtn = base.measure ? toolBtn(icons.caliper, t('measure')) : null;
-  const toolList = h('div', { class: 'tool-rail' }, explodeBtn, labelsBtn, sectionBtn, labBtn, forcesBtn, closeUpBtn, stressBtn, mountBtn, measureBtn);
+  const cinemaBtn = toolBtn(icons.film, t('cinema'));
+  const toolList = h('div', { class: 'tool-rail' }, cinemaBtn, explodeBtn, labelsBtn, sectionBtn, labBtn, forcesBtn, closeUpBtn, stressBtn, mountBtn, measureBtn);
   // On a phone the tools fold under one button, so they do not cover the model.
   const toolIcon = h('span', { class: 'tool-toggle-icon', html: icons.tools });
   const toolBadge = h('span', { class: 'tool-badge', hidden: true });
@@ -782,7 +785,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     }
     playBtn.innerHTML = playing ? icons.pause : icons.play;
     playBtn.setAttribute('aria-label', playing ? t('pause') : t('play'));
-    scene?.setArrows(rpm > 0 && !exploded && (panel === 'none' || panel === 'part' || panel === 'lab'), shown);
+    scene?.setArrows(rpm > 0 && !exploded && !cinematic && (panel === 'none' || panel === 'part' || panel === 'lab'), shown);
     viewer?.requestRender();
   };
 
@@ -1095,6 +1098,28 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     hint.hidden = labels;
     updateCallouts();
   });
+  // Cinematic mode: realistic materials and light, the interface steps aside (one button brings it back).
+  let cinematic = false;
+  const cinemaExit = h('button', { class: 'cinema-exit', 'aria-label': t('cinemaExit') }, fromHTML(icons.close));
+  el.append(h('div', { class: 'cinema-bars', 'aria-hidden': 'true' }), cinemaExit);
+  const setCinema = (on: boolean): void => {
+    if (on === cinematic || !viewer) return;
+    cinematic = on;
+    if (on && panel !== 'none') sheet.close();
+    el.classList.toggle('cinema', on);
+    cinemaBtn.setAttribute('aria-pressed', String(on));
+    viewer.setCinematic(on);
+    buildScene(false);
+    updateReadouts();
+    // A lower, closer camera than the working view: the model fills the frame like a product shot.
+    const iso = mech.camera.views.iso;
+    const flat = Math.hypot(iso[0], iso[2]) || 1;
+    if (on) viewer.viewFrom([iso[0] / flat, 0.42, iso[2] / flat], mech.camera.target, radius * 0.72, true);
+    else updateInsets(true, mech.camera.views.iso);
+  };
+  cinemaBtn.addEventListener('click', () => setCinema(!cinematic));
+  cinemaExit.addEventListener('click', () => setCinema(false));
+
   sectionBtn.addEventListener('click', () => {
     section = !section;
     sectionBtn.setAttribute('aria-pressed', String(section));
@@ -1109,7 +1134,14 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       inputAngle = scene.inputAngle;
       scene.dispose();
     }
-    scene = new MechanismScene(mech);
+    scene = new MechanismScene(mech, cinematic ? createCinematicKit() : undefined);
+    if (cinematic) {
+      // Printed labels and engraved plates would glow under the studio key light: tone them down.
+      scene.root.traverse((o) => {
+        const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (mat?.map && mat.transparent && o.renderOrder === 3) mat.color.setScalar(0.62);
+      });
+    }
     scene.inputAngle = inputAngle;
     viewer.scene.add(scene.root);
     const sphere = scene.boundingSphere();
