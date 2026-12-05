@@ -1,34 +1,14 @@
 /**
- * Cinematic ("realistic") mode: clean, glossy, physically based materials in true colours – enamel with a
- * clear coat on cast parts, zinc-plated bolts, polished steel, chrome bearings, metallic gears – lit by
- * a soft studio light with soft shadows on a dark floor. No post-processing, so it stays smooth on phones.
+ * Realistic mode: a soft studio environment for reflections, a key and a rim light with soft shadows,
+ * and a dark floor that fades out. The materials are the normal ones. No post-processing (phones).
  */
 import * as THREE from 'three';
-import type { MaterialKit } from './materials';
+import { createMaterialKit } from './materials';
 
-const phys = (p: THREE.MeshPhysicalMaterialParameters): THREE.MeshPhysicalMaterial => new THREE.MeshPhysicalMaterial(p);
 const std = (p: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial(p);
 
-/**
- * The realistic material kit: same calls as the normal kit. Paint with metalness ≥ 0.5 is read as a
- * metallic part (gears, brass fittings); lower as enamel on cast iron (bases, housings, caps).
- */
-export function createCinematicKit(): MaterialKit {
-  return {
-    steel: () => std({ color: '#c9cdd1', metalness: 1, roughness: 0.24 }),
-    // Zinc-plated bolts, nuts, washers and keys.
-    darkSteel: () => std({ color: '#bfc5cb', metalness: 1, roughness: 0.32 }),
-    bearingSteel: () => std({ color: '#dfe3e7', metalness: 1, roughness: 0.14 }),
-    chrome: () => std({ color: '#eef1f4', metalness: 1, roughness: 0.08 }),
-    paint: (color, metalness = 0.35, roughness = 0.42) =>
-      metalness >= 0.5
-        ? std({ color, metalness: 0.85, roughness: Math.min(roughness, 0.3) })
-        : // Enamel: coloured base with a thin clear coat, so it shines without turning white.
-          phys({ color, metalness: 0, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.22 }),
-    translucent: (color, opacity) =>
-      phys({ color, metalness: 0, roughness: 0.1, transparent: true, opacity: Math.min(1, opacity * 0.9), depthWrite: false, clearcoat: 0.6, clearcoatRoughness: 0.08 }),
-  };
-}
+/** The realistic mode uses the normal (glossy, true-colour) materials; only the light changes. */
+export const createCinematicKit = createMaterialKit;
 
 /** Soft studio environment for reflections: a big top softbox, two dimmer strips and a dark room. */
 export function studioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {

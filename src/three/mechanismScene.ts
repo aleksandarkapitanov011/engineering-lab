@@ -65,7 +65,7 @@ export class MechanismScene {
   constructor(
     private readonly mech: Mechanism,
     kit: MaterialKit = createMaterialKit(),
-    smooth = false,
+    smooth = true,
   ) {
     const factors = speedFactors(mech.kinematics);
     this.plane = new THREE.Plane(new THREE.Vector3(...mech.section.normal), mech.section.constant);

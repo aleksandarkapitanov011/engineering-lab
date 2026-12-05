@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createCinematicKit } from '../src/three/cinematic';
+import { createMaterialKit as createCinematicKit } from '../src/three/materials';
 import { hexBolt, threadedRod, greaseNipple } from '../src/three/geom';
 import { MechanismScene } from '../src/three/mechanismScene';
 import { spurGear } from '../src/mechanisms/spur-gear';
 
-describe('realistic (cinema) mode', () => {
+describe('glossy true-colour materials', () => {
   it('gives clean physically based materials: glossy enamel, metallic gears, polished metals', () => {
     const kit = createCinematicKit();
     const lacquer = kit.paint('#4f6878', 0.28, 0.58) as THREE.MeshPhysicalMaterial;
