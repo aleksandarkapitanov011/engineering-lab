@@ -12,6 +12,7 @@ import { frontBrakes, frontHub } from './brakes';
 import { fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
+import { frameArms } from './frameArms';
 import { FRONT_TYRE, REAR_TYRE, fitTyre } from './tyres';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
@@ -38,7 +39,7 @@ export function makeParts(): PartDef[] {
     {
       id: 'frame',
       meta: meta(['Рама', 'Frame'], ['Алуминиева сплав', 'Aluminium alloy'], ['Предна рама (monocoque): свързва главата на кормилото с двигателя, който сам е носещ елемент. Държи и въздушната кутия.', 'Front frame (monocoque): links the steering head to the engine, which is itself a stressed member. It also forms the airbox.'], [['Маса', 'Mass', '≈ 4 kg'], ['Ъгъл на кормилото', 'Rake', `${RAKE_DEG}°`]]),
-      build: fixedPart('frame'),
+      build: (c) => fixedPart('frame')(c).add(frameArms(c.materials)),
       position: [0, 0, 0],
       explode: { offset: [0, 0, 0], order: 0 },
       fixed: true,

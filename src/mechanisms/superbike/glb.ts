@@ -12,6 +12,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { PartBuildContext } from '../../core/types';
 import { FINISHES, withFinish, type Finish } from '../../three/finish';
 import { S } from './params';
+import { dropModelArms } from './frameArms';
 
 export const CREDIT = {
   title: '“Ducati Panigale V4”',
@@ -268,6 +269,8 @@ function surface(m: THREE.MeshPhysicalMaterial): Finish | null {
 /** Part-specific finishes (same material in the file, other surface on the bike). */
 const PART_LOOKS: Record<string, Record<string, Look>> = {
   seat: { body_black_paint: { color: '#151516', metalness: 0, roughness: 0.92, clearcoat: 0 } },
+  // The front frame casting: satin cast aluminium like its rear arms (frameArms.ts), not mirror chrome.
+  frame: { 'Material.038': { color: '#8d939b', metalness: 1, roughness: 0.46, clearcoat: 0.25, clearcoatRoughness: 0.5 } },
   swingarm: { hard_plastic_black: { color: '#26272a', metalness: 0.7, roughness: 0.42 } },
   screen: { 'glass.005': { color: '#4a545e', opacity: 0.42 } },
   // Top clamp: machined aluminium, dark anodised, as on the real bike.
@@ -376,6 +379,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     const geometry = geos.length === 1 ? geos[0] : mergeGeometries(geos)!;
     if (id === 'rearsets') widenRearsets(geometry);
     if (id === 'fender') narrowFender(geometry);
+    if (id === 'frame' && material.name === 'heavy_mattle') dropModelArms(geometry); // see frameArms.ts
     geometry.userData.smooth = true; // keep the model's own normals
     geometry.userData.keep = true; // shared: no scene disposes it
     return { geometry, material };

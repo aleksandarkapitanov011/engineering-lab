@@ -127,7 +127,7 @@ export function createLoadingScreen(mech: Mechanism): LoadingScreen {
     needle.style.transform = `rotate(${(SPAN * v + A0 + 90).toFixed(2)}deg)`;
     fill.style.strokeDashoffset = String(1 - v);
     barFill.style.transform = `scaleX(${v.toFixed(4)})`;
-    const pct = Math.round(Math.min(done ? 100 : 99, (total ? real : v) * 100));
+    const pct = Math.round(Math.min(done ? 100 : 99, v * 100));
     percent.textContent = String(pct);
     gear.textContent = v < 0.04 ? 'N' : String(Math.min(6, 1 + Math.floor(v * 6)));
     dialBox.classList.toggle('red', v > 12 / MAX);
