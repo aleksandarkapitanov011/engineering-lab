@@ -31,6 +31,14 @@ export const FINISHES = {
   gear: { grain: 1.2, bump: 0.04, blotch: 16, rough: 0.1, tint: 0.06 },
   /** Cast iron under enamel: casting grain under an orange-peel clear coat. */
   enamel: { grain: 2.6, bump: 0.05, blotch: 35, rough: 0.08, tint: 0.05, peel: 0.045 },
+  /** Motorcycle paint: smooth base, a faint orange peel in the clear coat over the big panels. */
+  carPaint: { grain: 1.4, bump: 0.008, blotch: 90, rough: 0.04, tint: 0.025, peel: 0.03 },
+  /** Cast or forged aluminium (wheels, cases, swingarm): fine casting grain, satin, a little patchy. */
+  cast: { grain: 1.1, bump: 0.035, blotch: 40, rough: 0.09, tint: 0.05 },
+  /** Moulded plastic: fine texture, slightly uneven sheen. */
+  plastic: { grain: 0.5, bump: 0.06, blotch: 45, rough: 0.08, tint: 0.035 },
+  /** Rubber: grainy and dull. */
+  rubber: { grain: 0.7, bump: 0.09, blotch: 30, rough: 0.06, tint: 0.04 },
 } satisfies Record<string, Finish>;
 
 const NOISE = /* glsl */ `
@@ -63,13 +71,16 @@ vec3 finBump(vec3 n, float h, float k) {
 }
 `;
 
-/** Adds the finish to a standard / physical material (in place) and returns it. */
-export function withFinish<M extends THREE.MeshStandardMaterial>(mat: M, f: Finish): M {
+/**
+ * Adds the finish to a standard / physical material (in place) and returns it. `scale`: mm per unit of the
+ * geometry's own coordinates (1 for parts built in mm; an imported model has its own units).
+ */
+export function withFinish<M extends THREE.MeshStandardMaterial>(mat: M, f: Finish, scale = 1): M {
   const num = (v: number): string => v.toFixed(4);
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vFinishPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinishPos = position;');
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvFinishPos = position * ${num(scale)};`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${NOISE}`)
       .replace(
@@ -109,6 +120,6 @@ export function withFinish<M extends THREE.MeshStandardMaterial>(mat: M, f: Fini
       );
     }
   };
-  mat.customProgramCacheKey = () => `finish:${f.grain}:${f.bump}:${f.blotch}:${f.rough}:${f.tint}:${f.peel ?? 0}`;
+  mat.customProgramCacheKey = () => `finish:${num(scale)}:${f.grain}:${f.bump}:${f.blotch}:${f.rough}:${f.tint}:${f.peel ?? 0}`;
   return mat;
 }

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { PartBuildContext } from '../../core/types';
+import { FINISHES, withFinish, type Finish } from '../../three/finish';
 import { S } from './params';
 
 export const CREDIT = {
@@ -93,7 +94,8 @@ export function loadBike(): Promise<void> {
 export const bikeLoaded = (): boolean => meshes !== null;
 
 type Look = THREE.MeshPhysicalMaterialParameters & { glow?: string };
-const paint = (color: string): Look => ({ color, metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.035 });
+/** Metallic base (fine flake) under a deep, glossy clear coat: long sharp highlights of the studio lights. */
+const paint = (color: string): Look => ({ color, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.025, envMapIntensity: 1.35 });
 const lens = (color: string, glow: string): Look => ({ color, metalness: 0, roughness: 0.12, emissive: glow, emissiveIntensity: 1, glow });
 
 /**
@@ -101,8 +103,8 @@ const lens = (color: string, glow: string): Look => ({ color, metalness: 0, roug
  * metal, white "metals"). Paint gets a clear coat, metals their own colour and gloss, lights glow.
  */
 const LOOKS: Record<string, Look> = {
-  body_red_paint: paint('#b30a12'),
-  'body_red_paint.005': paint('#b30a12'),
+  body_red_paint: paint('#9a0911'),
+  'body_red_paint.005': paint('#9a0911'),
   'body_red_paint.002': { metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.035 },
   'body_red_paint.004': { metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.035 },
   'body_red_paint.001': { color: '#0b1a3a', metalness: 0.3, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 },
@@ -154,9 +156,25 @@ function finish(src: THREE.MeshStandardMaterial): THREE.Material {
     roughness: src.roughness,
     ...look,
   });
+  // Paint and bright metal reflect the studio a little more than the rest (the gloss of the gear models).
+  if (look.envMapIntensity === undefined) m.envMapIntensity = m.clearcoat >= 0.9 ? 1.3 : m.metalness >= 0.9 ? 1.2 : 1;
   if (glow) m.userData.glow = new THREE.Color(glow);
   m.userData.noCap = true; // thin shells: a section shows what is inside, not a cut face
   return m;
+}
+
+/**
+ * The surface finish of a material, as on the gear models: nothing is perfectly smooth. Paint gets a faint
+ * orange peel under the clear coat, metals their grain, plastic and rubber their texture; glass, lights and
+ * mirrors stay clean.
+ */
+function surface(m: THREE.MeshPhysicalMaterial): Finish | null {
+  if (m.transparent || m.userData.glow || (m.metalness > 0.9 && m.roughness < 0.06)) return null;
+  if (m.clearcoat >= 0.9) return FINISHES.carPaint;
+  if (m.name === 'rubber_tyre' || m.roughness > 0.85) return FINISHES.rubber;
+  if (m.metalness >= 0.9) return m.roughness <= 0.15 ? FINISHES.polished : m.roughness <= 0.28 ? FINISHES.ground : FINISHES.cast;
+  if (m.metalness >= 0.5) return FINISHES.cast;
+  return FINISHES.plastic;
 }
 
 /** Part-specific finishes (same material in the file, other surface on the bike). */
@@ -204,25 +222,35 @@ export function bikePart(id: string, ctx: PartBuildContext, centre?: THREE.Vecto
   const g = new THREE.Group();
   // The assembly game's ghost kit hands out one shared material: show the ghost in it.
   const ghost = ctx.materials.steel() === ctx.materials.steel() ? ctx.materials.steel() : null;
-  const own = new Map<THREE.Material, THREE.Material>();
-  const material = (m: THREE.Material): THREE.Material => {
+  // One material per file material and mesh scale: the surface finish is laid out in mm on the mesh itself.
+  const own = new Map<string, THREE.Material>();
+  const ids = new Map<THREE.Material, number>();
+  const material = (m: THREE.Material, mmPerUnit: number): THREE.Material => {
     if (ghost) return ghost;
-    let c = own.get(m);
+    const scale = Number(mmPerUnit.toPrecision(3));
+    if (!ids.has(m)) ids.set(m, ids.size);
+    const k = `${ids.get(m)}:${scale}`;
+    let c = own.get(k);
     if (!c) {
       c = m.clone();
       const look = PART_LOOKS[id]?.[m.name];
       if (look) c.setValues(look);
-      own.set(m, c);
+      const f = surface(c as THREE.MeshPhysicalMaterial);
+      if (f) withFinish(c as THREE.MeshPhysicalMaterial, f, scale);
+      own.set(k, c);
     }
     return c;
   };
+  const col = new THREE.Vector3();
   for (const { mesh, parts } of meshes) {
     if (!parts.includes(id)) continue;
     const geo = id === 'sideL' || id === 'sideR' ? half(mesh, id === 'sideL') : mesh.geometry;
-    const m = new THREE.Mesh(geo, material(mesh.material as THREE.Material));
+    const mtx = new THREE.Matrix4().multiplyMatrices(TO_SCENE, mesh.matrixWorld);
+    const mmPerUnit = col.setFromMatrixColumn(mtx, 0).length() / S;
+    const m = new THREE.Mesh(geo, material(mesh.material as THREE.Material, mmPerUnit));
     m.name = mesh.name;
     m.matrixAutoUpdate = false;
-    m.matrix.multiplyMatrices(TO_SCENE, mesh.matrixWorld);
+    m.matrix.copy(mtx);
     g.add(m);
   }
   if (centre) {
