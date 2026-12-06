@@ -1,10 +1,13 @@
 /**
  * Tyres: sport radials in place of the model's coarse ones. A lathe of a real profile (round crown, sidewalls
- * bulging over the rim, the bead on the rim flange) with enough segments for a smooth silhouette, and on it,
- * drawn on canvases, the tread grooves, a scrubbed band where the tyre runs, the sidewall lettering and the
- * moulding rings: colour, bump and roughness. Built in the axle frame (z across), in mm, shown at the scale S.
+ * bulging over the rim, the bead on the rim flange), closed on the inside along the rim so it is a solid ring
+ * of rubber, with enough segments for a smooth silhouette. On it, drawn on canvases: the tread (sweeping
+ * grooves from the shoulders to near the crown, cut into the rubber through a normal map so they catch the
+ * light like real grooves), a scrubbed band where the tyre runs, the raised sidewall lettering and the moulding
+ * rings: colour, relief and roughness. Built in the axle frame (z across), in mm, shown at the scale S.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MaterialKit } from '../../three/materials';
 import { S } from './params';
 
@@ -14,13 +17,13 @@ export interface TyreSpec {
   width: number;
   bead: number;
   rimHalf: number;
-  /** Size on the sidewall, e.g. "200/60 ZR17", and how many tread blocks round the tyre. */
+  /** Size on the sidewall, e.g. "200/60 ZR17", and how many tread pitches round the tyre. */
   size: string;
   pitches: number;
 }
 
-export const REAR_TYRE: TyreSpec = { ro: 322, width: 200, bead: 205, rimHalf: 50, size: '200/60 ZR17 M/C 79W', pitches: 9 };
-export const FRONT_TYRE: TyreSpec = { ro: 280, width: 114, bead: 192, rimHalf: 36, size: '120/70 ZR17 M/C 58W', pitches: 8 };
+export const REAR_TYRE: TyreSpec = { ro: 322, width: 200, bead: 205, rimHalf: 50, size: '200/60 ZR17 M/C 79W', pitches: 15 };
+export const FRONT_TYRE: TyreSpec = { ro: 280, width: 114, bead: 192, rimHalf: 36, size: '120/70 ZR17 M/C 58W', pitches: 13 };
 
 const SEG = 160;
 
@@ -55,7 +58,7 @@ function ctx(): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
-  return [c, c.getContext('2d')!];
+  return [c, c.getContext('2d', { willReadFrequently: true })!];
 }
 
 function noise(g: CanvasRenderingContext2D, amount: number, seed: number): void {
@@ -71,16 +74,38 @@ function noise(g: CanvasRenderingContext2D, amount: number, seed: number): void 
   g.putImageData(img, 0, 0);
 }
 
+type Mode = 'colour' | 'height' | 'rough';
+
+/**
+ * One groove: a cubic curve (canvas px) drawn as a chain of discs whose width swells from thin at the ends to
+ * `w` in the middle, as moulded tread grooves do. Drawn three times across the seam so it wraps round.
+ */
+function groove(g: CanvasRenderingContext2D, p: [number, number][], w: number): void {
+  const N = 48;
+  for (const shift of [-W, 0, W]) {
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const u = 1 - t;
+      const x = u * u * u * p[0][0] + 3 * u * u * t * p[1][0] + 3 * u * t * t * p[2][0] + t * t * t * p[3][0];
+      const y = u * u * u * p[0][1] + 3 * u * u * t * p[1][1] + 3 * u * t * t * p[2][1] + t * t * t * p[3][1];
+      const r = (w / 2) * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.85)));
+      g.beginPath();
+      g.arc(x + shift, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+}
+
 /**
  * Canvas rows: v = 0 at one bead, 0.5 on the crown, 1 at the other (row y = (1 − v)·H, the canvas is flipped
- * onto the texture). Columns: round the tyre.
+ * onto the texture). Columns: round the tyre. 'height' is the relief (white high), made into the normal map.
  */
-function draw(g: CanvasRenderingContext2D, t: TyreSpec, treadV: [number, number], mode: 'colour' | 'bump' | 'rough'): void {
+function draw(g: CanvasRenderingContext2D, t: TyreSpec, treadV: [number, number], mode: Mode): void {
   const y = (v: number): number => (1 - v) * H;
   const c = {
-    colour: { base: '#151517', scrub: '#1d1d20', groove: '#060607', text: '#3a3b3f', ring: '#0f0f11' },
-    bump: { base: '#808080', scrub: '#808080', groove: '#1e1e1e', text: '#c8c8c8', ring: '#5a5a5a' },
-    rough: { base: 'rgb(0,190,0)', scrub: 'rgb(0,240,0)', groove: 'rgb(0,250,0)', text: 'rgb(0,150,0)', ring: 'rgb(0,170,0)' },
+    colour: { base: '#141416', scrub: '#212125', groove: '#040405', text: '#3c3d41', ring: '#0e0e10' },
+    height: { base: '#a0a0a0', scrub: '#a0a0a0', groove: '#000000', text: '#d8d8d8', ring: '#7a7a7a' },
+    rough: { base: 'rgb(0,200,0)', scrub: 'rgb(0,240,0)', groove: 'rgb(0,255,0)', text: 'rgb(0,150,0)', ring: 'rgb(0,175,0)' },
   }[mode];
   g.fillStyle = c.base;
   g.fillRect(0, 0, W, H);
@@ -93,31 +118,27 @@ function draw(g: CanvasRenderingContext2D, t: TyreSpec, treadV: [number, number]
   grad.addColorStop(1, c.base);
   g.fillStyle = grad;
   g.fillRect(0, y(t1), W, y(t0) - y(t1));
-  // Tread: sweeping grooves from the shoulders towards the crown, alternating sides (a sport tyre has few).
-  g.strokeStyle = c.groove;
-  g.lineCap = 'round';
+  // Tread: on each side, every pitch, a long groove sweeping from the shoulder in towards the crown and a
+  // short one on the shoulder between them; the two sides are offset by half a pitch, so the crown always has
+  // rubber on the road and the grooves interlock across it.
+  g.fillStyle = c.groove;
   const pitch = W / t.pitches;
-  for (let i = 0; i < t.pitches * 2; i++) {
-    const side = i % 2 === 0 ? 1 : -1;
-    const x0 = (i * pitch) / 2;
-    const vEdge = side > 0 ? t1 - 0.03 : t0 + 0.03;
-    const vIn = 0.5 + side * 0.06;
-    for (const [dx, lw, len] of [
-      [0, 9, 1],
-      [pitch * 0.16, 6, 0.7],
-    ] as [number, number, number][]) {
-      g.lineWidth = lw;
-      g.beginPath();
-      g.moveTo(x0 + dx, y(vEdge));
-      const vEnd = vEdge + (vIn - vEdge) * len;
-      g.bezierCurveTo(x0 + dx + pitch * 0.12, y(vEdge + (vEnd - vEdge) * 0.4), x0 + dx + pitch * 0.32, y(vEnd + (vEdge - vEnd) * 0.1), x0 + dx + pitch * 0.42, y(vEnd));
-      g.stroke();
+  for (const side of [1, -1]) {
+    const edge = side > 0 ? t1 - 0.015 : t0 + 0.015;
+    const v = (f: number): number => y(edge + (0.5 - edge) * f);
+    for (let i = 0; i < t.pitches; i++) {
+      const x0 = i * pitch + (side > 0 ? 0 : pitch / 2);
+      // Long groove: from the shoulder, sweeping round and in to ≈ 1/7 of the way short of the crown.
+      groove(g, [[x0, v(0)], [x0 + pitch * 0.25, v(0.35)], [x0 + pitch * 0.45, v(0.7)], [x0 + pitch * 0.85, v(0.88)]], 24);
+      // Short shoulder groove, half a pitch on.
+      const xs = x0 + pitch * 0.5;
+      groove(g, [[xs, v(0.04)], [xs + pitch * 0.12, v(0.24)], [xs + pitch * 0.22, v(0.4)], [xs + pitch * 0.36, v(0.5)]], 15);
     }
   }
   // Moulding rings near the rims, and the rim protector line.
   g.fillStyle = c.ring;
-  for (const v of [0.035, 0.07, 1 - 0.035, 1 - 0.07]) g.fillRect(0, y(v) - 2, W, 4);
-  // Sidewall lettering, twice round on each side, in the middle of the sidewall.
+  for (const vr of [0.035, 0.07, 1 - 0.035, 1 - 0.07]) g.fillRect(0, y(vr) - 2, W, 4);
+  // Sidewall lettering, twice round on each side, in the middle of the sidewall (raised).
   g.fillStyle = c.text;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -138,34 +159,103 @@ function draw(g: CanvasRenderingContext2D, t: TyreSpec, treadV: [number, number]
       g.restore();
     }
   }
-  if (mode !== 'rough') noise(g, mode === 'bump' ? 22 : 8, 5);
+  if (mode === 'colour') noise(g, 8, 5);
 }
 
-const cache = new Map<TyreSpec, { color: THREE.Texture; bump: THREE.Texture; rough: THREE.Texture }>();
-function maps(t: TyreSpec, treadV: [number, number]): { color: THREE.Texture; bump: THREE.Texture; rough: THREE.Texture } | null {
+/**
+ * The normal map of a relief drawn on a canvas (white high): the slopes of the blurred relief, wrapping round
+ * the tyre. Tangent space: x round the tyre (u), y across it (v, up the texture).
+ */
+function normalMap(height: HTMLCanvasElement, strength: number): HTMLCanvasElement {
+  const gb = ctx()[1];
+  gb.filter = 'blur(1.4px)';
+  // Blurred with the ends wrapped, so the seam has no edge.
+  gb.drawImage(height, -W, 0);
+  gb.drawImage(height, 0, 0);
+  gb.drawImage(height, W, 0);
+  const src = gb.getImageData(0, 0, W, H).data;
+  // Fine rubber grain on top, so the flat rubber is not glassy.
+  let s = 11;
+  const h = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    h[i] = src[i * 4] / 255 + (s / 4294967296 - 0.5) * 0.012;
+  }
+  const [out, go] = ctx();
+  const img = go.createImageData(W, H);
+  const d = img.data;
+  for (let yy = 0; yy < H; yy++) {
+    const up = Math.max(0, yy - 1);
+    const dn = Math.min(H - 1, yy + 1);
+    for (let x = 0; x < W; x++) {
+      const l = (x + W - 1) % W;
+      const r = (x + 1) % W;
+      // Canvas rows run down while v runs up: the v slope is the row slope reversed.
+      const nx = -(h[yy * W + r] - h[yy * W + l]) * 0.5 * strength;
+      const ny = (h[dn * W + x] - h[up * W + x]) * 0.5 * strength;
+      const len = Math.hypot(nx, ny, 1);
+      const i = (yy * W + x) * 4;
+      d[i] = (nx / len) * 127.5 + 127.5;
+      d[i + 1] = (ny / len) * 127.5 + 127.5;
+      d[i + 2] = (1 / len) * 127.5 + 127.5;
+      d[i + 3] = 255;
+    }
+  }
+  go.putImageData(img, 0, 0);
+  return out;
+}
+
+interface Maps {
+  color: THREE.Texture;
+  normal: THREE.Texture;
+  rough: THREE.Texture;
+}
+const cache = new Map<TyreSpec, Maps>();
+function maps(t: TyreSpec, treadV: [number, number]): Maps | null {
   if (typeof document === 'undefined') return null;
   let m = cache.get(t);
   if (!m) {
-    const make = (mode: 'colour' | 'bump' | 'rough'): THREE.Texture => {
+    const tex = (cv: HTMLCanvasElement, colour = false): THREE.Texture => {
+      const x = new THREE.CanvasTexture(cv);
+      if (colour) x.colorSpace = THREE.SRGBColorSpace;
+      x.wrapS = THREE.RepeatWrapping;
+      x.anisotropy = 8;
+      return x;
+    };
+    const canvas = (mode: Mode): HTMLCanvasElement => {
       const [cv, g] = ctx();
       draw(g, t, treadV, mode);
-      const tex = new THREE.CanvasTexture(cv);
-      if (mode === 'colour') tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.anisotropy = 8;
-      return tex;
+      return cv;
     };
-    m = { color: make('colour'), bump: make('bump'), rough: make('rough') };
+    m = { color: tex(canvas('colour'), true), normal: tex(normalMap(canvas('height'), 10)), rough: tex(canvas('rough')) };
     cache.set(t, m);
   }
   return m;
+}
+
+/**
+ * The tyre's solid ring: the profile lathed round, and the inside (where the tyre sits on the rim) closed
+ * from bead to bead, so no view looks into a hollow shell.
+ */
+function ring(t: TyreSpec, pts: THREE.Vector2[]): THREE.BufferGeometry {
+  const outer = new THREE.LatheGeometry(pts, SEG);
+  // The base, from the far bead back to the first (the lathe of these two points faces the axle).
+  const r = t.bead - 3;
+  const inner = new THREE.LatheGeometry(
+    [new THREE.Vector2(t.bead, -t.rimHalf), new THREE.Vector2(r, -t.rimHalf), new THREE.Vector2(r, t.rimHalf), new THREE.Vector2(t.bead, t.rimHalf)],
+    SEG,
+  );
+  // Plain rubber there: the texture's first row (the bead edge).
+  const uv = inner.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 0.005);
+  return mergeGeometries([outer, inner])!;
 }
 
 /** One tyre in the axle frame. */
 export function tyre(k: MaterialKit, t: TyreSpec): THREE.Mesh {
   const { pts, treadV } = profile(t);
   // Lathe round y, then y → z (the axle).
-  const geo = new THREE.LatheGeometry(pts, SEG).rotateX(Math.PI / 2).scale(S, S, S);
+  const geo = ring(t, pts).rotateX(Math.PI / 2).scale(S, S, S);
   geo.userData.smooth = true;
   const ghost = k.steel() === k.steel() ? k.steel() : null;
   const m = ghost ? null : maps(t, treadV);
@@ -175,8 +265,8 @@ export function tyre(k: MaterialKit, t: TyreSpec): THREE.Mesh {
       name: 'rubber_tyre',
       color: '#ffffff',
       map: m?.color ?? null,
-      bumpMap: m?.bump ?? null,
-      bumpScale: 1.6,
+      normalMap: m?.normal ?? null,
+      normalScale: new THREE.Vector2(1, 1),
       roughnessMap: m?.rough ?? null,
       roughness: 1,
       metalness: 0,

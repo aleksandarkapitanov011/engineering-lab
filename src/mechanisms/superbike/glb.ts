@@ -13,6 +13,7 @@ import type { PartBuildContext } from '../../core/types';
 import { FINISHES, withFinish, type Finish } from '../../three/finish';
 import { S } from './params';
 import { dropModelArms } from './frameArms';
+import { dropRightTip } from './silencer';
 
 export const CREDIT = {
   title: '“Ducati Panigale V4”',
@@ -380,6 +381,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'rearsets') widenRearsets(geometry);
     if (id === 'fender') narrowFender(geometry);
     if (id === 'frame' && material.name === 'heavy_mattle') dropModelArms(geometry); // see frameArms.ts
+    if (id === 'exhaust' && material.name === 'Material.031') dropRightTip(geometry); // see silencer.ts
     geometry.userData.smooth = true; // keep the model's own normals
     geometry.userData.keep = true; // shared: no scene disposes it
     return { geometry, material };

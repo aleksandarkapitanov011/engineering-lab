@@ -13,6 +13,7 @@ import { fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
 import { frameArms } from './frameArms';
+import { sideSilencer } from './silencer';
 import { FRONT_TYRE, REAR_TYRE, fitTyre } from './tyres';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
@@ -150,8 +151,8 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'exhaust',
-      meta: meta(['Ауспух', 'Exhaust'], ['Стомана и титан', 'Steel and titanium'], ['Колекторите на предните и задните цилиндри се събират в съд под двигателя: така тежестта е ниско и в средата.', 'The headers of the front and rear cylinders meet in a box under the engine: the weight sits low and in the middle.'], [['Колектори', 'Headers', '4 → 1']]),
-      build: fixedPart('exhaust'),
+      meta: meta(['Ауспух', 'Exhaust'], ['Стомана и титан', 'Steel and titanium'], ['Колекторите на предните и задните цилиндри се събират в съд под двигателя: така тежестта е ниско и в средата, а свързваща тръба отвежда газовете до заглушителя отдясно на задното колело.', 'The headers of the front and rear cylinders meet in a box under the engine: the weight sits low and in the middle, and a link pipe takes the gases to the silencer on the right of the rear wheel.'], [['Колектори', 'Headers', '4 → 1'], ['Заглушител', 'Silencer', 'Ø 112 mm']]),
+      build: (c) => fixedPart('exhaust')(c).add(sideSilencer(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(0, -300, 400), order: 3 },
     },
