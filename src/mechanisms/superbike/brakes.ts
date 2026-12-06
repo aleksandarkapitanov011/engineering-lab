@@ -9,9 +9,9 @@ import { extrudeCentered } from '../../three/geom';
 import { DISC_Z } from './glb';
 import { FW, S } from './params';
 import { aluminium, anodised, plastic } from './look';
+import { LEG_Z, LEG, legPoint } from './fork';
 
-/** Middle of the fork legs across the bike, the caliper's angle round the axle (from forward) and radius. */
-const LEG_Z = 100;
+/** The caliper's angle round the axle (from forward) and its radius. */
 const ANGLE = THREE.MathUtils.degToRad(155);
 const RC = 136;
 
@@ -115,12 +115,16 @@ function side(sgn: 1 | -1): { body: THREE.BufferGeometry[]; mount: THREE.BufferG
   bolts.push(new THREE.CylinderGeometry(6, 6, 10, 6).rotateX(Math.PI / 2).translate(bx, by, zd + sgn * 29));
   const [pinx, piny] = P(0, RC + 27);
   bolts.push(new THREE.CylinderGeometry(2.6, 2.6, 52, 10).rotateX(Math.PI / 2).translate(pinx, piny, zd));
-  // Hose: from the banjo up behind the fork leg and in under the fairing towards the bars.
+  // Hose: from the banjo up behind the fork leg, through a clip on the lower clamp, and in under the
+  // fairing towards the master cylinder on the bar.
+  const back = new THREE.Vector3(bx, by, zd + sgn * 34).applyMatrix4(LEG.clone().invert());
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(bx, by, zd + sgn * 34),
-    new THREE.Vector3(bx + 10, by + 70, sgn * (LEG_Z + 18)),
-    new THREE.Vector3(FW.x - 120, 640, sgn * (LEG_Z + 22)),
-    new THREE.Vector3(FW.x - 190, 760, sgn * (LEG_Z - 10)),
+    legPoint(back.x - 4, back.y + 60, sgn * (LEG_Z + 6)),
+    legPoint(-44, 300, sgn * (LEG_Z + 4)),
+    legPoint(-46, 420, sgn * (LEG_Z - 34)),
+    legPoint(-60, 520, sgn * (LEG_Z - 44)),
+    legPoint(-110, 600, sgn * (LEG_Z - 30)),
   ]);
   const hose = new THREE.TubeGeometry(curve, 48, 4, 8, false);
   return { body: [inner, outer, bridge, ...lugs, ...bosses], mount: [plate], bolts, hose };

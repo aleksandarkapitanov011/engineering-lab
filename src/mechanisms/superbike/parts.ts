@@ -9,6 +9,7 @@ import { LINKS, SAG, chain, driveChain, frontSprocket, rearSprocket } from './ch
 import { chainFin, chainGuard, sprocketCover } from './guards';
 import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
 import { frontBrakes, frontHub } from './brakes';
+import { fork } from './fork';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
 import { CRANK, PRIMARY, RAKE_DEG, RW, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
@@ -223,8 +224,12 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'fork',
-      meta: meta(['Предна вилка и спирачки', 'Front fork and brakes'], ['Алуминий, стомана с покритие, монолитни апарати', 'Aluminium, coated steel, monoblock calipers'], ['Обърната (USD) телескопична вилка: дебелите тръби горе са по-твърди на огъване. Долу са радиалните четирибутални апарати.', 'Upside-down (USD) telescopic fork: the thick tubes at the top are stiffer in bending. At the bottom sit the radial four-piston calipers.'], [['Тръби', 'Tubes', 'ø 43 mm'], ['Ход', 'Travel', '120 mm'], ['Дискове', 'Discs', '2 × ø 330 mm']]),
-      build: fixedPart('fork'),
+      meta: meta(['Предна вилка', 'Front fork'], ['Анодиран алуминий, вътрешни тръби с покритие TiN', 'Anodised aluminium, TiN-coated inner tubes'], ['Обърната (USD) телескопична вилка. Дебелата външна тръба е горе, в стягите, където огъването е най-голямо; тънката вътрешна тръба е долу и се плъзга нагоре в нея на втулки, зад маслено уплътнение и прахоуловител. Така по-малко маса се движи с колелото. Пружината и маслото вътре поемат ударите; капачките отгоре регулират предварителното натягане и връщането. Долната стяга свързва двата крака с кормилната ос.', 'Upside-down (USD) telescopic fork. The thick outer tube is on top, in the clamps, where the bending is largest; the thin inner tube is below and slides up into it on bushes, behind an oil seal and a dust wiper. That way less mass moves with the wheel. The spring and the oil inside take the bumps; the caps on top adjust the preload and the rebound. The lower clamp joins both legs to the steering stem.'], [['Тръби', 'Tubes', 'ø 55 / ø 43 mm'], ['Ход', 'Travel', '120 mm'], ['Изнесеност', 'Offset', '30 mm']]),
+      build: (c) => {
+        const g = bikePart('fork', c);
+        g.add(fork(c.materials));
+        return g;
+      },
       position: [0, 0, 0],
       explode: { offset: sc(320, 220, 0), order: 3 },
     },

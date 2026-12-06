@@ -38,14 +38,16 @@ const NODES: Record<string, string[]> = {
   // The model's front sprocket is too big for its chain, and the chain cannot move: both are rebuilt (chain.ts).
   // Its rear wheel also carries a second sprocket on the right, opposite the chain: gone too.
   // The front calipers are open outlines on brackets, far from the discs: rebuilt as well (brakes.ts).
-  _removed: ['Cilindro031_62', 'Crculo002_65', 'CAUCHO_DE_ATRAS_005_91', 'Plano028_52', 'Plano029_53', 'Plano030_54'],
+  _removed: ['Cilindro031_62', 'Crculo002_65', 'CAUCHO_DE_ATRAS_005_91', 'Plano028_52', 'Plano029_53', 'Plano030_54',
+    'CHASIS012_43', 'Crculo001_50', 'Plano032_55', 'Plano033_56'],
   swingarm: ['Plano021_66', 'Cubo009_64', 'Cubo001_63', 'Cilindro009_24'],
   shock: ['Torus001_77', 'Cilindro023_27', 'Cilindro029_28', 'caucho002_11', 'Plano011_73'],
   rearsets: ['Cilindro010_25', 'CHASIS018_21', 'CHASI004_13', 'Plano010_72'],
   exhaust: ['Cubo002_31', 'Cubo005_33', 'Cubo027_39', 'Cubo029_40', 'CHASIS_TUBERIA001_16', 'Plano006_70', 'CHASI005_14'],
   engine: ['Cilindro046_29'],
   radiator: ['carroseria009_9', 'CHASIS_TUBERIAS001_17'],
-  fork: ['CHASIS012_43', 'Crculo001_50', 'Plano017_59', 'Plano028_52', 'Plano029_53', 'Plano030_54', 'Plano032_55', 'Plano033_56'],
+  // The fork keeps its top clamp; its plain tubes, lower clamp rings and feet are rebuilt (fork.ts).
+  fork: ['Plano017_59'],
   fender: ['_CAUCHO_DE_ADELANTE006_51'],
   bars: ['Cilindro018_44', 'Cilindro032_45', 'Cubo012_46', 'Cubo023_47', 'Cubo024_48', 'Cubo025_49', 'Plano007_58', 'Plano023_60', 'Cilindro012_26'],
   tank: ['carroseria003_3'],
@@ -63,7 +65,10 @@ const FALLBACK = 'frame';
  * Pieces of a part left out, by material. The swingarm keeps only its pivot spindle: the single-sided arm and
  * the hugger on it give way to the double-sided arm of swingarm.ts.
  */
-const DROP: Record<string, string[]> = { swingarm: ['hard_plastic_black', 'body_black_paint'] };
+const DROP: Record<string, string[]> = {
+  swingarm: ['hard_plastic_black', 'body_black_paint'],
+  bars: ['Material.028'], // the plain gold fork caps: fork.ts has its own, with the adjusters
+};
 
 /**
  * The model's front discs sit 30 mm either side of the middle, inside the width of the tyre, where no caliper
