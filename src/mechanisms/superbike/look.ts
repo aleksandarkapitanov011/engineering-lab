@@ -35,3 +35,21 @@ export function smoke(k: MaterialKit): THREE.Material {
   if (a === k.steel()) return a;
   return new THREE.MeshPhysicalMaterial({ color: '#2a2622', metalness: 0, roughness: 0.15, transparent: true, opacity: 0.72, clearcoat: 1, clearcoatRoughness: 0.05 });
 }
+
+/** Gloss black paint under a clear coat (mirror housings). */
+export const glossBlack = (k: MaterialKit): THREE.Material =>
+  make(k, { color: '#0d0e10', metalness: 0.2, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 }, FINISHES.plastic);
+
+/** Mirror glass: silvered, it shows the studio around it. */
+export function mirrorGlass(k: MaterialKit): THREE.Material {
+  const a = k.steel();
+  if (a === k.steel()) return a;
+  return new THREE.MeshPhysicalMaterial({ color: '#e6eaee', metalness: 1, roughness: 0.02, envMapIntensity: 1.4 });
+}
+
+/** Amber indicator lens, unlit (a faint glow from inside). */
+export function amberLens(k: MaterialKit): THREE.Material {
+  const a = k.steel();
+  if (a === k.steel()) return a;
+  return new THREE.MeshPhysicalMaterial({ color: '#ffb02e', metalness: 0, roughness: 0.12, clearcoat: 1, emissive: '#b35f00', emissiveIntensity: 0.35, transparent: true, opacity: 0.9 });
+}

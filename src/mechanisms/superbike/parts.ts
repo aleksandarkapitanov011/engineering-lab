@@ -11,6 +11,7 @@ import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
 import { frontBrakes, frontHub } from './brakes';
 import { fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
+import { mirrors } from './mirrors';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
 import { CRANK, PRIMARY, RAKE_DEG, RW, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
@@ -304,7 +305,11 @@ export function makeParts(): PartDef[] {
     {
       id: 'nose',
       meta: meta(['Преден обтекател', 'Front fairing'], ['Пластмаса, LED фарове', 'Plastic, LED headlights'], ['Разцепва въздуха пред ездача и носи фаровете и огледалата; отпред влиза въздухът за въздушната кутия (ram air).', 'Parts the air in front of the rider and carries the headlights and mirrors; the air for the airbox enters at the front (ram air).'], [['Фарове', 'Headlights', 'LED']], ['Нос', 'Nose']),
-      build: fixedPart('nose'),
+      build: (c) => {
+        const g = bikePart('nose', c);
+        g.add(mirrors(c.materials));
+        return g;
+      },
       position: [0, 0, 0],
       explode: { offset: sc(320, 160, 0), order: 0 },
     },

@@ -41,7 +41,9 @@ const NODES: Record<string, string[]> = {
   _removed: ['Cilindro031_62', 'Crculo002_65', 'CAUCHO_DE_ATRAS_005_91', 'Plano028_52', 'Plano029_53', 'Plano030_54',
     'CHASIS012_43', 'Crculo001_50', 'Plano032_55', 'Plano033_56',
     // Bars, levers, switches, cables and the fork caps on them: rebuilt (cockpit.ts, fork.ts).
-    'Cilindro018_44', 'Cubo012_46', 'Cubo023_47', 'Cubo024_48', 'Cubo025_49', 'Plano007_58', 'Plano023_60'],
+    'Cilindro018_44', 'Cubo012_46', 'Cubo023_47', 'Cubo024_48', 'Cubo025_49', 'Plano007_58', 'Plano023_60',
+    // The mirrors (plain blocks with a red lens): rebuilt (mirrors.ts).
+    'Cubo021_36', 'PARA_BRISAS001_69'],
   swingarm: ['Plano021_66', 'Cubo009_64', 'Cubo001_63', 'Cilindro009_24'],
   shock: ['Torus001_77', 'Cilindro023_27', 'Cilindro029_28', 'caucho002_11', 'Plano011_73'],
   rearsets: ['Cilindro010_25', 'CHASIS018_21', 'CHASI004_13', 'Plano010_72'],
@@ -56,7 +58,7 @@ const NODES: Record<string, string[]> = {
   tank: ['carroseria003_3'],
   seat: ['carroseria001_1'],
   tail: ['CARROSERIA_0', 'carroseria006_6', 'carroseria018_10', 'carroseria002_2', 'Cubo026_38', 'carroseria007_7'],
-  nose: ['Cubo013_34', 'Cilindro002_23', 'Cubo003_32', 'Cubo017_35', 'Plano022_75', 'Plano025_76', 'Cubo030_41', 'Cubo_30', 'PARA_BRISAS001_69', 'Cubo021_36'],
+  nose: ['Cubo013_34', 'Cilindro002_23', 'Cubo003_32', 'Cubo017_35', 'Plano022_75', 'Plano025_76', 'Cubo030_41', 'Cubo_30'],
   screen: ['PARA_BRISAS_68'],
   sideL: ['Cubo022_37'],
   sideR: ['Cubo022_37'],
