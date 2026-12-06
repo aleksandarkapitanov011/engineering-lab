@@ -238,11 +238,14 @@ function maps(t: TyreSpec, treadV: [number, number]): Maps | null {
  * from bead to bead, so no view looks into a hollow shell.
  */
 function ring(t: TyreSpec, pts: THREE.Vector2[]): THREE.BufferGeometry {
-  const outer = new THREE.LatheGeometry(pts, SEG);
-  // The base, from the far bead back to the first (the lathe of these two points faces the axle).
+  // A lathe's faces look outwards when its profile runs from −y to +y on the outside (z here, before the
+  // turn onto the axle): the profile is laid out the other way, so it is walked backwards. The other order
+  // turned the tyre inside out – from outside you looked through the near wall at the inside of the far one.
+  const outer = new THREE.LatheGeometry([...pts].reverse(), SEG);
+  // The base, from the second bead back to the first, just inside the rim seat, facing the axle.
   const r = t.bead - 3;
   const inner = new THREE.LatheGeometry(
-    [new THREE.Vector2(t.bead, -t.rimHalf), new THREE.Vector2(r, -t.rimHalf), new THREE.Vector2(r, t.rimHalf), new THREE.Vector2(t.bead, t.rimHalf)],
+    [new THREE.Vector2(t.bead, t.rimHalf), new THREE.Vector2(r, t.rimHalf), new THREE.Vector2(r, -t.rimHalf), new THREE.Vector2(t.bead, -t.rimHalf)],
     SEG,
   );
   // Plain rubber there: the texture's first row (the bead edge).
