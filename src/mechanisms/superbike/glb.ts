@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PartBuildContext } from '../../core/types';
 import { FINISHES, withFinish, type Finish } from '../../three/finish';
 import { S } from './params';
@@ -21,7 +22,7 @@ export const CREDIT = {
   licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
 };
 
-const URL = `${import.meta.env.BASE_URL}models/superbike.glb`;
+const URL = `${import.meta.env.BASE_URL}models/superbike.glb?v=${__MODELS_VERSION__}`;
 
 /** mm per model unit (the wheelbase comes out at 1445 mm), the model's rear axle (z) and ground (y). */
 const K = 921.5;
@@ -213,6 +214,81 @@ function half(mesh: THREE.Mesh, left: boolean): THREE.BufferGeometry {
   return pair[left ? 0 : 1];
 }
 
+/** Parts seen from outside: what the card picture and the cover photo show. */
+const OUTSIDE = ['frame', 'engine', 'exhaust', 'radiator', 'swingarm', 'shock', 'wheelR', 'fork', 'wheelF', 'fender', 'bars', 'rearsets', 'tank', 'tail', 'seat', 'nose', 'screen', 'sideL', 'sideR', 'belly'];
+
+/**
+ * Light build of the whole bike for still pictures: the outside parts only, in their own materials without the
+ * surface finish (a handful of shaders to compile in the picture renderer, not the scene's dozens).
+ */
+export function bikePreview(): THREE.Group {
+  if (!meshes) throw new Error('Superbike model is not loaded (call loadBike first)');
+  const g = new THREE.Group();
+  for (const id of OUTSIDE) {
+    const part = new THREE.Group();
+    for (const { geometry, material: src } of mergedPart(id)) {
+      const material = src.clone();
+      const look = PART_LOOKS[id]?.[src.name];
+      if (look) material.setValues(look);
+      part.add(new THREE.Mesh(geometry, material));
+    }
+    // The wheels sit on their tyres' middle across the bike, as in the scene (see bikePart).
+    const tyres = part.children.filter((m) => ((m as THREE.Mesh).material as THREE.Material).name === 'rubber_tyre');
+    if (tyres.length) {
+      const box = new THREE.Box3();
+      for (const m of tyres) box.expandByObject(m);
+      part.position.z = -box.getCenter(new THREE.Vector3()).z;
+    }
+    g.add(part);
+  }
+  return g;
+}
+
+/** A geometry with plain float position / normal / uv (the file's are quantised), moved by `mtx`. */
+function baked(geo: THREE.BufferGeometry, mtx: THREE.Matrix4, withUv: boolean): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry();
+  const float = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number): THREE.BufferAttribute => {
+    const arr = new Float32Array(a.count * size);
+    for (let i = 0; i < a.count; i++) for (let c = 0; c < size; c++) arr[i * size + c] = a.getComponent(i, c);
+    return new THREE.BufferAttribute(arr, size);
+  };
+  const pos = geo.attributes.position;
+  out.setAttribute('position', float(pos, 3));
+  if (geo.attributes.normal) out.setAttribute('normal', float(geo.attributes.normal, 3));
+  if (withUv) out.setAttribute('uv', geo.attributes.uv ? float(geo.attributes.uv, 2) : new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2));
+  out.setIndex(geo.index ? Array.from(geo.index.array as ArrayLike<number>) : Array.from({ length: pos.count }, (_, i) => i));
+  out.applyMatrix4(mtx);
+  if (!geo.attributes.normal) out.computeVertexNormals();
+  return out;
+}
+
+/**
+ * The meshes of a part, merged into one geometry per material and already in scene units (a few draw calls
+ * instead of dozens, one shader per material). Made once, shared by every scene that shows the part.
+ */
+const merged = new Map<string, { geometry: THREE.BufferGeometry; material: THREE.Material }[]>();
+function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THREE.Material }[] {
+  let list = merged.get(id);
+  if (list) return list;
+  const groups = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  for (const { mesh, parts } of meshes!) {
+    if (!parts.includes(id)) continue;
+    const src = mesh.material as THREE.MeshStandardMaterial;
+    const geo = id === 'sideL' || id === 'sideR' ? half(mesh, id === 'sideL') : mesh.geometry;
+    const withUv = !!(src.map || src.normalMap || src.roughnessMap || src.metalnessMap || src.aoMap || src.alphaMap);
+    const g = baked(geo, new THREE.Matrix4().multiplyMatrices(TO_SCENE, mesh.matrixWorld), withUv);
+    groups.set(src, [...(groups.get(src) ?? []), g]);
+  }
+  list = [...groups].map(([material, geos]) => {
+    const geometry = geos.length === 1 ? geos[0] : mergeGeometries(geos)!;
+    geometry.userData.smooth = true; // keep the model's own normals
+    geometry.userData.keep = true; // shared: no scene disposes it
+    return { geometry, material };
+  });
+  merged.set(id, list);
+  return list;
+}
+
 /**
  * Builds one part from the model. Parts on a turning body (`centre` given, scene units) are moved so the
  * middle of their bounding box sits on the body axis: they then turn about their own centre.
@@ -222,39 +298,23 @@ export function bikePart(id: string, ctx: PartBuildContext, centre?: THREE.Vecto
   const g = new THREE.Group();
   // The assembly game's ghost kit hands out one shared material: show the ghost in it.
   const ghost = ctx.materials.steel() === ctx.materials.steel() ? ctx.materials.steel() : null;
-  // One material per file material and mesh scale: the surface finish is laid out in mm on the mesh itself.
-  const own = new Map<string, THREE.Material>();
-  const ids = new Map<THREE.Material, number>();
-  const material = (m: THREE.Material, mmPerUnit: number): THREE.Material => {
-    if (ghost) return ghost;
-    const scale = Number(mmPerUnit.toPrecision(3));
-    if (!ids.has(m)) ids.set(m, ids.size);
-    const k = `${ids.get(m)}:${scale}`;
-    let c = own.get(k);
-    if (!c) {
-      c = m.clone();
-      const look = PART_LOOKS[id]?.[m.name];
-      if (look) c.setValues(look);
-      const f = surface(c as THREE.MeshPhysicalMaterial);
-      if (f) withFinish(c as THREE.MeshPhysicalMaterial, f, scale);
-      own.set(k, c);
+  for (const { geometry, material: src } of mergedPart(id)) {
+    let material: THREE.Material;
+    if (ghost) material = ghost;
+    else {
+      material = src.clone();
+      const look = PART_LOOKS[id]?.[src.name];
+      if (look) material.setValues(look);
+      // The surface finish is laid out in mm: the geometry is in scene units.
+      const f = surface(material as THREE.MeshPhysicalMaterial);
+      if (f) withFinish(material as THREE.MeshPhysicalMaterial, f, 1 / S);
     }
-    return c;
-  };
-  const col = new THREE.Vector3();
-  for (const { mesh, parts } of meshes) {
-    if (!parts.includes(id)) continue;
-    const geo = id === 'sideL' || id === 'sideR' ? half(mesh, id === 'sideL') : mesh.geometry;
-    const mtx = new THREE.Matrix4().multiplyMatrices(TO_SCENE, mesh.matrixWorld);
-    const mmPerUnit = col.setFromMatrixColumn(mtx, 0).length() / S;
-    const m = new THREE.Mesh(geo, material(mesh.material as THREE.Material, mmPerUnit));
-    m.name = mesh.name;
+    const m = new THREE.Mesh(geometry, material);
+    m.name = `${id}:${src.name}`;
     m.matrixAutoUpdate = false;
-    m.matrix.copy(mtx);
     g.add(m);
   }
   if (centre) {
-    g.updateMatrixWorld(true);
     // A wheel is centred on its tyre, across the bike too: the model's rear wheel sits 87 mm to the left
     // of the middle (into the swingarm and the chain), while its hugger and the rest are centred.
     const tyres = g.children.filter((m) => ((m as THREE.Mesh).material as THREE.Material).name === 'rubber_tyre');
@@ -262,7 +322,7 @@ export function bikePart(id: string, ctx: PartBuildContext, centre?: THREE.Vecto
     for (const m of tyres.length ? tyres : g.children) box.expandByObject(m);
     const c = box.getCenter(new THREE.Vector3());
     const shift = new THREE.Matrix4().makeTranslation(-c.x, -c.y, tyres.length ? -c.z : 0);
-    for (const m of g.children) m.matrix.premultiply(shift);
+    for (const m of g.children) m.matrix.copy(shift);
     centre.set(c.x, c.y);
   }
   return g;

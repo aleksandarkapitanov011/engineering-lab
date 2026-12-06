@@ -1190,7 +1190,10 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   return {
     el,
     activate() {
-      if (viewer) return;
+      if (viewer) {
+        viewer.resume();
+        return;
+      }
       if (!webglAvailable()) {
         viewport.replaceChildren(h('p', { class: 'webgl-error' }, t('webglError')));
         return;
@@ -1236,25 +1239,36 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     },
     deactivate() {
       callouts.hide();
-      cleanups.splice(0).forEach((f) => f());
-      if (scene) inputAngle = scene.inputAngle;
-      scene?.dispose();
-      arrows?.dispose();
-      overlay?.dispose();
-      overlay = null;
-      mountOverlay?.dispose();
-      mountOverlay = null;
-      measureOverlay?.dispose();
-      measureOverlay = null;
-      viewer?.dispose();
-      scene = null;
-      arrows = null;
-      viewer = null;
+      // A loaded model (big, with many shaders) stays ready while the mechanism is open: switching back to
+      // the Model tab is then instant instead of building the scene and compiling it all again.
+      if (mech.preload && viewer) {
+        viewer.pause();
+        return;
+      }
+      teardown();
     },
     dispose() {
+      teardown();
       sheet.close();
     },
   };
+
+  function teardown(): void {
+    cleanups.splice(0).forEach((f) => f());
+    if (scene) inputAngle = scene.inputAngle;
+    scene?.dispose();
+    arrows?.dispose();
+    overlay?.dispose();
+    overlay = null;
+    mountOverlay?.dispose();
+    mountOverlay = null;
+    measureOverlay?.dispose();
+    measureOverlay = null;
+    viewer?.dispose();
+    scene = null;
+    arrows = null;
+    viewer = null;
+  }
 }
 
 export const modelTab: TabSpec = {

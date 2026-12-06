@@ -177,7 +177,8 @@ export class Viewer {
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.0;
-      if (mobile) this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      // Phones render as sharp as computers (pixel ratio up to 2): at 1.5 the reflections and highlights went soft.
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.hemi.intensity = 0.12;
       // The directional key steps back; a spotlight from above-front throws a pool of light with soft shadows.
       this.key.intensity = 0;
@@ -324,6 +325,23 @@ export class Viewer {
   requestRender(): void {
     this.needsRender = true;
   }
+
+  /** Stops drawing (the view is hidden) and keeps everything on the GPU, for `resume`. */
+  pause(): void {
+    cancelAnimationFrame(this.raf);
+    this.paused = true;
+  }
+
+  /** Draws again after `pause`, at once. */
+  resume(): void {
+    if (!this.paused || this.disposed) return;
+    this.paused = false;
+    this.last = performance.now();
+    this.resize();
+    this.requestRender();
+    this.raf = requestAnimationFrame(this.loop);
+  }
+  private paused = false;
 
   /** Camera distance so that a sphere of `radius` fits the current viewport. */
   fitDistance(radius: number): number {

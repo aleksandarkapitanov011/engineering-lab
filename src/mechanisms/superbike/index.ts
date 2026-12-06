@@ -7,7 +7,10 @@ import type { Mechanism } from '../../core/types';
 import { fmt } from '../../i18n';
 import { FAIRINGS, makeParts } from './parts';
 import { CRANK, CS, FW, I_TOTAL, PRIMARY, RW, R_ROLL, F_ROLL, S, SIXTH, Z_F, Z_R, kmh } from './params';
-import { CREDIT, loadBike } from './glb';
+import * as THREE from 'three';
+import type { MaterialKit } from '../../three/materials';
+import { CREDIT, bikePreview, loadBike } from './glb';
+import { chain, driveChain, frontSprocket, rearSprocket } from './chain';
 import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
 import { theory } from './theory';
@@ -21,6 +24,27 @@ const thumbnail = `<svg viewBox="0 0 120 80" aria-hidden="true" fill="none" stro
   <path d="M24 56 L52 50 L66 58 M96 56 L84 26 L76 24 M40 34 C52 24 70 22 84 26 L92 40 L70 46 L46 44 Z M40 34 L20 30"/>
 </svg>`;
 
+/**
+ * Still picture of the bike (catalogue card, notebook cover): the light build of the outside parts with the
+ * chain and its sprockets, instead of the whole scene with the engine's insides and every shader.
+ */
+const picture = {
+  dir: [0.95, 0.42, -1.25] as [number, number, number],
+  load: loadBike,
+  build: (k: MaterialKit): THREE.Object3D => {
+    const g = bikePreview();
+    const front = frontSprocket(k);
+    front.position.set(CS.x * S, CS.y * S, 0);
+    const rear = new THREE.Group().add(rearSprocket(k));
+    const links = chain(k);
+    driveChain(links, 0);
+    rear.add(links);
+    rear.position.set(RW.x * S, RW.y * S, 0);
+    g.add(front, rear);
+    return g;
+  },
+};
+
 export const superbike: Mechanism = {
   kind: 'mechanism',
   id: 'superbike',
@@ -30,6 +54,8 @@ export const superbike: Mechanism = {
   thumbnail,
   parts: makeParts(),
   preload: loadBike,
+  preview: picture,
+  cover: picture,
   credit: {
     text: L(`3D модел: ${CREDIT.title} от ${CREDIT.author} (Sketchfab), ${CREDIT.license}, с промени`, `3D model: ${CREDIT.title} by ${CREDIT.author} (Sketchfab), ${CREDIT.license}, modified`),
     href: CREDIT.source,

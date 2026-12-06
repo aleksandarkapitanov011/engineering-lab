@@ -48,6 +48,7 @@ export function makeParts(): PartDef[] {
       meta: meta(['Колянов вал', 'Crankshaft'], ['Кована стомана, азотирана', 'Forged steel, nitrided'], ['Превръща движението на буталата във въртене. Двете шийки са на 70° една от друга („twin pulse“): запалванията идват на 0°, 90°, 290° и 380° – като при V-образен двуцилиндров. Върти се назад, срещу колелата.', 'Turns the motion of the pistons into rotation. The two crank pins are 70° apart ("twin pulse"): the cylinders fire at 0°, 90°, 290° and 380° – like a V-twin. It turns backwards, against the wheels.'], [['Ход', 'Stroke', `${2 * CRANK_R} mm`], ['Шийки', 'Crank pins', '2 × 70°']]),
       build: (c) => crankshaft(c.materials),
       body: 'crank',
+      castShadow: false, // inside the engine
       position: [0, 0, 0],
       explode: { offset: sc(0, -470, -420), order: 4 },
     },
@@ -57,6 +58,7 @@ export function makeParts(): PartDef[] {
       build: (c) => pistons(c.materials),
       body: 'crank',
       drive: drivePistons,
+      castShadow: false, // inside the engine
       position: [0, 0, 0],
       explode: { offset: sc(0, -250, -420), order: 4 },
     },
@@ -64,6 +66,7 @@ export function makeParts(): PartDef[] {
       id: 'cylinders',
       meta: meta(['Цилиндри', 'Cylinders'], ['Алуминий, покритие никасил', 'Aluminium, Nikasil coating'], ['Два реда по два цилиндъра под 90° (V4). Целият двигател е завъртян назад с 42°: предният ред е по-изправен, а тежестта отива към средата на мотора.', 'Two banks of two cylinders at 90° (V4). The whole engine is turned back by 42°: the front bank stands up more and the weight moves towards the middle of the bike.'], [['Ъгъл между редовете', 'Bank angle', '90°'], ['Наклон назад', 'Rotated back', '42°']]),
       build: (c) => cylinders(c.materials),
+      castShadow: false, // inside the engine
       position: [CRANK.x * S, CRANK.y * S, 0],
       explode: { offset: sc(0, -250, -620), order: 4 },
     },
@@ -73,6 +76,7 @@ export function makeParts(): PartDef[] {
       build: (c) => valvetrain(c.materials),
       body: 'crank',
       drive: driveValvetrain,
+      castShadow: false, // inside the engine
       position: [0, 0, 0],
       explode: { offset: sc(0, -60, -620), order: 4 },
     },
@@ -81,6 +85,7 @@ export function makeParts(): PartDef[] {
       meta: meta(['Междинно зъбно колело', 'Idler gear'], ['Закалена стомана', 'Hardened steel'], ['Коляновият вал се върти назад, затова първичната предавка минава през междинно колело: така съединителят и първичният вал се въртят напред, както трябва за колелото.', 'The crankshaft turns backwards, so the primary drive goes through an idler: the clutch and the input shaft then turn forwards, as the wheel needs.'], [['Зъби', 'Teeth', `${Z_IDLER}`], ['Предавателно число на първичната', 'Primary ratio', `${PRIMARY.z2}/${PRIMARY.z1}`]]),
       build: (c) => idler(c.materials),
       body: 'idler',
+      castShadow: false, // inside the engine
       position: [0, 0, 0],
       explode: { offset: sc(0, -200, 380), order: 4 },
     },
@@ -89,6 +94,7 @@ export function makeParts(): PartDef[] {
       meta: meta(['Съединител', 'Clutch'], ['Алуминиев кош, фрикционни и стоманени дискове', 'Aluminium basket, friction and steel plates'], ['Многодисков, в масло. Зъбното колело на коша получава въртенето от двигателя; пружините притискат дисковете и то минава към първичния вал. Ръчката на съединителя отделя дисковете – за тръгване и превключване.', 'Multi-plate, in oil. The gear of the basket takes the drive from the engine; the springs press the plates together and it passes to the input shaft. The clutch lever pulls the plates apart – to move off and to change gear.'], [['Дискове', 'Plates', '7 + 6'], ['Зъби на коша', 'Basket gear', `${PRIMARY.z2}`]]),
       build: (c) => clutch(c.materials),
       body: 'main',
+      castShadow: false, // inside the engine
       position: [0, 0, 0],
       explode: { offset: sc(0, -120, 520), order: 4 },
     },
@@ -97,6 +103,7 @@ export function makeParts(): PartDef[] {
       meta: meta(['Първичен вал', 'Input shaft'], ['Хромоникелова стомана, закалена', 'Case-hardened nickel-chrome steel'], ['Носи съединителя и шестте зъбни колела на входа на скоростната кутия. Всички двойки колела са винаги зацепени; включената предавка се избира с плъзгащи се колела с кулачета.', 'Carries the clutch and the six gears at the input of the gearbox. All the pairs are always in mesh; the gear in use is chosen by sliding gears with dogs.'], [['Предавки', 'Gears', '6'], ['Зъби (1-ва … 6-та)', 'Teeth (1st … 6th)', GEARS.map((g) => g.z1).join(' · ')]]),
       build: (c) => mainShaft(c.materials),
       body: 'main',
+      castShadow: false, // inside the engine
       position: [0, 0, 0],
       explode: { offset: sc(0, -360, 300), order: 4 },
     },
@@ -106,6 +113,7 @@ export function makeParts(): PartDef[] {
       build: (c) => countershaft(c.materials),
       body: 'cs',
       spin: COUNTER_SPIN,
+      castShadow: false, // inside the engine
       position: [0, 0, 0],
       explode: { offset: sc(0, -540, 300), order: 4 },
     },
@@ -113,6 +121,7 @@ export function makeParts(): PartDef[] {
       id: 'shifter',
       meta: meta(['Механизъм за превключване', 'Gear selector'], ['Стомана, вилки с бронзово покритие', 'Steel, bronze-coated forks'], ['Педалът завърта барабана с една стъпка; каналите в него местят трите вилки, а те – плъзгащите се колела по валовете. Така се сменя предавката.', 'The pedal turns the drum by one step; its grooves move the three forks, and they move the sliding gears along the shafts. That is how the gear is changed.'], [['Вилки', 'Forks', '3'], ['Схема', 'Pattern', '1 – N – 2 – 3 – 4 – 5 – 6']], ['Превключване', 'Selector']),
       build: (c) => shifter(c.materials),
+      castShadow: false, // inside the engine
       position: [0, 0, 0],
       explode: { offset: sc(0, -720, 220), order: 4 },
     },

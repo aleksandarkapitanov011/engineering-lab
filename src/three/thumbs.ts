@@ -137,7 +137,8 @@ function disposeTree(o: THREE.Object3D): void {
   o.traverse((c) => {
     const m = c as THREE.Mesh;
     if (!m.isMesh) return;
-    m.geometry.dispose();
+    // Geometry shared with the open model (a loaded model's parts) stays on the GPU.
+    if (!m.geometry.userData.keep) m.geometry.dispose();
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     for (const mat of mats) mat.dispose();
   });
@@ -234,6 +235,7 @@ export function mechanismPreview(mech: Mechanism): Preview3D {
 
 /** Cover photo of a mechanism: its moving parts without the housing / base, a little closer. */
 export function coverPreview(mech: Mechanism): Preview3D {
+  if (mech.cover) return mech.cover;
   return {
     dir: mech.camera.views.iso,
     build: () => {

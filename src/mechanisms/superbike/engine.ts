@@ -89,6 +89,14 @@ const yRev = (pts: [number, number][], seg = 32): THREE.BufferGeometry => revolv
 /** Puts a geometry built along +y onto the direction `dir` at `at`. */
 const along = (g: THREE.BufferGeometry, dir: THREE.Vector3, at: THREE.Vector3): THREE.BufferGeometry =>
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir.clone().normalize())).translate(at.x, at.y, at.z);
+/** A named child, looked up once (the drives run every frame). */
+const lookups = new WeakMap<THREE.Object3D, Map<string, THREE.Object3D | undefined>>();
+function byName(obj: THREE.Object3D, name: string): THREE.Object3D | undefined {
+  let cache = lookups.get(obj);
+  if (!cache) lookups.set(obj, (cache = new Map()));
+  if (!cache.has(name)) cache.set(name, obj.getObjectByName(name));
+  return cache.get(name);
+}
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material, name = ''): THREE.Mesh => {
   const o = new THREE.Mesh(g, m);
   o.name = name;
@@ -259,8 +267,8 @@ export function drivePistons(obj: THREE.Object3D, theta: number): void {
     const phi = PINS[c.pin].phi;
     const pin = V(CRANK_R * Math.cos(theta + phi), CRANK_R * Math.sin(theta + phi), 0);
     const top = u.clone().multiplyScalar(pinDistance(c, theta));
-    const p = obj.getObjectByName(`piston${i}`);
-    const r = obj.getObjectByName(`rod${i}`);
+    const p = byName(obj, `piston${i}`);
+    const r = byName(obj, `rod${i}`);
     if (p) {
       p.position.set(top.x, top.y, c.z);
       p.quaternion.setFromUnitVectors(V(0, 1, 0), u);
@@ -342,6 +350,8 @@ export function valvetrain(k: MaterialKit): THREE.Group {
   const springMat = k.paint('#2f3238', 0.7, 0.35);
   const tappetMat = k.chrome();
   const out: THREE.Object3D[] = [];
+  const plugMetal: THREE.BufferGeometry[] = [];
+  const plugCeramic: THREE.BufferGeometry[] = [];
   for (const { bank, kind } of CAMS) {
     const cam = new THREE.Group();
     cam.name = `cam${bank}${kind}`;
@@ -367,20 +377,22 @@ export function valvetrain(k: MaterialKit): THREE.Group {
         const valve = new THREE.Group();
         valve.name = `valve${i}${kind}${j}`;
         valve.add(
+          // The valve with its spring retainer, and the tappet bucket the cam presses on.
           mesh(
-            yRev([
-              [0, -0.5],
-              [head, -0.5],
-              [head, 1.5],
-              [4.5, 8],
-              [3, 12],
-              [3, VALVE_L - 6],
-              [0, VALVE_L - 6],
+            mergeList([
+              yRev([
+                [0, -0.5],
+                [head, -0.5],
+                [head, 1.5],
+                [4.5, 8],
+                [3, 12],
+                [3, VALVE_L - 6],
+                [0, VALVE_L - 6],
+              ]),
+              yRev([[3, SPRING_TOP - 3], [13, SPRING_TOP], [13, SPRING_TOP + 2], [3, SPRING_TOP + 2]]),
             ]),
             valveMat,
           ),
-          // Spring retainer and the tappet bucket the cam presses on.
-          mesh(yRev([[3, SPRING_TOP - 3], [13, SPRING_TOP], [13, SPRING_TOP + 2], [3, SPRING_TOP + 2]]), valveMat),
           mesh(yRev([[0, VALVE_L + 4], [11, VALVE_L + 4], [11, VALVE_L - 6], [9, VALVE_L - 6], [9, VALVE_L + 2], [0, VALVE_L + 2]]), tappetMat),
         );
         valve.position.copy(at);
@@ -394,21 +406,19 @@ export function valvetrain(k: MaterialKit): THREE.Group {
     }
     // Spark plug in the middle of the chamber, along the bore.
     const u = axis(c.bank);
-    out.push(
-      mesh(
-        along(
-          mergeList([
-            yRev([[0, VALVE_A - 2], [6, VALVE_A - 2], [7, VALVE_A + 22], [0, VALVE_A + 22]], 16),
-            new THREE.CylinderGeometry(9, 9, 10, 6).translate(0, VALVE_A + 28, 0),
-          ]),
-          u,
-          V(0, 0, c.z),
-        ),
-        k.steel(),
+    plugMetal.push(
+      along(
+        mergeList([
+          yRev([[0, VALVE_A - 2], [6, VALVE_A - 2], [7, VALVE_A + 22], [0, VALVE_A + 22]], 16),
+          new THREE.CylinderGeometry(9, 9, 10, 6).translate(0, VALVE_A + 28, 0),
+        ]),
+        u,
+        V(0, 0, c.z),
       ),
-      mesh(along(yRev([[0, VALVE_A + 33], [5.5, VALVE_A + 33], [5.5, VALVE_A + 92], [3, VALVE_A + 96], [0, VALVE_A + 96]], 16), u, V(0, 0, c.z)), k.paint('#efece4', 0, 0.3)),
     );
+    plugCeramic.push(along(yRev([[0, VALVE_A + 33], [5.5, VALVE_A + 33], [5.5, VALVE_A + 92], [3, VALVE_A + 96], [0, VALVE_A + 96]], 16), u, V(0, 0, c.z)));
   });
+  out.push(mesh(mergeList(plugMetal), k.steel()), mesh(mergeList(plugCeramic), k.paint('#efece4', 0, 0.3)));
   const g = scaledGroup(...out);
   driveValvetrain(g, 0);
   return g;
@@ -416,7 +426,7 @@ export function valvetrain(k: MaterialKit): THREE.Group {
 
 export function driveValvetrain(obj: THREE.Object3D, theta: number): void {
   for (const { bank, kind } of CAMS) {
-    const cam = obj.getObjectByName(`cam${bank}${kind}`);
+    const cam = byName(obj, `cam${bank}${kind}`);
     if (cam) cam.rotation.z = theta / 2;
   }
   CYLS.forEach((c, i) => {
@@ -424,9 +434,9 @@ export function driveValvetrain(obj: THREE.Object3D, theta: number): void {
       const lift = valveLift(c, kind, theta);
       const v = valveAxis(c.bank, kind);
       for (const j of [0, 1]) {
-        const valve = obj.getObjectByName(`valve${i}${kind}${j}`);
+        const valve = byName(obj, `valve${i}${kind}${j}`);
         if (valve) valve.position.copy(valve.userData.rest as THREE.Vector3).addScaledVector(v, -lift);
-        const sp = obj.getObjectByName(`spring${i}${kind}${j}`);
+        const sp = byName(obj, `spring${i}${kind}${j}`);
         if (sp) sp.scale.y = (SPRING_TOP - SPRING_SEAT - lift) / (SPRING_TOP - SPRING_SEAT);
       }
     }

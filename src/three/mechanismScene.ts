@@ -116,7 +116,7 @@ export class MechanismScene {
         }
         const mat = m.material as THREE.MeshStandardMaterial;
         mats.push({ mat, opacity: mat.opacity, transparent: mat.transparent, depthWrite: mat.depthWrite });
-        m.castShadow = !mat.transparent;
+        m.castShadow = def.castShadow !== false && !mat.transparent;
         m.receiveShadow = true;
         // Back faces rendered flat: under a clipping plane they read as a solid cut surface.
         const cap = new THREE.Mesh(
@@ -408,7 +408,7 @@ export class MechanismScene {
         s.transparent = ghost || own.transparent;
         s.depthWrite = ghost ? false : own.depthWrite;
       }
-      for (const m of p.meshes) m.castShadow = state === 'shown' && !p.mats[0]?.transparent;
+      for (const m of p.meshes) m.castShadow = p.def.castShadow !== false && state === 'shown' && !p.mats[0]?.transparent;
     }
     if (this.highlighted) this.highlight(this.highlighted);
     else this.focus(this.focusIds);
@@ -427,7 +427,7 @@ export class MechanismScene {
         s.mat.emissive.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
         s.mat.needsUpdate = true;
       }
-      for (const m of p.meshes) m.castShadow = keep && !p.mats[0]?.transparent;
+      for (const m of p.meshes) m.castShadow = p.def.castShadow !== false && keep && !p.mats[0]?.transparent;
     }
   }
 
@@ -454,7 +454,7 @@ export class MechanismScene {
         }
         s.mat.needsUpdate = true;
       }
-      for (const m of p.meshes) m.castShadow = id === null || pid === id ? !p.mats[0]?.transparent : false;
+      for (const m of p.meshes) m.castShadow = p.def.castShadow !== false && (id === null || pid === id) && !p.mats[0]?.transparent;
     }
   }
 
@@ -692,7 +692,8 @@ export class MechanismScene {
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
-      if (!m.userData.isCap) m.geometry.dispose();
+      // Caps share their part's geometry; a loaded model's geometry is shared by every scene that shows it.
+      if (!m.userData.isCap && !m.geometry.userData.keep) m.geometry.dispose();
       (m.material as THREE.Material).dispose();
     });
     this.root.removeFromParent();

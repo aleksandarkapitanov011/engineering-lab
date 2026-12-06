@@ -55,6 +55,8 @@ export interface PartDef {
   position: Vec3;
   /** Named children that spin at another factor of the body speed (e.g. bearing balls, outer ring). */
   spin?: Record<string, number>;
+  /** false: the part throws no shadow (parts hidden inside a housing: they would only cost a shadow pass). */
+  castShadow?: boolean;
   explode: ExplodeSpec;
   /** Direction the part slides in from during the assembly game (body frame). Defaults to explode.offset. */
   approach?: Vec3;
@@ -478,6 +480,8 @@ export interface Mechanism {
   maxInputRpm: number;
   /** Picture for the catalogue card; by default the whole model from the iso view. */
   preview?: Preview3D;
+  /** Photo for the notebook cover; by default the moving parts without the housing. */
+  cover?: Preview3D;
   /** Hand-drawn sketch for the notebook cover (SVG markup, in the current language); default: a 3D photo. */
   coverSketch?: () => string;
 }

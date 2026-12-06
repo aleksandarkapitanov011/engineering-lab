@@ -95,5 +95,5 @@ export function studioFloor(size: number): THREE.Mesh {
   return floor;
 }
 
-/** A phone or small tablet: smaller shadow map and pixel ratio. */
+/** A phone or small tablet: smaller shadow map. */
 export const isMobileDevice = (): boolean => (navigator.maxTouchPoints ?? 0) > 0 && Math.min(screen.width, screen.height) < 900;
