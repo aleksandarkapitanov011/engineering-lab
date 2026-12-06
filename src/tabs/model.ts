@@ -18,6 +18,7 @@ import { h, fromHTML } from '../ui/dom';
 import { icons } from '../ui/icons';
 import { createSheet } from '../ui/sheet';
 import { createCallouts } from '../ui/callouts';
+import { enterLandscape, exitLandscape, isLandscapeMode, onLandscapeMode } from '../ui/landscape';
 import { createMeasurePanel } from './measurePanel';
 
 /** Canvas plots of the mechanisms write Bulgarian text: translate it on the way to the canvas. */
@@ -627,7 +628,12 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const toolIcon = h('span', { class: 'tool-toggle-icon', html: icons.tools });
   const toolBadge = h('span', { class: 'tool-badge', hidden: true });
   const toolToggle = h('button', { class: 'tool-btn tool-toggle', 'aria-expanded': 'false' }, toolIcon, h('span', null, t('tools')), toolBadge);
-  const toolCol = h('div', { class: 'tool-col' }, toolToggle, toolList);
+  // Phones: full screen, turned sideways, without the app's bars (more room for the model).
+  const fsIcon = h('span', { class: 'tool-toggle-icon', html: icons.expand });
+  const fsLabel = h('span', null, t('fullscreen'));
+  const fsBtn = h('button', { class: 'tool-btn fs-btn' }, fsIcon, fsLabel);
+  fsBtn.addEventListener('click', () => void (isLandscapeMode() ? exitLandscape() : enterLandscape()));
+  const toolCol = h('div', { class: 'tool-col' }, toolToggle, fsBtn, toolList);
   const setToolMenu = (on: boolean): void => {
     toolCol.classList.toggle('menu-open', on);
     toolToggle.setAttribute('aria-expanded', String(on));
@@ -817,7 +823,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const updateInsets = (refit = false, dir?: [number, number, number], zoomOut = 1): void => {
     if (!viewer) return;
     const bottom = sheet.isOpen() ? sheet.el.offsetHeight : controlPanel.offsetHeight;
-    viewer.setInsets(64, bottom + 16);
+    // Room for the view chips at the top (slimmer on a phone held sideways).
+    viewer.setInsets(window.innerHeight <= 500 ? 42 : 64, bottom + 16);
     if (refit) viewer.viewFrom(dir ?? viewer.viewDirection(), mech.camera.target, radius * zoomOut, true);
   };
 
@@ -1234,11 +1241,19 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           else if (panel === 'part' || panel === 'none') select(null);
         }),
         ctx.onThemeChange((th) => v.setTheme(th)),
+        onLandscapeMode((on) => {
+          fsIcon.innerHTML = on ? icons.close : icons.expand;
+          fsLabel.textContent = t(on ? 'exitFullscreen' : 'fullscreen');
+          setToolMenu(false);
+          // The bars come and go and the screen turns: frame the model again once the layout has settled.
+          window.setTimeout(() => updateInsets(!isZoomed(panel)), 350);
+        }),
       );
       updateReadouts();
     },
     deactivate() {
       callouts.hide();
+      void exitLandscape();
       // A loaded model (big, with many shaders) stays ready while the mechanism is open: switching back to
       // the Model tab is then instant instead of building the scene and compiling it all again.
       if (mech.preload && viewer) {
@@ -1248,6 +1263,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       teardown();
     },
     dispose() {
+      void exitLandscape();
       teardown();
       sheet.close();
     },
