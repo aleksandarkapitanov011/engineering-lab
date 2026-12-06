@@ -8,6 +8,7 @@ import { bikePart } from './glb';
 import { LINKS, SAG, chain, driveChain, frontSprocket, rearSprocket } from './chain';
 import { chainFin, chainGuard, sprocketCover } from './guards';
 import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
+import { frontBrakes, frontHub } from './brakes';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
 import { CRANK, PRIMARY, RAKE_DEG, RW, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
@@ -230,10 +231,21 @@ export function makeParts(): PartDef[] {
     {
       id: 'wheelF',
       meta: meta(['Предно колело', 'Front wheel'], ['Кована алуминиева джанта, гума 120/70 ZR17', 'Forged aluminium rim, 120/70 ZR17 tyre'], ['Управлява мотора и поема по-голямата част от спирачната сила – затова отпред има два диска.', 'Steers the bike and takes most of the braking force – that is why there are two discs at the front.'], [['Гума', 'Tyre', '120/70 ZR17'], ['Радиус', 'Radius', `${F_TYRE} mm`]]),
-      build: turningPart('wheelF'),
+      build: (c) => {
+        const g = turningPart('wheelF')(c);
+        g.add(frontHub(c.materials)); // the hub between the spokes and the disc flanges
+        return g;
+      },
       body: 'wheelF',
       position: [0, 0, 0],
       explode: { offset: sc(440, 0, 0), order: 2 },
+    },
+    {
+      id: 'brakeF',
+      meta: meta(['Предни спирачки', 'Front brakes'], ['Монолитни апарати от анодиран алуминий, плаващи стоманени дискове', 'Monoblock anodised aluminium calipers, floating steel discs'], ['Два апарата с по четири бутала стискат двата диска. Монтирани са радиално: болтовете минават по радиуса на диска, затова апаратът не се усуква при силно спиране. Маркучите с метална оплетка водят налягането от помпата на кормилото. При спиране предната спирачка поема около 70 % от работата.', 'Two four-piston calipers squeeze the two discs. They are mounted radially: the bolts run along the disc’s radius, so the caliper does not twist under hard braking. Braided hoses bring the pressure from the master cylinder on the bar. In a hard stop the front brake does about 70 % of the work.'], [['Дискове', 'Discs', '2 × Ø 330 mm'], ['Бутала', 'Pistons', '2 × 4']], ['Спирачки', 'Brakes']),
+      build: (c) => frontBrakes(c.materials),
+      position: [0, 0, 0],
+      explode: { offset: sc(160, -120, 300), order: 1 },
     },
     {
       id: 'fender',

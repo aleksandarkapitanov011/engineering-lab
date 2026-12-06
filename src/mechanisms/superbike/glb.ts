@@ -37,7 +37,8 @@ const NODES: Record<string, string[]> = {
   wheelF: ['Empty029_87'],
   // The model's front sprocket is too big for its chain, and the chain cannot move: both are rebuilt (chain.ts).
   // Its rear wheel also carries a second sprocket on the right, opposite the chain: gone too.
-  _removed: ['Cilindro031_62', 'Crculo002_65', 'CAUCHO_DE_ATRAS_005_91'],
+  // The front calipers are open outlines on brackets, far from the discs: rebuilt as well (brakes.ts).
+  _removed: ['Cilindro031_62', 'Crculo002_65', 'CAUCHO_DE_ATRAS_005_91', 'Plano028_52', 'Plano029_53', 'Plano030_54'],
   swingarm: ['Plano021_66', 'Cubo009_64', 'Cubo001_63', 'Cilindro009_24'],
   shock: ['Torus001_77', 'Cilindro023_27', 'Cilindro029_28', 'caucho002_11', 'Plano011_73'],
   rearsets: ['Cilindro010_25', 'CHASIS018_21', 'CHASI004_13', 'Plano010_72'],
@@ -63,6 +64,32 @@ const FALLBACK = 'frame';
  * the hugger on it give way to the double-sided arm of swingarm.ts.
  */
 const DROP: Record<string, string[]> = { swingarm: ['hard_plastic_black', 'body_black_paint'] };
+
+/**
+ * The model's front discs sit 30 mm either side of the middle, inside the width of the tyre, where no caliper
+ * on the fork legs (≈ 104 mm out) could reach them. Here they move out to ±70 mm, just inside the legs, as on
+ * the real bike, with their carriers, hub flanges and the ABS tone ring.
+ */
+export const DISC_Z = 70;
+function spreadFrontDiscs(list: { geometry: THREE.BufferGeometry; material: THREE.Material }[]): void {
+  const tyre = list.find((e) => e.material.name === 'rubber_tyre');
+  if (!tyre) return;
+  tyre.geometry.computeBoundingBox();
+  const cz = (tyre.geometry.boundingBox!.min.z + tyre.geometry.boundingBox!.max.z) / 2;
+  const moves: Record<string, number> = { 'polish_matle.001': DISC_Z - 30, hard_plastic_black: DISC_Z - 48, heavy_mattle: -(DISC_Z - 46) };
+  for (const { geometry, material } of list) {
+    const d = moves[material.name];
+    if (d === undefined) continue;
+    const pos = geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const z = pos.getZ(i) - cz;
+      pos.setZ(i, cz + z + (d > 0 ? Math.sign(z) * d : d) * S);
+    }
+    pos.needsUpdate = true;
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+  }
+}
 
 /**
  * The footrest hangers move out by 45 mm each side (pieces nearer the middle by less, down to nothing), so
@@ -314,6 +341,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     geometry.userData.keep = true; // shared: no scene disposes it
     return { geometry, material };
   });
+  if (id === 'wheelF') spreadFrontDiscs(list);
   merged.set(id, list);
   return list;
 }

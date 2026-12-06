@@ -13,6 +13,7 @@ import { CREDIT, bikePreview, loadBike } from './glb';
 import { chain, driveChain, frontSprocket, rearSprocket } from './chain';
 import { chainFin, chainGuard, sprocketCover } from './guards';
 import { rearCaliper, swingarmArms } from './swingarm';
+import { frontBrakes } from './brakes';
 import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
 import { theory } from './theory';
@@ -42,7 +43,7 @@ const picture = {
     driveChain(links, 0);
     rear.add(links, chainGuard(k), chainFin(k), sprocketCover(k));
     rear.position.set(RW.x * S, RW.y * S, 0);
-    g.add(front, rear, swingarmArms(k), rearCaliper(k));
+    g.add(front, rear, swingarmArms(k), rearCaliper(k), frontBrakes(k));
     return g;
   },
 };
