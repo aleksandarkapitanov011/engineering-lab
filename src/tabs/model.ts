@@ -709,6 +709,14 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     ['top', 'viewTop'],
     ['side', 'viewSide'],
   ];
+  /** What the camera frames: the model, or all its spread-out parts while exploded. */
+  const framing = (): { target: [number, number, number]; radius: number } => {
+    if (exploded && scene) {
+      const sp = scene.explodedSphere();
+      return { target: [sp.center.x, sp.center.y, sp.center.z], radius: sp.radius * 1.05 };
+    }
+    return { target: mech.camera.target, radius };
+  };
   const markView = (key: string | null): void =>
     viewBtns.querySelectorAll<HTMLElement>('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === key)));
   for (const [key, label] of viewDefs) {
@@ -720,7 +728,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           'data-view': key,
           'aria-pressed': String(key === 'iso'),
           onclick: () => {
-            viewer?.viewFrom(mech.camera.views[key], mech.camera.target, radius);
+            const f = framing();
+            viewer?.viewFrom(mech.camera.views[key], f.target, f.radius);
             markView(key);
           },
         },
@@ -986,7 +995,10 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     const bottom = sheet.isOpen() ? sheet.el.offsetHeight : controlPanel.offsetHeight;
     // Room for the view chips at the top (slimmer on a phone held sideways).
     viewer.setInsets(window.innerHeight <= 500 ? 42 : 64, bottom + 16);
-    if (refit) viewer.viewFrom(dir ?? viewer.viewDirection(), mech.camera.target, radius * zoomOut, true);
+    if (refit) {
+      const f = framing();
+      viewer.viewFrom(dir ?? viewer.viewDirection(), f.target, f.radius * zoomOut, true);
+    }
   };
 
   /** Creates (or recreates after a lab change) the close-up overlay in the scene. */
@@ -1285,10 +1297,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     updateReadouts(); // rotation arrows: hidden while apart
     // Zoom out to the spread-out parts (and back in when they come together).
     if (scene && viewer && !isZoomed(panel) && panel !== 'forces') {
-      if (exploded) {
-        const s = scene.explodedSphere();
-        viewer.viewFrom(viewer.viewDirection(), [s.center.x, s.center.y, s.center.z], s.radius * 1.05);
-      } else viewer.viewFrom(viewer.viewDirection(), mech.camera.target, radius);
+      const f = framing();
+      viewer.viewFrom(viewer.viewDirection(), f.target, f.radius);
     }
     viewer?.requestRender();
   });

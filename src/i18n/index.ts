@@ -221,6 +221,7 @@ const bg = {
 
   notFound: 'Механизмът не е намерен.',
   loadingModel: 'Зареждане на 3D модела…',
+  loadingScene: 'Сглобяване на сцената…',
   drawNone: 'Чертежите на този модел предстоят.',
   loadFailed: '3D моделът не можа да се зареди. Проверете връзката с интернет.',
   webglError: 'Устройството не поддържа WebGL, затова 3D моделът не може да се покаже.',
@@ -445,6 +446,7 @@ const en: Record<StringKey, string> = {
 
   notFound: 'Mechanism not found.',
   loadingModel: 'Loading the 3D model…',
+  loadingScene: 'Putting the scene together…',
   drawNone: 'The drawings of this model are still to come.',
   loadFailed: 'The 3D model could not be loaded. Check the internet connection.',
   webglError: 'This device does not support WebGL, so the 3D model cannot be shown.',

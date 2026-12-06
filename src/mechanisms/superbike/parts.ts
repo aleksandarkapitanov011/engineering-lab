@@ -12,6 +12,7 @@ import { frontBrakes, frontHub } from './brakes';
 import { fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
+import { FRONT_TYRE, REAR_TYRE, fitTyre } from './tyres';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
 import { CRANK, PRIMARY, RAKE_DEG, RW, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
@@ -47,7 +48,7 @@ export function makeParts(): PartDef[] {
       meta: meta(['Двигател (картер и глави)', 'Engine (crankcase and heads)'], ['Алуминиев картер, магнезиеви капаци', 'Aluminium crankcase, magnesium covers'], ['V-образен четирицилиндров (90°), четиритактов, течно охлаждане. Коляновият вал се върти назад – срещу колелата, за по-лесно накланяне.', 'Four-cylinder 90° V, four-stroke, liquid-cooled. The crankshaft turns backwards – against the wheels – so the bike leans in more easily.'], [['Работен обем', 'Displacement', '1103 cm³'], ['Мощност', 'Power', '≈ 158 kW'], ['Диаметър × ход', 'Bore × stroke', '81 × 53.5 mm']]),
       build: fixedPart('engine'),
       position: [0, 0, 0],
-      explode: { offset: sc(0, -420, 0), order: 4 },
+      explode: { offset: sc(30, -660, 40), order: 4 },
     },
     {
       id: 'crankshaft',
@@ -56,7 +57,7 @@ export function makeParts(): PartDef[] {
       body: 'crank',
       castShadow: false, // inside the engine
       position: [0, 0, 0],
-      explode: { offset: sc(0, -470, -420), order: 4 },
+      explode: { offset: sc(-10, -460, -590), order: 4 },
     },
     {
       id: 'pistons',
@@ -66,7 +67,7 @@ export function makeParts(): PartDef[] {
       drive: drivePistons,
       castShadow: false, // inside the engine
       position: [0, 0, 0],
-      explode: { offset: sc(0, -250, -420), order: 4 },
+      explode: { offset: sc(20, -250, -410), order: 4 },
     },
     {
       id: 'cylinders',
@@ -74,7 +75,7 @@ export function makeParts(): PartDef[] {
       build: (c) => cylinders(c.materials),
       castShadow: false, // inside the engine
       position: [CRANK.x * S, CRANK.y * S, 0],
-      explode: { offset: sc(0, -250, -620), order: 4 },
+      explode: { offset: sc(0, -250, -630), order: 4 },
     },
     {
       id: 'valvetrain',
@@ -84,7 +85,7 @@ export function makeParts(): PartDef[] {
       drive: driveValvetrain,
       castShadow: false, // inside the engine
       position: [0, 0, 0],
-      explode: { offset: sc(0, -60, -620), order: 4 },
+      explode: { offset: sc(0, -60, -820), order: 4 },
     },
     {
       id: 'idler',
@@ -93,7 +94,7 @@ export function makeParts(): PartDef[] {
       body: 'idler',
       castShadow: false, // inside the engine
       position: [0, 0, 0],
-      explode: { offset: sc(0, -200, 380), order: 4 },
+      explode: { offset: sc(0, -200, 460), order: 4 },
     },
     {
       id: 'clutch',
@@ -111,7 +112,7 @@ export function makeParts(): PartDef[] {
       body: 'main',
       castShadow: false, // inside the engine
       position: [0, 0, 0],
-      explode: { offset: sc(0, -360, 300), order: 4 },
+      explode: { offset: sc(0, -360, 580), order: 4 },
     },
     {
       id: 'countershaft',
@@ -121,7 +122,7 @@ export function makeParts(): PartDef[] {
       spin: COUNTER_SPIN,
       castShadow: false, // inside the engine
       position: [0, 0, 0],
-      explode: { offset: sc(0, -540, 300), order: 4 },
+      explode: { offset: sc(0, -640, 360), order: 4 },
     },
     {
       id: 'shifter',
@@ -129,7 +130,7 @@ export function makeParts(): PartDef[] {
       build: (c) => shifter(c.materials),
       castShadow: false, // inside the engine
       position: [0, 0, 0],
-      explode: { offset: sc(0, -720, 220), order: 4 },
+      explode: { offset: sc(0, -720, 250), order: 4 },
     },
     {
       id: 'sprocketF',
@@ -137,21 +138,21 @@ export function makeParts(): PartDef[] {
       build: (c) => frontSprocket(c.materials),
       body: 'cs',
       position: [0, 0, 0],
-      explode: { offset: sc(0, 0, -260), order: 2 },
+      explode: { offset: sc(-10, -30, -260), order: 2 },
     },
     {
       id: 'radiator',
       meta: meta(['Радиатор', 'Radiator'], ['Алуминий', 'Aluminium'], ['Охлажда течността на двигателя с въздуха, който минава през него; маркучите я водят до двигателя и обратно.', 'Cools the engine coolant with the air flowing through it; the hoses carry it to the engine and back.'], [['Площ', 'Area', '≈ 0.14 m²']]),
       build: fixedPart('radiator'),
       position: [0, 0, 0],
-      explode: { offset: sc(320, 60, 0), order: 2 },
+      explode: { offset: sc(630, -60, 20), order: 2 },
     },
     {
       id: 'exhaust',
       meta: meta(['Ауспух', 'Exhaust'], ['Стомана и титан', 'Steel and titanium'], ['Колекторите на предните и задните цилиндри се събират в съд под двигателя: така тежестта е ниско и в средата.', 'The headers of the front and rear cylinders meet in a box under the engine: the weight sits low and in the middle.'], [['Колектори', 'Headers', '4 → 1']]),
       build: fixedPart('exhaust'),
       position: [0, 0, 0],
-      explode: { offset: sc(0, -300, 160), order: 3 },
+      explode: { offset: sc(0, -300, 400), order: 3 },
     },
     {
       id: 'swingarm',
@@ -162,22 +163,26 @@ export function makeParts(): PartDef[] {
         return g;
       },
       position: [0, 0, 0],
-      explode: { offset: sc(-300, -60, -120), order: 3 },
+      explode: { offset: sc(-330, -40, -280), order: 3 },
     },
     {
       id: 'shock',
       meta: meta(['Заден амортисьор', 'Rear shock'], ['Стомана, алуминий, газ азот', 'Steel, aluminium, nitrogen gas'], ['Пружината носи тежестта, а хидравликата гаси люлеенето. Лостовият механизъм прави окачването прогресивно.', 'The spring carries the weight and the damper stops the bouncing. The linkage makes the suspension progressive.'], [['Ход на колелото', 'Wheel travel', '130 mm']], ['Амортисьор', 'Shock']),
       build: fixedPart('shock'),
       position: [0, 0, 0],
-      explode: { offset: sc(-60, 380, 0), order: 3 },
+      explode: { offset: sc(-60, 470, 0), order: 3 },
     },
     {
       id: 'wheelR',
       meta: meta(['Задно колело', 'Rear wheel'], ['Кована алуминиева джанта, гума 200/60 ZR17, зъбно колело, диск', 'Forged aluminium rim, 200/60 ZR17 tyre, sprocket, disc'], [`Предава тягата на пътя. На главината са задното зъбно колело (z = ${Z_R}) и спирачният диск.`, `Puts the drive onto the road. The rear sprocket (z = ${Z_R}) and the brake disc sit on its hub.`], [['Гума', 'Tyre', '200/60 ZR17'], ['Радиус', 'Radius', `${R_TYRE} mm`]]),
-      build: turningPart('wheelR'),
+      build: (c) => {
+        const g = turningPart('wheelR')(c);
+        fitTyre(g, c.materials, REAR_TYRE);
+        return g;
+      },
       body: 'wheelR',
       position: [0, 0, 0],
-      explode: { offset: sc(-440, 0, 0), order: 2 },
+      explode: { offset: sc(-440, 0, 40), order: 2 },
     },
     {
       id: 'brakeR',
@@ -192,7 +197,7 @@ export function makeParts(): PartDef[] {
       build: (c) => rearSprocket(c.materials),
       body: 'wheelR',
       position: [0, 0, 0],
-      explode: { offset: sc(-440, 0, -230), order: 2 },
+      explode: { offset: sc(-530, 0, -230), order: 2 },
     },
     {
       id: 'chain',
@@ -201,14 +206,14 @@ export function makeParts(): PartDef[] {
       body: 'wheelR',
       drive: driveChain,
       position: [0, 0, 0],
-      explode: { offset: sc(-150, -200, -300), order: 2 },
+      explode: { offset: sc(-210, -220, -280), order: 2 },
     },
     {
       id: 'sprocketCover',
       meta: meta(['Капак на предното зъбно колело', 'Front sprocket cover'], ['Полиамид с въглеродни влакна', 'Carbon-fibre reinforced nylon'], ['Затваря предното зъбно колело и веригата там, където тя го обвива; отзад е отворен за двата клона. Пази обувката на ездача и не пуска мръсотия и пръски масло към двигателя.', 'Closes the front sprocket and the chain where it wraps round it; open at the back for the two runs. Guards the rider’s boot and keeps dirt and oil spray off the engine.'], [['Закрепване', 'Fixing', '3 × M6']], ['Капак', 'Cover']),
       build: (c) => sprocketCover(c.materials),
       position: sc(RW.x, RW.y, 0),
-      explode: { offset: sc(0, 0, -340), order: 1 },
+      explode: { offset: sc(-60, -40, -330), order: 1 },
     },
     {
       id: 'chainGuard',
@@ -222,7 +227,7 @@ export function makeParts(): PartDef[] {
       meta: meta(['Водач на веригата („перка“)', 'Chain guide ("shark fin")'], ['Полиамид', 'Nylon'], [`Канал около долния (свободния) клон точно преди задното зъбно колело. Ако веригата подскочи, я връща върху зъбите; пази и пролуката между верига и колело. Долният клон виси свободно – провис ≈ ${SAG} mm.`, `A channel round the lower (slack) run just before the rear sprocket. Should the chain lift, it guides it back onto the teeth; it also closes the gap between chain and sprocket. The lower run hangs free – sag ≈ ${SAG} mm.`], [['Провис на веригата', 'Chain sag', `${SAG} mm`]], ['Водач', 'Guide']),
       build: (c) => chainFin(c.materials),
       position: sc(RW.x, RW.y, 0),
-      explode: { offset: sc(40, -220, -240), order: 1 },
+      explode: { offset: sc(40, -220, -320), order: 1 },
     },
     {
       id: 'fork',
@@ -233,33 +238,34 @@ export function makeParts(): PartDef[] {
         return g;
       },
       position: [0, 0, 0],
-      explode: { offset: sc(320, 220, 0), order: 3 },
+      explode: { offset: sc(360, 410, 270), order: 3 },
     },
     {
       id: 'wheelF',
       meta: meta(['Предно колело', 'Front wheel'], ['Кована алуминиева джанта, гума 120/70 ZR17', 'Forged aluminium rim, 120/70 ZR17 tyre'], ['Управлява мотора и поема по-голямата част от спирачната сила – затова отпред има два диска.', 'Steers the bike and takes most of the braking force – that is why there are two discs at the front.'], [['Гума', 'Tyre', '120/70 ZR17'], ['Радиус', 'Radius', `${F_TYRE} mm`]]),
       build: (c) => {
         const g = turningPart('wheelF')(c);
+        fitTyre(g, c.materials, FRONT_TYRE);
         g.add(frontHub(c.materials)); // the hub between the spokes and the disc flanges
         return g;
       },
       body: 'wheelF',
       position: [0, 0, 0],
-      explode: { offset: sc(440, 0, 0), order: 2 },
+      explode: { offset: sc(650, -40, 10), order: 2 },
     },
     {
       id: 'brakeF',
       meta: meta(['Предни спирачки', 'Front brakes'], ['Монолитни апарати от анодиран алуминий, плаващи стоманени дискове', 'Monoblock anodised aluminium calipers, floating steel discs'], ['Два апарата с по четири бутала стискат двата диска. Монтирани са радиално: болтовете минават по радиуса на диска, затова апаратът не се усуква при силно спиране. Маркучите с метална оплетка водят налягането от помпата на кормилото. При спиране предната спирачка поема около 70 % от работата.', 'Two four-piston calipers squeeze the two discs. They are mounted radially: the bolts run along the disc’s radius, so the caliper does not twist under hard braking. Braided hoses bring the pressure from the master cylinder on the bar. In a hard stop the front brake does about 70 % of the work.'], [['Дискове', 'Discs', '2 × Ø 330 mm'], ['Бутала', 'Pistons', '2 × 4']], ['Спирачки', 'Brakes']),
       build: (c) => frontBrakes(c.materials),
       position: [0, 0, 0],
-      explode: { offset: sc(160, -120, 300), order: 1 },
+      explode: { offset: sc(180, -150, 340), order: 1 },
     },
     {
       id: 'fender',
       meta: meta(['Преден калник', 'Front mudguard'], ['Пластмаса', 'Plastic'], ['Пази вилката и радиатора от камъчета и вода от гумата.', 'Keeps stones and water from the tyre off the fork and radiator.'], [['Маса', 'Mass', '0.4 kg']], ['Калник', 'Mudguard']),
       build: fixedPart('fender'),
       position: [0, 0, 0],
-      explode: { offset: sc(320, 160, 0), order: 1 },
+      explode: { offset: sc(330, 80, -240), order: 1 },
     },
     {
       id: 'bars',
@@ -272,70 +278,70 @@ export function makeParts(): PartDef[] {
       body: 'wheelR',
       drive: driveDash,
       position: [0, 0, 0],
-      explode: { offset: sc(160, 320, 0), order: 1 },
+      explode: { offset: sc(100, 390, 0), order: 1 },
     },
     {
       id: 'rearsets',
       meta: meta(['Стъпенки', 'Rearsets'], ['Алуминий', 'Aluminium'], ['Стъпенки със скоростен (ляво) и спирачен (дясно) лост, високо и назад – за наклон в завой.', 'Footrests with the gear lever (left) and brake lever (right), high and back for leaning.'], [['Наклон до допир', 'Lean angle', '≈ 58°']]),
       build: fixedPart('rearsets'),
       position: [0, 0, 0],
-      explode: { offset: sc(0, -160, 0), order: 2 },
+      explode: { offset: sc(-190, -530, 50), order: 2 },
     },
     {
       id: 'tank',
       meta: meta(['Резервоар', 'Fuel tank'], ['Алуминий', 'Aluminium'], ['16 литра гориво над центъра на тежестта; ездачът се притиска с колене в него.', '16 litres of fuel above the centre of mass; the rider grips it with the knees.'], [['Обем', 'Capacity', '16 l']]),
       build: fixedPart('tank'),
       position: [0, 0, 0],
-      explode: { offset: sc(0, 340, 0), order: 1 },
+      explode: { offset: sc(50, 390, 0), order: 1 },
     },
     {
       id: 'seat',
       meta: meta(['Седалка', 'Seat'], ['Пяна, перфорирана алкантара, изкуствена кожа', 'Foam, perforated Alcantara, synthetic leather'], ['Тънка и висока: ездачът се мести лесно в завой. В средата е перфорирана алкантара, която държи ездача при спиране и ускорение; страните са от гладка изкуствена кожа, за да се плъзга бедрото при преместване. Шевът е двоен, с бие между двата материала.', 'Thin and high: the rider moves easily in bends. The middle is perforated Alcantara that holds the rider under braking and acceleration; the sides are smooth synthetic leather, so the thigh slides across when moving over. Double-stitched, with piping between the two materials.'], [['Височина', 'Height', '≈ 850 mm']]),
       build: (c) => seatPart(c),
       position: [0, 0, 0],
-      explode: { offset: sc(0, 420, 0), order: 1 },
+      explode: { offset: sc(-80, 660, 0), order: 1 },
     },
     {
       id: 'tail',
       meta: meta(['Опашка', 'Tail'], ['Пластмаса, LED стоп', 'Plastic, LED tail light'], ['Покрива задната подрамка и носи стопа и номера; формата ѝ отделя чисто въздуха зад мотора.', 'Covers the rear subframe and carries the tail light and plate; its shape lets the air leave cleanly.'], [['Стоп', 'Tail light', 'LED']]),
       build: fixedPart('tail'),
       position: [0, 0, 0],
-      explode: { offset: sc(-280, 280, 0), order: 1 },
+      explode: { offset: sc(-280, 320, 0), order: 1 },
     },
     {
       id: 'nose',
       meta: meta(['Преден обтекател', 'Front fairing'], ['Пластмаса, LED фарове', 'Plastic, LED headlights'], ['Разцепва въздуха пред ездача и носи фаровете; отпред влиза въздухът за въздушната кутия (ram air).', 'Parts the air in front of the rider and carries the headlights; the air for the airbox enters at the front (ram air).'], [['Фарове', 'Headlights', 'LED']], ['Нос', 'Nose']),
       build: fixedPart('nose'),
       position: [0, 0, 0],
-      explode: { offset: sc(320, 160, 0), order: 0 },
+      explode: { offset: sc(360, 150, -140), order: 0 },
     },
     {
       id: 'screen',
       meta: meta(['Слюда', 'Windscreen'], ['Поликарбонат', 'Polycarbonate'], ['Отклонява въздуха над каската на наведения ездач.', 'Deflects the air over the helmet of the tucked-in rider.'], [['Дебелина', 'Thickness', '3 mm']]),
       build: fixedPart('screen'),
       position: [0, 0, 0],
-      explode: { offset: sc(260, 320, 0), order: 0 },
+      explode: { offset: sc(310, 440, -20), order: 0 },
     },
     {
       id: 'sideL',
       meta: meta(['Ляв страничен обтекател', 'Left side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача.', 'Covers the engine and guides the air through the radiator and past the rider.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Л', 'Fairing L']),
       build: fixedPart('sideL'),
       position: [0, 0, 0],
-      explode: { offset: sc(0, 40, -380), order: 0 },
+      explode: { offset: sc(-320, 130, -460), order: 0 },
     },
     {
       id: 'sideR',
       meta: meta(['Десен страничен обтекател', 'Right side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача.', 'Covers the engine and guides the air through the radiator and past the rider.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Д', 'Fairing R']),
       build: fixedPart('sideR'),
       position: [0, 0, 0],
-      explode: { offset: sc(0, 40, 380), order: 0 },
+      explode: { offset: sc(-320, 130, 460), order: 0 },
     },
     {
       id: 'belly',
       meta: meta(['Долен обтекател', 'Belly pan'], ['Пластмаса', 'Plastic'], ['Затваря долу двигателя и ауспуха и насочва въздуха под мотора.', 'Closes off the engine and exhaust from below and guides the air under the bike.'], [['Маса', 'Mass', '≈ 0.8 kg']], ['Корито', 'Belly pan']),
       build: fixedPart('belly'),
       position: [0, 0, 0],
-      explode: { offset: sc(0, -300, 0), order: 0 },
+      explode: { offset: sc(50, -300, -330), order: 0 },
     },
   ];
 }

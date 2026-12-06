@@ -121,6 +121,24 @@ function widenRearsets(geo: THREE.BufferGeometry): void {
   geo.computeBoundingSphere();
 }
 
+/**
+ * The front mudguard's side stays run down 100…130 mm out, where the fork feet and the caliper mounts now
+ * are. They come in to just outside the discs (≈ 80 mm), where the real ones bolt to the inside of the feet.
+ */
+function narrowFender(geo: THREE.BufferGeometry): void {
+  const pos = geo.attributes.position;
+  const z0 = 77 * S;
+  for (let i = 0; i < pos.count; i++) {
+    const z = pos.getZ(i);
+    const a = Math.abs(z);
+    if (a > z0) pos.setZ(i, Math.sign(z) * (z0 + (a - z0) * 0.08));
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
 const key = (name: string): string => name.replace(/[^\x21-\x7e]/g, '');
 const OWNERS = new Map<string, string[]>();
 for (const [part, names] of Object.entries(NODES)) for (const n of names) OWNERS.set(n, [...(OWNERS.get(n) ?? []), part]);
@@ -128,12 +146,16 @@ for (const [part, names] of Object.entries(NODES)) for (const n of names) OWNERS
 let meshes: { mesh: THREE.Mesh; parts: string[] }[] | null = null;
 let loading: Promise<void> | null = null;
 
-/** Loads the model (once). */
-export function loadBike(): Promise<void> {
+/** Who wants to hear how the download goes (several screens may wait for the same one). */
+const progressListeners = new Set<(loaded: number, total: number) => void>();
+
+/** Loads the model (once); `onProgress` hears the bytes so far and in all (0 when unknown). */
+export function loadBike(onProgress?: (loaded: number, total: number) => void): Promise<void> {
   if (meshes) return Promise.resolve();
+  if (onProgress) progressListeners.add(onProgress);
   loading ??= new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
-    .loadAsync(URL)
+    .loadAsync(URL, (e) => progressListeners.forEach((f) => f(e.loaded, e.lengthComputable ? e.total : 0)))
     .then((gltf) => {
       const root = gltf.scene;
       root.updateMatrixWorld(true);
@@ -152,7 +174,8 @@ export function loadBike(): Promise<void> {
     .catch((e) => {
       loading = null;
       throw e;
-    });
+    })
+    .finally(() => progressListeners.clear());
   return loading;
 }
 
@@ -292,11 +315,14 @@ export function bikePreview(): THREE.Group {
   const g = new THREE.Group();
   for (const id of OUTSIDE) {
     const part = new THREE.Group();
+    part.name = id;
     for (const { geometry, material: src } of mergedPart(id)) {
       const material = src.clone();
       const look = PART_LOOKS[id]?.[src.name];
       if (look) material.setValues(look);
-      part.add(new THREE.Mesh(geometry, material));
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = `${id}:${src.name}`; // as in bikePart
+      part.add(mesh);
     }
     // The wheels sit on their tyres' middle across the bike, as in the scene (see bikePart).
     const tyres = part.children.filter((m) => ((m as THREE.Mesh).material as THREE.Material).name === 'rubber_tyre');
@@ -349,6 +375,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
   list = [...groups].map(([material, geos]) => {
     const geometry = geos.length === 1 ? geos[0] : mergeGeometries(geos)!;
     if (id === 'rearsets') widenRearsets(geometry);
+    if (id === 'fender') narrowFender(geometry);
     geometry.userData.smooth = true; // keep the model's own normals
     geometry.userData.keep = true; // shared: no scene disposes it
     return { geometry, material };

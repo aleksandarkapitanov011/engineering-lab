@@ -32,6 +32,9 @@ interface PartInstance {
   /** 1 = fully away (not yet installed), animates to 0 on install. */
   away: number;
   awayTarget: number;
+  /** Lowest point when assembled (root frame), and how far the explode move currently takes it up/down. */
+  minY0: number;
+  dropY: number;
 }
 
 interface BodyInstance {
@@ -57,6 +60,8 @@ export class MechanismScene {
   private readonly maxOrder: number;
   private explode = 0;
   private explodeTarget = 0;
+  /** The floor: the assembled mechanism's lowest point. Exploded parts never go under it (see applyPose). */
+  private floorY = 0;
   private sectionOn = false;
   private highlighted: string | null = null;
   private ghost: { id: string; obj: THREE.Group; mat: THREE.MeshBasicMaterial; t: number } | null = null;
@@ -144,9 +149,21 @@ export class MechanismScene {
         groupP: 0,
         away: 0,
         awayTarget: 0,
+        minY0: 0,
+        dropY: 0,
       });
     }
     this.applyPose();
+    this.root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    this.floorY = Infinity;
+    for (const p of this.parts.values()) {
+      box.makeEmpty();
+      for (const m of p.meshes) box.expandByObject(m);
+      p.minY0 = box.isEmpty() ? Infinity : box.min.y;
+      this.floorY = Math.min(this.floorY, p.minY0);
+    }
+    if (!Number.isFinite(this.floorY)) this.floorY = 0;
   }
 
   /** Bounding sphere of the assembled mechanism (for camera fitting). */
@@ -255,6 +272,15 @@ export class MechanismScene {
       off.add(ap);
     }
     wrapper.position.set(...def.position).add(off);
+    // How far the explode move (not the install move) takes the part down, in the root frame.
+    const inst = this.parts.get(def.id);
+    if (inst) {
+      const ex = new THREE.Vector3(...def.explode.offset).multiplyScalar(k);
+      if (def.explode.frame === 'spin') ex.applyAxisAngle(new THREE.Vector3(0, 0, 1), angle);
+      if (def.explode.group && kg > 0) ex.add(new THREE.Vector3(...def.explode.group.offset).multiplyScalar(kg));
+      if (wrapper.parent && wrapper.parent !== this.root) ex.applyQuaternion(wrapper.parent.quaternion);
+      inst.dropY = ex.y;
+    }
     if (def.drive) {
       const inner = content.children[0];
       if (inner) def.drive(inner, angle);
@@ -271,9 +297,14 @@ export class MechanismScene {
   }
 
   private applyPose(): void {
+    let lowest = Infinity;
     for (const p of this.parts.values()) {
       this.placeWrapper(p.def, p.wrapper, p.content, p.explodeP, smooth(p.away), p.groupP);
+      if (p.wrapper.visible) lowest = Math.min(lowest, p.minY0 + p.dropY);
     }
+    // Exploded parts that move down would sink through the floor: lift the whole mechanism instead, so the
+    // lowest of them stays on it. Assembled (and in the assembly game) nothing moves down, so no lift.
+    this.root.position.y = Number.isFinite(lowest) ? Math.max(0, this.floorY - lowest) : 0;
     if (this.ghost) {
       const p = this.parts.get(this.ghost.id)!;
       const g = this.ghost.obj;

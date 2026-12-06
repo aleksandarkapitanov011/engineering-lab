@@ -169,12 +169,17 @@ function topUv(geo: THREE.BufferGeometry): THREE.BufferGeometry {
 /** The seat part: the model's base and cushion, the cushion upholstered. */
 export function seatPart(ctx: PartBuildContext): THREE.Group {
   const g = bikePart('seat', ctx);
-  const ghost = ctx.materials.steel() === ctx.materials.steel();
+  if (ctx.materials.steel() !== ctx.materials.steel()) upholster(g);
+  return g;
+}
+
+/** Covers the cushion of a seat built from the model (its mesh 'seat:hard_plastic_black'); the base stays plain. */
+export function upholster(seat: THREE.Object3D): void {
   const m = seatMaps();
-  if (ghost || !m) return g;
-  for (const o of g.children) {
+  if (!m) return;
+  for (const o of seat.children) {
     const mesh = o as THREE.Mesh;
-    if (mesh.name !== 'seat:hard_plastic_black') continue; // the cushion; the base under it stays plain
+    if (mesh.name !== 'seat:hard_plastic_black') continue;
     mesh.geometry = topUv(mesh.geometry);
     mesh.material = new THREE.MeshPhysicalMaterial({
       name: 'seat',
@@ -190,5 +195,4 @@ export function seatPart(ctx: PartBuildContext): THREE.Group {
       sheenColor: new THREE.Color('#5a5d63'),
     });
   }
-  return g;
 }

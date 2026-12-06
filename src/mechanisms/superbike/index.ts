@@ -16,6 +16,8 @@ import { rearCaliper, swingarmArms } from './swingarm';
 import { frontBrakes } from './brakes';
 import { fork } from './fork';
 import { cockpit } from './cockpit';
+import { upholster } from './seat';
+import { FRONT_TYRE, REAR_TYRE, tyre } from './tyres';
 import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
 import { theory } from './theory';
@@ -46,6 +48,19 @@ const picture = {
     rear.add(links, chainGuard(k), chainFin(k), sprocketCover(k));
     rear.position.set(RW.x * S, RW.y * S, 0);
     g.add(front, rear, swingarmArms(k), rearCaliper(k), frontBrakes(k), fork(k), cockpit(k));
+    // The same tyres and seat as in the scene (parts.ts).
+    for (const [id, spec, at] of [
+      ['wheelR', REAR_TYRE, RW],
+      ['wheelF', FRONT_TYRE, FW],
+    ] as const) {
+      const wheel = g.getObjectByName(id);
+      wheel?.children.filter((o) => o.name === `${id}:rubber_tyre`).forEach((o) => o.removeFromParent());
+      const t = tyre(k, spec);
+      t.position.set(at.x * S, at.y * S, 0);
+      g.add(t);
+    }
+    const seat = g.getObjectByName('seat');
+    if (seat) upholster(seat);
     return g;
   },
 };
@@ -60,6 +75,13 @@ export const superbike: Mechanism = {
   thumbnail,
   parts: makeParts(),
   preload: loadBike,
+  loadingTips: [
+    L('Двигателят V4 е носещ елемент: предната рама се закрепва направо за него.', 'The V4 engine is a stressed member: the front frame bolts straight to it.'),
+    L('Обърнатата (USD) вилка държи дебелата тръба горе, в стягите, където огъването е най-голямо.', 'The upside-down fork keeps the thick tube on top, in the clamps, where the bending is largest.'),
+    L('Задната гума е широка 200 mm, предната – 120 mm.', 'The rear tyre is 200 mm wide, the front one 120 mm.'),
+    L('Веригата пренася въртенето от предното към задното зъбно колело.', 'The chain carries the drive from the front sprocket to the rear one.'),
+    L('Анимацията е забавена 30 пъти, за да се вижда как се движат частите.', 'The animation runs 30 times slower so you can follow the parts.'),
+  ],
   preview: picture,
   cover: picture,
   credit: {

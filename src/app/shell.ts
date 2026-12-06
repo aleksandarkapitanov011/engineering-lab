@@ -17,6 +17,7 @@ import { assembleTab } from '../tabs/assemble';
 import { drawingTab } from '../tabs/drawing';
 import { gearLogo } from '../ui/logo';
 import { createBackdrop } from '../ui/backdrop';
+import { createLoadingScreen } from './loading';
 import { theoryTab } from '../tabs/theory';
 
 const TABS: TabSpec[] = [modelTab, assembleTab, drawingTab, theoryTab];
@@ -375,17 +376,20 @@ export class Shell {
 
   private loadMechanism(mech: Mechanism): void {
     this.leaveMechanism();
-    const msg = h('p', null, t('loadingModel'));
-    this.root.replaceChildren(h('div', { class: 'home loading-model' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), msg));
-    mech.preload!().then(
+    const screen = createLoadingScreen(mech);
+    this.root.replaceChildren(screen.el);
+    const hash = location.hash;
+    mech.preload!((loaded, total) => screen.progress(loaded, total)).then(
       () => {
         this.loaded.add(mech.id);
-        this.route();
+        screen.finish(() => {
+          // Still on this mechanism (the user may have gone back meanwhile).
+          if (location.hash === hash) this.route();
+        });
       },
       (e) => {
         console.warn('model failed to load', mech.id, e);
-        msg.textContent = t('loadFailed');
-        msg.after(h('a', { class: 'btn', href: '#/c/' + mech.category }, t('back')));
+        screen.fail(t('loadFailed'), h('a', { class: 'btn', href: '#/c/' + mech.category }, t('back')));
       },
     );
   }

@@ -465,7 +465,11 @@ export class Viewer {
   viewFrom(dir: Vec3, target: Vec3, radius: number, animate = true): void {
     const d = new THREE.Vector3(...dir).normalize();
     const tgt = new THREE.Vector3(...target);
-    const pos = tgt.clone().addScaledVector(d, this.fitDistance(radius));
+    const dist = this.fitDistance(radius);
+    const pos = tgt.clone().addScaledVector(d, dist);
+    // A big frame (e.g. an exploded model on a narrow phone) may need the camera further out than the
+    // default limit: let the zoom-out reach a bit beyond it.
+    this.controls.maxDistance = Math.max(1200, dist * 1.5);
     if (!animate) {
       this.camera.position.copy(pos);
       this.controls.target.copy(tgt);

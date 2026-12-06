@@ -130,6 +130,29 @@ function modelsVersion(): string {
   return hash.digest('hex').slice(0, 10);
 }
 
+/**
+ * Hash of everything the catalogue pictures are drawn from (the mechanisms, the 3D code, the models): it is
+ * part of the pictures' cache key, so a change to a model shows in its picture on the next visit.
+ */
+function picturesVersion(): string {
+  const hash = createHash('sha256');
+  const walk = (d: string): void => {
+    for (const name of readdirSync(d).sort()) {
+      const p = join(d, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else hash.update(p.split(sep).join('/')).update(readFileSync(p));
+    }
+  };
+  for (const d of ['src/mechanisms', 'src/three', 'src/core', 'public/models']) {
+    try {
+      walk(d);
+    } catch {
+      /* missing folder */
+    }
+  }
+  return hash.digest('hex').slice(0, 10);
+}
+
 /** Version shown in the app: the commit it was built from and the date (so a phone can tell if it is current). */
 function appVersion(): string {
   let hash = 'dev';
@@ -143,7 +166,9 @@ function appVersion(): string {
 }
 
 export default defineConfig({
-  define: { __APP_VERSION__: JSON.stringify(appVersion()), __MODELS_VERSION__: JSON.stringify(modelsVersion()) },
+  define: { __APP_VERSION__: JSON.stringify(appVersion()), __MODELS_VERSION__: JSON.stringify(modelsVersion()),
+    __PICTURES_VERSION__: JSON.stringify(picturesVersion()),
+  },
   // Relative asset paths so the same build works inside the Capacitor WebView and under any sub-path.
   base: './',
   plugins: [serviceWorker()],

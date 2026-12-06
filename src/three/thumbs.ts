@@ -10,8 +10,12 @@ import { createMaterialKit } from './materials';
 import { createCinematicKit, studioEnvironment } from './cinematic';
 import { MechanismScene } from './mechanismScene';
 
-/** Bump when a preview model or the look changes, so cached images are redrawn. */
-const VERSION = 11;
+/**
+ * Bump when the way pictures are drawn changes. Changes to the models themselves need no bump: the key also
+ * carries a hash of their code and files (vite.config.ts), so the pictures follow every update.
+ */
+const VERSION = 12;
+const PREFIX = `thumb:v${VERSION}.${typeof __PICTURES_VERSION__ === 'string' ? __PICTURES_VERSION__ : 'dev'}:`;
 /** Default picture size (catalogue cards); other sizes can be asked per picture. */
 const W = 704;
 const H = 320;
@@ -25,11 +29,29 @@ export interface ThumbSize {
 export const CARD_PICTURE: ThumbSize = { w: 1056, h: 480, studio: true };
 
 const memory = new Map<string, string>();
-const storageKey = (id: string): string => `thumb:v${VERSION}:${id}`;
+const storageKey = (id: string): string => PREFIX + id;
+
+/** Old pictures (an earlier version of the app) are only taking up the storage: drop them, once. */
+let swept = false;
+function sweep(): void {
+  if (swept) return;
+  swept = true;
+  try {
+    const old: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('thumb:') && !k.startsWith(PREFIX)) old.push(k);
+    }
+    old.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Storage blocked.
+  }
+}
 
 function cached(id: string): string | null {
   const m = memory.get(id);
   if (m) return m;
+  sweep();
   try {
     const s = localStorage.getItem(storageKey(id));
     if (s) memory.set(id, s);

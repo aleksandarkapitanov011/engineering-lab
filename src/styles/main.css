@@ -2654,21 +2654,211 @@ input[type='range'] {
 
 /* Waiting for a mechanism's model (GLB) to load. */
 .loading-model {
-  min-height: 60vh;
+  min-height: 72vh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: 14px;
   text-align: center;
+  padding: 24px 20px;
 }
-.loading-model .spinner {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 3px solid color-mix(in srgb, currentColor 18%, transparent);
-  border-top-color: currentColor;
-  animation: spin 0.9s linear infinite;
+/* A rev counter: the needle follows the download, the dial glows red past 12 000. */
+.ld-name {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.ld-dial-box {
+  position: relative;
+  width: min(300px, 72vw);
+  animation: ld-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ld-dial {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.ld-track {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 3;
+}
+.ld-fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+.ld-redline {
+  fill: none;
+  stroke: #e0262b;
+  stroke-width: 6;
+  opacity: 0.85;
+}
+.ld-tick {
+  stroke: var(--text-dim);
+  stroke-width: 1;
+}
+.ld-tick.major {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.ld-tick.red {
+  stroke: #ff4a4f;
+}
+.ld-num {
+  fill: var(--text);
+  font: 700 10px var(--font);
+  text-anchor: middle;
+}
+.ld-num.red {
+  fill: #ff4a4f;
+}
+.ld-unit {
+  fill: var(--text-dim);
+  font: 600 6.5px var(--font);
+  letter-spacing: 0.08em;
+  text-anchor: middle;
+}
+.ld-needle {
+  transform-box: view-box;
+  transform-origin: 100px 100px;
+  transform: rotate(-120deg);
+  fill: var(--accent);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 80%, transparent));
+}
+.ld-hub {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+.ld-dial-box.red .ld-fill,
+.ld-dial-box.red .ld-needle {
+  stroke: #ff3b40;
+  fill: #ff3b40;
+}
+.ld-dial-box.red .ld-fill {
+  fill: none;
+}
+.ld-readout {
+  position: absolute;
+  left: 50%;
+  top: 76%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ld-gear-box {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 34px;
+  border: 1px solid var(--line-strong);
+  font: 800 20px var(--font);
+  color: var(--accent);
+  background: var(--surface);
+}
+.ld-pct-box {
+  font: 800 30px var(--font);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  min-width: 2.6ch;
+  text-align: left;
+}
+.ld-pct-box small {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-left: 2px;
+}
+.ld-bar {
+  width: min(300px, 72vw);
+  height: 2px;
+  background: var(--line);
+  overflow: hidden;
+  position: relative;
+}
+.ld-bar i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--accent), #ffb15c);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+.ld-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: ld-sweep 1.4s linear infinite;
+}
+.ld-row {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.ld-status {
+  margin: 0;
+  color: var(--text);
+}
+.ld-bytes {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.ld-tip {
+  max-width: 340px;
+  min-height: 3em;
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.26s ease,
+    transform 0.26s ease;
+}
+.ld-tip.in {
+  opacity: 1;
+  transform: none;
+}
+.loading-model.failed .ld-dial-box,
+.loading-model.failed .ld-bar {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+.loading-model.failed .ld-bar::after {
+  animation: none;
+}
+@keyframes ld-in {
+  from {
+    transform: scale(0.92);
+  }
+}
+@keyframes ld-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ld-bar::after,
+  .ld-dial-box {
+    animation: none;
+  }
 }
 @keyframes spin {
   to {
