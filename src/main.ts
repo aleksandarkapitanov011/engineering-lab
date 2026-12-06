@@ -1,3 +1,4 @@
+import '@fontsource-variable/manrope/wght.css';
 import './styles/main.css';
 import './mechanisms';
 import { savedLang, setLang } from './i18n';

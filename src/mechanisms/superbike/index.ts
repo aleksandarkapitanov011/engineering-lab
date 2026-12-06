@@ -48,6 +48,7 @@ const picture = {
 export const superbike: Mechanism = {
   kind: 'mechanism',
   id: 'superbike',
+  featured: true,
   category: 'mechanisms',
   title: L('Супербайк', 'Superbike'),
   subtitle: L('Спортен мотор V4: рама, окачване, двигател, верига и обтекатели', 'V4 sports bike: frame, suspension, engine, chain and fairings'),

@@ -466,6 +466,8 @@ export interface Mechanism {
   /** Inline SVG markup used on the catalogue card. */
   thumbnail: string;
   pro?: boolean;
+  /** Shown as the big card at the top of the home screen (the last featured one wins). */
+  featured?: boolean;
   parts: PartDef[];
   kinematics: Kinematics;
   readouts: Readout[];
