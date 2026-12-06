@@ -334,7 +334,7 @@ p {
 
 /* Picture area: a soft studio light behind the model. */
 .card-thumb {
-  height: 150px;
+  height: 160px;
   display: grid;
   place-items: center;
   background: radial-gradient(120% 95% at 50% 78%, var(--thumb-hi) 0%, var(--surface-2) 72%);
@@ -435,6 +435,15 @@ p {
   color: var(--accent);
 }
 
+/* Folders with models fill the row (no empty column next to two folders). */
+.catalogue.folders {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
+.catalogue.folders .card-thumb {
+  height: 190px;
+}
+
 /* Models in development: smaller and quieter than the ones that open. */
 .soon-grid {
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -474,8 +483,8 @@ p {
 .dev-row {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 14px 10px 10px;
+  gap: 12px;
+  padding: 9px 10px 9px 9px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
@@ -488,8 +497,8 @@ p {
 }
 
 .dev-row .card-thumb {
-  width: 92px;
-  height: 64px;
+  width: 76px;
+  height: 58px;
   flex: none;
   border: none;
   border-radius: 11px;
@@ -509,15 +518,21 @@ p {
 .dev-text h3 {
   font-size: 15px;
   font-weight: 700;
+  line-height: 1.25;
 }
 
 .dev-text p {
+  margin-top: 2px;
   font-size: 13px;
   color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dev-cta {
   color: var(--text-dim);
+  flex: none;
 }
 
 .folder-sub {

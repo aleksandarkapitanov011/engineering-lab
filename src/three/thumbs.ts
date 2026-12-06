@@ -1,23 +1,28 @@
 /**
  * 3D pictures for the catalogue cards. One small off-screen renderer draws each model once, on a
- * transparent background, and the image is kept in memory and in localStorage, so later visits show it
+ * transparent background (in the plain look, or in the studio look of the Model tab for the catalogue), and the image is kept in memory and in localStorage, so later visits show it
  * at once. Jobs run one at a time between frames, so the home screen stays responsive.
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Mechanism, Preview3D } from '../core/types';
 import { createMaterialKit } from './materials';
+import { createCinematicKit, studioEnvironment } from './cinematic';
 import { MechanismScene } from './mechanismScene';
 
 /** Bump when a preview model or the look changes, so cached images are redrawn. */
-const VERSION = 9;
+const VERSION = 10;
 /** Default picture size (catalogue cards); other sizes can be asked per picture. */
 const W = 704;
 const H = 320;
 export interface ThumbSize {
   w: number;
   h: number;
+  /** Studio look (dark-stage materials, studio reflections, rim lights) instead of the plain one. */
+  studio?: boolean;
 }
+/** Catalogue cards: studio look, 1.5× the card size so phones show it sharp. */
+export const CARD_PICTURE: ThumbSize = { w: 1056, h: 480, studio: true };
 
 const memory = new Map<string, string>();
 const storageKey = (id: string): string => `thumb:v${VERSION}:${id}`;
@@ -45,7 +50,9 @@ function store(id: string, url: string): void {
 
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
+let studioScene: THREE.Scene | null = null;
 let envTex: THREE.Texture | null = null;
+let studioEnvTex: THREE.Texture | null = null;
 
 function setup(): { renderer: THREE.WebGLRenderer; scene: THREE.Scene } {
   if (renderer && scene) return { renderer, scene };
@@ -71,14 +78,35 @@ function setup(): { renderer: THREE.WebGLRenderer; scene: THREE.Scene } {
   return { renderer, scene };
 }
 
+/** The studio stage: studio reflections, a warm key from the front and two rim lights that outline the model. */
+function studioSetup(r: THREE.WebGLRenderer): THREE.Scene {
+  if (studioScene) return studioScene;
+  studioScene = new THREE.Scene();
+  studioEnvTex = studioEnvironment(r);
+  studioScene.environment = studioEnvTex;
+  studioScene.environmentIntensity = 0.75;
+  studioScene.add(new THREE.HemisphereLight('#ffffff', '#202328', 0.12));
+  const key = new THREE.DirectionalLight('#fff4e6', 3.0);
+  key.position.set(140, 260, 180);
+  const rimCool = new THREE.DirectionalLight('#b4cfff', 3.2);
+  rimCool.position.set(-220, 140, -180);
+  const rimWarm = new THREE.DirectionalLight('#ffe2c4', 1.6);
+  rimWarm.position.set(240, 90, -160);
+  studioScene.add(key, rimCool, rimWarm);
+  return studioScene;
+}
+
 /** Frees the WebGL context once the queue is empty (phones allow only a few contexts). */
 function teardown(): void {
   envTex?.dispose();
+  studioEnvTex?.dispose();
   renderer?.dispose();
   renderer?.forceContextLoss();
   renderer = null;
   scene = null;
   envTex = null;
+  studioScene = null;
+  studioEnvTex = null;
 }
 
 /** Up to ~8000 world-space vertices of the visible meshes: the real silhouette, not the bounding box. */
@@ -145,9 +173,11 @@ function disposeTree(o: THREE.Object3D): void {
 }
 
 function render(p: Preview3D, size: ThumbSize): string {
-  const { renderer: r, scene: s } = setup();
+  const { renderer: r, scene: plain } = setup();
+  const s = size.studio ? studioSetup(r) : plain;
   r.setSize(size.w, size.h, false);
-  const obj = p.build(createMaterialKit());
+  r.toneMappingExposure = size.studio ? 1.0 : 1.1;
+  const obj = p.build(size.studio ? createCinematicKit() : createMaterialKit());
   s.add(obj);
   obj.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(obj);
@@ -199,6 +229,7 @@ function pump(): void {
  * Returns true when it was answered synchronously.
  */
 export function thumbnail(id: string, preview: Preview3D, done: (url: string) => void, size: ThumbSize = { w: W, h: H }): boolean {
+  if (size.studio) id = `studio:${id}`;
   const url = cached(id);
   if (url) {
     done(url);
@@ -223,8 +254,8 @@ export function mechanismPreview(mech: Mechanism): Preview3D {
     mech.preview ?? {
       dir: mech.camera.views.iso,
       load: mech.preload,
-      build: () => {
-        const s = new MechanismScene(mech);
+      build: (kit) => {
+        const s = new MechanismScene(mech, kit);
         s.setArrows(false);
         s.update(0);
         return s.root;

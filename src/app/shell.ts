@@ -4,7 +4,7 @@
  */
 import { catalogue, categories, entriesIn, getCategory, getMechanism } from '../core/registry';
 import type { CatalogEntry, CategoryDef, Mechanism, Preview3D } from '../core/types';
-import { mechanismPreview, thumbnail } from '../three/thumbs';
+import { CARD_PICTURE, mechanismPreview, thumbnail } from '../three/thumbs';
 import { entitlements } from '../core/entitlements';
 import { storage, type Theme } from '../core/storage';
 import { lang, lt, saveLang, t } from '../i18n';
@@ -256,11 +256,16 @@ export class Shell {
     const el = h('div', { class: 'card-thumb' });
     el.appendChild(fromHTML(svg));
     if (preview) {
-      const instant = thumbnail(id, preview, (url) => {
-        const img = h('img', { class: 'card-img', src: url, alt: '', draggable: 'false' });
-        el.replaceChildren(img);
-        el.classList.add('has-img');
-      });
+      const instant = thumbnail(
+        id,
+        preview,
+        (url) => {
+          const img = h('img', { class: 'card-img', src: url, alt: '', draggable: 'false' });
+          el.replaceChildren(img);
+          el.classList.add('has-img');
+        },
+        CARD_PICTURE,
+      );
       if (instant) el.classList.add('no-fade');
     }
     return el;
