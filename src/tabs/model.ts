@@ -575,16 +575,31 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const cleanups: (() => void)[] = [];
 
   // ----- Controls -----
-  const viewBtns = h('div', { class: 'chip-row', role: 'toolbar' });
+  // The views: one segmented bar; the chosen view stays marked until the model is turned by hand.
+  const viewBtns = h('div', { class: 'chip-row view-seg', role: 'toolbar' });
   const viewDefs: [keyof Mechanism['camera']['views'], Parameters<typeof t>[0]][] = [
     ['iso', 'viewIso'],
     ['front', 'viewFront'],
     ['top', 'viewTop'],
     ['side', 'viewSide'],
   ];
+  const markView = (key: string | null): void =>
+    viewBtns.querySelectorAll<HTMLElement>('.chip').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === key)));
   for (const [key, label] of viewDefs) {
     viewBtns.append(
-      h('button', { class: 'chip', onclick: () => viewer?.viewFrom(mech.camera.views[key], mech.camera.target, radius) }, t(label)),
+      h(
+        'button',
+        {
+          class: 'chip',
+          'data-view': key,
+          'aria-pressed': String(key === 'iso'),
+          onclick: () => {
+            viewer?.viewFrom(mech.camera.views[key], mech.camera.target, radius);
+            markView(key);
+          },
+        },
+        t(label),
+      ),
     );
   }
 
@@ -623,7 +638,19 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       if (st !== 'shown') scene?.setPartsState(tg.parts, st);
     }
   };
-  const toolList = h('div', { class: 'tool-rail' }, ...toggleBtns, explodeBtn, labelsBtn, sectionBtn, labBtn, forcesBtn, closeUpBtn, stressBtn, mountBtn, measureBtn);
+  // Two groups: what you see (parts, exploded, labels, section) and the analyses.
+  const analysis = [labBtn, forcesBtn, closeUpBtn, stressBtn, mountBtn, measureBtn].filter((b): b is HTMLButtonElement => !!b);
+  const toolList = h(
+    'div',
+    { class: 'tool-rail' },
+    h('div', { class: 'rail-head' }, t('railView')),
+    ...toggleBtns,
+    explodeBtn,
+    labelsBtn,
+    sectionBtn,
+    analysis.length ? h('div', { class: 'rail-head' }, t('railAnalysis')) : null,
+    ...analysis,
+  );
   // On a phone the tools fold under one button, so they do not cover the model.
   const toolIcon = h('span', { class: 'tool-toggle-icon', html: icons.tools });
   const toolBadge = h('span', { class: 'tool-badge', hidden: true });
@@ -1159,7 +1186,10 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     const bigChange = newRadius > radius * 1.2 || newRadius < radius * 0.75;
     radius = newRadius;
     viewer.aimStudio(mech.camera.views.iso, radius);
-    if (fit) viewer.viewFrom(mech.camera.views.iso, mech.camera.target, radius, false);
+    if (fit) {
+      viewer.viewFrom(mech.camera.views.iso, mech.camera.target, radius, false);
+      markView('iso');
+    }
     else viewer.viewFrom(viewer.viewDirection(), mech.camera.target, radius, bigChange);
     scene.setExploded(exploded);
     scene.setSection(section);
@@ -1232,6 +1262,12 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           updateCallouts();
           return anim || (playing && rpm > 0);
         }),
+        (() => {
+          // Turning the model by hand leaves the named view.
+          const leave = (): void => markView(null);
+          v.controls.addEventListener('start', leave);
+          return () => v.controls.removeEventListener('start', leave);
+        })(),
         v.onTap((e) => {
           const s = scene;
           if (!s) return;

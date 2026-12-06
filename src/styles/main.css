@@ -2955,6 +2955,207 @@ input[type='range'] {
   }
 }
 
+/* ---------- Model view: the controls in one technical language ---------- */
+
+/* Views: one segmented bar with hairline dividers; the chosen view is underlined in orange. */
+.view-seg {
+  gap: 0;
+}
+
+.view-seg .chip {
+  position: relative;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-left-width: 0;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  color: var(--text-dim);
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  transition:
+    color 0.15s,
+    background 0.15s;
+}
+
+.view-seg .chip:first-child {
+  border-left-width: 1px;
+}
+
+.view-seg .chip[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.view-seg .chip[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+}
+
+@media (hover: hover) {
+  .view-seg .chip:hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+  }
+}
+
+/* Tools: one panel on the right, in two groups, icon and name on one line. */
+.model-tab .tool-col {
+  top: 10px;
+  right: 12px;
+}
+
+.tool-rail {
+  display: flex;
+  flex-direction: column;
+  direction: ltr;
+  gap: 0;
+  width: 176px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+}
+
+.rail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 6px;
+  color: var(--text-dim);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.rail-head::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.tool-rail .tool-btn {
+  position: relative;
+  width: 100%;
+  min-height: 36px;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 6px 12px;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  background: transparent;
+  color: var(--text);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  line-height: 1.25;
+  text-align: left;
+  white-space: normal;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.rail-head + .tool-btn {
+  border-top: 0;
+}
+
+.tool-rail .tool-btn .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--text-dim);
+  transition: color 0.15s;
+}
+
+.tool-rail .tool-btn[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+}
+
+.tool-rail .tool-btn[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+}
+
+.tool-rail .tool-btn[aria-pressed='true'] .icon {
+  color: var(--accent);
+}
+
+.tool-rail .tool-badge {
+  top: 50%;
+  right: 12px;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .tool-rail .tool-btn:hover {
+    background: color-mix(in srgb, var(--surface-2) 75%, transparent);
+  }
+
+  .tool-rail .tool-btn:hover .icon {
+    color: var(--text);
+  }
+}
+
+/* The phone's "Tools" and "Full screen" buttons in the same frame. */
+.tool-btn.tool-toggle,
+.tool-btn.fs-btn {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+}
+
+.tool-btn.tool-toggle[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Phones: the panel opens under its button as the same list. */
+@media (max-width: 720px), (max-height: 600px) {
+  .tool-rail {
+    display: none;
+  }
+
+  .tool-col.menu-open .tool-rail {
+    display: flex;
+    flex-direction: column;
+    direction: ltr;
+    gap: 0;
+    padding: 0;
+    width: 196px;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: none;
+  }
+
+  .tool-rail .tool-btn {
+    min-height: 38px;
+  }
+
+  /* Under the view bar, which takes the whole width of a phone. */
+  .model-tab .tool-col {
+    top: 56px;
+  }
+
+  .view-seg .chip {
+    padding: 0 10px;
+    letter-spacing: 0.1em;
+  }
+}
+
 /* ---------- Full screen and phones held sideways ---------- */
 
 /* The full-screen button is for phones (touch, small screen). */
@@ -3044,7 +3245,20 @@ input[type='range'] {
     position: absolute;
     top: 0;
     right: calc(100% + 8px);
-    grid-template-rows: repeat(3, auto);
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(5, auto);
+    width: auto;
+  }
+
+  .model-tab .tool-col.menu-open .tool-rail .tool-btn {
+    width: 172px;
+    min-height: 34px;
+    border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  }
+
+  .model-tab .tool-col.menu-open .rail-head {
+    display: none;
   }
 
   .model-tab .control-panel {
