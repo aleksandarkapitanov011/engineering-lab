@@ -1,0 +1,75 @@
+/**
+ * The wheels turn about their tyre's axis, but the model's rims, hubs and discs sit a few mm off it (2–8 mm,
+ * each piece by its own amount): turning, they swung round the tyre, so the wheel seemed to hop. Each piece is
+ * moved onto the axis: the middle of its outline (the farthest points round it) onto the tyre's.
+ * Works in scene units, in the plane of the wheel (x, y); the axle is along z.
+ */
+import * as THREE from 'three';
+
+/** Circle through points (least squares, algebraic): its centre. */
+function circleCentre(pts: THREE.Vector2[]): THREE.Vector2 {
+  // x² + y² = a x + b y + c  →  centre (a/2, b/2)
+  const A = [
+    [0, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0],
+  ];
+  const B = [0, 0, 0];
+  for (const p of pts) {
+    const r = [p.x, p.y, 1];
+    const w = p.x * p.x + p.y * p.y;
+    for (let i = 0; i < 3; i++) {
+      B[i] += r[i] * w;
+      for (let j = 0; j < 3; j++) A[i][j] += r[i] * r[j];
+    }
+  }
+  const det = (m: number[][]): number =>
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const d = det(A);
+  const solve = (k: number): number => det(A.map((row, i) => row.map((x, j) => (j === k ? B[i] : x)))) / d;
+  return new THREE.Vector2(solve(0) / 2, solve(1) / 2);
+}
+
+/**
+ * Middle of a piece's outline round the axle: the farthest point in each of 90 directions from a first guess
+ * (the box's middle), a circle through them, twice over. Valves, bolt heads and spokes inside the outline do
+ * not pull it off as they would an average.
+ */
+export function outlineCentre(geo: THREE.BufferGeometry): THREE.Vector2 {
+  const p = geo.attributes.position;
+  geo.computeBoundingBox();
+  const box = geo.boundingBox!;
+  let c = new THREE.Vector2((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2);
+  const N = 90;
+  for (let pass = 0; pass < 2; pass++) {
+    const far: (THREE.Vector2 | null)[] = new Array(N).fill(null);
+    const farR = new Array(N).fill(-1);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) - c.x;
+      const y = p.getY(i) - c.y;
+      const b = Math.min(N - 1, Math.floor(((Math.atan2(y, x) + Math.PI) / (2 * Math.PI)) * N));
+      const r = x * x + y * y;
+      if (r > farR[b]) {
+        farR[b] = r;
+        far[b] = new THREE.Vector2(p.getX(i), p.getY(i));
+      }
+    }
+    const pts = far.filter((q): q is THREE.Vector2 => q !== null);
+    if (pts.length < N * 0.8) break; // not round: leave it
+    c = circleCentre(pts);
+  }
+  return c;
+}
+
+/** Moves every piece of a wheel onto the axis of its tyre (`tyre`: the tyre's geometry, as the pieces). */
+export function onTyreAxis(pieces: THREE.BufferGeometry[], tyre: THREE.BufferGeometry): void {
+  const axis = outlineCentre(tyre);
+  for (const g of pieces) {
+    if (g === tyre) continue;
+    const c = outlineCentre(g);
+    const d = axis.clone().sub(c);
+    // Only a correction of the model's small misplacements; anything far off is not a piece of the wheel.
+    if (d.length() > 0.02 * Math.max(1, (tyre.boundingBox?.max.x ?? 0) - (tyre.boundingBox?.min.x ?? 0))) continue;
+    g.translate(d.x, d.y, 0);
+  }
+}

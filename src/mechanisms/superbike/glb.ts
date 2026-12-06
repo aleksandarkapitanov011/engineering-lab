@@ -14,6 +14,7 @@ import { FINISHES, withFinish, type Finish } from '../../three/finish';
 import { S } from './params';
 import { dropModelArms } from './frameArms';
 import { dropRightTip } from './silencer';
+import { onTyreAxis } from './wheelAxle';
 
 export const CREDIT = {
   title: '“Ducati Panigale V4”',
@@ -41,6 +42,8 @@ const NODES: Record<string, string[]> = {
   // Its rear wheel also carries a second sprocket on the right, opposite the chain: gone too.
   // The front calipers are open outlines on brackets, far from the discs: rebuilt as well (brakes.ts).
   _removed: ['Cilindro031_62', 'Crculo002_65', 'CAUCHO_DE_ATRAS_005_91', 'Plano028_52', 'Plano029_53', 'Plano030_54',
+    // The rear wheel's right-hand sprocket and its carrier (the chain runs on the left).
+    'Object_196', 'Object_198',
     'CHASIS012_43', 'Crculo001_50', 'Plano032_55', 'Plano033_56',
     // Bars, levers, switches, cables and the fork caps on them: rebuilt (cockpit.ts, fork.ts).
     'Cilindro018_44', 'Cubo012_46', 'Cubo023_47', 'Cubo024_48', 'Cubo025_49', 'Plano007_58', 'Plano023_60',
@@ -375,6 +378,11 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     const withUv = !!(src.map || src.normalMap || src.roughnessMap || src.metalnessMap || src.aoMap || src.alphaMap);
     const g = baked(geo, new THREE.Matrix4().multiplyMatrices(TO_SCENE, mesh.matrixWorld), withUv);
     groups.set(src, [...(groups.get(src) ?? []), g]);
+  }
+  if (id === 'wheelR' || id === 'wheelF') {
+    // Every piece of a wheel onto its tyre's axis, so it turns true (wheelAxle.ts).
+    const tyre = [...groups].find(([m]) => m.name === 'rubber_tyre')?.[1][0];
+    if (tyre) onTyreAxis([...groups.values()].flat(), tyre);
   }
   list = [...groups].map(([material, geos]) => {
     const geometry = geos.length === 1 ? geos[0] : mergeGeometries(geos)!;
