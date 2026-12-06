@@ -428,11 +428,25 @@ export class Shell {
       // The orange line above the active tab, sliding from tab to tab.
       tabbar.append(h('span', { class: 'tab-ink', 'aria-hidden': 'true' }));
       tabbar.style.setProperty('--tabs', String(TABS.length));
+      const cat = getCategory(mech.category);
       const header = h(
         'header',
         { class: 'mech-head' },
         h('a', { class: 'icon-btn', href: `#/c/${mech.category}`, 'aria-label': t('back'), html: icons.back }),
-        h('div', { class: 'mech-title' }, h('h1', null, lt(mech.title)), h('p', null, lt(mech.subtitle))),
+        h(
+          'div',
+          { class: 'mech-title' },
+          // A small breadcrumb above the title: folder / number and name of the open tab.
+          h(
+            'div',
+            { class: 'mech-crumb', 'aria-hidden': 'true' },
+            h('span', { class: 'crumb-cat' }, cat ? lt(cat.title) : ''),
+            h('span', { class: 'crumb-sep' }, '/'),
+            h('span', { class: 'crumb-tab' }),
+          ),
+          h('h1', null, lt(mech.title)),
+          h('p', null, lt(mech.subtitle)),
+        ),
         h('div', { class: 'head-btns' }, this.langButton(), this.themeButton()),
       );
       const root = h('div', { class: 'mech' }, header, content, tabbar);
@@ -461,6 +475,9 @@ export class Shell {
       a.setAttribute('aria-selected', String(on));
       if (on) cur.root.querySelector<HTMLElement>('.tabbar')?.style.setProperty('--i', String(i));
     });
+    const tabIndex = TABS.findIndex((x) => x.id === tab);
+    const crumb = cur.root.querySelector<HTMLElement>('.crumb-tab');
+    if (crumb) crumb.textContent = `${String(tabIndex + 1).padStart(2, '0')} ${t(TABS[tabIndex].label)}`;
     view.activate();
   }
 

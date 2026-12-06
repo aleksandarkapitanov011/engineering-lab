@@ -3407,6 +3407,161 @@ input[type='range'] {
   }
 }
 
+/* ---------- Top bar ----------
+   Square hairline buttons, a small breadcrumb (folder / open tab) above the title, and an orange segment on
+   the bottom line that answers the sliding line of the tabs below. */
+.mech-head {
+  position: relative;
+  gap: 0;
+  padding: calc(8px + var(--safe-t)) 10px 8px;
+  border-bottom-color: var(--line-strong);
+}
+
+.mech-head::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 64px;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.mech-head::before {
+  content: '';
+  position: absolute;
+  left: 64px;
+  bottom: -1px;
+  width: 120px;
+  height: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 55%, transparent), transparent);
+  pointer-events: none;
+}
+
+.mech-head .icon-btn {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background-color 0.15s;
+}
+
+.mech-head .icon-btn .icon,
+.mech-head .icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.mech-head .icon-btn:active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .mech-head .icon-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
+/* The language and theme buttons sit together as one block with a shared hairline. */
+.mech-head .head-btns {
+  gap: 0;
+}
+
+.mech-head .head-btns .icon-btn + .icon-btn {
+  margin-left: -1px;
+}
+
+.mech-head .head-btns .icon-btn:hover,
+.mech-head .head-btns .icon-btn:active {
+  position: relative;
+  z-index: 1;
+}
+
+.mech-head .lang-btn {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+.mech-head .mech-title {
+  margin: 0 10px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 40px;
+}
+
+.mech-crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.mech-crumb::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  background: var(--accent);
+}
+
+.crumb-cat {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crumb-sep {
+  flex: none;
+  opacity: 0.5;
+}
+
+.crumb-tab {
+  flex: none;
+  color: var(--accent);
+}
+
+.mech-head .mech-title h1 {
+  font-size: 15px;
+  line-height: 1.15;
+  letter-spacing: 0.07em;
+}
+
+.mech-head .mech-title p {
+  margin-top: 2px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 380px) {
+  .mech-head {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .mech-head .mech-title {
+    margin: 0 8px;
+    padding-left: 10px;
+  }
+}
+
 /* ---------- Full screen and phones held sideways ---------- */
 
 /* The full-screen button is for phones (touch, small screen). */
@@ -3449,12 +3604,23 @@ input[type='range'] {
       calc(6px + env(safe-area-inset-left, 0px));
   }
 
-  .mech-title h1 {
+  .mech-title h1,
+  .mech-head .mech-title h1 {
     font-size: 14px;
   }
 
-  .mech-title p {
+  .mech-title p,
+  .mech-crumb {
     display: none;
+  }
+
+  .mech-head .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .mech-head .mech-title {
+    min-height: 34px;
   }
 
   .mech .tabbar {
