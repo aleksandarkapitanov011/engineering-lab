@@ -16,7 +16,7 @@ import { modelTab } from '../tabs/model';
 import { assembleTab } from '../tabs/assemble';
 import { drawingTab } from '../tabs/drawing';
 import { gearLogo } from '../ui/logo';
-import { techArtFor } from '../ui/techArt';
+import { createBackdrop } from '../ui/backdrop';
 import { theoryTab } from '../tabs/theory';
 
 const TABS: TabSpec[] = [modelTab, assembleTab, drawingTab, theoryTab];
@@ -136,9 +136,9 @@ export class Shell {
     this.root.replaceChildren(page);
   }
 
-  /** Faint technical drawing behind the menu (its own arrangement per screen). */
+  /** Background of the menu: space light, stars and a technical drawing that changes every minute. */
   private art(name: string): HTMLElement {
-    return h('div', { class: 'art-bg', 'aria-hidden': 'true', html: techArtFor(name) });
+    return createBackdrop(name);
   }
 
   /** Thin top bar: the mark and the name on the left, language and theme on the right. */

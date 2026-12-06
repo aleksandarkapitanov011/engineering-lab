@@ -2799,15 +2799,132 @@ input[type='range'] {
   mask-image: radial-gradient(130% 100% at 80% 20%, #000 0%, rgba(0, 0, 0, 0.8) 45%, rgba(0, 0, 0, 0.45) 85%);
 }
 
+.art-bg > div {
+  position: absolute;
+  inset: 0;
+}
+
 .art-bg svg {
   width: 100%;
   height: 100%;
   display: block;
 }
 
-[data-theme=light] .art-bg {
+/* Soft coloured light, like a nebula, drifting very slowly. */
+.art-bg > .nebula {
+  inset: -15%;
+  background:
+    radial-gradient(40% 35% at 25% 30%, rgba(89, 201, 224, 0.11), transparent 70%),
+    radial-gradient(45% 40% at 78% 22%, rgba(143, 134, 255, 0.14), transparent 70%),
+    radial-gradient(35% 30% at 62% 80%, rgba(240, 180, 92, 0.07), transparent 70%),
+    radial-gradient(30% 25% at 10% 85%, rgba(215, 122, 211, 0.07), transparent 70%);
+  animation: art-drift 90s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes art-drift {
+  from {
+    transform: translate3d(-3%, -2%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3%, 2%, 0) scale(1.08);
+  }
+}
+
+/* The drawings: two layers that cross-fade when the drawing changes. */
+.art-bg > .art-layer {
+  opacity: 0;
+  transition: opacity 2.5s ease;
+  will-change: opacity;
+}
+
+.art-bg > .art-layer.on {
+  opacity: 1;
+}
+
+/* Glints: small four-pointed flashes that light up now and then. */
+.glint {
+  position: absolute;
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  background: radial-gradient(circle, #fff 0 5%, color-mix(in srgb, var(--c) 55%, transparent) 14%, transparent 42%);
+  opacity: 0;
+  animation: art-glint var(--t) ease-in-out var(--d) infinite;
+  will-change: opacity, transform;
+}
+
+.glint::before,
+.glint::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: 1.5px;
+  margin-top: -0.75px;
+  background: linear-gradient(90deg, transparent, var(--c), transparent);
+}
+
+.glint::after {
+  transform: rotate(90deg);
+}
+
+@keyframes art-glint {
+  0%,
+  42%,
+  62%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3) rotate(0deg);
+  }
+  52% {
+    opacity: 0.95;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+/* A faint band of light passing over the drawing from time to time. */
+.art-bg > .sweep {
+  inset: 0 -60%;
+  background: linear-gradient(105deg, transparent 44%, rgba(180, 207, 255, 0.05) 50%, transparent 56%);
+  animation: art-sweep 24s linear infinite;
+  will-change: transform;
+}
+
+@keyframes art-sweep {
+  0% {
+    transform: translateX(-35%);
+  }
+  45%,
+  100% {
+    transform: translateX(35%);
+  }
+}
+
+[data-theme='light'] .art-bg {
   opacity: 0.4;
   filter: saturate(1.4) brightness(0.6);
+}
+
+/* Space belongs to the dark theme: in the light one only the drawing stays. */
+[data-theme='light'] .art-bg > :is(.nebula, .stars, .glints, .sweep) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art-bg > .nebula,
+  .art-bg > .sweep {
+    animation: none;
+  }
+
+  .art-bg > .glints {
+    display: none;
+  }
+
+  .art-bg > .art-layer {
+    transition: none;
+  }
 }
 
 .home > :not(.art-bg) {
@@ -2828,8 +2945,13 @@ input[type='range'] {
     mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.8) 40%, rgba(0, 0, 0, 0.45) 75%, rgba(0, 0, 0, 0.25) 100%);
   }
 
-  .art-bg svg {
+  .art-layer svg {
     height: 80%;
+  }
+
+  /* Fewer glints on a small screen. */
+  .glint:nth-child(n + 6) {
+    display: none;
   }
 }
 
