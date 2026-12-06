@@ -45,10 +45,10 @@ export function studioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture 
     scene.add(m);
   };
   panel(14, 9, 1.4, new THREE.Vector3(0, 15, 2)); // softbox above
-  panel(1.2, 14, 5, new THREE.Vector3(-16, 6, -6)); // narrow strip, back left: long highlights
-  panel(1.2, 14, 4.5, new THREE.Vector3(16, 6, -4)); // narrow strip, right
-  panel(1, 12, 3.5, new THREE.Vector3(-7, 6, 17)); // thin strip behind the camera: highlights along the shafts
-  panel(30, 0.5, 3, new THREE.Vector3(0, 1.5, -19)); // horizon line
+  panel(1.2, 14, 3.2, new THREE.Vector3(-16, 6, -6)); // narrow strip, back left: long highlights
+  panel(1.2, 14, 2.9, new THREE.Vector3(16, 6, -4)); // narrow strip, right
+  panel(1, 12, 2.4, new THREE.Vector3(-7, 6, 17)); // thin strip behind the camera: highlights along the shafts
+  panel(30, 0.5, 2, new THREE.Vector3(0, 1.5, -19)); // horizon line
   panel(10, 4, 0.6, new THREE.Vector3(5, 3, 16)); // faint fill from the front
   panel(9, 12, 1.3, new THREE.Vector3(-15, 5, 9)); // big soft panel front left: metals read silver, not black
   panel(9, 12, 1.1, new THREE.Vector3(15, 5, 9)); // big soft panel front right

@@ -11,7 +11,7 @@ import { createCinematicKit, studioEnvironment } from './cinematic';
 import { MechanismScene } from './mechanismScene';
 
 /** Bump when a preview model or the look changes, so cached images are redrawn. */
-const VERSION = 10;
+const VERSION = 11;
 /** Default picture size (catalogue cards); other sizes can be asked per picture. */
 const W = 704;
 const H = 320;
@@ -86,11 +86,11 @@ function studioSetup(r: THREE.WebGLRenderer): THREE.Scene {
   studioScene.environment = studioEnvTex;
   studioScene.environmentIntensity = 0.75;
   studioScene.add(new THREE.HemisphereLight('#ffffff', '#202328', 0.12));
-  const key = new THREE.DirectionalLight('#fff4e6', 3.0);
+  const key = new THREE.DirectionalLight('#fff4e6', 2.5);
   key.position.set(140, 260, 180);
-  const rimCool = new THREE.DirectionalLight('#b4cfff', 3.2);
+  const rimCool = new THREE.DirectionalLight('#b4cfff', 2.2);
   rimCool.position.set(-220, 140, -180);
-  const rimWarm = new THREE.DirectionalLight('#ffe2c4', 1.6);
+  const rimWarm = new THREE.DirectionalLight('#ffe2c4', 1.1);
   rimWarm.position.set(240, 90, -160);
   studioScene.add(key, rimCool, rimWarm);
   return studioScene;

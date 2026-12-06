@@ -97,7 +97,7 @@ p {
 .btn {
   min-height: 44px;
   padding: 0 18px;
-  border-radius: 12px;
+  border-radius: 0;
   border: 1px solid var(--line);
   background: var(--surface-2);
   font-weight: 600;
@@ -121,7 +121,7 @@ p {
 .icon-btn {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: 0;
   border: none;
   background: transparent;
   display: inline-grid;
@@ -797,7 +797,7 @@ p {
   left: 28%;
   right: 28%;
   height: 3px;
-  border-radius: 0 0 3px 3px;
+  border-radius: 0;
   background: var(--accent);
 }
 
@@ -861,7 +861,7 @@ p {
 .chip {
   min-height: 44px;
   padding: 0 14px;
-  border-radius: 999px;
+  border-radius: 0;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: blur(8px);
@@ -909,7 +909,7 @@ p {
 .tool-btn {
   width: 62px;
   min-height: 54px;
-  border-radius: 14px;
+  border-radius: 0;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: blur(8px);
@@ -938,7 +938,7 @@ p {
   color: var(--text-dim);
   background: color-mix(in srgb, var(--surface) 80%, transparent);
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: 0;
   pointer-events: none;
   white-space: nowrap;
   transition: opacity 0.2s;
@@ -1075,7 +1075,7 @@ p {
   background: color-mix(in srgb, var(--surface) 94%, transparent);
   backdrop-filter: blur(10px);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 0;
   padding: 10px 12px;
   box-shadow: var(--shadow);
   max-width: 560px;
@@ -1096,7 +1096,7 @@ p {
 .play-btn {
   width: 52px;
   height: 52px;
-  border-radius: 50%;
+  border-radius: 0;
   border: none;
   background: var(--accent);
   color: var(--accent-ink);
@@ -1145,7 +1145,7 @@ input[type='range'] {
 
 .readout {
   background: var(--surface-2);
-  border-radius: 10px;
+  border-radius: 0;
   padding: 5px 8px;
   display: flex;
   flex-direction: column;
@@ -1187,7 +1187,7 @@ input[type='range'] {
   flex-direction: column;
   background: var(--surface);
   border-top: 1px solid var(--line);
-  border-radius: 18px 18px 0 0;
+  border-radius: 0;
   box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.3);
   transform: translateY(105%);
   transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -1328,7 +1328,7 @@ input[type='range'] {
 .dialog {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 0;
   padding: 22px;
   width: min(420px, 100%);
   box-shadow: var(--shadow);
@@ -1360,7 +1360,7 @@ input[type='range'] {
   background: var(--surface-3);
   color: var(--text);
   padding: 10px 16px;
-  border-radius: 12px;
+  border-radius: 0;
   z-index: 200;
   pointer-events: none;
   transition: all 0.25s;
@@ -1407,7 +1407,7 @@ input[type='range'] {
   gap: 6px;
   min-height: 40px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--surface) 90%, transparent);
   border: 1px solid var(--line);
   font-weight: 700;
@@ -1460,7 +1460,7 @@ input[type='range'] {
   background: var(--surface);
   border: 1px solid var(--line);
   border-left: 4px solid var(--err);
-  border-radius: 12px;
+  border-radius: 0;
   padding: 10px 12px;
   display: flex;
   gap: 10px;
@@ -1524,7 +1524,7 @@ input[type='range'] {
 .part-card {
   flex: none;
   width: 112px;
-  border-radius: 12px;
+  border-radius: 0;
   border: 1px solid var(--line);
   background: var(--surface-2);
   padding: 6px;
@@ -1588,7 +1588,7 @@ input[type='range'] {
   height: 72px;
   pointer-events: none;
   transform: translate(-50%, -70%) scale(1.05);
-  border-radius: 12px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--surface) 80%, transparent);
   border: 2px solid var(--accent);
   box-shadow: var(--shadow);
@@ -1637,7 +1637,7 @@ input[type='range'] {
 
 .result-grid div {
   background: var(--surface-2);
-  border-radius: 10px;
+  border-radius: 0;
   padding: 8px;
 }
 
@@ -2002,7 +2002,7 @@ input[type='range'] {
   gap: 10px;
   align-items: flex-start;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: 0;
   font-size: 14px;
   background: var(--surface-2);
   border-left: 4px solid var(--text-dim);
@@ -2105,7 +2105,7 @@ input[type='range'] {
 
 .chk {
   background: var(--surface-2);
-  border-radius: 12px;
+  border-radius: 0;
   padding: 10px 12px;
   border-left: 4px solid var(--ok);
 }
@@ -2186,7 +2186,7 @@ input[type='range'] {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--surface-2);
   font-size: 14px;
   color: var(--text-dim);
@@ -2251,7 +2251,7 @@ input[type='range'] {
 .fem-legend-bar {
   position: relative;
   height: 14px;
-  border-radius: 7px;
+  border-radius: 0;
   margin-right: 26px;
 }
 
@@ -2261,7 +2261,7 @@ input[type='range'] {
   top: 0;
   width: 20px;
   height: 14px;
-  border-radius: 7px;
+  border-radius: 0;
   background: rgb(222, 38, 158);
 }
 
@@ -2279,7 +2279,7 @@ input[type='range'] {
   width: 100%;
   height: 260px;
   margin-top: 8px;
-  border-radius: 12px;
+  border-radius: 0;
   background: #15171b;
 }
 
@@ -2312,7 +2312,7 @@ input[type='range'] {
   justify-content: space-between;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--surface-2);
 }
 
@@ -2340,7 +2340,7 @@ input[type='range'] {
 
 .mic {
   margin-top: 10px;
-  border-radius: 12px;
+  border-radius: 0;
   background: #15171b;
   touch-action: none;
   cursor: ns-resize;
@@ -2427,7 +2427,7 @@ input[type='range'] {
   min-height: 48px;
   margin-top: 6px;
   padding: 0 14px;
-  border-radius: 12px;
+  border-radius: 0;
   border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
   background: var(--surface-2);
   color: inherit;
@@ -2447,7 +2447,7 @@ input[type='range'] {
 
 .meas-line {
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: 0;
   margin-bottom: 6px;
   font-size: 14px;
 }
@@ -2509,7 +2509,7 @@ input[type='range'] {
     direction: rtl;
     gap: 8px;
     padding: 8px;
-    border-radius: 18px;
+    border-radius: 0;
     background: color-mix(in srgb, var(--bg) 55%, transparent);
     backdrop-filter: blur(6px);
   }
@@ -2532,7 +2532,7 @@ input[type='range'] {
   display: inline-flex;
   margin-top: 6px;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--surface-2);
   border: 1px solid var(--line);
 }
@@ -2541,7 +2541,7 @@ input[type='range'] {
   min-height: 36px;
   padding: 0 14px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 0;
   background: transparent;
   color: var(--text-dim);
   font: inherit;
@@ -2606,7 +2606,7 @@ input[type='range'] {
 .result-warn {
   margin: 8px 0;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--err) 14%, transparent);
   font-size: 14px;
   text-align: left;
@@ -2673,5 +2673,162 @@ input[type='range'] {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* ---------- Mechanism view in the same language as the catalogue ----------
+   Black chrome, hairlines, square corners, small spaced capitals. Overlays on the 3D view have solid
+   backgrounds instead of backdrop blur: the blur is redrawn with every frame and costs phones dearly. */
+.mech-head {
+  background: var(--bg);
+}
+
+.mech-title h1 {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tabbar {
+  background: var(--bg);
+}
+
+.tab {
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.tab.active::before {
+  left: 0;
+  right: 0;
+  height: 2px;
+}
+
+.chip {
+  min-height: 40px;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: none;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.label-groups .chip {
+  font-size: 10.5px;
+}
+
+.tool-btn {
+  width: 74px;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: none;
+  font-size: 8.5px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.control-panel {
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.speed-head > span:first-child {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.readout {
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+.tap-hint {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  border: 1px solid var(--line);
+}
+
+.hud-pill {
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+}
+
+.sheet,
+.dialog {
+  background: var(--bg);
+  box-shadow: none;
+}
+
+.sheet-handle::before {
+  border-radius: 0;
+  height: 2px;
+}
+
+.dialog h3 {
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 720px) {
+  .tool-col.menu-open .tool-rail {
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: none;
+  }
+}
+
+/* Technical drawing behind the menus: fixed, faint, fading towards the content so it never competes with it. */
+.art-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.55;
+  transform: translateZ(0);
+  -webkit-mask-image: radial-gradient(120% 90% at 85% 15%, #000 0%, rgba(0, 0, 0, 0.5) 45%, rgba(0, 0, 0, 0.18) 80%);
+  mask-image: radial-gradient(120% 90% at 85% 15%, #000 0%, rgba(0, 0, 0, 0.5) 45%, rgba(0, 0, 0, 0.18) 80%);
+}
+
+.art-bg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+[data-theme=light] .art-bg {
+  opacity: 0.4;
+  filter: saturate(1.4) brightness(0.6);
+}
+
+.home > :not(.art-bg) {
+  position: relative;
+  z-index: 1;
+}
+
+.home > .top-bar {
+  position: sticky;
+  z-index: 5;
+}
+
+@media (max-width: 600px) {
+  /* On a phone the drawing is cut to the tall screen and its parts come out large: draw it smaller, fading downwards. */
+  .art-bg {
+    opacity: 0.75;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.6) 40%, rgba(0, 0, 0, 0.25) 75%, rgba(0, 0, 0, 0.1) 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.6) 40%, rgba(0, 0, 0, 0.25) 75%, rgba(0, 0, 0, 0.1) 100%);
+  }
+
+  .art-bg svg {
+    height: 80%;
   }
 }

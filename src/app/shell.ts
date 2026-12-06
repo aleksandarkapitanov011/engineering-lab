@@ -16,6 +16,7 @@ import { modelTab } from '../tabs/model';
 import { assembleTab } from '../tabs/assemble';
 import { drawingTab } from '../tabs/drawing';
 import { gearLogo } from '../ui/logo';
+import { techArtFor } from '../ui/techArt';
 import { theoryTab } from '../tabs/theory';
 
 const TABS: TabSpec[] = [modelTab, assembleTab, drawingTab, theoryTab];
@@ -123,6 +124,7 @@ export class Shell {
     const page = h(
       'div',
       { class: 'home' },
+      this.art('home'),
       this.topBar(),
       featured ? this.hero(featured) : null,
       this.sectionHead(t('catalogue'), this.models(total), 'catalogue'),
@@ -132,6 +134,11 @@ export class Shell {
       h('footer', { class: 'app-version' }, h('span', null, t('appName')), h('span', null, __APP_VERSION__)),
     );
     this.root.replaceChildren(page);
+  }
+
+  /** Faint technical drawing behind the menu (its own arrangement per screen). */
+  private art(name: string): HTMLElement {
+    return h('div', { class: 'art-bg', 'aria-hidden': 'true', html: techArtFor(name) });
   }
 
   /** Thin top bar: the mark and the name on the left, language and theme on the right. */
@@ -270,6 +277,7 @@ export class Shell {
       h(
         'div',
         { class: 'home' },
+        this.art(`folder:${cat.id}`),
         this.topBar(true),
         h(
           'section',

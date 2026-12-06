@@ -96,7 +96,7 @@ export const bikeLoaded = (): boolean => meshes !== null;
 
 type Look = THREE.MeshPhysicalMaterialParameters & { glow?: string };
 /** Metallic base (fine flake) under a deep, glossy clear coat: long sharp highlights of the studio lights. */
-const paint = (color: string): Look => ({ color, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.025, envMapIntensity: 1.35 });
+const paint = (color: string): Look => ({ color, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.15 });
 const lens = (color: string, glow: string): Look => ({ color, metalness: 0, roughness: 0.12, emissive: glow, emissiveIntensity: 1, glow });
 
 /**

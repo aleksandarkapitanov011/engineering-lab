@@ -29,7 +29,7 @@ export class StudioPost {
     this.composer = new EffectComposer(renderer, this.target);
     this.composer.addPass(new RenderPass(scene, camera));
     // Strength, radius, threshold (linear HDR): only real highlights glow, the paint and the floor do not.
-    this.bloom = new ScaledBloom(new THREE.Vector2(size.x, size.y), 0.22, 0.3, 2.2);
+    this.bloom = new ScaledBloom(new THREE.Vector2(size.x, size.y), 0.1, 0.25, 3.2);
     // A single broken pixel (NaN or infinity, e.g. from a faded see-through part) would spread through the
     // blur over the whole picture and turn it black: the bloom only takes finite, bounded values.
     const hp = this.bloom.materialHighPassFilter;

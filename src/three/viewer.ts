@@ -210,7 +210,7 @@ export class Viewer {
       this.key.intensity = 0;
       this.key.castShadow = false;
       if (!this.spot) {
-        const s = new THREE.SpotLight('#fff4e6', 4.5, 0, 0.25, 0.8, 0);
+        const s = new THREE.SpotLight('#fff4e6', 3.6, 0, 0.25, 0.8, 0);
         s.castShadow = true;
         s.shadow.bias = -0.0004;
         s.shadow.normalBias = 0.5;
@@ -224,7 +224,7 @@ export class Viewer {
       this.spot.visible = true;
       this.aimSpot();
       this.rim.color.set('#b4cfff');
-      this.rim.intensity = 2.6;
+      this.rim.intensity = 1.9;
       this.applyQuality();
       if (this.grid) this.grid.visible = false;
       if (shadowObj) shadowObj.visible = false;
