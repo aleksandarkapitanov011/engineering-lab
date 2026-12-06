@@ -1,0 +1,301 @@
+/**
+ * The cooling pack in place of the model's two plain blocks: the main radiator, tilted back under the nose, and
+ * below it the smaller lower radiator in front of the engine. Each is a core of flat aluminium tubes with fine
+ * folded fins between them (a canvas drawing, given relief by a normal map), black header plates top and bottom
+ * and cast aluminium side tanks; the main one has its filler cap and the hose stubs on the left tank, and behind
+ * it the two electric fans in their shrouds; the lower one has its two banjo fittings.
+ * Built in mm (the model's frame: x forward, y up, z to the right), shown at the scale S.
+ */
+import * as THREE from 'three';
+import type { MaterialKit } from '../../three/materials';
+import { S } from './params';
+
+/** A core's place: the middle of its bottom and top edges (x, y), its thickness and its half width (bottom, top). */
+interface Pack {
+  bottom: THREE.Vector2;
+  top: THREE.Vector2;
+  thick: number;
+  half: [number, number];
+  tank: number;
+}
+
+/** Main radiator: from just above the lower one up under the nose, leaning back as the model's. */
+const MAIN: Pack = { bottom: new THREE.Vector2(1088, 372), top: new THREE.Vector2(1158, 650), thick: 30, half: [110, 128], tank: 17 };
+/** Lower radiator, upright in front of the engine. */
+const LOWER: Pack = { bottom: new THREE.Vector2(1048, 192), top: new THREE.Vector2(1052, 340), thick: 34, half: [52, 60], tank: 11 };
+
+/** The pack's frame: `up` along it, `fwd` out of its front face, and its height. */
+function frame(p: Pack): { up: THREE.Vector2; fwd: THREE.Vector2; h: number } {
+  const d = p.top.clone().sub(p.bottom);
+  const h = d.length();
+  const up = d.normalize();
+  return { up, fwd: new THREE.Vector2(up.y, -up.x), h };
+}
+
+/**
+ * A slab across the pack: `a0..a1` through its thickness (0 = mid, + forward), `t0..t1` up it (0 bottom, 1 top,
+ * may go past), between the z of `zIn(t)` and `zOut(t)`. A box bent onto the pack, UVs in mm / 40 laid flat on
+ * each face (so the core drawing keeps its size everywhere).
+ */
+function slab(p: Pack, a0: number, a1: number, t0: number, t1: number, zIn: (t: number) => number, zOut: (t: number) => number): THREE.BufferGeometry {
+  const { up, fwd, h } = frame(p);
+  const g = new THREE.BoxGeometry(1, 1, 1);
+  const pos = g.attributes.position;
+  const nrm = g.attributes.normal;
+  const uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const a = pos.getX(i) < 0 ? a0 : a1;
+    const t = pos.getY(i) < 0 ? t0 : t1;
+    const z = pos.getZ(i) < 0 ? zIn(t) : zOut(t);
+    const along = t * h;
+    const x = p.bottom.x + fwd.x * a + up.x * along;
+    const y = p.bottom.y + fwd.y * a + up.y * along;
+    pos.setXYZ(i, x, y, z);
+    // Flat mapping by the face's direction (the box's own normals, before the bend).
+    const nx = Math.abs(nrm.getX(i));
+    const ny = Math.abs(nrm.getY(i));
+    if (nx > 0.5) uv.setXY(i, z / 40, along / 40);
+    else if (ny > 0.5) uv.setXY(i, z / 40, a / 40);
+    else uv.setXY(i, a / 40, along / 40);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Half width of a pack's core at t (straight sides from bottom to top). */
+const halfAt = (p: Pack) => (t: number): number => p.half[0] + (p.half[1] - p.half[0]) * t;
+
+/** A point on the pack: thickness offset a, height t, across z. */
+function at(p: Pack, a: number, t: number, z: number): THREE.Vector3 {
+  const { up, fwd, h } = frame(p);
+  return new THREE.Vector3(p.bottom.x + fwd.x * a + up.x * t * h, p.bottom.y + fwd.y * a + up.y * t * h, z);
+}
+
+/** A cylinder of radius r from `from` along `dir` for `len`. */
+function rod(r: number, len: number, from: THREE.Vector3, dir: THREE.Vector3, seg = 20): THREE.BufferGeometry {
+  const d = dir.clone().normalize();
+  const g = new THREE.CylinderGeometry(r, r, len, seg);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d));
+  const c = from.clone().addScaledVector(d, len / 2);
+  g.translate(c.x, c.y, c.z);
+  return g;
+}
+
+const TILE = 256; // px for 40 mm
+
+/**
+ * The core's face, one 40 mm tile: four flat tubes across (10 mm pitch, 2 mm tall, bright aluminium) and
+ * between them the folded fins, thin and close (≈ 1.5 mm), dark with lit crests. 'height' is the relief.
+ */
+function coreTile(mode: 'colour' | 'height'): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = TILE;
+  const g = c.getContext('2d')!;
+  const mm = TILE / 40;
+  g.fillStyle = mode === 'colour' ? '#0d0e10' : '#000000';
+  g.fillRect(0, 0, TILE, TILE);
+  // Fins: a zig-zag of thin sheet between each pair of tubes.
+  const finPitch = 1.6 * mm;
+  for (let k = 0; k < 4; k++) {
+    const y0 = k * 10 * mm + 2 * mm;
+    const y1 = (k + 1) * 10 * mm;
+    for (let x = 0; x < TILE + finPitch; x += finPitch) {
+      const grad = g.createLinearGradient(x, 0, x + finPitch, 0);
+      if (mode === 'colour') {
+        grad.addColorStop(0, '#2b2e33');
+        grad.addColorStop(0.45, '#6d737b');
+        grad.addColorStop(0.55, '#3a3e44');
+        grad.addColorStop(1, '#141518');
+      } else {
+        grad.addColorStop(0, '#303030');
+        grad.addColorStop(0.5, '#9a9a9a');
+        grad.addColorStop(1, '#303030');
+      }
+      g.fillStyle = grad;
+      g.fillRect(x, y0, finPitch * 0.62, y1 - y0);
+    }
+    // The louvres cut in the fins: a darker line halfway.
+    g.fillStyle = mode === 'colour' ? 'rgba(0,0,0,0.55)' : 'rgba(0,0,0,0.6)';
+    g.fillRect(0, (y0 + y1) / 2 - 0.4 * mm, TILE, 0.8 * mm);
+  }
+  // Tubes on top of the fins.
+  for (let k = 0; k < 4; k++) {
+    const y = k * 10 * mm;
+    const grad = g.createLinearGradient(0, y, 0, y + 2 * mm);
+    if (mode === 'colour') {
+      grad.addColorStop(0, '#7d848c');
+      grad.addColorStop(0.4, '#c4c9ce');
+      grad.addColorStop(1, '#5d636a');
+    } else {
+      grad.addColorStop(0, '#d0d0d0');
+      grad.addColorStop(0.5, '#ffffff');
+      grad.addColorStop(1, '#d0d0d0');
+    }
+    g.fillStyle = grad;
+    g.fillRect(0, y, TILE, 2 * mm);
+  }
+  return c;
+}
+
+/** Normal map of a tile's relief (white high), wrapping both ways. */
+function normals(height: HTMLCanvasElement, strength: number): HTMLCanvasElement {
+  const n = TILE;
+  const src = height.getContext('2d')!.getImageData(0, 0, n, n).data;
+  const h = (x: number, y: number): number => src[(((y + n) % n) * n + ((x + n) % n)) * 4] / 255;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d')!;
+  const img = g.createImageData(n, n);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const nx = -(h(x + 1, y) - h(x - 1, y)) * 0.5 * strength;
+      const ny = (h(x, y + 1) - h(x, y - 1)) * 0.5 * strength;
+      const len = Math.hypot(nx, ny, 1);
+      const i = (y * n + x) * 4;
+      img.data[i] = (nx / len) * 127.5 + 127.5;
+      img.data[i + 1] = (ny / len) * 127.5 + 127.5;
+      img.data[i + 2] = (1 / len) * 127.5 + 127.5;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+let maps: { color: THREE.Texture; normal: THREE.Texture } | null = null;
+function coreMaps(): { color: THREE.Texture; normal: THREE.Texture } | null {
+  if (typeof document === 'undefined') return null;
+  if (!maps) {
+    const tex = (c: HTMLCanvasElement, colour: boolean): THREE.Texture => {
+      const t = new THREE.CanvasTexture(c);
+      if (colour) t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 8;
+      return t;
+    };
+    maps = { color: tex(coreTile('colour'), true), normal: tex(normals(coreTile('height'), 4), false) };
+  }
+  return maps;
+}
+
+/** A fan in its shroud behind the main radiator: centre `c`, facing along `axis`. */
+function fan(c: THREE.Vector3, axis: THREE.Vector3, r: number): THREE.BufferGeometry[] {
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.clone().normalize());
+  const place = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.applyQuaternion(q).translate(c.x, c.y, c.z);
+  const out: THREE.BufferGeometry[] = [];
+  // Shroud: a short ring with a lip, and the three-arm motor mount.
+  out.push(
+    place(
+      new THREE.LatheGeometry(
+        [
+          [r + 6, -2],
+          [r + 6, 18],
+          [r + 2, 20],
+          [r + 2, 0],
+          [r + 6, -2],
+        ].map(([x, y]) => new THREE.Vector2(x, y)),
+        40,
+      ),
+    ),
+  );
+  // Motor and hub.
+  out.push(place(new THREE.CylinderGeometry(r * 0.3, r * 0.3, 22, 24).translate(0, 9, 0)));
+  // Blades: seven, swept and pitched.
+  for (let i = 0; i < 7; i++) {
+    const b = new THREE.BoxGeometry(r * 0.66, 1.6, r * 0.34);
+    b.translate(r * 0.3 + r * 0.33, 0, 0);
+    b.rotateX(0.45);
+    b.rotateY((i / 7) * Math.PI * 2);
+    b.translate(0, 6, 0);
+    out.push(place(b));
+  }
+  // Mount arms across the shroud.
+  for (let i = 0; i < 3; i++) {
+    const a = new THREE.BoxGeometry(r + 4, 3, 5).translate((r + 4) / 2, 18, 0).rotateY((i / 3) * Math.PI * 2 + 0.3);
+    out.push(place(a));
+  }
+  return out;
+}
+
+export function radiatorPack(k: MaterialKit): THREE.Group {
+  const ghost = k.steel() === k.steel() ? k.steel() : null;
+  const m = ghost ? null : coreMaps();
+  const core =
+    ghost ??
+    new THREE.MeshStandardMaterial({
+      name: 'radiator_core',
+      color: '#ffffff',
+      map: m?.color ?? null,
+      normalMap: m?.normal ?? null,
+      metalness: 0.75,
+      roughness: 0.42,
+    });
+  if (!m && !ghost) (core as THREE.MeshStandardMaterial).color.set('#2a2d31');
+  const tank = ghost ?? new THREE.MeshStandardMaterial({ name: 'radiator_tank', color: '#8e949b', metalness: 1, roughness: 0.5 });
+  const black = ghost ?? new THREE.MeshStandardMaterial({ name: 'radiator_black', color: '#111214', metalness: 0.3, roughness: 0.55 });
+  const plastic = ghost ?? new THREE.MeshStandardMaterial({ name: 'radiator_fan', color: '#16171a', metalness: 0, roughness: 0.7 });
+  const brass = ghost ?? new THREE.MeshStandardMaterial({ name: 'radiator_fitting', color: '#c9cdd2', metalness: 1, roughness: 0.25 });
+
+  const parts: [THREE.BufferGeometry, THREE.Material][] = [];
+  for (const p of [MAIN, LOWER]) {
+    const hw = halfAt(p);
+    const a = p.thick / 2;
+    // Core.
+    parts.push([slab(p, -a, a, 0, 1, (t) => -hw(t), hw), core]);
+    // Header plates top and bottom (a little proud of the core), across the full width with the tanks.
+    const pl = 5 / frame(p).h;
+    parts.push([slab(p, -a - 1, a + 1, -pl, 0, (t) => -hw(t) - p.tank, (t) => hw(t) + p.tank), black]);
+    parts.push([slab(p, -a - 1, a + 1, 1, 1 + pl, (t) => -hw(t) - p.tank, (t) => hw(t) + p.tank), black]);
+    // Side tanks: a little thicker than the core, slightly tapered at the ends.
+    for (const s of [-1, 1]) {
+      const zIn = (t: number): number => s * hw(t);
+      const zOut = (t: number): number => s * (hw(t) + p.tank);
+      parts.push([slab(p, -a - 3, a + 3, 0, 1, s < 0 ? zOut : zIn, s < 0 ? zIn : zOut), tank]);
+    }
+  }
+  // Main radiator: filler neck and cap on the right tank's top, hose stubs out of the back of the left tank.
+  {
+    const p = MAIN;
+    const { up, fwd } = frame(p);
+    const back = new THREE.Vector3(-fwd.x, -fwd.y, 0);
+    const upV = new THREE.Vector3(up.x, up.y, 0);
+    const right = p.half[1] + p.tank / 2;
+    parts.push([rod(7, 10, at(p, 0, 1, right), upV), tank]);
+    parts.push([rod(13, 6, at(p, 0, 1, right).addScaledVector(upV, 10), upV, 28), black]);
+    for (const t of [0.12, 0.9]) {
+      const z = -(halfAt(p)(t) + p.tank / 2);
+      parts.push([rod(12, 34, at(p, -p.thick / 2 - 3, t, z), back), tank]);
+      parts.push([rod(13.5, 6, at(p, -p.thick / 2 - 3, t, z).addScaledVector(back, 26), back), brass]); // hose clip
+    }
+    // The two fans behind the core.
+    for (const z of [-58, 58]) {
+      const c = at(p, -p.thick / 2 - 22, 0.3, z); // low down: the front cylinder heads sit behind the upper half
+      for (const g of fan(c, new THREE.Vector3(fwd.x, fwd.y, 0), 46)) parts.push([g, plastic]);
+    }
+  }
+  // Lower radiator: banjo fittings on the back of each tank.
+  {
+    const p = LOWER;
+    const { fwd } = frame(p);
+    const back = new THREE.Vector3(-fwd.x, -fwd.y, 0);
+    for (const [s, t] of [
+      [-1, 0.8],
+      [1, 0.2],
+    ]) {
+      const z = s * (halfAt(p)(t) + p.tank / 2);
+      const base = at(p, -p.thick / 2 - 3, t, z);
+      parts.push([rod(9, 12, base, back, 6), brass]);
+      parts.push([rod(6, 22, base.clone().addScaledVector(back, 12), back), brass]);
+    }
+  }
+
+  const g = new THREE.Group();
+  g.name = 'radiator-pack';
+  for (const [geo, mat] of parts) {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = `radiator-pack:${mat.name}`;
+    g.add(mesh);
+  }
+  g.scale.setScalar(S);
+  return g;
+}

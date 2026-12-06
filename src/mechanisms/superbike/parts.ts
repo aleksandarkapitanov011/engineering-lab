@@ -14,6 +14,7 @@ import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
 import { frameArms } from './frameArms';
 import { sideSilencer } from './silencer';
+import { radiatorPack } from './radiator';
 import { FRONT_TYRE, REAR_TYRE, fitTyre } from './tyres';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
@@ -145,7 +146,7 @@ export function makeParts(): PartDef[] {
     {
       id: 'radiator',
       meta: meta(['Радиатор', 'Radiator'], ['Алуминий', 'Aluminium'], ['Охлажда течността на двигателя с въздуха, който минава през него; маркучите я водят до двигателя и обратно.', 'Cools the engine coolant with the air flowing through it; the hoses carry it to the engine and back.'], [['Площ', 'Area', '≈ 0.14 m²']]),
-      build: fixedPart('radiator'),
+      build: (c) => fixedPart('radiator')(c).add(radiatorPack(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(630, -60, 20), order: 2 },
     },

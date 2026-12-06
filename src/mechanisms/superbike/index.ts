@@ -19,6 +19,7 @@ import { cockpit } from './cockpit';
 import { upholster } from './seat';
 import { frameArms } from './frameArms';
 import { sideSilencer } from './silencer';
+import { radiatorPack } from './radiator';
 import { FRONT_TYRE, REAR_TYRE, tyre } from './tyres';
 import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
@@ -49,7 +50,7 @@ const picture = {
     driveChain(links, 0);
     rear.add(links, chainGuard(k), chainFin(k), sprocketCover(k));
     rear.position.set(RW.x * S, RW.y * S, 0);
-    g.add(front, rear, swingarmArms(k), rearCaliper(k), frontBrakes(k), fork(k), cockpit(k), frameArms(k), sideSilencer(k));
+    g.add(front, rear, swingarmArms(k), rearCaliper(k), frontBrakes(k), fork(k), cockpit(k), frameArms(k), sideSilencer(k), radiatorPack(k));
     // The same tyres and seat as in the scene (parts.ts).
     for (const [id, spec, at] of [
       ['wheelR', REAR_TYRE, RW],

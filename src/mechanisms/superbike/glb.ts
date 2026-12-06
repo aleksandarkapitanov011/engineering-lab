@@ -78,6 +78,8 @@ const FALLBACK = 'frame';
  */
 const DROP: Record<string, string[]> = {
   swingarm: ['hard_plastic_black', 'body_black_paint'],
+  // The radiators' two plain blocks: rebuilt with cores, tanks and fans (radiator.ts).
+  radiator: ['heavy_mattle'],
 };
 
 /**
