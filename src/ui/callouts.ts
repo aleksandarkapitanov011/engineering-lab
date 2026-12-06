@@ -1,6 +1,6 @@
 /**
  * Callout labels on the 3D model: the name of every part in two tidy columns (left and right of the model),
- * each with a thin leader line and an arrow head pointing at its part, like an assembly drawing.
+ * numbered, each with a hairline leader that ends in a small ring on its part (technical captions).
  * Labels never overlap: each column is sorted by the height of its parts and spread to a minimum spacing.
  */
 import { h } from './dom';
@@ -23,6 +23,14 @@ export interface CalloutBounds {
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
+
+/** Words in capitals, symbols as they are: 'Входящ вал z₁' → 'ВХОДЯЩ ВАЛ z₁' (z₁ is a quantity, not a word). */
+const caps = (text: string): string =>
+  text
+    .split(/(\s+)/)
+    .map((w) => ((w.match(/\p{L}/gu)?.length ?? 0) >= 2 ? w.toUpperCase() : w))
+    .join('');
+
 const ROW = 24; // minimum vertical spacing between labels (px)
 
 export interface Callouts {
@@ -34,35 +42,41 @@ export interface Callouts {
 export function createCallouts(onPick: (id: string) => void): Callouts {
   const svg = document.createElementNS(SVG, 'svg');
   svg.classList.add('callout-lines');
-  svg.innerHTML =
-    '<defs><marker id="callout-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
-    '<path d="M0 1 L10 5 L0 9 z" fill="currentColor"/></marker></defs>';
   const el = h('div', { class: 'callouts', hidden: true });
   el.append(svg);
-  const labels = new Map<string, { btn: HTMLButtonElement; line: SVGPathElement; dot: SVGCircleElement; w: number }>();
+  const labels = new Map<
+    string,
+    { btn: HTMLButtonElement; txt: HTMLElement; line: SVGPathElement; dot: SVGCircleElement; w: number; hgt: number }
+  >();
 
   const get = (id: string, text: string) => {
     let l = labels.get(id);
     if (!l) {
-      const btn = h('button', { class: 'callout', type: 'button' }) as HTMLButtonElement;
+      const txt = h('span', { class: 'callout-txt' });
+      // Numbered in the order the parts first appear (the order of the parts list).
+      const num = h('span', { class: 'callout-num' }, String(labels.size + 1).padStart(2, '0'));
+      const btn = h('button', { class: 'callout', type: 'button' }, num, txt) as HTMLButtonElement;
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         onPick(id);
       });
       el.append(btn);
       const line = document.createElementNS(SVG, 'path');
-      line.setAttribute('marker-end', 'url(#callout-head)');
       const dot = document.createElementNS(SVG, 'circle');
-      dot.setAttribute('r', '2.6');
+      dot.setAttribute('r', '3');
       svg.append(line, dot);
-      l = { btn, line, dot, w: 0 };
+      l = { btn, txt, line, dot, w: 0, hgt: 0 };
       labels.set(id, l);
     }
-    if (l.btn.textContent !== text) {
-      l.btn.textContent = text;
+    if (l.txt.dataset.text !== text) {
+      l.txt.dataset.text = text;
+      l.txt.textContent = caps(text);
       l.w = 0;
     }
-    if (!l.w) l.w = l.btn.offsetWidth || text.length * 7 + 16;
+    if (!l.w) {
+      l.w = l.btn.offsetWidth || text.length * 7 + 16;
+      l.hgt = l.btn.offsetHeight || 22;
+    }
     return l;
   };
 
@@ -114,13 +128,15 @@ export function createCallouts(onPick: (id: string) => void): Callouts {
           l.btn.style.transform = `translate(${Math.round(left)}px, ${Math.round(y - 11)}px)`;
           l.btn.classList.toggle('on', it.id === selected);
           l.btn.classList.toggle('right', s === 1);
-          // Leader: horizontal from the label, then straight to the part.
-          const x0 = s === 0 ? left + l.w + 2 : left - 2;
+          // Leader: the label's underline runs on horizontally, then straight to the part.
+          const yl = y - 11 + l.hgt - 0.5;
+          const x0 = s === 0 ? left + l.w : left;
           const x1 = s === 0 ? x0 + 12 : x0 - 12;
-          l.line.setAttribute('d', `M${x0.toFixed(1)} ${y.toFixed(1)} H${x1.toFixed(1)} L${it.x.toFixed(1)} ${it.y.toFixed(1)}`);
+          l.line.setAttribute('d', `M${x0.toFixed(1)} ${yl.toFixed(1)} H${x1.toFixed(1)} L${it.x.toFixed(1)} ${it.y.toFixed(1)}`);
           l.line.classList.toggle('on', it.id === selected);
-          l.dot.setAttribute('cx', x0.toFixed(1));
-          l.dot.setAttribute('cy', y.toFixed(1));
+          l.dot.setAttribute('cx', it.x.toFixed(1));
+          l.dot.setAttribute('cy', it.y.toFixed(1));
+          l.dot.classList.toggle('on', it.id === selected);
         });
       });
     },

@@ -34,8 +34,8 @@ export function createCinematicKit(): MaterialKit {
 /** Soft studio environment for reflections: a big top softbox, two dimmer strips and a dark room. */
 export function studioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#1d2126');
-  const room = new THREE.Mesh(new THREE.BoxGeometry(40, 20, 40), new THREE.MeshBasicMaterial({ color: '#272b31', side: THREE.BackSide }));
+  scene.background = new THREE.Color('#121418');
+  const room = new THREE.Mesh(new THREE.BoxGeometry(40, 20, 40), new THREE.MeshBasicMaterial({ color: '#181b20', side: THREE.BackSide }));
   room.position.y = 6;
   scene.add(room);
   const panel = (w: number, h: number, intensity: number, pos: THREE.Vector3): void => {

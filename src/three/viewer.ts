@@ -8,6 +8,28 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { Vec3 } from '../core/types';
 import type { Theme } from '../core/storage';
 import { isMobileDevice, studioEnvironment, studioFloor } from './cinematic';
+import { StudioPost } from './post';
+
+/**
+ * Quality steps of the studio view, best first. The viewer starts at the step this device managed last time
+ * and steps down by itself while the frame rate stays low, so phones keep moving smoothly.
+ */
+const QUALITY = [
+  { post: true, bloomScale: 1, maxRatio: 2 },
+  { post: true, bloomScale: 0.5, maxRatio: 1.5 },
+  { post: false, bloomScale: 0, maxRatio: 1.5 },
+  { post: false, bloomScale: 0, maxRatio: 1 },
+] as const;
+const QUALITY_KEY = 'el-gfx-quality';
+const savedQuality = (): number => {
+  try {
+    const q = Number(localStorage.getItem(QUALITY_KEY));
+    // One step better than last time: a slow moment once (a hot phone, an app in the background) is not for ever.
+    return Number.isInteger(q) && q > 0 && q < QUALITY.length ? q - 1 : 0;
+  } catch {
+    return 0;
+  }
+};
 
 export type FrameHandler = (dt: number) => boolean;
 
@@ -59,6 +81,12 @@ export class Viewer {
   private cinema = false;
   private studioEnv: THREE.Texture | null = null;
   private cinemaFloor: THREE.Mesh | null = null;
+  /** Bloom of the studio view (null outside it or on the lower quality steps). */
+  private post: StudioPost | null = null;
+  private quality = savedQuality();
+  /** Recent intervals between frames drawn one after another (ms), to judge the frame rate. */
+  private frameTimes: number[] = [];
+  private lastDraw = 0;
 
   constructor(
     private readonly host: HTMLElement,
@@ -173,13 +201,11 @@ export class Viewer {
       this.studioEnv ??= studioEnvironment(this.renderer);
       this.scene.environment = this.studioEnv;
       this.scene.environmentIntensity = 0.7;
-      this.scene.background = new THREE.Color('#08090b');
+      this.scene.background = new THREE.Color('#060708');
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.0;
-      // Phones render as sharp as computers (pixel ratio up to 2): at 1.5 the reflections and highlights went soft.
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      this.hemi.intensity = 0.12;
+      this.hemi.intensity = 0.06;
       // The directional key steps back; a spotlight from above-front throws a pool of light with soft shadows.
       this.key.intensity = 0;
       this.key.castShadow = false;
@@ -197,8 +223,9 @@ export class Viewer {
       this.spot.shadow.radius = 5;
       this.spot.visible = true;
       this.aimSpot();
-      this.rim.color.set('#a9c8ff');
-      this.rim.intensity = 2.0;
+      this.rim.color.set('#b4cfff');
+      this.rim.intensity = 2.6;
+      this.applyQuality();
       if (this.grid) this.grid.visible = false;
       if (shadowObj) shadowObj.visible = false;
       this.placeCinemaFloor();
@@ -209,6 +236,8 @@ export class Viewer {
       this.renderer.shadowMap.type = THREE.PCFShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.05;
+      this.post?.dispose();
+      this.post = null;
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.hemi.intensity = 0.55;
       this.key.castShadow = true;
@@ -255,6 +284,42 @@ export class Viewer {
     this.spot.target.updateMatrixWorld();
     this.spot.shadow.camera.far = 1500 * k;
     this.spot.shadow.camera.updateProjectionMatrix();
+  }
+
+  /** Sets up the current quality step: bloom on or off, pixel ratio (studio view only). */
+  private applyQuality(): void {
+    const q = QUALITY[this.quality];
+    // Phones render as sharp as computers on the top step (pixel ratio up to 2): at 1.5 the highlights go soft.
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.maxRatio));
+    if (q.post && !this.post) this.post = new StudioPost(this.renderer, this.scene, this.camera);
+    if (!q.post && this.post) {
+      this.post.dispose();
+      this.post = null;
+    }
+    this.frameTimes = [];
+    this.resize();
+  }
+
+  /**
+   * Called for every frame drawn right after another one: steps the quality down when the median frame
+   * takes longer than ~42 fps allows. (A steady 30 fps also steps down: with vsync an overloaded phone lands
+   * on exactly 30 fps too, so it cannot be told from a power saving cap.)
+   */
+  private judgeFrameRate(ms: number): void {
+    if (!this.cinema || this.quality >= QUALITY.length - 1) return;
+    const f = this.frameTimes;
+    f.push(ms);
+    if (f.length < 90) return;
+    const sorted = [...f].sort((a, b) => a - b);
+    f.length = 0;
+    if (sorted[45] <= 1000 / 42) return;
+    this.quality++;
+    try {
+      localStorage.setItem(QUALITY_KEY, String(this.quality));
+    } catch {
+      /* private mode: only for this session */
+    }
+    this.applyQuality();
   }
 
   private studioDir: Vec3 = [1, 0.85, 1.25];
@@ -445,6 +510,7 @@ export class Viewer {
     const w = Math.max(1, this.host.clientWidth);
     const h = Math.max(1, this.host.clientHeight);
     this.renderer.setSize(w, h, false);
+    this.post?.setSize(w, h, this.renderer.getPixelRatio(), QUALITY[this.quality].bloomScale);
     this.camera.aspect = w / h;
     const shift = this.insetBottom - this.insetTop;
     if (shift !== 0 && h - Math.abs(shift) > 60) {
@@ -479,7 +545,11 @@ export class Viewer {
     this.controls.update(dt);
     if (active || this.needsRender) {
       this.needsRender = false;
-      this.renderer.render(this.scene, this.camera);
+      if (this.post) this.post.render();
+      else this.renderer.render(this.scene, this.camera);
+      const gap = now - this.lastDraw;
+      this.lastDraw = now;
+      if (gap < 100) this.judgeFrameRate(gap);
     }
   };
 
@@ -499,6 +569,7 @@ export class Viewer {
       if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
       else mat?.dispose();
     });
+    this.post?.dispose();
     this.studioEnv?.dispose();
     this.envTex.dispose();
     this.renderer.dispose();
