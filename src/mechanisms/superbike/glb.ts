@@ -56,8 +56,9 @@ const NODES: Record<string, string[]> = {
   // The bars keep the steering head nut and the plate under the top clamp; the rest is in cockpit.ts.
   bars: ['Cilindro032_45', 'Cilindro012_26'],
   tank: ['carroseria003_3'],
-  seat: ['carroseria001_1'],
-  tail: ['CARROSERIA_0', 'carroseria006_6', 'carroseria018_10', 'carroseria002_2', 'Cubo026_38', 'carroseria007_7'],
+  // The seat: its base and, on it, the cushion (the model files that with the tail).
+  seat: ['carroseria001_1', 'carroseria002_2'],
+  tail: ['CARROSERIA_0', 'carroseria006_6', 'carroseria018_10', 'Cubo026_38', 'carroseria007_7'],
   nose: ['Cubo013_34', 'Cilindro002_23', 'Cubo003_32', 'Cubo017_35', 'Plano022_75', 'Plano025_76', 'Cubo030_41', 'Cubo_30'],
   screen: ['PARA_BRISAS_68'],
   sideL: ['Cubo022_37'],

@@ -3734,68 +3734,236 @@ input[type='range'] {
   }
 }
 
-/* ---------- Color picker panel ---------- */
+/* ---------- Paint panel ---------- */
 
-.chip.color-chip {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid var(--line);
-  background: var(--chip-color);
-  backdrop-filter: none;
-  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+.paint {
+  --gloss: linear-gradient(150deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.06) 38%, transparent 52%, rgba(0, 0, 0, 0.32) 100%);
+  display: grid;
+  gap: 16px;
+  flex-shrink: 0; /* in the sheet's scrolling column: scroll, don't squash */
 }
 
-.chip.color-chip::after {
+.paint[data-finish='metallic'] {
+  --gloss: linear-gradient(150deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.1) 26%, rgba(0, 0, 0, 0.25) 48%, rgba(255, 255, 255, 0.16) 70%, rgba(0, 0, 0, 0.4) 100%);
+}
+
+.paint[data-finish='matte'] {
+  --gloss: linear-gradient(150deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.14));
+}
+
+.paint-swatch {
+  display: block;
+  aspect-ratio: 1;
+  background: var(--gloss), var(--paint, #888);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.paint-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.paint-current {
+  width: 56px;
+  flex: none;
+  border: 1px solid var(--line-strong);
+}
+
+.paint-head-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.paint-name {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.paint-code {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.paint-section .info-label {
+  margin-bottom: 8px;
+}
+
+.paint-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+
+.paint-tile {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 8px 8px 7px;
+  border: 0;
+  background: var(--surface);
+  color: var(--text-dim);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.paint-tile:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.paint-tile .paint-swatch {
+  aspect-ratio: 5 / 3;
+}
+
+.paint-tile-name {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.paint-tile[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.paint-tile[aria-pressed='true']::after {
   content: '';
   position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  border: 2px solid var(--accent);
-  opacity: 0;
-  transition: opacity 0.15s;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
 }
 
-.chip.color-chip[aria-pressed='true']::after,
-.chip.color-chip:hover::after {
-  opacity: 1;
+.paint-tile[aria-pressed='true'] .paint-swatch {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 0 0 1px var(--accent);
 }
 
-/* The chosen colour keeps its own fill (the plain chips turn orange when pressed). */
-.lab-choice .chip.color-chip[aria-pressed='true'] {
-  background: var(--chip-color);
-  border-color: var(--bg, #000);
-  color: inherit;
+.paint-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--line);
 }
 
-.chip.color-chip:active {
-  transform: scale(0.92);
-}
-
-.color-picker {
-  width: 100%;
-  height: 44px;
-  border: none;
-  border-radius: 0;
+.paint-seg-btn {
+  position: relative;
+  min-height: 40px;
+  border: 0;
+  border-left: 1px solid var(--line);
   background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   cursor: pointer;
-  padding: 0;
+  transition:
+    color 0.15s,
+    background 0.15s;
 }
 
-.color-picker::-webkit-color-swatch-wrapper {
-  padding: 0;
+.paint-seg-btn:first-child {
+  border-left: 0;
 }
 
-.color-picker::-webkit-color-swatch {
-  border: 2px solid var(--line);
-  border-radius: 0;
+.paint-seg-btn:hover {
+  color: var(--text);
 }
 
-.color-picker::-moz-color-swatch {
-  border: 2px solid var(--line);
-  border-radius: 0;
-  height: 40px;
+.paint-seg-btn[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.paint-seg-btn[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.paint-custom {
+  display: grid;
+  grid-template-columns: 42px 1fr auto;
+  align-items: stretch;
+  border: 1px solid var(--line);
+}
+
+.paint-pick {
+  position: relative;
+  width: 42px;
+  cursor: pointer;
+  border-right: 1px solid var(--line);
+}
+
+.paint-picker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.paint-hex {
+  min-width: 0;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.paint-hex:focus {
+  background: var(--surface-2);
+}
+
+.paint-reset {
+  padding: 0 14px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.paint-reset:hover {
+  color: var(--accent);
 }

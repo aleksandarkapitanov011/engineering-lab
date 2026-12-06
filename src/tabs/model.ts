@@ -449,72 +449,129 @@ function createStressPanel(
   return { el, refresh };
 }
 
+type PaintFinish = 'gloss' | 'metallic' | 'matte';
+/** How each finish sets the paint (gloss: the model's own clear-coated paint). */
+const FINISH: Record<Exclude<PaintFinish, 'gloss'>, { metalness: number; roughness: number; clearcoat: number; clearcoatRoughness: number }> = {
+  metallic: { metalness: 0.78, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.04 },
+  matte: { metalness: 0.05, roughness: 0.64, clearcoat: 0.12, clearcoatRoughness: 0.7 },
+};
+
 /**
- * Colour panel: preset colours and a free choice for the paint of the mechanism (every material the
- * mechanism names in `paint`). The choice is remembered and applied to every scene built afterwards.
+ * Colour panel: the paint now on the bike, preset colours as paint swatches, the finish (gloss, metallic,
+ * matte) and a free colour by picker or hex code. It repaints every material the mechanism names in
+ * `paint`; the choice is remembered and applied to every scene built afterwards.
  */
 function createColorPanel(paint: PaintDef, mechId: string, getScene: () => MechanismScene | null, onChange: () => void): { el: HTMLElement; apply: (scene: MechanismScene) => void } {
   const key = `paint:${mechId}`;
-  const stored = (): string | null => {
+  const read = (k: string): string | null => {
     try {
-      return localStorage.getItem(key);
+      return localStorage.getItem(k);
     } catch {
       return null;
     }
   };
-  let current = stored() ?? paint.colors[0].hex;
+  const write = (k: string, v: string): void => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* private mode: the choice lasts until the page is left */
+    }
+  };
+  const factory = paint.colors[0].hex;
+  let colour = read(key) ?? factory;
+  let finish = (read(`${key}:finish`) as PaintFinish | null) ?? 'gloss';
   const names = new Set(paint.materials);
 
   const apply = (scene: MechanismScene): void => {
     for (const p of scene.parts.values()) {
       for (const m of p.meshes) {
-        const mat = m.material as THREE.MeshStandardMaterial;
-        if (names.has(mat.name) && mat.color) mat.color.set(current);
+        const mat = m.material as THREE.MeshPhysicalMaterial;
+        if (!names.has(mat.name) || !mat.color) continue;
+        mat.color.set(colour);
+        const base = (mat.userData.paintBase ??= { metalness: mat.metalness, roughness: mat.roughness, clearcoat: mat.clearcoat, clearcoatRoughness: mat.clearcoatRoughness });
+        Object.assign(mat, finish === 'gloss' ? base : FINISH[finish]);
       }
     }
   };
 
-  const chips = h('div', { class: 'lab-choice', role: 'group', 'aria-label': t('colorPresets') });
-  const buttons = paint.colors.map((c) =>
-    h('button', {
-      class: 'chip color-chip',
-      style: `--chip-color: ${c.hex}`,
-      title: lt(c.name),
-      'aria-label': lt(c.name),
-      onclick: () => choose(c.hex),
-    }),
-  );
-  chips.append(...buttons);
-  const custom = h('input', { type: 'color', class: 'color-picker', value: current, 'aria-label': t('customColor') }) as HTMLInputElement;
-  custom.addEventListener('input', () => choose(custom.value));
-
-  const mark = (): void => {
-    paint.colors.forEach((c, i) => buttons[i].setAttribute('aria-pressed', String(c.hex.toLowerCase() === current.toLowerCase())));
-    custom.value = current;
+  const nameOf = (hex: string): string => {
+    const c = paint.colors.find((p) => p.hex.toLowerCase() === hex.toLowerCase());
+    return c ? lt(c.name) : t('customColor');
   };
-  const choose = (hex: string): void => {
-    current = hex;
-    try {
-      localStorage.setItem(key, hex);
-    } catch {
-      /* private mode: the colour lasts until the page is left */
-    }
-    mark();
+
+  // Header: the paint on the bike now.
+  const curSwatch = h('span', { class: 'paint-swatch paint-current' });
+  const curName = h('span', { class: 'paint-name' });
+  const curCode = h('span', { class: 'paint-code' });
+  const head = h('div', { class: 'paint-head' }, curSwatch, h('div', { class: 'paint-head-text' }, curName, curCode));
+
+  // Preset swatches.
+  const tiles = paint.colors.map((c) =>
+    h(
+      'button',
+      { class: 'paint-tile', type: 'button', 'aria-label': lt(c.name), onclick: () => choose(c.hex) },
+      h('span', { class: 'paint-swatch', style: `--paint: ${c.hex}` }),
+      h('span', { class: 'paint-tile-name' }, lt(c.name)),
+    ),
+  );
+  const grid = h('div', { class: 'paint-grid', role: 'group', 'aria-label': t('colorPresets') }, ...tiles);
+
+  // Finish.
+  const finishes: PaintFinish[] = ['gloss', 'metallic', 'matte'];
+  const finishLabel: Record<PaintFinish, string> = { gloss: t('finishGloss'), metallic: t('finishMetallic'), matte: t('finishMatte') };
+  const finishBtns = finishes.map((f) => h('button', { class: 'paint-seg-btn', type: 'button', onclick: () => setFinish(f) }, finishLabel[f]));
+  const seg = h('div', { class: 'paint-seg', role: 'group', 'aria-label': t('colorFinish') }, ...finishBtns);
+
+  // Custom colour: picker behind a swatch, and the hex code.
+  const picker = h('input', { type: 'color', class: 'paint-picker', 'aria-label': t('customColor') }) as HTMLInputElement;
+  const pickSwatch = h('label', { class: 'paint-swatch paint-pick' }, picker);
+  const hex = h('input', { type: 'text', class: 'paint-hex', maxlength: 7, spellcheck: 'false', autocomplete: 'off', 'aria-label': 'HEX' }) as HTMLInputElement;
+  picker.addEventListener('input', () => choose(picker.value));
+  hex.addEventListener('change', () => {
+    const v = hex.value.trim().replace(/^#?/, '#');
+    if (/^#[0-9a-f]{6}$/i.test(v)) choose(v.toLowerCase());
+    else hex.value = colour.toUpperCase();
+  });
+  const reset = h('button', { class: 'paint-reset', type: 'button', onclick: () => (setFinish('gloss'), choose(factory)) }, t('colorReset'));
+  const custom = h('div', { class: 'paint-custom' }, pickSwatch, hex, reset);
+
+  const el = h(
+    'div',
+    { class: 'paint' },
+    head,
+    h('div', { class: 'paint-section' }, h('div', { class: 'info-label' }, t('colorPresets')), grid),
+    h('div', { class: 'paint-section' }, h('div', { class: 'info-label' }, t('colorFinish')), seg),
+    h('div', { class: 'paint-section' }, h('div', { class: 'info-label' }, t('customColor')), custom),
+  );
+
+  const show = (): void => {
+    el.dataset.finish = finish;
+    curSwatch.style.setProperty('--paint', colour);
+    pickSwatch.style.setProperty('--paint', colour);
+    curName.textContent = nameOf(colour);
+    curCode.textContent = `${colour.toUpperCase()} · ${finishLabel[finish]}`;
+    paint.colors.forEach((c, i) => tiles[i].setAttribute('aria-pressed', String(c.hex.toLowerCase() === colour.toLowerCase())));
+    finishes.forEach((f, i) => finishBtns[i].setAttribute('aria-pressed', String(f === finish)));
+    picker.value = colour;
+    hex.value = colour.toUpperCase();
+  };
+  const update = (): void => {
+    show();
     const scene = getScene();
     if (scene) apply(scene);
     onChange();
   };
-  mark();
-
-  const el = h(
-    'div',
-    { class: 'lab' },
-    h('p', { class: 'lab-intro' }, t('colorIntro')),
-    h('div', { class: 'info-label' }, t('colorPresets')),
-    chips,
-    h('div', { class: 'info-label', style: 'margin-top:14px' }, t('customColor')),
-    custom,
-  );
+  const choose = (c: string): void => {
+    colour = c;
+    write(key, c);
+    update();
+  };
+  const setFinish = (f: PaintFinish): void => {
+    finish = f;
+    write(`${key}:finish`, f);
+    update();
+  };
+  show();
   return { el, apply };
 }
 

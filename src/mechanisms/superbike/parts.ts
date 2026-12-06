@@ -11,6 +11,7 @@ import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
 import { frontBrakes, frontHub } from './brakes';
 import { fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
+import { seatPart } from './seat';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
 import { CRANK, PRIMARY, RAKE_DEG, RW, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
@@ -289,8 +290,8 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'seat',
-      meta: meta(['Седалка', 'Seat'], ['Пяна, алкантара', 'Foam, Alcantara'], ['Тънка и висока: ездачът се мести лесно в завой.', 'Thin and high: the rider moves easily in bends.'], [['Височина', 'Height', '≈ 850 mm']]),
-      build: fixedPart('seat'),
+      meta: meta(['Седалка', 'Seat'], ['Пяна, перфорирана алкантара, изкуствена кожа', 'Foam, perforated Alcantara, synthetic leather'], ['Тънка и висока: ездачът се мести лесно в завой. В средата е перфорирана алкантара, която държи ездача при спиране и ускорение; страните са от гладка изкуствена кожа, за да се плъзга бедрото при преместване. Шевът е двоен, с бие между двата материала.', 'Thin and high: the rider moves easily in bends. The middle is perforated Alcantara that holds the rider under braking and acceleration; the sides are smooth synthetic leather, so the thigh slides across when moving over. Double-stitched, with piping between the two materials.'], [['Височина', 'Height', '≈ 850 mm']]),
+      build: (c) => seatPart(c),
       position: [0, 0, 0],
       explode: { offset: sc(0, 420, 0), order: 1 },
     },
