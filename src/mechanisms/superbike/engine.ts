@@ -118,7 +118,7 @@ function gearShape(z: number, r: number, depth: number): THREE.Shape {
   s.closePath();
   return s;
 }
-const gear = (z: number, r: number, depth: number, z0: number, z1: number, bore = 0): THREE.BufferGeometry => {
+export const gear = (z: number, r: number, depth: number, z0: number, z1: number, bore = 0): THREE.BufferGeometry => {
   const s = gearShape(z, r, depth);
   if (bore) s.holes.push(new THREE.Path().absarc(0, 0, bore, 0, Math.PI * 2, true));
   return new THREE.ExtrudeGeometry(s, { depth: z1 - z0, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, z0);
@@ -155,17 +155,18 @@ export function crankshaft(k: MaterialKit): THREE.Group {
     pins.push(zCyl(19, p.z - 20, p.z + 20, CRANK_R * Math.cos(p.phi), CRANK_R * Math.sin(p.phi)));
     geos.push(web(p.phi, p.z - 31, p.z - 21), web(p.phi, p.z + 21, p.z + 31));
   }
-  // Main journals (left end, middle, right end) and the stub for the primary gear.
-  const journals = [zCyl(21, -118, -81), zCyl(21, -19, 19), zCyl(21, 81, 118), zCyl(16, 118, 150)];
+  // Main journals (left end, middle, right end, which also carries the primary gear).
+  const journals = [zCyl(21, -118, -81), zCyl(21, -19, 19), zCyl(21, 81, 90)];
   return scaledGroup(
     mesh(mergeList(geos), forged),
     mesh(mergeList([...pins, ...journals]), ground),
-    // Primary drive gear on the right end (to the clutch).
-    mesh(gear(31, 30, 4, 124, 140, 16), k.darkSteel()),
+    // Primary drive gear on the right end, just outside the webs (to the idler and the clutch): the case is
+    // only ≈ 95 mm from the middle there.
+    mesh(gear(31, 30, 4, 82, 90, 16), k.darkSteel()),
   );
 }
 
-function mergeList(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
+export function mergeList(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const flat = list.map((g) => {
     const n = g.index ? g.toNonIndexed() : g;
     n.deleteAttribute('uv');

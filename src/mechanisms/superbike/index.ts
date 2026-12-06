@@ -1,13 +1,14 @@
 /**
  * Superbike: a 90° V4 sports motorcycle, shown with a detailed model (glb.ts). The engine drives the rear wheel
- * through the primary drive, 6th gear and the chain; the front wheel rolls with it. The fairings come off with
- * one button.
+ * through the primary drive (with an idler), the clutch, 6th gear of the gearbox and the chain; the front wheel
+ * rolls with it. The fairings come off with one button.
  */
 import type { Mechanism } from '../../core/types';
 import { fmt } from '../../i18n';
 import { FAIRINGS, makeParts } from './parts';
 import { CRANK, CS, FW, I_TOTAL, PRIMARY, RW, R_ROLL, F_ROLL, S, SIXTH, Z_F, Z_R, kmh } from './params';
 import { CREDIT, loadBike } from './glb';
+import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
 import { theory } from './theory';
 import { quiz } from './quiz';
@@ -38,13 +39,17 @@ export const superbike: Mechanism = {
     output: 'wheelR',
     bodies: [
       { id: 'crank', label: L('Колянов вал', 'Crankshaft'), origin: [CRANK.x * S, CRANK.y * S, 0], axis: [0, 0, 1] },
+      { id: 'idler', label: L('Междинно колело', 'Idler gear'), origin: [IDLER.x * S, IDLER.y * S, 0], axis: [0, 0, 1] },
+      { id: 'main', label: L('Първичен вал', 'Input shaft'), origin: [MAIN.x * S, MAIN.y * S, 0], axis: [0, 0, 1] },
       { id: 'cs', label: L('Изходящ вал', 'Output shaft'), origin: [CS.x * S, CS.y * S, 0], axis: [0, 0, 1] },
       { id: 'wheelR', label: L('Задно колело', 'Rear wheel'), origin: [RW.x * S, RW.y * S, 0], axis: [0, 0, 1] },
       { id: 'wheelF', label: L('Предно колело', 'Front wheel'), origin: [FW.x * S, FW.y * S, 0], axis: [0, 0, 1] },
     ],
     links: [
-      // Primary drive and 6th gear in one step; the crank turns backwards (counter-rotating crank).
-      { kind: 'external-gear', from: 'crank', to: 'cs', zFrom: PRIMARY.z1 * SIXTH.z1, zTo: PRIMARY.z2 * SIXTH.z2 },
+      // Primary drive through an idler (the crank turns backwards), then 6th gear to the output shaft.
+      { kind: 'external-gear', from: 'crank', to: 'idler', zFrom: PRIMARY.z1, zTo: Z_IDLER },
+      { kind: 'external-gear', from: 'idler', to: 'main', zFrom: Z_IDLER, zTo: PRIMARY.z2 },
+      { kind: 'external-gear', from: 'main', to: 'cs', zFrom: SIXTH.z1, zTo: SIXTH.z2 },
       { kind: 'internal-gear', from: 'cs', to: 'wheelR', zFrom: Z_F, zTo: Z_R },
       // Both wheels roll on the road: the speeds are inversely proportional to the radii.
       { kind: 'internal-gear', from: 'wheelR', to: 'wheelF', zFrom: R_ROLL, zTo: F_ROLL },

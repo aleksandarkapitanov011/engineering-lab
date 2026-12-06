@@ -129,7 +129,7 @@ export function frontSprocket(k: MaterialKit): THREE.Group {
   const teeth = extrudeCentered(s, 7.6, { bevel: 0.5, curveSegments: 4 }).translate(0, 0, CHAIN_Z);
   const hub = zCyl(19, CHAIN_Z - 9, CHAIN_Z + 9, 32);
   const nut = new THREE.CylinderGeometry(12.5, 12.5, 8, 6).rotateX(Math.PI / 2).translate(0, 0, CHAIN_Z - 13);
-  const shaft = zCyl(12, CHAIN_Z - 10, -76, 20); // out of the engine case (its face is at z -79)
+  const shaft = zCyl(12, CHAIN_Z - 10, -70, 20); // out of the engine case (its face is at z -71 … -79)
   return scaledGroup(mesh(teeth, k.darkSteel()), mesh(hub, k.steel()), mesh(nut, k.chrome()), mesh(shaft, k.bearingSteel()));
 }
 
