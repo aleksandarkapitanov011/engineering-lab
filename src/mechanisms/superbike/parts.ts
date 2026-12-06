@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { PartBuildContext, PartDef, PartMeta, Vec3 } from '../../core/types';
 import { bikePart } from './glb';
+import { LINKS, chain, driveChain, frontSprocket, rearSprocket } from './chain';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { CRANK, RAKE_DEG, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
 
@@ -76,8 +77,8 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'sprocketF',
-      meta: meta(['Предно зъбно колело', 'Front sprocket'], ['Закалена стомана', 'Hardened steel'], [`Задвижващото колело на веригата, на изходящия вал на скоростната кутия (z = ${Z_F}).`, `The driving sprocket of the chain, on the gearbox output shaft (z = ${Z_F}).`], [['Зъби', 'Teeth', `${Z_F}`], ['Верига', 'Chain', '525']], ['Пиньон', 'Front sprocket']),
-      build: turningPart('sprocketF'),
+      meta: meta(['Предно зъбно колело', 'Front sprocket'], ['Закалена стомана', 'Hardened steel'], [`Задвижващото колело на веригата, на изходящия вал на скоростната кутия (z = ${Z_F}).`, `The driving sprocket of the chain, on the gearbox output shaft (z = ${Z_F}).`], [['Зъби', 'Teeth', `${Z_F}`], ['Верига', 'Chain', '520']], ['Пиньон', 'Front sprocket']),
+      build: (c) => frontSprocket(c.materials),
       body: 'cs',
       position: [0, 0, 0],
       explode: { offset: sc(0, 0, -260), order: 2 },
@@ -119,9 +120,19 @@ export function makeParts(): PartDef[] {
       explode: { offset: sc(-440, 0, 0), order: 2 },
     },
     {
+      id: 'sprocketR',
+      meta: meta(['Задно зъбно колело', 'Rear sprocket'], ['Ергал (алуминий 7075), анодиран', 'Ergal (aluminium 7075), anodised'], [`Задвижваното колело на веригата (z = ${Z_R}); i = ${Z_R}/${Z_F}. Олекотено с прозорци между рамената.`, `The driven sprocket of the chain (z = ${Z_R}); i = ${Z_R}/${Z_F}. Lightened with windows between the arms.`], [['Зъби', 'Teeth', `${Z_R}`]], ['Венец', 'Rear sprocket']),
+      build: (c) => rearSprocket(c.materials),
+      body: 'wheelR',
+      position: [0, 0, 0],
+      explode: { offset: sc(-440, 0, -230), order: 2 },
+    },
+    {
       id: 'chain',
-      meta: meta(['Верига', 'Chain'], ['Стомана, O-пръстени', 'Steel, O-rings'], [`Ролкова верига: предава въртенето от предното към задното зъбно колело, i = ${Z_R}/${Z_F}.`, `Roller chain: carries the rotation from the front to the rear sprocket, i = ${Z_R}/${Z_F}.`], [['Размер', 'Size', '525'], ['Стъпка', 'Pitch', '15.875 mm']]),
-      build: fixedPart('chain'),
+      meta: meta(['Верига', 'Chain'], ['Стомана, O-пръстени', 'Steel, O-rings'], [`Ролкова верига: предава въртенето от предното към задното зъбно колело, i = ${Z_R}/${Z_F}.`, `Roller chain: carries the rotation from the front to the rear sprocket, i = ${Z_R}/${Z_F}.`], [['Размер', 'Size', '520'], ['Стъпка', 'Pitch', '15.875 mm'], ['Звена', 'Links', `${LINKS}`]]),
+      build: (c) => chain(c.materials),
+      body: 'wheelR',
+      drive: driveChain,
       position: [0, 0, 0],
       explode: { offset: sc(-150, -200, -300), order: 2 },
     },

@@ -33,8 +33,8 @@ const TO_SCENE = new THREE.Matrix4().set(0, 0, -k, Z_REAR * k, 0, k, 0, -GROUND 
 const NODES: Record<string, string[]> = {
   wheelR: ['Empty028_96'],
   wheelF: ['Empty029_87'],
-  sprocketF: ['Cilindro031_62'],
-  chain: ['Crculo002_65'],
+  // The model's front sprocket is too big for its chain, and the chain cannot move: both are rebuilt (chain.ts).
+  _removed: ['Cilindro031_62', 'Crculo002_65'],
   swingarm: ['Plano021_66', 'Cubo009_64', 'Cubo001_63', 'Cilindro009_24'],
   shock: ['Torus001_77', 'Cilindro023_27', 'Cilindro029_28', 'caucho002_11', 'Plano011_73'],
   rearsets: ['Cilindro010_25', 'CHASIS018_21', 'CHASI004_13', 'Plano010_72'],
@@ -227,8 +227,13 @@ export function bikePart(id: string, ctx: PartBuildContext, centre?: THREE.Vecto
   }
   if (centre) {
     g.updateMatrixWorld(true);
-    const c = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3());
-    const shift = new THREE.Matrix4().makeTranslation(-c.x, -c.y, 0);
+    // A wheel is centred on its tyre, across the bike too: the model's rear wheel sits 87 mm to the left
+    // of the middle (into the swingarm and the chain), while its hugger and the rest are centred.
+    const tyres = g.children.filter((m) => ((m as THREE.Mesh).material as THREE.Material).name === 'rubber_tyre');
+    const box = new THREE.Box3();
+    for (const m of tyres.length ? tyres : g.children) box.expandByObject(m);
+    const c = box.getCenter(new THREE.Vector3());
+    const shift = new THREE.Matrix4().makeTranslation(-c.x, -c.y, tyres.length ? -c.z : 0);
     for (const m of g.children) m.matrix.premultiply(shift);
     centre.set(c.x, c.y);
   }
