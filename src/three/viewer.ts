@@ -12,15 +12,19 @@ import { StudioPost } from './post';
 
 /**
  * Quality steps of the studio view, best first. The viewer starts at the step this device managed last time
- * and steps down by itself while the frame rate stays low, so phones keep moving smoothly.
+ * and steps down by itself while the frame rate stays low (and back up when it has time to spare), so phones
+ * keep moving smoothly without going soft.
  */
 const QUALITY = [
   { post: true, bloomScale: 1, maxRatio: 2 },
+  { post: true, bloomScale: 0.5, maxRatio: 2 },
   { post: true, bloomScale: 0.5, maxRatio: 1.5 },
   { post: false, bloomScale: 0, maxRatio: 1.5 },
-  { post: false, bloomScale: 0, maxRatio: 1 },
 ] as const;
-const QUALITY_KEY = 'el-gfx-quality';
+// Never below 1.5 pixels per CSS pixel: at 1 a phone's picture is soft and the highlights smear. Phones keep
+// their detail and aim at a steady 30 frames a second instead (see judgeFrameRate). The key is new so that
+// phones which stepped down to the old blurry step start again from the top.
+const QUALITY_KEY = 'el-gfx-quality-v2';
 const savedQuality = (): number => {
   try {
     const q = Number(localStorage.getItem(QUALITY_KEY));
@@ -87,6 +91,14 @@ export class Viewer {
   /** Recent intervals between frames drawn one after another (ms), to judge the frame rate. */
   private frameTimes: number[] = [];
   private lastDraw = 0;
+  /** Phones: the animation runs at 30 frames a second (the eye barely tells, the GPU has twice the time). */
+  private readonly mobile = isMobileDevice();
+  /** The user is turning or zooming the view: draw every frame, so it follows the finger. */
+  private interacting = false;
+  /** When the quality last stepped down, and how many judged windows in a row were fast enough to step up. */
+  private steppedDownAt = 0;
+  private fastWindows = 0;
+  private drawn = 0;
 
   constructor(
     private readonly host: HTMLElement,
@@ -113,6 +125,8 @@ export class Viewer {
     this.controls.maxDistance = 1200;
     this.controls.maxPolarAngle = Math.PI * 0.52;
     this.controls.addEventListener('change', () => this.requestRender());
+    this.controls.addEventListener('start', () => (this.interacting = true));
+    this.controls.addEventListener('end', () => (this.interacting = false));
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -196,7 +210,6 @@ export class Viewer {
     if (on === this.cinema) return;
     const shadowObj = this.scene.getObjectByName('floor-shadow');
     if (on) {
-      const mobile = isMobileDevice();
       this.cinema = true;
       this.studioEnv ??= studioEnvironment(this.renderer);
       this.scene.environment = this.studioEnv;
@@ -219,7 +232,8 @@ export class Viewer {
         this.spot = s;
         this.scene.add(s, s.target);
       }
-      this.spot.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+      // Full-size shadow map on phones too (it is renewed only every other frame there): crisp contact shadows.
+      this.spot.shadow.mapSize.set(2048, 2048);
       this.spot.shadow.radius = 5;
       this.spot.visible = true;
       this.aimSpot();
@@ -231,6 +245,7 @@ export class Viewer {
       this.placeCinemaFloor();
     } else {
       this.cinema = false;
+      this.renderer.shadowMap.autoUpdate = true;
       this.scene.environment = this.envTex;
       this.scene.environmentIntensity = 0.85;
       this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -306,20 +321,41 @@ export class Viewer {
    * on exactly 30 fps too, so it cannot be told from a power saving cap.)
    */
   private judgeFrameRate(ms: number): void {
-    if (!this.cinema || this.quality >= QUALITY.length - 1) return;
+    if (!this.cinema) return;
     const f = this.frameTimes;
     f.push(ms);
     if (f.length < 90) return;
     const sorted = [...f].sort((a, b) => a - b);
     f.length = 0;
-    if (sorted[45] <= 1000 / 42) return;
+    const median = sorted[45];
+    // Phones draw the animation at 30 fps on purpose: they step down only below ~27 fps.
+    const slow = this.mobile ? 1000 / 27 : 1000 / 42;
+    const fast = this.mobile ? 1000 / 29.5 : 1000 / 55;
+    if (median <= slow) {
+      // Fast for a while (and not just after a step down): one step better again.
+      this.fastWindows = median <= fast ? this.fastWindows + 1 : 0;
+      if (this.quality > 0 && this.fastWindows >= 3 && performance.now() - this.steppedDownAt > 45000) {
+        this.quality--;
+        this.fastWindows = 0;
+        this.saveQuality();
+        this.applyQuality();
+      }
+      return;
+    }
+    this.fastWindows = 0;
+    if (this.quality >= QUALITY.length - 1) return;
     this.quality++;
+    this.steppedDownAt = performance.now();
+    this.saveQuality();
+    this.applyQuality();
+  }
+
+  private saveQuality(): void {
     try {
       localStorage.setItem(QUALITY_KEY, String(this.quality));
     } catch {
       /* private mode: only for this session */
     }
-    this.applyQuality();
   }
 
   private studioDir: Vec3 = [1, 0.85, 1.25];
@@ -543,8 +579,17 @@ export class Viewer {
     }
     // Damping keeps emitting 'change' while the camera settles.
     this.controls.update(dt);
-    if (active || this.needsRender) {
+    // Phones: the running animation is drawn at 30 fps (a frame every other refresh); the view still follows
+    // the finger at full rate, and a single change (a tap, a colour) is drawn at once.
+    const capped = this.mobile && this.cinema && active && !this.interacting && !this.needsRender && now - this.lastDraw < 30;
+    if ((active || this.needsRender) && !capped) {
       this.needsRender = false;
+      // Phones: the shadow (the whole model drawn again from the light) is renewed every other frame; it only
+      // changes with the moving parts, and the camera does not move the light.
+      if (this.mobile && this.cinema) {
+        this.renderer.shadowMap.autoUpdate = false;
+        if (this.drawn++ % 2 === 0 || !active) this.renderer.shadowMap.needsUpdate = true;
+      }
       if (this.post) this.post.render();
       else this.renderer.render(this.scene, this.camera);
       const gap = now - this.lastDraw;
