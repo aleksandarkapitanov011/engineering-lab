@@ -7,7 +7,7 @@ import type { CatalogEntry, CategoryDef, Mechanism, Preview3D } from '../core/ty
 import { CARD_PICTURE, mechanismPreview, thumbnail } from '../three/thumbs';
 import { entitlements } from '../core/entitlements';
 import { storage, type Theme } from '../core/storage';
-import { lang, lt, saveLang, t } from '../i18n';
+import { lang, lt, saveLang, t, type StringKey } from '../i18n';
 import { h, fromHTML } from '../ui/dom';
 import { icons } from '../ui/icons';
 import { showDialog } from '../ui/sheet';
@@ -46,7 +46,7 @@ export class Shell {
   private applyTheme(): void {
     document.documentElement.dataset.theme = this.theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    meta?.setAttribute('content', this.theme === 'dark' ? '#15171b' : '#eef0f3');
+    meta?.setAttribute('content', this.theme === 'dark' ? '#000000' : '#eef0f3');
   }
 
   private toggleTheme(): void {
@@ -119,28 +119,47 @@ export class Shell {
     const open = cats.filter((c) => c.ready > 0);
     const inDev = cats.filter((c) => c.ready === 0);
     const featured = [...catalogue()].reverse().find((e): e is Mechanism => e.kind === 'mechanism' && !!e.featured);
+    const total = catalogue().filter((e) => e.kind === 'mechanism').length;
     const page = h(
       'div',
       { class: 'home' },
-      h(
-        'header',
-        { class: 'home-head' },
-        h(
-          'div',
-          { class: 'brand' },
-          h('div', { class: 'brand-mark', 'aria-hidden': 'true', html: gearLogo }),
-          h('div', null, h('h1', null, t('appName')), h('p', null, t('appTagline'))),
-        ),
-        h('div', { class: 'head-btns' }, this.langButton(), this.themeButton()),
-      ),
+      this.topBar(),
       featured ? this.hero(featured) : null,
-      h('h2', { class: 'section-label' }, t('catalogue')),
-      h('div', { class: 'catalogue folders' }, ...open.map(({ cat, ready }) => this.folderCard(cat, ready))),
-      inDev.length ? h('h2', { class: 'section-label' }, t('inDevTitle')) : null,
+      this.sectionHead(t('catalogue'), this.models(total), 'catalogue'),
+      h('div', { class: 'grid-lines folders' }, ...open.map(({ cat, ready }) => this.folderCard(cat, ready))),
+      inDev.length ? this.sectionHead(t('inDevTitle'), String(inDev.length)) : null,
       inDev.length ? h('div', { class: 'dev-list' }, ...inDev.map(({ cat }) => this.devFolder(cat))) : null,
-      h('p', { class: 'app-version' }, `${t('appName')} · ${__APP_VERSION__}`),
+      h('footer', { class: 'app-version' }, h('span', null, t('appName')), h('span', null, __APP_VERSION__)),
     );
     this.root.replaceChildren(page);
+  }
+
+  /** Thin top bar: the mark and the name on the left, language and theme on the right. */
+  private topBar(back = false): HTMLElement {
+    return h(
+      'header',
+      { class: 'top-bar' },
+      back
+        ? h('a', { class: 'icon-btn', href: '#/', 'aria-label': t('back'), html: icons.back })
+        : h(
+            'a',
+            { class: 'brand', href: '#/', 'aria-label': t('appName') },
+            h('span', { class: 'brand-mark', 'aria-hidden': 'true', html: gearLogo }),
+            h('span', { class: 'brand-name' }, t('appName')),
+          ),
+      h('div', { class: 'head-btns' }, this.langButton(), this.themeButton()),
+    );
+  }
+
+  /** Small spaced-capitals label with a hairline running to the right, and a count at its end. */
+  private sectionHead(label: string, count?: string, id?: string): HTMLElement {
+    return h(
+      'div',
+      { class: 'sec-head', id },
+      h('h2', { class: 'section-label' }, label),
+      h('span', { class: 'sec-rule', 'aria-hidden': 'true' }),
+      count ? h('span', { class: 'sec-count' }, count) : null,
+    );
   }
 
   private readyCount(cat: CategoryDef): number {
@@ -152,62 +171,81 @@ export class Shell {
     return `${n} ${n === 1 ? t('modelOne') : t('modelMany')}`;
   }
 
-  /** The featured model: a big card at the top of the home screen. */
+  /** Big capitals headline; its size also follows the longest word, so no word is ever split. */
+  private headline(text: string): HTMLElement {
+    const longest = Math.max(...text.split(/s+/).map((w) => w.length));
+    return h('h1', { class: 'hero-title', style: `--chars: ${longest}` }, text);
+  }
+
+  /** A big number with a small spaced-capitals label under it. */
+  private stat(value: string | number, label: string): HTMLElement {
+    return h('div', { class: 'stat' }, h('strong', null, String(value)), h('span', null, label));
+  }
+
+  /** The featured model: big headline, its numbers and the picture on the black stage. */
   private hero(mech: Mechanism): HTMLElement {
     const cat = getCategory(mech.category);
-    const open = (): void => void this.openEntry(mech);
-    const el = h(
+    const plural = (n: number, one: StringKey, many: StringKey): string => (n === 1 ? t(one) : t(many));
+    const stats = [
+      [mech.parts.length, plural(mech.parts.length, 'partOne', 'partMany')],
+      [mech.drawings.length, plural(mech.drawings.length, 'drawingOne', 'drawingMany')],
+      [mech.quiz.length, plural(mech.quiz.length, 'questionOne', 'questionMany')],
+    ].filter(([n]) => (n as number) > 0) as [number, string][];
+    const openBtn = h('button', { class: 'btn primary sq' }, t('openModel'), h('span', { html: icons.chevronRight }));
+    openBtn.addEventListener('click', () => void this.openEntry(mech));
+    const allBtn = h('a', { class: 'btn ghost sq', href: '#catalogue' }, t('browseCatalogue'));
+    allBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      document.getElementById('catalogue')?.scrollIntoView({ behavior: 'smooth' });
+    });
+    const pic = this.thumb(`mechanism:${mech.id}`, mech.thumbnail, mechanismPreview(mech));
+    pic.classList.add('hero-pic');
+    pic.addEventListener('click', () => void this.openEntry(mech));
+    return h(
       'section',
-      { class: 'hero', role: 'link', tabindex: '0', 'aria-label': lt(mech.title) },
-      this.thumb(`mechanism:${mech.id}`, mech.thumbnail, mechanismPreview(mech)),
+      { class: 'hero' },
       h(
         'div',
         { class: 'hero-text' },
         h(
-          'div',
-          { class: 'hero-tags' },
-          h('span', { class: 'badge new' }, t('featuredNew')),
-          cat ? h('span', { class: 'hero-cat' }, lt(cat.title)) : null,
+          'p',
+          { class: 'eyebrow' },
+          h('span', { class: 'eyebrow-new' }, t('featuredNew')),
+          cat ? h('span', null, lt(cat.title)) : null,
         ),
-        h('h2', null, lt(mech.title)),
-        h('p', null, lt(mech.subtitle)),
-        h('span', { class: 'btn primary hero-btn' }, t('openModel'), h('span', { html: icons.chevronRight })),
+        this.headline(lt(mech.title)),
+        h('p', { class: 'hero-sub' }, lt(mech.subtitle)),
+        stats.length ? h('div', { class: 'stats' }, ...stats.map(([n, l]) => this.stat(n, l))) : null,
+        h('div', { class: 'hero-btns' }, openBtn, allBtn),
       ),
+      pic,
     );
-    el.addEventListener('click', open);
-    el.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        open();
-      }
-    });
-    return el;
   }
 
-  /** A catalogue folder on the home screen: picture, name, what is inside. */
+  /** A catalogue folder on the home screen: picture, name, how many models are in it. */
   private folderCard(cat: CategoryDef, ready: number): HTMLElement {
     const soon = entriesIn(cat.id).length - ready;
     return h(
       'a',
-      { class: 'card folder', href: `#/c/${cat.id}`, 'aria-label': lt(cat.title) },
+      { class: 'cell folder', href: `#/c/${cat.id}`, 'aria-label': lt(cat.title) },
       this.thumb(`cat:${cat.id}`, cat.thumbnail, cat.preview),
       h(
         'div',
-        { class: 'card-text' },
+        { class: 'cell-text' },
         h('h3', null, lt(cat.title)),
         h('p', null, lt(cat.subtitle)),
         h(
-          'p',
-          { class: 'card-meta' },
-          h('strong', null, this.models(ready)),
-          soon > 0 ? ` · ${soon} ${t('inDev')}` : '',
+          'div',
+          { class: 'cell-foot' },
+          this.stat(ready, ready === 1 ? t('modelOne') : t('modelMany')),
+          soon > 0 ? h('span', { class: 'cell-soon' }, `+${soon} ${t('inDev')}`) : null,
+          h('span', { class: 'cell-arrow', html: icons.chevronRight }),
         ),
       ),
-      h('span', { class: 'card-cta', html: icons.chevronRight }),
     );
   }
 
-  /** A folder that has no models yet: a compact row under "In development". */
+  /** A folder that has no models yet: a row under "In development". */
   private devFolder(cat: CategoryDef): HTMLElement {
     return h(
       'a',
@@ -228,25 +266,31 @@ export class Shell {
     const items = entriesIn(cat.id);
     const ready = items.filter((e) => e.kind === 'mechanism');
     const soon = items.filter((e) => e.kind !== 'mechanism');
-    const meta = [ready.length ? this.models(ready.length) : '', soon.length ? `${soon.length} ${t('inDev')}` : '']
-      .filter(Boolean)
-      .join(' · ');
     this.root.replaceChildren(
       h(
         'div',
         { class: 'home' },
+        this.topBar(true),
         h(
-          'header',
-          { class: 'home-head folder-head' },
-          h('a', { class: 'icon-btn', href: '#/', 'aria-label': t('back'), html: icons.back }),
-          h('div', { class: 'folder-title' }, h('h1', null, lt(cat.title)), h('p', null, meta)),
-          h('div', { class: 'head-btns' }, this.langButton(), this.themeButton()),
+          'section',
+          { class: 'folder-hero' },
+          this.headline(lt(cat.title)),
+          h('p', { class: 'hero-sub' }, lt(cat.subtitle)),
+          // The numbers only where there are models (a folder in development lists its count below).
+          ready.length
+            ? h(
+                'div',
+                { class: 'stats' },
+                this.stat(ready.length, ready.length === 1 ? t('modelOne') : t('modelMany')),
+                soon.length ? this.stat(soon.length, t('inDev')) : null,
+              )
+            : null,
         ),
-        h('p', { class: 'folder-sub' }, lt(cat.subtitle)),
-        ready.length ? h('div', { class: 'catalogue' }, ...ready.map((e) => this.card(e))) : null,
-        soon.length ? h('h2', { class: 'section-label' }, ready.length ? t('lockedTitle') : t('inDevTitle')) : null,
+        ready.length ? this.sectionHead(t('available'), String(ready.length)) : null,
+        ready.length ? h('div', { class: 'grid-lines' }, ...ready.map((e) => this.card(e))) : null,
+        soon.length ? this.sectionHead(ready.length ? t('lockedTitle') : t('inDevTitle'), String(soon.length)) : null,
         soon.length && !ready.length ? h('p', { class: 'empty-note' }, t('inDevEmpty')) : null,
-        soon.length ? h('div', { class: 'catalogue soon-grid' }, ...soon.map((e) => this.soonCard(e))) : null,
+        soon.length ? h('div', { class: 'grid-lines soon-grid' }, ...soon.map((e) => this.soonCard(e))) : null,
       ),
     );
   }
@@ -276,13 +320,19 @@ export class Shell {
   }
 
   /** A model that can be opened. */
+  /** A model that can be opened. */
   private card(entry: CatalogEntry): HTMLElement {
     const card = h(
       'button',
-      { class: 'card', 'aria-label': lt(entry.title) },
+      { class: 'cell', 'aria-label': lt(entry.title) },
       this.entryThumb(entry),
-      h('div', { class: 'card-text' }, h('h3', null, lt(entry.title)), h('p', null, lt(entry.subtitle))),
-      h('span', { class: 'card-cta', html: icons.chevronRight }),
+      h(
+        'div',
+        { class: 'cell-text' },
+        h('h3', null, lt(entry.title)),
+        h('p', null, lt(entry.subtitle)),
+        h('div', { class: 'cell-foot' }, h('span', { class: 'cell-open' }, t('openModel')), h('span', { class: 'cell-arrow', html: icons.chevronRight })),
+      ),
     );
     card.addEventListener('click', () => void this.openEntry(entry));
     return card;
@@ -292,9 +342,9 @@ export class Shell {
   private soonCard(entry: CatalogEntry): HTMLElement {
     const card = h(
       'button',
-      { class: 'card soon', 'aria-label': `${lt(entry.title)} – ${t('soon')}` },
+      { class: 'cell soon', 'aria-label': `${lt(entry.title)} – ${t('soon')}` },
       this.entryThumb(entry),
-      h('div', { class: 'card-text' }, h('h3', null, lt(entry.title)), h('p', null, lt(entry.subtitle))),
+      h('div', { class: 'cell-text' }, h('h3', null, lt(entry.title)), h('p', null, lt(entry.subtitle))),
     );
     card.addEventListener('click', () => this.showLocked());
     return card;
