@@ -3,6 +3,7 @@
  * kinematic bodies (rotation), exploded view, highlighting, section caps, ghosts and install animations.
  * Nothing in here is specific to a particular mechanism.
  */
+import { liten } from './lite';
 import * as THREE from 'three';
 import type { BodyPose, Mechanism, PartDef, Vec3 } from '../core/types';
 import { speedFactors } from '../core/kinematics';
@@ -73,7 +74,10 @@ export class MechanismScene {
     private readonly mech: Mechanism,
     kit: MaterialKit = createMaterialKit(),
     smooth = true,
+    /** Light look: plain standard materials instead of the studio's physical ones (see lite.ts). */
+    lite = false,
   ) {
+    const liteCache = new Map<THREE.Material, THREE.Material>();
     const factors = speedFactors(mech.kinematics);
     this.plane = new THREE.Plane(new THREE.Vector3(...mech.section.normal), mech.section.constant);
 
@@ -98,6 +102,7 @@ export class MechanismScene {
     for (const def of mech.parts) {
       const content = new THREE.Group();
       content.add(def.build({ materials: kit }));
+      if (lite) liten(content, liteCache);
       const wrapper = new THREE.Group();
       wrapper.name = `part:${def.id}`;
       wrapper.userData.partId = def.id;

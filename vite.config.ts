@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 /** Files of public/ (copied as they are into the build). */
@@ -123,6 +123,63 @@ self.addEventListener('fetch', (e) => {
   };
 }
 
+/**
+ * Dev only: the picture studio. With ?pictures=regen the app renders its 3D pictures (catalogue cards, covers,
+ * drawing sheets) as usual and posts each one here; it is saved as public/pictures/<id>.<hash>.webp, and on
+ * /__pictures/done the list goes to src/three/pictures.json. Phones then show these files at once instead of
+ * rendering the pictures themselves (and downloading big models for them).
+ */
+function pictureStudio(): Plugin {
+  const dir = 'public/pictures';
+  const manifest = 'src/three/pictures.json';
+  const pending: Record<string, string> = {};
+  const safe = (id: string): string => id.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
+  return {
+    name: 'el-picture-studio',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.method !== 'POST' || !req.url?.startsWith('/__picture')) return next();
+        const url = new URL(req.url, 'http://x');
+        const chunks: Buffer[] = [];
+        req.on('data', (c: Buffer) => chunks.push(c));
+        req.on('end', () => {
+          mkdirSync(dir, { recursive: true });
+          if (url.pathname === '/__pictures/done') {
+            let list: Record<string, string> = {};
+            try {
+              list = JSON.parse(readFileSync(manifest, 'utf8'));
+            } catch {
+              /* first run */
+            }
+            Object.assign(list, pending);
+            const sorted = Object.fromEntries(Object.entries(list).sort(([a], [b]) => a.localeCompare(b)));
+            writeFileSync(manifest, JSON.stringify(sorted, null, 2) + '\n');
+            const n = Object.keys(pending).length;
+            for (const k of Object.keys(pending)) delete pending[k];
+            res.end(String(n));
+            return;
+          }
+          const id = url.searchParams.get('id') ?? '';
+          const data = Buffer.concat(chunks).toString('utf8');
+          const m = /^data:image\/(webp|png);base64,(.+)$/.exec(data);
+          if (!id || !m) {
+            res.statusCode = 400;
+            res.end('bad picture');
+            return;
+          }
+          const bytes = Buffer.from(m[2], 'base64');
+          const name = `${safe(id)}.${createHash('sha256').update(bytes).digest('hex').slice(0, 8)}.${m[1]}`;
+          for (const f of readdirSync(dir)) if (f.startsWith(safe(id) + '.') && f !== name) unlinkSync(join(dir, f));
+          writeFileSync(join(dir, name), bytes);
+          pending[id] = name;
+          res.end(name);
+        });
+      });
+    },
+  };
+}
+
 /** Hash of the 3D models (public/models): their URLs carry it, so a changed model is fetched again. */
 function modelsVersion(): string {
   const hash = createHash('sha256');
@@ -171,7 +228,7 @@ export default defineConfig({
   },
   // Relative asset paths so the same build works inside the Capacitor WebView and under any sub-path.
   base: './',
-  plugins: [serviceWorker()],
+  plugins: [serviceWorker(), pictureStudio()],
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 1200,

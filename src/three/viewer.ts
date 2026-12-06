@@ -35,6 +35,21 @@ const savedQuality = (): number => {
   }
 };
 
+/**
+ * The light view (outside the Cinematic mode): only the sharpness adapts, from 2 pixels per CSS pixel down to
+ * 1.25 while the frame rate stays low (and back up when there is time to spare).
+ */
+const LITE_RATIOS = [2, 1.5, 1.25] as const;
+const LITE_KEY = 'el-gfx-lite-v1';
+const savedLite = (): number => {
+  try {
+    const q = Number(localStorage.getItem(LITE_KEY));
+    return Number.isInteger(q) && q > 0 && q < LITE_RATIOS.length ? q - 1 : 0;
+  } catch {
+    return 0;
+  }
+};
+
 export type FrameHandler = (dt: number) => boolean;
 
 export interface TapEvent {
@@ -88,6 +103,7 @@ export class Viewer {
   /** Bloom of the studio view (null outside it or on the lower quality steps). */
   private post: StudioPost | null = null;
   private quality = savedQuality();
+  private liteQuality = savedLite();
   /** Recent intervals between frames drawn one after another (ms), to judge the frame rate. */
   private frameTimes: number[] = [];
   private lastDraw = 0;
@@ -105,7 +121,7 @@ export class Viewer {
     theme: Theme,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.liteRatio());
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -245,7 +261,7 @@ export class Viewer {
       this.placeCinemaFloor();
     } else {
       this.cinema = false;
-      this.renderer.shadowMap.autoUpdate = true;
+      this.frameTimes = [];
       this.scene.environment = this.envTex;
       this.scene.environmentIntensity = 0.85;
       this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -253,7 +269,7 @@ export class Viewer {
       this.renderer.toneMappingExposure = 1.05;
       this.post?.dispose();
       this.post = null;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.setPixelRatio(this.liteRatio());
       this.hemi.intensity = 0.55;
       this.key.castShadow = true;
       if (this.spot) this.spot.visible = false;
@@ -320,8 +336,45 @@ export class Viewer {
    * takes longer than ~42 fps allows. (A steady 30 fps also steps down: with vsync an overloaded phone lands
    * on exactly 30 fps too, so it cannot be told from a power saving cap.)
    */
+  private liteRatio(): number {
+    return Math.min(window.devicePixelRatio || 1, LITE_RATIOS[this.liteQuality]);
+  }
+
+  /** The light view's own judge: only the pixel ratio steps (below ~40 fps down, above ~55 fps up again). */
+  private judgeLite(ms: number): void {
+    const f = this.frameTimes;
+    f.push(ms);
+    if (f.length < 90) return;
+    const median = [...f].sort((a, b) => a - b)[45];
+    f.length = 0;
+    let q = this.liteQuality;
+    if (median > 1000 / 40 && q < LITE_RATIOS.length - 1) {
+      q++;
+      this.steppedDownAt = performance.now();
+      this.fastWindows = 0;
+    } else if (median <= 1000 / 55) {
+      this.fastWindows++;
+      if (q > 0 && this.fastWindows >= 3 && performance.now() - this.steppedDownAt > 45000) {
+        q--;
+        this.fastWindows = 0;
+      }
+    } else this.fastWindows = 0;
+    if (q === this.liteQuality) return;
+    this.liteQuality = q;
+    try {
+      localStorage.setItem(LITE_KEY, String(q));
+    } catch {
+      /* private mode */
+    }
+    this.renderer.setPixelRatio(this.liteRatio());
+    this.resize();
+  }
+
   private judgeFrameRate(ms: number): void {
-    if (!this.cinema) return;
+    if (!this.cinema) {
+      this.judgeLite(ms);
+      return;
+    }
     const f = this.frameTimes;
     f.push(ms);
     if (f.length < 90) return;
@@ -586,14 +639,15 @@ export class Viewer {
     // Phones: the running animation is drawn at 30 fps (a frame every other refresh); the view still follows
     // the finger at full rate, and a single change (a tap, a colour) is drawn at once.
     const capped = this.mobile && this.cinema && active && !this.interacting && !this.needsRender && now - this.lastDraw < 30;
-    if ((active || this.needsRender) && !capped) {
+    if ((active || this.needsRender) && !capped && !this.warming) {
       this.needsRender = false;
       // Phones: the shadow (the whole model drawn again from the light) is renewed every other frame; it only
       // changes with the moving parts, and the camera does not move the light.
-      if (this.mobile && this.cinema) {
+      // The light view renews it every third frame everywhere (the spinning parts barely change it).
+      if (!this.cinema || this.mobile) {
         this.renderer.shadowMap.autoUpdate = false;
-        if (this.drawn++ % 2 === 0 || !active) this.renderer.shadowMap.needsUpdate = true;
-      }
+        if (this.drawn++ % (this.cinema ? 2 : 3) === 0 || !active) this.renderer.shadowMap.needsUpdate = true;
+      } else this.renderer.shadowMap.autoUpdate = true;
       if (this.post) this.post.render();
       else this.renderer.render(this.scene, this.camera);
       const gap = now - this.lastDraw;
@@ -601,6 +655,24 @@ export class Viewer {
       if (gap < 100) this.judgeFrameRate(gap);
     }
   };
+
+  /** While the shaders of a new scene compile (warmUp), nothing is drawn: the page stays responsive. */
+  private warming: Promise<void> | null = null;
+
+  /**
+   * Compiles the shaders of everything in the scene without blocking the page (in parallel where the GPU driver
+   * offers it), then draws. Call after a model is built: the first frame then comes without the long stall of
+   * compiling dozens of programs in one go.
+   */
+  warmUp(): Promise<void> {
+    if (this.warming) return this.warming;
+    const done = (): void => {
+      this.warming = null;
+      this.requestRender();
+    };
+    this.warming = this.renderer.compileAsync(this.scene, this.camera).then(done, done);
+    return this.warming;
+  }
 
   dispose(): void {
     this.disposed = true;

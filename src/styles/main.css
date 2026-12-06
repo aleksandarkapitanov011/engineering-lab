@@ -2977,16 +2977,17 @@ input[type='range'] {
   }
 }
 
-/* Technical drawing behind the menus: fixed, faint, fading towards the content so it never competes with it. */
+/* Engineering drawing behind the menus: one faint ink (the sheet draws in currentColor), fixed, fading
+   towards the content so it never competes with it. Only the slow cross-fade between sheets moves. */
 .art-bg {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.9;
-  transform: translateZ(0);
-  -webkit-mask-image: radial-gradient(130% 100% at 80% 20%, #000 0%, rgba(0, 0, 0, 0.8) 45%, rgba(0, 0, 0, 0.45) 85%);
-  mask-image: radial-gradient(130% 100% at 80% 20%, #000 0%, rgba(0, 0, 0, 0.8) 45%, rgba(0, 0, 0, 0.45) 85%);
+  color: #8fb0d6;
+  opacity: 0.26;
+  -webkit-mask-image: radial-gradient(130% 100% at 80% 20%, #000 0%, rgba(0, 0, 0, 0.8) 50%, rgba(0, 0, 0, 0.5) 90%);
+  mask-image: radial-gradient(130% 100% at 80% 20%, #000 0%, rgba(0, 0, 0, 0.8) 50%, rgba(0, 0, 0, 0.5) 90%);
 }
 
 .art-bg > div {
@@ -3000,118 +3001,22 @@ input[type='range'] {
   display: block;
 }
 
-/* Soft coloured light, like a nebula, drifting very slowly. */
-.art-bg > .nebula {
-  inset: -15%;
-  background:
-    radial-gradient(40% 35% at 25% 30%, rgba(89, 201, 224, 0.11), transparent 70%),
-    radial-gradient(45% 40% at 78% 22%, rgba(143, 134, 255, 0.14), transparent 70%),
-    radial-gradient(35% 30% at 62% 80%, rgba(240, 180, 92, 0.07), transparent 70%),
-    radial-gradient(30% 25% at 10% 85%, rgba(215, 122, 211, 0.07), transparent 70%);
-  animation: art-drift 90s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-@keyframes art-drift {
-  from {
-    transform: translate3d(-3%, -2%, 0) scale(1);
-  }
-  to {
-    transform: translate3d(3%, 2%, 0) scale(1.08);
-  }
-}
-
-/* The drawings: two layers that cross-fade when the drawing changes. */
+/* Two layers that cross-fade when the sheet changes. */
 .art-bg > .art-layer {
   opacity: 0;
-  transition: opacity 2.5s ease;
-  will-change: opacity;
+  transition: opacity 3s ease;
 }
 
 .art-bg > .art-layer.on {
   opacity: 1;
 }
 
-/* Glints: small four-pointed flashes that light up now and then. */
-.glint {
-  position: absolute;
-  width: var(--s);
-  height: var(--s);
-  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
-  background: radial-gradient(circle, #fff 0 5%, color-mix(in srgb, var(--c) 55%, transparent) 14%, transparent 42%);
-  opacity: 0;
-  animation: art-glint var(--t) ease-in-out var(--d) infinite;
-  will-change: opacity, transform;
-}
-
-.glint::before,
-.glint::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 100%;
-  height: 1.5px;
-  margin-top: -0.75px;
-  background: linear-gradient(90deg, transparent, var(--c), transparent);
-}
-
-.glint::after {
-  transform: rotate(90deg);
-}
-
-@keyframes art-glint {
-  0%,
-  42%,
-  62%,
-  100% {
-    opacity: 0;
-    transform: scale(0.3) rotate(0deg);
-  }
-  52% {
-    opacity: 0.95;
-    transform: scale(1) rotate(45deg);
-  }
-}
-
-/* A faint band of light passing over the drawing from time to time. */
-.art-bg > .sweep {
-  inset: 0 -60%;
-  background: linear-gradient(105deg, transparent 44%, rgba(180, 207, 255, 0.05) 50%, transparent 56%);
-  animation: art-sweep 24s linear infinite;
-  will-change: transform;
-}
-
-@keyframes art-sweep {
-  0% {
-    transform: translateX(-35%);
-  }
-  45%,
-  100% {
-    transform: translateX(35%);
-  }
-}
-
 [data-theme='light'] .art-bg {
-  opacity: 0.4;
-  filter: saturate(1.4) brightness(0.6);
-}
-
-/* Space belongs to the dark theme: in the light one only the drawing stays. */
-[data-theme='light'] .art-bg > :is(.nebula, .stars, .glints, .sweep) {
-  display: none;
+  color: #1f3c63;
+  opacity: 0.2;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .art-bg > .nebula,
-  .art-bg > .sweep {
-    animation: none;
-  }
-
-  .art-bg > .glints {
-    display: none;
-  }
-
   .art-bg > .art-layer {
     transition: none;
   }
@@ -3128,20 +3033,10 @@ input[type='range'] {
 }
 
 @media (max-width: 600px) {
-  /* On a phone the drawing is cut to the tall screen and its parts come out large: draw it smaller, fading downwards. */
+  /* On a phone the sheet fades downwards, behind the list. */
   .art-bg {
-    opacity: 0.95;
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.8) 40%, rgba(0, 0, 0, 0.45) 75%, rgba(0, 0, 0, 0.25) 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.8) 40%, rgba(0, 0, 0, 0.45) 75%, rgba(0, 0, 0, 0.25) 100%);
-  }
-
-  .art-layer svg {
-    height: 80%;
-  }
-
-  /* Fewer glints on a small screen. */
-  .glint:nth-child(n + 6) {
-    display: none;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.8) 40%, rgba(0, 0, 0, 0.5) 75%, rgba(0, 0, 0, 0.3) 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.8) 40%, rgba(0, 0, 0, 0.5) 75%, rgba(0, 0, 0, 0.3) 100%);
   }
 }
 
@@ -4156,4 +4051,115 @@ input[type='range'] {
 
 .paint-reset:hover {
   color: var(--accent);
+}
+
+/* ---------- Cinematic mode ----------
+   The studio look as a showcase: the model turns slowly in the dark studio, and of the controls only
+   "Explode" and "Exit" stay on screen. The light view (default) keeps every control. */
+.tool-btn.cine-btn {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  color: var(--accent);
+}
+.tool-btn.cine-btn > span:last-child {
+  letter-spacing: 0.12em;
+}
+@media (min-width: 721px) and (min-height: 601px) {
+  /* Above the tools panel, as wide as it, icon and name on one line. */
+  .model-tab .tool-btn.cine-btn {
+    width: 176px;
+    min-height: 40px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 0 12px;
+  }
+}
+@media (max-width: 720px), (max-height: 600px) {
+  .tool-btn.cine-btn {
+    width: auto;
+    min-width: 62px;
+    padding: 4px 8px;
+  }
+  .tool-col.menu-open .tool-btn.cine-btn {
+    display: none;
+  }
+}
+.model-tab.cine :is(.control-panel, .tap-hint, .tool-col, .overlay-top, .callouts) {
+  display: none !important;
+}
+.cine-bar {
+  display: none;
+}
+.model-tab.cine .cine-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(22px + var(--safe-b));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 6;
+  animation: cine-in 0.5s ease both;
+}
+.cine-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--line-strong);
+  background: rgba(8, 9, 11, 0.72);
+  backdrop-filter: blur(8px);
+  color: #f3f4f6;
+  font: 700 12px var(--font);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.cine-chip .icon,
+.cine-chip svg {
+  width: 18px;
+  height: 18px;
+}
+.cine-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.cine-busy {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border: 1px solid var(--line-strong);
+  background: rgba(8, 9, 11, 0.8);
+  color: #f3f4f6;
+  font: 700 12px var(--font);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  z-index: 7;
+}
+.cine-busy[hidden] {
+  display: none;
+}
+.cine-busy-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: cine-pulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes cine-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+}
+@keyframes cine-pulse {
+  to {
+    opacity: 0.25;
+  }
 }

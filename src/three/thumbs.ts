@@ -1,7 +1,14 @@
 /**
- * 3D pictures for the catalogue cards. One small off-screen renderer draws each model once, on a
- * transparent background (in the plain look, or in the studio look of the Model tab for the catalogue), and the image is kept in memory and in localStorage, so later visits show it
- * at once. Jobs run one at a time between frames, so the home screen stays responsive.
+ * 3D pictures for the catalogue cards, notebook covers and drawing sheets.
+ *
+ * Shipped pictures first: public/pictures holds them as image files (listed in pictures.json), so a phone shows
+ * them at once – no WebGL work and no big model to download just for a card. They are made in the dev build:
+ * open the app with ?pictures=regen, visit the screens, and every picture rendered is saved there by the
+ * picture studio (vite.config.ts); then POST /__pictures/done writes the list. Redo it when a model changes.
+ *
+ * Anything not shipped is drawn on the device as before: one small off-screen renderer draws each model once,
+ * on a transparent background, and the image is kept in memory and in localStorage. Jobs run one at a time
+ * between frames, so the home screen stays responsive.
  */
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -9,6 +16,11 @@ import type { Mechanism, Preview3D } from '../core/types';
 import { createMaterialKit } from './materials';
 import { createCinematicKit, studioEnvironment } from './cinematic';
 import { MechanismScene } from './mechanismScene';
+import shipped from './pictures.json';
+
+const PICTURES = shipped as Record<string, string>;
+/** Dev: render every picture again and send it to the picture studio (see above). */
+const REGEN = import.meta.env.DEV && typeof location !== 'undefined' && /[?&]pictures=regen\b/.test(location.search);
 
 /**
  * Bump when the way pictures are drawn changes. Changes to the models themselves need no bump: the key also
@@ -232,11 +244,12 @@ function pump(): void {
     teardown();
     return;
   }
-  let url: string | null = cached(job.id);
+  let url: string | null = REGEN ? null : cached(job.id);
   if (!url) {
     try {
       url = render(job.preview, job.size);
       store(job.id, url);
+      if (REGEN) void fetch(`/__picture?id=${encodeURIComponent(job.id)}`, { method: 'POST', body: url });
     } catch (e) {
       console.warn('thumbnail failed', job.id, e);
     }
@@ -252,7 +265,12 @@ function pump(): void {
  */
 export function thumbnail(id: string, preview: Preview3D, done: (url: string) => void, size: ThumbSize = { w: W, h: H }): boolean {
   if (size.studio) id = `studio:${id}`;
-  const url = cached(id);
+  const file = REGEN ? undefined : PICTURES[id];
+  if (file) {
+    done(`${import.meta.env.BASE_URL}pictures/${file}`);
+    return true;
+  }
+  const url = REGEN ? null : cached(id);
   if (url) {
     done(url);
     return true;

@@ -687,6 +687,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   let rpm = Math.round(base.maxInputRpm / 3);
   let playing = true;
   let exploded = false;
+  /** Cinematic: the studio look (reflections, soft shadows, glow) as a showcase; otherwise the light view. */
+  let cinematic = false;
   let section = false;
   let labels = false;
   let selected: string | null = null;
@@ -796,7 +798,13 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const fsLabel = h('span', null, t('fullscreen'));
   const fsBtn = h('button', { class: 'tool-btn fs-btn' }, fsIcon, fsLabel);
   fsBtn.addEventListener('click', () => void (isLandscapeMode() ? exitLandscape() : enterLandscape()));
-  const toolCol = h('div', { class: 'tool-col' }, toolToggle, fsBtn, toolList);
+  // Cinematic: the model in the studio, turning slowly, with only "Explode" and "Exit" on screen.
+  const cineBtn = h('button', { class: 'tool-btn cine-btn', 'aria-pressed': 'false' }, h('span', { class: 'tool-toggle-icon', html: icons.film }), h('span', null, t('cinematic')));
+  const cineExplode = h('button', { class: 'cine-chip', 'aria-pressed': 'false' }, fromHTML(icons.explode), h('span', null, t('explode')));
+  const cineExit = h('button', { class: 'cine-chip' }, fromHTML(icons.close), h('span', null, t('cineExit')));
+  const cineBar = h('div', { class: 'cine-bar' }, cineExplode, cineExit);
+  const cineBusy = h('div', { class: 'cine-busy', hidden: true }, h('span', { class: 'cine-busy-dot' }), h('span', null, t('cinematic')));
+  const toolCol = h('div', { class: 'tool-col' }, toolToggle, fsBtn, cineBtn, toolList);
   const setToolMenu = (on: boolean): void => {
     toolCol.classList.toggle('menu-open', on);
     toolToggle.setAttribute('aria-expanded', String(on));
@@ -954,7 +962,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       selected,
     );
   };
-  el.append(callouts.el, h('div', { class: 'overlay-top' }, viewBtns, groupRow), toolCol, hint, controlPanel);
+  el.append(callouts.el, h('div', { class: 'overlay-top' }, viewBtns, groupRow), toolCol, hint, controlPanel, cineBar, cineBusy);
   if (mech.credit) el.append(h('a', { class: 'model-credit', href: mech.credit.href, target: '_blank', rel: 'noopener' }, lt(mech.credit.text)));
   el.appendChild(sheet.el); // keep the sheet on top of the panel
   // Collapsing the sheet hides the speed panel too and lets the model fill the freed space
@@ -1290,9 +1298,39 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     if (panel === 'stress') stressPanel?.refresh();
     if (panel === 'mount') mountPanel?.refresh();
   });
+  /** Into or out of the Cinematic mode: the scene is built again with the studio (or light) materials. */
+  const setCinematic = (on: boolean): void => {
+    if (on === cinematic || !viewer) return;
+    cinematic = on;
+    el.classList.toggle('cine', on);
+    cineBtn.setAttribute('aria-pressed', String(on));
+    setToolMenu(false);
+    if (on && selected) select(null);
+    cineBusy.hidden = false;
+    // Let the "busy" note show before the rebuild takes the main thread.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!viewer) return;
+        viewer.setStudio(on);
+        viewer.controls.autoRotate = on;
+        viewer.controls.autoRotateSpeed = 0.6;
+        buildScene(false);
+        updateInsets(true);
+        // The note stays until the new look's shaders are ready.
+        void viewer.warmUp().then(() => {
+          if (cinematic === on) cineBusy.hidden = true;
+        });
+      }),
+    );
+  };
+  cineBtn.addEventListener('click', () => setCinematic(!cinematic));
+  cineExit.addEventListener('click', () => setCinematic(false));
+  cineExplode.addEventListener('click', () => explodeBtn.click());
+
   explodeBtn.addEventListener('click', () => {
     exploded = !exploded;
     explodeBtn.setAttribute('aria-pressed', String(exploded));
+    cineExplode.setAttribute('aria-pressed', String(exploded));
     scene?.setExploded(exploded);
     updateReadouts(); // rotation arrows: hidden while apart
     // Zoom out to the spread-out parts (and back in when they come together).
@@ -1324,7 +1362,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       inputAngle = scene.inputAngle;
       scene.dispose();
     }
-    scene = new MechanismScene(mech, createCinematicKit());
+    scene = new MechanismScene(mech, createCinematicKit(), true, !cinematic);
     {
       // Printed labels and engraved plates would glow under the studio key light: tone them down.
       scene.root.traverse((o) => {
@@ -1391,14 +1429,16 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
         return;
       }
       viewer = new Viewer(viewport, ctx.theme());
-      // The model is shown in the studio: spotlight, soft shadows, dark floor, studio materials.
-      viewer.setStudio(true);
+      // The light view by default; the studio look (spotlight, soft shadows, glow) only in the Cinematic mode.
+      viewer.setStudio(cinematic);
+      viewer.controls.autoRotate = cinematic;
       arrows = new ForceArrows();
       viewer.scene.add(arrows.group);
       arrows.set(lastArrows);
       arrows.group.visible = panel === 'forces';
       updateInsets();
       buildScene(true);
+      void viewer.warmUp();
       syncOverlay();
       syncMount();
       syncMeasure();
