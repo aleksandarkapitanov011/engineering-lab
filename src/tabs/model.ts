@@ -713,7 +713,12 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       h(
         'div',
         { class: 'speed-col' },
-        h('div', { class: 'speed-head' }, h('span', null, t('inputSpeed')), h('span', null, rpmLabel, ' ', t('rpm'))),
+        h(
+          'div',
+          { class: 'speed-head' },
+          h('span', null, t('inputSpeed')),
+          h('span', { class: 'speed-val' }, rpmLabel, h('span', { class: 'speed-unit' }, t('rpm'))),
+        ),
         slider,
         h('div', { class: 'speed-note' }, t('visualSlowed')),
       ),
@@ -834,6 +839,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     const speeds = solveSpeeds(mech.kinematics, playing ? rpm : 0);
     const shown = solveSpeeds(mech.kinematics, rpm);
     rpmLabel.textContent = fmt(rpm);
+    // The filled part of the speed track.
+    slider.style.setProperty('--p', `${((rpm / Number(slider.max)) * 100).toFixed(1)}%`);
     for (const { r, v, icon } of readoutEls) {
       v.textContent = r.value(speeds);
       const s = r.sign?.(shown) ?? 0;

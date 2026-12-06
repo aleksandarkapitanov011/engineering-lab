@@ -3005,6 +3005,172 @@ input[type='range'] {
   }
 }
 
+/* Speed panel: an instrument face. Orange mark on the top edge, corner mark, big tabular value,
+   a thin scale with ticks instead of the browser's slider, and readouts as joined hairline cells. */
+.model-tab .control-panel {
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  border: 1px solid var(--line);
+}
+
+.model-tab .control-panel::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 56px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.model-tab .control-panel::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid var(--line-strong);
+  border-bottom: 2px solid var(--line-strong);
+  pointer-events: none;
+}
+
+.model-tab .speed-row {
+  gap: 14px;
+}
+
+.model-tab .play-btn {
+  width: 48px;
+  height: 48px;
+  transition:
+    background 0.15s,
+    transform 0.1s;
+}
+
+.model-tab .play-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) {
+  .model-tab .play-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 85%, #fff);
+  }
+}
+
+.model-tab .speed-head {
+  align-items: baseline;
+  color: var(--text-dim);
+}
+
+.model-tab .speed-head > span:first-child {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+}
+
+.speed-val {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.model-tab .rpm-value {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+.speed-unit {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.model-tab .speed-note {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+/* The scale: hairline track, orange filled part up to the value, a tick every tenth, square thumb. */
+.control-panel input[type='range'] {
+  --p: 33%;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 26px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.control-panel input[type='range']::-webkit-slider-runnable-track {
+  height: 14px;
+  background:
+    linear-gradient(var(--accent), var(--accent)) 0 50% / var(--p) 2px no-repeat,
+    linear-gradient(var(--line-strong), var(--line-strong)) 0 50% / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--line-strong) 0 1px, transparent 1px 10%) 0 100% / calc(100% + 1px) 4px no-repeat;
+}
+
+.control-panel input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  background: var(--accent);
+  border: 2px solid var(--bg);
+  outline: 1px solid var(--accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.control-panel input[type='range']::-moz-range-track {
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.control-panel input[type='range']::-moz-range-progress {
+  height: 2px;
+  background: var(--accent);
+}
+
+.control-panel input[type='range']::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--bg);
+  border-radius: 0;
+  background: var(--accent);
+  outline: 1px solid var(--accent);
+}
+
+.control-panel input[type='range']:focus-visible {
+  outline: none;
+}
+
+.control-panel input[type='range']:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--text);
+}
+
+/* Readouts: joined cells with hairlines between them, like the catalogue grid. */
+.model-tab .readouts {
+  gap: 0;
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+
+.model-tab .readout {
+  padding: 7px 10px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+
+.model-tab .ro-label {
+  font-size: 11px;
+}
+
+.model-tab .ro-main {
+  font-size: 19px;
+  font-weight: 650;
+}
+
 /* Tools: one panel on the right, in two groups, icon and name on one line. */
 .model-tab .tool-col {
   top: 10px;
