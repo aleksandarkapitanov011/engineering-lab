@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import type { PartBuildContext, PartDef, PartMeta, Vec3 } from '../../core/types';
 import { bikePart } from './glb';
-import { RAKE_DEG, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
+import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
+import { CRANK, RAKE_DEG, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
 
 const L = (bg: string, en: string) => ({ bg, en });
 const sc = (x: number, y: number, z: number): Vec3 => [x * S, y * S, z * S];
@@ -35,10 +36,43 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'engine',
-      meta: meta(['Двигател', 'Engine'], ['Алуминиев картер, магнезиеви капаци', 'Aluminium crankcase, magnesium covers'], ['V-образен четирицилиндров (90°), четиритактов, течно охлаждане. Коляновият вал се върти назад – срещу колелата, за по-лесно накланяне.', 'Four-cylinder 90° V, four-stroke, liquid-cooled. The crankshaft turns backwards – against the wheels – so the bike leans in more easily.'], [['Работен обем', 'Displacement', '1103 cm³'], ['Мощност', 'Power', '≈ 158 kW'], ['Диаметър × ход', 'Bore × stroke', '81 × 53.5 mm']]),
+      meta: meta(['Двигател (картер и глави)', 'Engine (crankcase and heads)'], ['Алуминиев картер, магнезиеви капаци', 'Aluminium crankcase, magnesium covers'], ['V-образен четирицилиндров (90°), четиритактов, течно охлаждане. Коляновият вал се върти назад – срещу колелата, за по-лесно накланяне.', 'Four-cylinder 90° V, four-stroke, liquid-cooled. The crankshaft turns backwards – against the wheels – so the bike leans in more easily.'], [['Работен обем', 'Displacement', '1103 cm³'], ['Мощност', 'Power', '≈ 158 kW'], ['Диаметър × ход', 'Bore × stroke', '81 × 53.5 mm']]),
       build: fixedPart('engine'),
       position: [0, 0, 0],
       explode: { offset: sc(0, -420, 0), order: 4 },
+    },
+    {
+      id: 'crankshaft',
+      meta: meta(['Колянов вал', 'Crankshaft'], ['Кована стомана, азотирана', 'Forged steel, nitrided'], ['Превръща движението на буталата във въртене. Двете шийки са на 70° една от друга („twin pulse“): запалванията идват на 0°, 90°, 290° и 380° – като при V-образен двуцилиндров. Върти се назад, срещу колелата.', 'Turns the motion of the pistons into rotation. The two crank pins are 70° apart ("twin pulse"): the cylinders fire at 0°, 90°, 290° and 380° – like a V-twin. It turns backwards, against the wheels.'], [['Ход', 'Stroke', `${2 * CRANK_R} mm`], ['Шийки', 'Crank pins', '2 × 70°']]),
+      build: (c) => crankshaft(c.materials),
+      body: 'crank',
+      position: [0, 0, 0],
+      explode: { offset: sc(0, -470, -420), order: 4 },
+    },
+    {
+      id: 'pistons',
+      meta: meta(['Бутала и мотовилки', 'Pistons and con rods'], ['Кован алуминий, титанови мотовилки', 'Forged aluminium, titanium con rods'], ['Налягането на горенето бута буталата; мотовилките предават силата на шийките на коляновия вал. Две мотовилки (преден и заден цилиндър) седят една до друга на обща шийка.', 'The combustion pressure pushes the pistons; the con rods pass the force to the crank pins. Two rods (front and rear cylinder) sit side by side on one pin.'], [['Диаметър', 'Bore', '81 mm'], ['Мотовилка', 'Con rod', `${ROD} mm`]], ['Бутала', 'Pistons']),
+      build: (c) => pistons(c.materials),
+      body: 'crank',
+      drive: drivePistons,
+      position: [0, 0, 0],
+      explode: { offset: sc(0, -250, -420), order: 4 },
+    },
+    {
+      id: 'cylinders',
+      meta: meta(['Цилиндри', 'Cylinders'], ['Алуминий, покритие никасил', 'Aluminium, Nikasil coating'], ['Два реда по два цилиндъра под 90° (V4). Целият двигател е завъртян назад с 42°: предният ред е по-изправен, а тежестта отива към средата на мотора.', 'Two banks of two cylinders at 90° (V4). The whole engine is turned back by 42°: the front bank stands up more and the weight moves towards the middle of the bike.'], [['Ъгъл между редовете', 'Bank angle', '90°'], ['Наклон назад', 'Rotated back', '42°']]),
+      build: (c) => cylinders(c.materials),
+      position: [CRANK.x * S, CRANK.y * S, 0],
+      explode: { offset: sc(0, -250, -620), order: 4 },
+    },
+    {
+      id: 'valvetrain',
+      meta: meta(['Разпределителен механизъм', 'Valve train'], ['Стомана, закалени гърбици', 'Steel, hardened cams'], ['Два разпределителни вала във всяка глава се въртят с половината от оборотите на коляновия вал и отварят по 4 клапана на цилиндър. Всмукателните са откъм средата на V-то, изпускателните – навън. Свещта е в средата.', 'Two camshafts in each head turn at half the crank speed and open 4 valves per cylinder. The intake valves face the middle of the V, the exhaust valves face out. The spark plug is in the middle.'], [['Клапани', 'Valves', '16'], ['Обороти на валовете', 'Camshaft speed', '½ n']], ['Клапани', 'Valves']),
+      build: (c) => valvetrain(c.materials),
+      body: 'crank',
+      drive: driveValvetrain,
+      position: [0, 0, 0],
+      explode: { offset: sc(0, -60, -620), order: 4 },
     },
     {
       id: 'sprocketF',

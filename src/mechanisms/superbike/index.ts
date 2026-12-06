@@ -68,8 +68,9 @@ export const superbike: Mechanism = {
       side: [0, 0.05, -1],
     },
   },
-  // Cut along the middle: the half towards the camera (left, −z) is taken away.
-  section: { normal: [0, 0, 1], constant: 0 },
+  // Cut through the right-hand cylinders and their shared crank pin (z = 50 mm): what lies towards the
+  // camera (left, −z) is taken away.
+  section: { normal: [0, 0, 1], constant: -50 * S },
   maxInputRpm: 14000,
   toggles: [{ id: 'fairings', label: L('Обтекатели', 'Fairings'), parts: FAIRINGS }],
 };

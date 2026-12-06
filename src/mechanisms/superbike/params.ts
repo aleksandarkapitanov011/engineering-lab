@@ -27,7 +27,7 @@ export const F_ROLL = 314.5;
 export const RW = { x: 0, y: 357.5 };
 export const FW = { x: 1445, y: 319.8 };
 export const CS = { x: 652, y: 448 };
-export const CRANK = { x: 800, y: 380 };
+export const CRANK = { x: 830, y: 480 };
 
 export const WHEELBASE = FW.x - RW.x;
 export const RAKE_DEG = 24.5;
