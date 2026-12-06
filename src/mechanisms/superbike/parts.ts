@@ -5,10 +5,12 @@
 import * as THREE from 'three';
 import type { PartBuildContext, PartDef, PartMeta, Vec3 } from '../../core/types';
 import { bikePart } from './glb';
-import { LINKS, chain, driveChain, frontSprocket, rearSprocket } from './chain';
+import { LINKS, SAG, chain, driveChain, frontSprocket, rearSprocket } from './chain';
+import { chainFin, chainGuard, sprocketCover } from './guards';
+import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
-import { CRANK, PRIMARY, RAKE_DEG, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
+import { CRANK, PRIMARY, RAKE_DEG, RW, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
 
 const L = (bg: string, en: string) => ({ bg, en });
 const sc = (x: number, y: number, z: number): Vec3 => [x * S, y * S, z * S];
@@ -149,8 +151,12 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'swingarm',
-      meta: meta(['Махало', 'Swingarm'], ['Лята алуминиева сплав', 'Cast aluminium alloy'], ['Едностранно махало: носи задното колело и се люлее около оста си, така колелото следва неравностите. Колелото се сваля, без да се пипа веригата.', 'Single-sided swingarm: carries the rear wheel and swings about its pivot, so the wheel follows the road. The wheel comes off without touching the chain.'], [['Дължина', 'Length', '≈ 600 mm']]),
-      build: fixedPart('swingarm'),
+      meta: meta(['Махало', 'Swingarm'], ['Лята и заварена алуминиева сплав', 'Cast and welded aluminium alloy'], ['Двустранно махало: двете рамена хващат оста на задното колело от двете страни и се люлеят около оста зад двигателя, така колелото следва неравностите. Рамената са кутиеобразни греди, най-високи в средата, където огъването е най-голямо; лявото минава през веригата, между двата ѝ клона, с пластмасов плъзгач отгоре. Веригата се опъва с болтовете в краищата, които дърпат оста назад.', 'Double-sided swingarm: its two arms hold the rear axle from both sides and swing about the pivot behind the engine, so the wheel follows the road. The arms are box beams, deepest in the middle where the bending is largest; the left one passes through the chain loop, between its two runs, with a plastic slider on top. The chain is tensioned by the bolts at the arm ends, which pull the axle back.'], [['Дължина', 'Length', `${Math.round(Math.hypot(PIVOT.x - RW.x, PIVOT.y - RW.y))} mm`], ['Провис на веригата', 'Chain sag', `${SAG} mm`]]),
+      build: (c) => {
+        const g = bikePart('swingarm', c);
+        g.add(swingarmArms(c.materials));
+        return g;
+      },
       position: [0, 0, 0],
       explode: { offset: sc(-300, -60, -120), order: 3 },
     },
@@ -170,6 +176,13 @@ export function makeParts(): PartDef[] {
       explode: { offset: sc(-440, 0, 0), order: 2 },
     },
     {
+      id: 'brakeR',
+      meta: meta(['Задна спирачка', 'Rear brake'], ['Двубутален апарат от анодиран алуминий, стоманен диск', 'Two-piston anodised aluminium caliper, steel disc'], ['Апаратът стиска диска на задното колело с две накладки. Седи на носач, надянат на оста: така следва колелото, когато веригата се опъва, а ограничител на махалото не го оставя да се завърти с диска.', 'The caliper squeezes the rear wheel disc between two pads. It sits on a carrier that fits on the axle, so it follows the wheel when the chain is adjusted, and a stop on the swingarm keeps it from turning with the disc.'], [['Бутала', 'Pistons', '2 × Ø 34 mm']], ['Спирачка', 'Brake']),
+      build: (c) => rearCaliper(c.materials),
+      position: [0, 0, 0],
+      explode: { offset: sc(-120, -160, 260), order: 1 },
+    },
+    {
       id: 'sprocketR',
       meta: meta(['Задно зъбно колело', 'Rear sprocket'], ['Ергал (алуминий 7075), анодиран', 'Ergal (aluminium 7075), anodised'], [`Задвижваното колело на веригата (z = ${Z_R}); i = ${Z_R}/${Z_F}. Олекотено с прозорци между рамената.`, `The driven sprocket of the chain (z = ${Z_R}); i = ${Z_R}/${Z_F}. Lightened with windows between the arms.`], [['Зъби', 'Teeth', `${Z_R}`]], ['Венец', 'Rear sprocket']),
       build: (c) => rearSprocket(c.materials),
@@ -185,6 +198,27 @@ export function makeParts(): PartDef[] {
       drive: driveChain,
       position: [0, 0, 0],
       explode: { offset: sc(-150, -200, -300), order: 2 },
+    },
+    {
+      id: 'sprocketCover',
+      meta: meta(['Капак на предното зъбно колело', 'Front sprocket cover'], ['Полиамид с въглеродни влакна', 'Carbon-fibre reinforced nylon'], ['Затваря предното зъбно колело и веригата там, където тя го обвива; отзад е отворен за двата клона. Пази обувката на ездача и не пуска мръсотия и пръски масло към двигателя.', 'Closes the front sprocket and the chain where it wraps round it; open at the back for the two runs. Guards the rider’s boot and keeps dirt and oil spray off the engine.'], [['Закрепване', 'Fixing', '3 × M6']], ['Капак', 'Cover']),
+      build: (c) => sprocketCover(c.materials),
+      position: sc(RW.x, RW.y, 0),
+      explode: { offset: sc(0, 0, -340), order: 1 },
+    },
+    {
+      id: 'chainGuard',
+      meta: meta(['Предпазител на веригата', 'Chain guard'], ['Полиамид с въглеродни влакна', 'Carbon-fibre reinforced nylon'], ['Покрива горния (опънат) клон и върха на задното зъбно колело. Държи настрана обувката, опашката и гумата и спира маслото, което веригата хвърля.', 'Covers the upper (tight) run and the top of the rear sprocket. Keeps the boot, the tail and the tyre clear and stops the oil the chain throws off.'], [['Дължина', 'Length', '≈ 360 mm']], ['Предпазител', 'Guard']),
+      build: (c) => chainGuard(c.materials),
+      position: sc(RW.x, RW.y, 0),
+      explode: { offset: sc(-60, 220, -260), order: 1 },
+    },
+    {
+      id: 'chainFin',
+      meta: meta(['Водач на веригата („перка“)', 'Chain guide ("shark fin")'], ['Полиамид', 'Nylon'], [`Канал около долния (свободния) клон точно преди задното зъбно колело. Ако веригата подскочи, я връща върху зъбите; пази и пролуката между верига и колело. Долният клон виси свободно – провис ≈ ${SAG} mm.`, `A channel round the lower (slack) run just before the rear sprocket. Should the chain lift, it guides it back onto the teeth; it also closes the gap between chain and sprocket. The lower run hangs free – sag ≈ ${SAG} mm.`], [['Провис на веригата', 'Chain sag', `${SAG} mm`]], ['Водач', 'Guide']),
+      build: (c) => chainFin(c.materials),
+      position: sc(RW.x, RW.y, 0),
+      explode: { offset: sc(40, -220, -240), order: 1 },
     },
     {
       id: 'fork',
@@ -282,3 +316,5 @@ export function makeParts(): PartDef[] {
 }
 
 export const FAIRINGS = ['nose', 'screen', 'sideL', 'sideR', 'belly'];
+/** Covers of the final drive: see-through or off with their own button, to watch the sprockets. */
+export const CHAIN_COVERS = ['sprocketCover', 'chainGuard', 'chainFin'];

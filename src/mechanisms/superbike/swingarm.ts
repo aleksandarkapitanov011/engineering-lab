@@ -1,0 +1,281 @@
+/**
+ * Double-sided swingarm in cast and fabricated aluminium, with the rear brake caliper. It replaces the
+ * model's single-sided arm, which held the wheel from the left only, so that from the right the wheel seemed
+ * to hang in the air.
+ *
+ * The two arms run from the pivot behind the engine to the rear axle, either side of the tyre. Each is a
+ * hollow box beam, deepest in the middle where the bending moment is largest, and curved up a little
+ * ("banana") to clear the exhaust. Near the pivot they step in, inside the footrest hangers; behind the tyre's
+ * reach they step out round it. The left arm passes through the chain loop, between its two runs, with a
+ * plastic slider where the upper run lies on it. The axle runs through both arm ends; the chain is tensioned
+ * by the adjuster bolts at the ends, which pull the axle back.
+ * Built in mm in the bike's frame and shown at the scale S.
+ */
+import * as THREE from 'three';
+import type { MaterialKit } from '../../three/materials';
+import { extrudeCentered } from '../../three/geom';
+import { CHAIN_Z, PATH } from './chain';
+import { RW, S } from './params';
+import { aluminium, anodised, plastic } from './look';
+
+/** Swingarm pivot (through the engine case, from the model) and the rear axle. */
+export const PIVOT = { x: 586, y: 442 };
+const AX = RW;
+/** Across the bike: arm centres behind (rear) and in front of (front) the step, and the arm width. */
+const Z_REAR = 168;
+const Z_FRONT = 109;
+const WIDTH = 36;
+
+type Station = { x: number; y: number; z: number; h: number; w: number };
+
+const smooth = (a: number, b: number, t: number): number => {
+  const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return u * u * (3 - 2 * u);
+};
+
+/** One arm's centre line and section: t = 0 at the axle, 1 at the pivot (slightly past both ends). */
+function armStations(side: 1 | -1): Station[] {
+  const dx = PIVOT.x - AX.x;
+  const dy = PIVOT.y - AX.y;
+  const len = Math.hypot(dx, dy);
+  const nx = -dy / len;
+  const ny = dx / len;
+  const out: Station[] = [];
+  for (let i = 0; i <= 44; i++) {
+    const t = -0.06 + (1.06 * i) / 44;
+    const tc = Math.min(1, Math.max(0, t));
+    const bow = 12 * Math.sin(Math.PI * tc);
+    out.push({
+      x: AX.x + dx * t + nx * bow,
+      y: AX.y + dy * t + ny * bow,
+      z: side * (Z_REAR + (Z_FRONT - Z_REAR) * smooth(0.42, 0.6, t)),
+      h: 54 + 8 * tc + 30 * Math.sin(Math.PI * tc),
+      w: WIDTH - 2 * tc,
+    });
+  }
+  return out;
+}
+
+/**
+ * A box beam swept along the stations: a rounded rectangle (height across the centre line in the side
+ * view, width across the bike) at each station, joined into a smooth tube and closed at both ends.
+ */
+function sweep(st: Station[]): THREE.BufferGeometry {
+  const ring: [number, number][] = [];
+  const corner = 0.32;
+  const seg = 5;
+  const quads: [number, number, number][] = [
+    [1, 1, 0],
+    [-1, 1, Math.PI / 2],
+    [-1, -1, Math.PI],
+    [1, -1, (3 * Math.PI) / 2],
+  ];
+  // Unit section: corner centres at ±(1 − c), each corner a quarter circle of radius c (scaled per station).
+  for (const [sx, sy, a0] of quads) {
+    for (let j = 0; j <= seg; j++) {
+      const a = a0 + (j / seg) * (Math.PI / 2);
+      ring.push([sx * (1 - corner) + corner * Math.cos(a), sy * (1 - corner) + corner * Math.sin(a)]);
+    }
+  }
+  const m = ring.length;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const frame = (i: number): { ux: number; uy: number } => {
+    const a = st[Math.max(0, i - 1)];
+    const b = st[Math.min(st.length - 1, i + 1)];
+    const l = Math.hypot(b.x - a.x, b.y - a.y);
+    return { ux: -(b.y - a.y) / l, uy: (b.x - a.x) / l }; // "up" in the side view, square to the beam
+  };
+  st.forEach((s, i) => {
+    const { ux, uy } = frame(i);
+    for (const [u, v] of ring) {
+      const across = (u * s.w) / 2;
+      const up = (v * s.h) / 2;
+      pos.push(s.x + ux * up, s.y + uy * up, s.z + across);
+    }
+  });
+  for (let i = 0; i < st.length - 1; i++) {
+    for (let j = 0; j < m; j++) {
+      const a = i * m + j;
+      const b = i * m + ((j + 1) % m);
+      const c = a + m;
+      const d = b + m;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const body = new THREE.BufferGeometry();
+  body.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  body.setIndex(idx);
+  body.computeVertexNormals();
+  // End caps: their own vertices, so the edge stays crisp.
+  const cap = (i: number, flip: boolean): THREE.BufferGeometry => {
+    const p: number[] = [];
+    const s = st[i];
+    p.push(s.x, s.y, s.z);
+    for (let j = 0; j < m; j++) p.push(pos[(i * m + j) * 3], pos[(i * m + j) * 3 + 1], pos[(i * m + j) * 3 + 2]);
+    const id: number[] = [];
+    for (let j = 0; j < m; j++) {
+      const a = 1 + j;
+      const b = 1 + ((j + 1) % m);
+      if (flip) id.push(0, a, b);
+      else id.push(0, b, a);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setIndex(id);
+    g.computeVertexNormals();
+    return g;
+  };
+  return merge([body, cap(0, false), cap(st.length - 1, true)]);
+}
+
+function merge(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const flat = list.map((g) => {
+    const n = g.index ? g.toNonIndexed() : g.clone();
+    for (const name of Object.keys(n.attributes)) if (name !== 'position' && name !== 'normal') n.deleteAttribute(name);
+    return n;
+  });
+  let count = 0;
+  for (const g of flat) count += g.attributes.position.count;
+  const pos = new Float32Array(count * 3);
+  const nor = new Float32Array(count * 3);
+  let o = 0;
+  for (const g of flat) {
+    pos.set(g.attributes.position.array as Float32Array, o * 3);
+    nor.set(g.attributes.normal.array as Float32Array, o * 3);
+    o += g.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.userData.smooth = true;
+  return out;
+}
+
+const zCyl = (r: number, z0: number, z1: number, x: number, y: number, seg = 28): THREE.BufferGeometry =>
+  new THREE.CylinderGeometry(r, r, Math.abs(z1 - z0), seg).rotateX(Math.PI / 2).translate(x, y, (z0 + z1) / 2);
+const xCyl = (r: number, x0: number, x1: number, y: number, z: number, seg = 12): THREE.BufferGeometry =>
+  new THREE.CylinderGeometry(r, r, Math.abs(x1 - x0), seg).rotateZ(Math.PI / 2).translate((x0 + x1) / 2, y, z);
+const slab = (shape: THREE.Shape, z0: number, z1: number, bevel = 0.8): THREE.BufferGeometry =>
+  extrudeCentered(shape, Math.abs(z1 - z0), { bevel, curveSegments: 12 }).translate(0, 0, (z0 + z1) / 2);
+
+const scaled = (...children: THREE.Object3D[]): THREE.Group => {
+  const g = new THREE.Group();
+  g.scale.setScalar(S);
+  g.add(...children);
+  return g;
+};
+
+/** Chain slider: a plastic strip on top of the left arm where the upper run would otherwise rub on it. */
+function slider(): THREE.BufferGeometry {
+  const { upR, upF, phi, b } = PATH;
+  const len = Math.hypot(upF[0] - upR[0], upF[1] - upR[1]);
+  const d = [(upF[0] - upR[0]) / len, (upF[1] - upR[1]) / len];
+  const n = [Math.cos(phi + b), Math.sin(phi + b)];
+  // Along the run from x ≈ 420 mm to the pivot (rear wheel frame: the run starts at the rear sprocket).
+  const s0 = (420 - AX.x - upR[0]) / d[0];
+  const s1 = (PIVOT.x + 12 - AX.x - upR[0]) / d[0];
+  const at = (s: number, o: number): [number, number] => [AX.x + upR[0] + d[0] * s + n[0] * o, AX.y + upR[1] + d[1] * s + n[1] * o];
+  const sh = new THREE.Shape();
+  sh.moveTo(...at(s0, -15));
+  sh.lineTo(...at(s0 + 12, -7));
+  sh.lineTo(...at(s1, -7));
+  sh.lineTo(...at(s1, -15));
+  sh.closePath();
+  return slab(sh, CHAIN_Z - 12, -Z_FRONT + WIDTH / 2 - 4, 0.6);
+}
+
+/** The swingarm: both arms, the cross tube, pivot bosses, axle and nuts, adjusters, chain slider. */
+export function swingarmArms(k: MaterialKit): THREE.Group {
+  const arms = [armStations(-1), armStations(1)];
+  const beams = arms.map(sweep);
+  // Cross tube in front of the tyre, and the bosses round the pivot spindle.
+  const tube = arms[0][Math.round(0.74 * 44)];
+  const cross = zCyl(21, -Z_FRONT, Z_FRONT, tube.x, tube.y);
+  const bosses = [-1, 1].map((s) => zCyl(31, s * (Z_FRONT - WIDTH / 2 - 1), s * (Z_FRONT + WIDTH / 2 + 1), PIVOT.x, PIVOT.y, 32));
+  const zo = Z_REAR + WIDTH / 2; // outer faces of the arm ends
+  const axle = zCyl(17, -zo - 12, zo + 12, AX.x, AX.y);
+  const nuts = [-1, 1].flatMap((s) => [
+    zCyl(23, s * zo, s * (zo + 2.5), AX.x, AX.y, 32), // washer
+    new THREE.CylinderGeometry(17.5, 17.5, 11, 6).rotateX(Math.PI / 2).translate(AX.x, AX.y, s * (zo + 8)),
+  ]);
+  // Chain adjusters: a bolt at the back of each arm end that pulls the axle block back, with its lock nut.
+  const adjusters = [-1, 1].flatMap((s) => [
+    xCyl(4.5, -36, -66, AX.y, s * Z_REAR),
+    new THREE.CylinderGeometry(7.5, 7.5, 6, 6).rotateZ(Math.PI / 2).translate(-69, AX.y, s * Z_REAR),
+    new THREE.CylinderGeometry(7.5, 7.5, 5, 6).rotateZ(Math.PI / 2).translate(-41, AX.y, s * Z_REAR),
+  ]);
+  return scaled(
+    new THREE.Mesh(merge([...beams, cross, ...bosses]), aluminium(k)),
+    new THREE.Mesh(merge([axle, ...nuts, ...adjusters]), k.chrome()),
+    new THREE.Mesh(slider(), plastic(k)),
+  );
+}
+
+/**
+ * Rear brake: a two-piston caliper astride the disc on the right, on a carrier plate that sits on the axle
+ * and is held against turning by a stop on the arm. Built in mm in the bike's frame.
+ */
+export function rearCaliper(k: MaterialKit): THREE.Group {
+  const zDisc = 125; // the model's disc, right side
+  const ang = THREE.MathUtils.degToRad(-40);
+  const rc = 86;
+  const cx = AX.x + rc * Math.cos(ang);
+  const cy = AX.y + rc * Math.sin(ang);
+  // Section of each caliper half, in its own frame (u along the disc's turning, v outwards), then turned.
+  const half = new THREE.Shape();
+  const hw = 31;
+  const v0 = -17;
+  const v1 = 22;
+  half.moveTo(-hw + 8, v0);
+  half.lineTo(hw - 8, v0);
+  half.quadraticCurveTo(hw, v0, hw, v0 + 8);
+  half.lineTo(hw - 4, v1 - 6);
+  half.quadraticCurveTo(hw - 6, v1, hw - 14, v1);
+  half.lineTo(-hw + 14, v1);
+  half.quadraticCurveTo(-hw + 6, v1, -hw + 4, v1 - 6);
+  half.lineTo(-hw, v0 + 8);
+  half.quadraticCurveTo(-hw, v0, -hw + 8, v0);
+  const place = (g: THREE.BufferGeometry): THREE.BufferGeometry =>
+    g.rotateZ(ang - Math.PI / 2).translate(cx, cy, 0);
+  const inner = place(slab(half, zDisc - 17, zDisc - 3.5, 1.5));
+  const outer = place(slab(half, zDisc + 3.5, zDisc + 18, 1.5));
+  // Bridge over the outer edge of the disc, joining the halves.
+  const br = new THREE.Shape();
+  br.moveTo(-hw + 6, 14);
+  br.lineTo(hw - 6, 14);
+  br.lineTo(hw - 10, 22);
+  br.lineTo(-hw + 10, 22);
+  br.closePath();
+  const bridge = place(slab(br, zDisc - 17, zDisc + 18, 1));
+  const caliper = merge([inner, outer, bridge]);
+  // Carrier plate from the axle to the caliper.
+  const plate = new THREE.Shape();
+  const r0 = 30;
+  const a = Math.atan2(cy - AX.y, cx - AX.x);
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= 16; i++) {
+    const t = a + Math.PI / 2 + (i / 16) * Math.PI;
+    pts.push([AX.x + r0 * Math.cos(t), AX.y + r0 * Math.sin(t)]);
+  }
+  const tip = (sgn: number): [number, number] => [cx + sgn * 24 * Math.cos(a + Math.PI / 2), cy + sgn * 24 * Math.sin(a + Math.PI / 2)];
+  plate.moveTo(...tip(1));
+  for (const p of pts) plate.lineTo(...p);
+  plate.lineTo(...tip(-1));
+  plate.closePath();
+  plate.holes.push(new THREE.Path().absarc(AX.x, AX.y, 17.5, 0, Math.PI * 2, true));
+  const carrier = slab(plate, 145.5, 149.5, 0.6);
+  // Caliper bolts through the carrier, and the bleed nipple on top.
+  const bolts = [-1, 1].map((sgn) => {
+    const [x, y] = tip(sgn * 0.7);
+    return new THREE.CylinderGeometry(4.2, 4.2, 4, 6).rotateX(Math.PI / 2).translate(x, y, 151.5);
+  });
+  const nipple = new THREE.CylinderGeometry(2.4, 2.4, 9, 8)
+    .rotateZ(ang)
+    .translate(cx + 25 * Math.cos(ang), cy + 25 * Math.sin(ang), zDisc + 10);
+  return scaled(
+    new THREE.Mesh(caliper, anodised(k, '#b8893a')),
+    new THREE.Mesh(carrier, aluminium(k)),
+    new THREE.Mesh(merge([...bolts, nipple]), k.chrome()),
+  );
+}

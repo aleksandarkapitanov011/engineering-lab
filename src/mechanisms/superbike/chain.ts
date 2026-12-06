@@ -10,9 +10,10 @@ import { extrudeCentered } from '../../three/geom';
 import { CS, RW, S, Z_F, Z_R } from './params';
 
 export const PITCH = 15.875; // chain 520 (5/8″)
-/** Across the bike, the plane of the chain (left side): outboard of the swingarm (outer face z -172) and of the
- *  left rearset hanger and heel guard (z -173), so nothing crosses the chain's path. */
-export const CHAIN_Z = -184;
+/** Across the bike, the plane of the chain (left side): just outside the tyre and the wheel hub, inside the
+ *  rear end of the left swingarm arm (the arm passes through the chain loop, between the two runs) and close
+ *  to the engine case, where the front sprocket sits on the output shaft. */
+export const CHAIN_Z = -140;
 const ROLLER_R = 5.1;
 /** Effective sprocket radii: circumference = z · pitch, so chain and teeth stay in step. */
 const RF = (Z_F * PITCH) / (2 * Math.PI);
@@ -29,6 +30,12 @@ const scaledGroup = (...children: THREE.Object3D[]): THREE.Group => {
 };
 const mesh = (g: THREE.BufferGeometry, m: THREE.Material): THREE.Mesh => new THREE.Mesh(g, m);
 
+/**
+ * Sag of the slack (lower) run in its middle, mm. The front sprocket pulls the upper run tight; the lower run
+ * hangs a little, as the manual asks (25–35 mm of free play measured up and down).
+ */
+export const SAG = 16;
+
 /** Chain path round the rear (centre 0, 0) and the front sprocket, counter-clockwise seen from +z. */
 function makePath() {
   const fx = CS.x - RW.x;
@@ -37,19 +44,42 @@ function makePath() {
   const phi = Math.atan2(fy, fx);
   const b = Math.acos((RR - RF) / d);
   const st = Math.sqrt(d * d - (RR - RF) ** 2);
-  const lens = [st, RF * 2 * b, st, RR * (2 * Math.PI - 2 * b)];
-  const L = lens.reduce((a, c) => a + c, 0);
   const pr = (a: number, r: number, cx = 0, cy = 0): [number, number] => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
   const lowR = pr(phi - b, RR);
   const lowF = pr(phi - b, RF, fx, fy);
   const upF = pr(phi + b, RF, fx, fy);
   const upR = pr(phi + b, RR);
+  // The slack run: a gentle hang (sin² across the span, so it leaves both sprockets along their tangent),
+  // measured along its length so the links keep their pitch while they run through the dip.
+  const nx = Math.cos(phi - b);
+  const ny = Math.sin(phi - b); // outward normal of the lower run (down and slightly back)
+  const lowAt = (t: number): [number, number] => {
+    const h = SAG * Math.sin(Math.PI * t) ** 2;
+    return [lowR[0] + (lowF[0] - lowR[0]) * t + nx * h, lowR[1] + (lowF[1] - lowR[1]) * t + ny * h];
+  };
+  const SAMPLES = 96;
+  const cum = [0];
+  for (let i = 1, prev = lowAt(0); i <= SAMPLES; i++) {
+    const p = lowAt(i / SAMPLES);
+    cum.push(cum[i - 1] + Math.hypot(p[0] - prev[0], p[1] - prev[1]));
+    prev = p;
+  }
+  const lowLen = cum[SAMPLES];
+  const lowAtS = (s: number): [number, number] => {
+    let lo = 0;
+    let hi = SAMPLES;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] <= s) lo = mid;
+      else hi = mid;
+    }
+    return lowAt((lo + (s - cum[lo]) / (cum[hi] - cum[lo])) / SAMPLES);
+  };
+  const lens = [lowLen, RF * 2 * b, st, RR * (2 * Math.PI - 2 * b)];
+  const L = lens.reduce((a, c) => a + c, 0);
   const at = (s0: number): [number, number] => {
     let s = ((s0 % L) + L) % L;
-    if (s < lens[0]) {
-      const t = s / lens[0];
-      return [lowR[0] + (lowF[0] - lowR[0]) * t, lowR[1] + (lowF[1] - lowR[1]) * t];
-    }
+    if (s < lens[0]) return lowAtS(s);
     s -= lens[0];
     if (s < lens[1]) return pr(phi - b + s / RF, RF, fx, fy);
     s -= lens[1];
@@ -67,7 +97,7 @@ function makePath() {
   const s3 = lens[0] + lens[1] + lens[2];
   const phaseR = phi + b + (Math.ceil(s3 / pitch) * pitch - s3) / RR;
   const phaseF = phi - b + (Math.ceil(lens[0] / pitch) * pitch - lens[0]) / RF;
-  return { at, L, links, pitch, phaseR, phaseF };
+  return { at, lowAt, L, links, pitch, phaseR, phaseF, phi, b, front: [fx, fy] as [number, number], upF, upR };
 }
 export const PATH = makePath();
 export const LINKS = PATH.links;
@@ -161,7 +191,7 @@ export function rearSprocket(k: MaterialKit): THREE.Group {
     bolts.push(new THREE.CylinderGeometry(5.5, 5.5, 5, 6).rotateX(Math.PI / 2).translate(52 * Math.cos(a), 52 * Math.sin(a), CHAIN_Z - 5));
   }
   // Carrier (cush drive) from the sprocket in to the hub.
-  const carrier = zCyl(50, CHAIN_Z + 3, -108, 40); // into the swingarm hub (its face is at z -110)
+  const carrier = zCyl(50, CHAIN_Z + 3, -86, 40); // into the wheel hub (its left face is at z -88)
   return scaledGroup(mesh(plate, k.paint('#b9bec5', 0.85, 0.28)), mesh(mergeAll(bolts), k.chrome()), mesh(carrier, k.paint('#1c1d20', 0.6, 0.4)));
 }
 
@@ -202,21 +232,39 @@ export function chain(k: MaterialKit): THREE.Group {
     return extrudeCentered(s, 1.5, { curveSegments: 6 }).translate(0, 0, zc);
   };
   const innerG = mergeAll([plate(-4.7, 12, 4.6), plate(4.7, 12, 4.6), zCyl(ROLLER_R, -3.95, 3.95, 14, 0, 0), zCyl(ROLLER_R, -3.95, 3.95, 14, p, 0)]);
-  const outerG = mergeAll([plate(-6.7, 11.4, 4.4), plate(6.7, 11.4, 4.4), zCyl(2.6, -8.2, 8.2, 8, 0, 0), zCyl(2.6, -8.2, 8.2, 8, p, 0)]);
+  // Outer link: its plates, the pins, and the pins' riveted (spread) heads outside the plates.
+  const outerG = mergeAll([
+    plate(-6.7, 11.4, 4.4),
+    plate(6.7, 11.4, 4.4),
+    zCyl(2.6, -7.6, 7.6, 10, 0, 0),
+    zCyl(2.6, -7.6, 7.6, 10, p, 0),
+    ...[0, p].flatMap((x) => [rivet(x, 1), rivet(x, -1)]),
+  ]);
+  // O-rings between the inner and the outer plates: they seal the grease in round each pin.
+  const ringG = mergeAll(
+    [0, p].flatMap((x) => [-5.7, 5.7].map((z) => new THREE.TorusGeometry(3.7, 0.55, 6, 14).translate(x, 0, z))),
+  );
   const inner = new THREE.InstancedMesh(innerG, k.darkSteel(), LINKS / 2);
-  const outer = new THREE.InstancedMesh(outerG, k.steel(), LINKS / 2);
+  const outer = new THREE.InstancedMesh(outerG, k.bearingSteel(), LINKS / 2);
+  const rings = new THREE.InstancedMesh(ringG, k.paint('#121315', 0, 0.62), LINKS / 2);
   inner.name = 'links-inner';
   outer.name = 'links-outer';
-  // Instanced: a section cap (one plain mesh) would show a single stray link.
-  inner.material.userData.noCap = true;
-  outer.material.userData.noCap = true;
-  innerG.userData.smooth = true;
-  outerG.userData.smooth = true;
-  const g = scaledGroup(inner, outer);
+  rings.name = 'links-rings';
+  for (const m of [inner, outer, rings]) {
+    // Instanced: a section cap (one plain mesh) would show a single stray link.
+    (m.material as THREE.Material).userData.noCap = true;
+    m.geometry.userData.smooth = true;
+  }
+  const g = scaledGroup(inner, outer, rings);
   driveChain(g, 0);
-  inner.computeBoundingSphere();
-  outer.computeBoundingSphere();
+  for (const m of [inner, outer, rings]) m.computeBoundingSphere();
   return g;
+}
+
+/** Spread head of a chain pin outside an outer plate (side ±1). */
+function rivet(x: number, side: 1 | -1): THREE.BufferGeometry {
+  const head = new THREE.CylinderGeometry(2.45, 2.95, 0.9, 10).rotateX((side * Math.PI) / 2);
+  return head.translate(x, 0, side * 7.9);
 }
 
 const mtx = new THREE.Matrix4();
@@ -229,14 +277,20 @@ export function driveChain(obj: THREE.Object3D, angle: number): void {
   const shift = angle * RR;
   const ins = obj.getObjectByName('links-inner') as THREE.InstancedMesh | undefined;
   const outs = obj.getObjectByName('links-outer') as THREE.InstancedMesh | undefined;
+  const rings = obj.getObjectByName('links-rings') as THREE.InstancedMesh | undefined;
   if (!ins || !outs) return;
   for (let i = 0; i < LINKS; i++) {
     const a = PATH.at(i * p + shift);
     const b = PATH.at((i + 1) * p + shift);
     q.setFromAxisAngle(zAxis, Math.atan2(b[1] - a[1], b[0] - a[0]));
     mtx.compose(V(a[0], a[1], CHAIN_Z), q, one);
-    (i % 2 === 0 ? ins : outs).setMatrixAt(i >> 1, mtx);
+    if (i % 2 === 0) ins.setMatrixAt(i >> 1, mtx);
+    else {
+      outs.setMatrixAt(i >> 1, mtx);
+      rings?.setMatrixAt(i >> 1, mtx);
+    }
   }
   ins.instanceMatrix.needsUpdate = true;
   outs.instanceMatrix.needsUpdate = true;
+  if (rings) rings.instanceMatrix.needsUpdate = true;
 }

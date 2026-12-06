@@ -36,7 +36,8 @@ const NODES: Record<string, string[]> = {
   wheelR: ['Empty028_96'],
   wheelF: ['Empty029_87'],
   // The model's front sprocket is too big for its chain, and the chain cannot move: both are rebuilt (chain.ts).
-  _removed: ['Cilindro031_62', 'Crculo002_65'],
+  // Its rear wheel also carries a second sprocket on the right, opposite the chain: gone too.
+  _removed: ['Cilindro031_62', 'Crculo002_65', 'CAUCHO_DE_ATRAS_005_91'],
   swingarm: ['Plano021_66', 'Cubo009_64', 'Cubo001_63', 'Cilindro009_24'],
   shock: ['Torus001_77', 'Cilindro023_27', 'Cilindro029_28', 'caucho002_11', 'Plano011_73'],
   rearsets: ['Cilindro010_25', 'CHASIS018_21', 'CHASI004_13', 'Plano010_72'],
@@ -56,6 +57,32 @@ const NODES: Record<string, string[]> = {
   belly: ['Cubo031_42', 'carroseria005_5', 'carroseria008_8'],
 };
 const FALLBACK = 'frame';
+
+/**
+ * Pieces of a part left out, by material. The swingarm keeps only its pivot spindle: the single-sided arm and
+ * the hugger on it give way to the double-sided arm of swingarm.ts.
+ */
+const DROP: Record<string, string[]> = { swingarm: ['hard_plastic_black', 'body_black_paint'] };
+
+/**
+ * The footrest hangers move out by 45 mm each side (pieces nearer the middle by less, down to nothing), so
+ * that the chain and the swingarm arms run inside them, as on the real bike, instead of through them.
+ */
+function widenRearsets(geo: THREE.BufferGeometry): void {
+  const pos = geo.attributes.position;
+  const z0 = 60 * S;
+  const z1 = 110 * S;
+  for (let i = 0; i < pos.count; i++) {
+    const z = pos.getZ(i);
+    const a = Math.abs(z);
+    if (a <= z0) continue;
+    const f = a >= z1 ? 1 : (a - z0) / (z1 - z0);
+    pos.setZ(i, z + Math.sign(z) * 45 * S * f);
+  }
+  pos.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
 
 const key = (name: string): string => name.replace(/[^\x21-\x7e]/g, '');
 const OWNERS = new Map<string, string[]>();
@@ -274,6 +301,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
   for (const { mesh, parts } of meshes!) {
     if (!parts.includes(id)) continue;
     const src = mesh.material as THREE.MeshStandardMaterial;
+    if (DROP[id]?.includes(src.name)) continue;
     const geo = id === 'sideL' || id === 'sideR' ? half(mesh, id === 'sideL') : mesh.geometry;
     const withUv = !!(src.map || src.normalMap || src.roughnessMap || src.metalnessMap || src.aoMap || src.alphaMap);
     const g = baked(geo, new THREE.Matrix4().multiplyMatrices(TO_SCENE, mesh.matrixWorld), withUv);
@@ -281,6 +309,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
   }
   list = [...groups].map(([material, geos]) => {
     const geometry = geos.length === 1 ? geos[0] : mergeGeometries(geos)!;
+    if (id === 'rearsets') widenRearsets(geometry);
     geometry.userData.smooth = true; // keep the model's own normals
     geometry.userData.keep = true; // shared: no scene disposes it
     return { geometry, material };

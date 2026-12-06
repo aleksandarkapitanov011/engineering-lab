@@ -5,12 +5,14 @@
  */
 import type { Mechanism } from '../../core/types';
 import { fmt } from '../../i18n';
-import { FAIRINGS, makeParts } from './parts';
+import { CHAIN_COVERS, FAIRINGS, makeParts } from './parts';
 import { CRANK, CS, FW, I_TOTAL, PRIMARY, RW, R_ROLL, F_ROLL, S, SIXTH, Z_F, Z_R, kmh } from './params';
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { CREDIT, bikePreview, loadBike } from './glb';
 import { chain, driveChain, frontSprocket, rearSprocket } from './chain';
+import { chainFin, chainGuard, sprocketCover } from './guards';
+import { rearCaliper, swingarmArms } from './swingarm';
 import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
 import { theory } from './theory';
@@ -38,9 +40,9 @@ const picture = {
     const rear = new THREE.Group().add(rearSprocket(k));
     const links = chain(k);
     driveChain(links, 0);
-    rear.add(links);
+    rear.add(links, chainGuard(k), chainFin(k), sprocketCover(k));
     rear.position.set(RW.x * S, RW.y * S, 0);
-    g.add(front, rear);
+    g.add(front, rear, swingarmArms(k), rearCaliper(k));
     return g;
   },
 };
@@ -104,5 +106,8 @@ export const superbike: Mechanism = {
   // camera (left, −z) is taken away.
   section: { normal: [0, 0, 1], constant: -50 * S },
   maxInputRpm: 14000,
-  toggles: [{ id: 'fairings', label: L('Обтекатели', 'Fairings'), parts: FAIRINGS }],
+  toggles: [
+    { id: 'fairings', label: L('Обтекатели', 'Fairings'), parts: FAIRINGS },
+    { id: 'chainCovers', label: L('Капаци', 'Covers'), parts: CHAIN_COVERS },
+  ],
 };
