@@ -12,10 +12,14 @@ import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
 import { FW, RAKE_DEG, S } from './params';
-import { anodised } from './look';
+import { aluminium, anodised } from './look';
 
-/** Legs either side of the middle, the fork offset (legs ahead of the steering stem) and the tube sizes. */
-export const LEG_Z = 100;
+/**
+ * Legs either side of the middle (on the holes of the model's top clamp: 112 mm out, 5 mm ahead of the
+ * axle), the fork offset (legs ahead of the steering stem) and the tube sizes.
+ */
+export const LEG_Z = 112;
+export const LEG_X = 5;
 const OFFSET = 30;
 const R_OUTER = 27.5;
 const R_INNER = 21.5;
@@ -23,7 +27,7 @@ const R_INNER = 21.5;
 const FOOT_TOP = 62;
 const OUTER_BOTTOM = 178;
 const CLAMP = [392, 448];
-const TOP = 676;
+const TOP = 662; // just under the top face of the top clamp: the cap sits in its hole
 
 const rake = THREE.MathUtils.degToRad(RAKE_DEG);
 const AXIS = new THREE.Vector3(-Math.sin(rake), Math.cos(rake), 0);
@@ -75,7 +79,7 @@ function lowerClamp(): THREE.BufferGeometry[] {
   const ring = R_OUTER + 9;
   // The bridge, drawn in the X–Z plane: from behind the stem to just ahead of the legs, leg to leg.
   const x0 = -OFFSET - 24;
-  const x1 = 10;
+  const x1 = LEG_X + 10;
   const r = 16;
   const s = new THREE.Shape();
   s.moveTo(x0 + r, -LEG_Z);
@@ -90,7 +94,7 @@ function lowerClamp(): THREE.BufferGeometry[] {
   s.quadraticCurveTo(x0, -LEG_Z, x0 + r, -LEG_Z);
   const body = plate(s, CLAMP[0] + 8, CLAMP[1] - 8);
   // The clamping rings stand a little taller than the bridge; the steering stem rises from the middle.
-  const rings = [-1, 1].map((e) => yCyl(ring, ring, CLAMP[0], CLAMP[1], 0, e * LEG_Z));
+  const rings = [-1, 1].map((e) => yCyl(ring, ring, CLAMP[0], CLAMP[1], LEG_X, e * LEG_Z));
   const stem = yCyl(24, 24, CLAMP[0] - 6, CLAMP[1] + 30, -OFFSET, 0);
   return [body, ...rings, stem];
 }
@@ -101,15 +105,28 @@ function hardware(): THREE.BufferGeometry[] {
   for (const e of [-1, 1]) {
     const z = e * LEG_Z;
     // Two pinch bolts across the split of each lower clamp ring.
-    for (const y of [CLAMP[0] + 14, CLAMP[1] - 14]) out.push(xCyl(5.5, R_OUTER + 6, R_OUTER + 14, y, z + e * 14));
+    for (const y of [CLAMP[0] + 14, CLAMP[1] - 14]) out.push(xCyl(5.5, LEG_X + R_OUTER + 6, LEG_X + R_OUTER + 14, y, z + e * 14));
     // Axle pinch bolts on the outside of the foot.
     for (const y of [-12, 12]) out.push(xCyl(5, 18, 30, y, z + e * 14));
-    // Top cap: hex nut with the preload adjuster and the rebound screw in it.
-    out.push(new THREE.CylinderGeometry(19, 19, 9, 6).translate(0, TOP + 4.5, z));
-    out.push(yCyl(12, 11, TOP + 9, TOP + 17, 0, z, 24));
-    out.push(yCyl(4, 4, TOP + 17, TOP + 21, 0, z, 12));
   }
   return out;
+}
+
+/**
+ * Top caps, in the holes of the top clamp: a hex cap nut, the preload adjuster (a hex too, turned with a
+ * spanner) and the slotted rebound screw in its middle.
+ */
+function caps(): { nut: THREE.BufferGeometry[]; adjuster: THREE.BufferGeometry[]; screw: THREE.BufferGeometry[] } {
+  const nut: THREE.BufferGeometry[] = [];
+  const adjuster: THREE.BufferGeometry[] = [];
+  const screw: THREE.BufferGeometry[] = [];
+  for (const e of [-1, 1]) {
+    const z = e * LEG_Z;
+    nut.push(yCyl(22.5, 22.5, TOP - 2, TOP + 9, LEG_X, z, 6), yCyl(21.5, 22.5, TOP + 9, TOP + 10.5, LEG_X, z, 6));
+    adjuster.push(yCyl(12.5, 12.5, TOP + 10.5, TOP + 17, LEG_X, z, 6), yCyl(11.5, 12.5, TOP + 17, TOP + 18, LEG_X, z, 6));
+    screw.push(yCyl(6, 6, TOP + 18, TOP + 21, LEG_X, z, 20));
+  }
+  return { nut, adjuster, screw };
 }
 
 /** The fork: both legs, the lower clamp and its hardware. (The top clamp is the model's own.) */
@@ -119,26 +136,32 @@ export function fork(k: MaterialKit): THREE.Group {
   const black: THREE.BufferGeometry[] = [...lowerClamp()];
   for (const e of [-1, 1]) {
     const z = e * LEG_Z;
+    const x = LEG_X;
     // Outer tube with a slightly thicker, chamfered bottom where the bushes and the seal sit.
-    outer.push(yCyl(R_OUTER + 2, R_OUTER + 2, OUTER_BOTTOM, OUTER_BOTTOM + 34, 0, z));
-    outer.push(yCyl(R_OUTER + 2, R_OUTER, OUTER_BOTTOM + 34, OUTER_BOTTOM + 40, 0, z));
-    outer.push(yCyl(R_OUTER, R_OUTER, OUTER_BOTTOM + 40, TOP, 0, z));
+    outer.push(yCyl(R_OUTER + 2, R_OUTER + 2, OUTER_BOTTOM, OUTER_BOTTOM + 34, x, z));
+    outer.push(yCyl(R_OUTER + 2, R_OUTER, OUTER_BOTTOM + 34, OUTER_BOTTOM + 40, x, z));
+    outer.push(yCyl(R_OUTER, R_OUTER, OUTER_BOTTOM + 40, TOP, x, z));
     // Inner tube, from the foot up into the outer tube.
-    inner.push(yCyl(R_INNER, R_INNER, FOOT_TOP - 4, OUTER_BOTTOM + 30, 0, z));
+    inner.push(yCyl(R_INNER, R_INNER, FOOT_TOP - 4, OUTER_BOTTOM + 30, x, z));
     // Dust wiper at the mouth of the outer tube.
-    black.push(yCyl(R_INNER + 2.5, R_OUTER + 1.5, OUTER_BOTTOM - 7, OUTER_BOTTOM + 1, 0, z));
+    black.push(yCyl(R_INNER + 2.5, R_OUTER + 1.5, OUTER_BOTTOM - 7, OUTER_BOTTOM + 1, x, z));
     // Foot: a boss round the inner tube, the axle clamp across it.
-    black.push(yCyl(29, R_INNER + 4, -24, FOOT_TOP, 0, z));
+    black.push(yCyl(29, R_INNER + 4, -24, FOOT_TOP, x, z));
     black.push(zCyl(25, z - e * 22, z + e * 22, 0, 0));
-    black.push(yCyl(27, 29, -36, -24, 0, z));
+    black.push(yCyl(27, 29, -36, -24, x, z));
   }
   const g = new THREE.Group();
   g.scale.setScalar(S);
+  const c = caps();
+  // Gold anodised outer tubes, darker titanium-nitride inner tubes, black feet and clamp, dark bolts.
   g.add(
-    new THREE.Mesh(merge(outer), anodised(k, '#d6a21e')),
-    new THREE.Mesh(merge(inner), anodised(k, '#a8844a')),
+    new THREE.Mesh(merge(outer), anodised(k, '#c08d1c')),
+    new THREE.Mesh(merge(inner), anodised(k, '#7d6236')),
     new THREE.Mesh(merge(black), anodised(k, '#1c1d20')),
-    new THREE.Mesh(merge(hardware()), k.chrome()),
+    new THREE.Mesh(merge(hardware()), k.darkSteel()),
+    new THREE.Mesh(merge(c.nut), anodised(k, '#2c2e33')),
+    new THREE.Mesh(merge(c.adjuster), anodised(k, '#c9961e')),
+    new THREE.Mesh(merge(c.screw), aluminium(k)),
   );
   return g;
 }

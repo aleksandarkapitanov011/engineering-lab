@@ -24,3 +24,14 @@ export const plastic = (k: MaterialKit): THREE.Material =>
 /** Anodised metal in a colour (the brake caliper). */
 export const anodised = (k: MaterialKit, color: string): THREE.Material =>
   make(k, { color, metalness: 0.75, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.15 }, FINISHES.cast);
+
+/** Grip rubber: dull, soft. */
+export const rubber = (k: MaterialKit): THREE.Material =>
+  make(k, { color: '#141416', metalness: 0, roughness: 0.86 }, FINISHES.rubber);
+
+/** Smoked see-through plastic (brake and clutch fluid pots). */
+export function smoke(k: MaterialKit): THREE.Material {
+  const a = k.steel();
+  if (a === k.steel()) return a;
+  return new THREE.MeshPhysicalMaterial({ color: '#2a2622', metalness: 0, roughness: 0.15, transparent: true, opacity: 0.72, clearcoat: 1, clearcoatRoughness: 0.05 });
+}

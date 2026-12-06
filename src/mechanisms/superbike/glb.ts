@@ -39,7 +39,9 @@ const NODES: Record<string, string[]> = {
   // Its rear wheel also carries a second sprocket on the right, opposite the chain: gone too.
   // The front calipers are open outlines on brackets, far from the discs: rebuilt as well (brakes.ts).
   _removed: ['Cilindro031_62', 'Crculo002_65', 'CAUCHO_DE_ATRAS_005_91', 'Plano028_52', 'Plano029_53', 'Plano030_54',
-    'CHASIS012_43', 'Crculo001_50', 'Plano032_55', 'Plano033_56'],
+    'CHASIS012_43', 'Crculo001_50', 'Plano032_55', 'Plano033_56',
+    // Bars, levers, switches, cables and the fork caps on them: rebuilt (cockpit.ts, fork.ts).
+    'Cilindro018_44', 'Cubo012_46', 'Cubo023_47', 'Cubo024_48', 'Cubo025_49', 'Plano007_58', 'Plano023_60'],
   swingarm: ['Plano021_66', 'Cubo009_64', 'Cubo001_63', 'Cilindro009_24'],
   shock: ['Torus001_77', 'Cilindro023_27', 'Cilindro029_28', 'caucho002_11', 'Plano011_73'],
   rearsets: ['Cilindro010_25', 'CHASIS018_21', 'CHASI004_13', 'Plano010_72'],
@@ -49,7 +51,8 @@ const NODES: Record<string, string[]> = {
   // The fork keeps its top clamp; its plain tubes, lower clamp rings and feet are rebuilt (fork.ts).
   fork: ['Plano017_59'],
   fender: ['_CAUCHO_DE_ADELANTE006_51'],
-  bars: ['Cilindro018_44', 'Cilindro032_45', 'Cubo012_46', 'Cubo023_47', 'Cubo024_48', 'Cubo025_49', 'Plano007_58', 'Plano023_60', 'Cilindro012_26'],
+  // The bars keep the steering head nut and the plate under the top clamp; the rest is in cockpit.ts.
+  bars: ['Cilindro032_45', 'Cilindro012_26'],
   tank: ['carroseria003_3'],
   seat: ['carroseria001_1'],
   tail: ['CARROSERIA_0', 'carroseria006_6', 'carroseria018_10', 'carroseria002_2', 'Cubo026_38', 'carroseria007_7'],
@@ -67,7 +70,6 @@ const FALLBACK = 'frame';
  */
 const DROP: Record<string, string[]> = {
   swingarm: ['hard_plastic_black', 'body_black_paint'],
-  bars: ['Material.028'], // the plain gold fork caps: fork.ts has its own, with the adjusters
 };
 
 /**
@@ -242,6 +244,8 @@ const PART_LOOKS: Record<string, Record<string, Look>> = {
   seat: { body_black_paint: { color: '#151516', metalness: 0, roughness: 0.92, clearcoat: 0 } },
   swingarm: { hard_plastic_black: { color: '#26272a', metalness: 0.7, roughness: 0.42 } },
   screen: { 'glass.005': { color: '#4a545e', opacity: 0.42 } },
+  // Top clamp: machined aluminium, dark anodised, as on the real bike.
+  fork: { 'Material.038': { color: '#4d5157', metalness: 0.85, roughness: 0.36, clearcoat: 0.4, clearcoatRoughness: 0.2 } },
 };
 
 /** The triangles of a geometry on one side of the bike (centroid left of the middle or right of it). */

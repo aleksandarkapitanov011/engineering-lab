@@ -10,6 +10,7 @@ import { chainFin, chainGuard, sprocketCover } from './guards';
 import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
 import { frontBrakes, frontHub } from './brakes';
 import { fork } from './fork';
+import { cockpitPart, driveDash } from './cockpit';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
 import { CRANK, PRIMARY, RAKE_DEG, RW, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
@@ -261,8 +262,14 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'bars',
-      meta: meta(['Кормило и табло', 'Handlebars and dash'], ['Кован алуминий', 'Forged aluminium'], ['Ниски полукормила (clip-on) на вилката: ездачът е наведен напред, над предното колело. Отпред е цветното табло.', 'Low clip-on bars on the fork: the rider leans forward over the front wheel. In front is the colour dash.'], [['Ширина', 'Width', '≈ 700 mm']], ['Кормило', 'Bars']),
-      build: fixedPart('bars'),
+      meta: meta(['Кормило и табло', 'Handlebars and dash'], ['Кован алуминий, гумени ръкохватки, TFT дисплей 5″', 'Forged aluminium, rubber grips, 5″ TFT display'], ['Ниски полукормила (clip-on), стегнати на тръбите на вилката под горната стяга: ездачът е наведен напред, над предното колело. Вдясно са газта, бутоните за стоп и старт и радиалната помпа на предната спирачка с резервоара ѝ; вляво – съединителят и бутоните за мигачи, светлини и меню. Отпред, зад слюдата, цветното табло показва оборотите, скоростта и предавката.', 'Low clip-on bars clamped on the fork tubes under the top clamp: the rider leans forward over the front wheel. On the right are the throttle, the kill and starter switches and the radial front brake master cylinder with its fluid pot; on the left the clutch and the switches for indicators, lights and menu. In front, behind the screen, the colour dash shows the engine speed, road speed and gear.'], [['Ширина', 'Width', '≈ 720 mm'], ['Табло', 'Dash', 'TFT 5″']], ['Кормило', 'Bars']),
+      build: (c) => {
+        const g = cockpitPart(c.materials);
+        g.add(bikePart('bars', c)); // the steering head nut and the plate under the top clamp
+        return g;
+      },
+      body: 'wheelR',
+      drive: driveDash,
       position: [0, 0, 0],
       explode: { offset: sc(160, 320, 0), order: 1 },
     },
