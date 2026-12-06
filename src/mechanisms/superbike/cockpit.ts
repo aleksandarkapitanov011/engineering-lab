@@ -119,7 +119,7 @@ function ring(): { black: THREE.BufferGeometry[]; chrome: THREE.BufferGeometry[]
 }
 
 /** Merges into one plain geometry (position + normal), moved by `m`; mirrored ones get their faces turned back. */
-export function merge(list: THREE.BufferGeometry[], m?: THREE.Matrix4): THREE.BufferGeometry {
+function merge(list: THREE.BufferGeometry[], m?: THREE.Matrix4): THREE.BufferGeometry {
   const flat = list.map((g) => {
     const n = g.index ? g.toNonIndexed() : g.clone();
     for (const name of Object.keys(n.attributes)) if (name !== 'position' && name !== 'normal') n.deleteAttribute(name);

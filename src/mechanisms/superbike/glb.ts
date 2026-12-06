@@ -42,7 +42,7 @@ const NODES: Record<string, string[]> = {
     'CHASIS012_43', 'Crculo001_50', 'Plano032_55', 'Plano033_56',
     // Bars, levers, switches, cables and the fork caps on them: rebuilt (cockpit.ts, fork.ts).
     'Cilindro018_44', 'Cubo012_46', 'Cubo023_47', 'Cubo024_48', 'Cubo025_49', 'Plano007_58', 'Plano023_60',
-    // The mirrors (plain blocks with a red lens): rebuilt (mirrors.ts).
+    // The mirrors: left off (a track bike).
     'Cubo021_36', 'PARA_BRISAS001_69'],
   swingarm: ['Plano021_66', 'Cubo009_64', 'Cubo001_63', 'Cilindro009_24'],
   shock: ['Torus001_77', 'Cilindro023_27', 'Cilindro029_28', 'caucho002_11', 'Plano011_73'],
@@ -164,13 +164,13 @@ const lens = (color: string, glow: string): Look => ({ color, metalness: 0, roug
 
 /**
  * The finish of every material of the model, by name: the file only has rough colours (tyres as shiny as
- * metal, white "metals"). Paint gets a clear coat, metals their own colour and gloss, lights glow.
+ * metal, white "metals"). The bodywork is white (the colour panel repaints it). Paint gets a clear coat, metals their own colour and gloss, lights glow.
  */
 const LOOKS: Record<string, Look> = {
-  body_red_paint: paint('#9a0911'),
-  'body_red_paint.005': paint('#9a0911'),
-  'body_red_paint.002': { metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.035 },
-  'body_red_paint.004': { metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.035 },
+  body_red_paint: paint('#f5f5f5'),
+  'body_red_paint.005': paint('#f5f5f5'),
+  'body_red_paint.002': { color: '#f5f5f5', metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.035 },
+  'body_red_paint.004': { color: '#f5f5f5', metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.035 },
   'body_red_paint.001': { color: '#0b1a3a', metalness: 0.3, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 },
   body_black_paint: { color: '#0e0f11', metalness: 0.3, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06 },
   Material_black_plastic: { color: '#121314', metalness: 0, roughness: 0.62 },
@@ -356,6 +356,9 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
   merged.set(id, list);
   return list;
 }
+
+/** Paint of the bodywork (fairings, tank, tail): what the Model tab's colour panel repaints. */
+export const PAINT = ['body_red_paint', 'body_red_paint.002', 'body_red_paint.004', 'body_red_paint.005'];
 
 /**
  * Builds one part from the model. Parts on a turning body (`centre` given, scene units) are moved so the

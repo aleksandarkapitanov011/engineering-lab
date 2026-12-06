@@ -9,14 +9,13 @@ import { CHAIN_COVERS, FAIRINGS, makeParts } from './parts';
 import { CRANK, CS, FW, I_TOTAL, PRIMARY, RW, R_ROLL, F_ROLL, S, SIXTH, Z_F, Z_R, kmh } from './params';
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
-import { CREDIT, bikePreview, loadBike } from './glb';
+import { CREDIT, PAINT, bikePreview, loadBike } from './glb';
 import { chain, driveChain, frontSprocket, rearSprocket } from './chain';
 import { chainFin, chainGuard, sprocketCover } from './guards';
 import { rearCaliper, swingarmArms } from './swingarm';
 import { frontBrakes } from './brakes';
 import { fork } from './fork';
 import { cockpit } from './cockpit';
-import { mirrors } from './mirrors';
 import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
 import { theory } from './theory';
@@ -46,7 +45,7 @@ const picture = {
     driveChain(links, 0);
     rear.add(links, chainGuard(k), chainFin(k), sprocketCover(k));
     rear.position.set(RW.x * S, RW.y * S, 0);
-    g.add(front, rear, swingarmArms(k), rearCaliper(k), frontBrakes(k), fork(k), cockpit(k), mirrors(k));
+    g.add(front, rear, swingarmArms(k), rearCaliper(k), frontBrakes(k), fork(k), cockpit(k));
     return g;
   },
 };
@@ -110,6 +109,21 @@ export const superbike: Mechanism = {
   // camera (left, −z) is taken away.
   section: { normal: [0, 0, 1], constant: -50 * S },
   maxInputRpm: 14000,
+  paint: {
+    materials: PAINT,
+    colors: [
+      { name: L('Бял', 'White'), hex: '#f5f5f5' },
+      { name: L('Червен', 'Red'), hex: '#9a0911' },
+      { name: L('Черен', 'Black'), hex: '#121316' },
+      { name: L('Графит', 'Graphite'), hex: '#4a4e55' },
+      { name: L('Сребрист', 'Silver'), hex: '#b4b9c0' },
+      { name: L('Син', 'Blue'), hex: '#14347a' },
+      { name: L('Жълт', 'Yellow'), hex: '#e6b000' },
+      { name: L('Оранжев', 'Orange'), hex: '#d4500c' },
+      { name: L('Зелен', 'Green'), hex: '#17652f' },
+      { name: L('Лилав', 'Purple'), hex: '#4f1a5e' },
+    ],
+  },
   toggles: [
     { id: 'fairings', label: L('Обтекатели', 'Fairings'), parts: FAIRINGS },
     { id: 'chainCovers', label: L('Капаци', 'Covers'), parts: CHAIN_COVERS },

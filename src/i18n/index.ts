@@ -137,6 +137,10 @@ const bg = {
   labChecks: 'Проверки',
   labValues: 'Изчислени размери',
   labReset: 'Върни стандартния модел',
+  color: 'Цвят',
+  colorIntro: 'Изберете цвета на боята: обтекатели, резервоар и опашка.',
+  colorPresets: 'Готови цветове',
+  customColor: 'Със свой избор',
 
   asmTitle: 'Сглобете механизма',
   asmIntro: 'Плъзнете детайл към модела или го докоснете и после докоснете маркираното място. За лагерите, колелата и шпонките изберете и как да се монтират.',
@@ -352,6 +356,10 @@ const en: Record<StringKey, string> = {
   labChecks: 'Checks',
   labValues: 'Calculated dimensions',
   labReset: 'Back to the standard model',
+  color: 'Colour',
+  colorIntro: 'Choose the colour of the paint: fairings, tank and tail.',
+  colorPresets: 'Preset colours',
+  customColor: 'Custom colour',
 
   asmTitle: 'Assemble the mechanism',
   asmIntro:

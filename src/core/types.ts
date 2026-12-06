@@ -69,6 +69,13 @@ export interface PartDef {
   drive?(obj: THREE.Object3D, angle: number): void;
 }
 
+/** The colours the Model tab offers for the paint of a mechanism, and the materials that take them. */
+export interface PaintDef {
+  materials: string[];
+  /** The first one is the model's own colour. */
+  colors: { name: LText; hex: string }[];
+}
+
 /** An extra button in the Model tab that takes a group of parts away: see-through first, then off. */
 export interface PartToggle {
   id: string;
@@ -451,6 +458,8 @@ export interface Mechanism {
   lab?: LabDef;
   /** Buttons that make groups of parts see-through or take them off (e.g. the fairings of a motorcycle). */
   toggles?: PartToggle[];
+  /** Optional colour panel in the Model tab: repaints every material named here (e.g. the bodywork). */
+  paint?: PaintDef;
   /**
    * Loads what the part builders need (e.g. a GLB model) before any scene of this mechanism is built.
    * Resolves at once when it is already loaded.

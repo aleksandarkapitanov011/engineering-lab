@@ -6,7 +6,7 @@
  */
 import type * as THREE from 'three';
 import type { AppContext, TabSpec, TabView } from '../app/context';
-import type { CloseUpDef, CloseUpOverlay, ForceGroup, ForcesDef, LabDef, LabParam, LabResult, MeasureOverlay, Mechanism, MountingDef, MountingOverlay, MountingResult, PartDef, StrengthCheck, StressDef, StressResult } from '../core/types';
+import type { CloseUpDef, CloseUpOverlay, ForceGroup, ForcesDef, LabDef, LabParam, LabResult, MeasureOverlay, Mechanism, PaintDef, MountingDef, MountingOverlay, MountingResult, PartDef, StrengthCheck, StressDef, StressResult } from '../core/types';
 import { solveSpeeds } from '../core/kinematics';
 import { fmt, lt, t, tr } from '../i18n';
 import { Viewer, webglAvailable } from '../three/viewer';
@@ -449,6 +449,75 @@ function createStressPanel(
   return { el, refresh };
 }
 
+/**
+ * Colour panel: preset colours and a free choice for the paint of the mechanism (every material the
+ * mechanism names in `paint`). The choice is remembered and applied to every scene built afterwards.
+ */
+function createColorPanel(paint: PaintDef, mechId: string, getScene: () => MechanismScene | null, onChange: () => void): { el: HTMLElement; apply: (scene: MechanismScene) => void } {
+  const key = `paint:${mechId}`;
+  const stored = (): string | null => {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  };
+  let current = stored() ?? paint.colors[0].hex;
+  const names = new Set(paint.materials);
+
+  const apply = (scene: MechanismScene): void => {
+    for (const p of scene.parts.values()) {
+      for (const m of p.meshes) {
+        const mat = m.material as THREE.MeshStandardMaterial;
+        if (names.has(mat.name) && mat.color) mat.color.set(current);
+      }
+    }
+  };
+
+  const chips = h('div', { class: 'lab-choice', role: 'group', 'aria-label': t('colorPresets') });
+  const buttons = paint.colors.map((c) =>
+    h('button', {
+      class: 'chip color-chip',
+      style: `--chip-color: ${c.hex}`,
+      title: lt(c.name),
+      'aria-label': lt(c.name),
+      onclick: () => choose(c.hex),
+    }),
+  );
+  chips.append(...buttons);
+  const custom = h('input', { type: 'color', class: 'color-picker', value: current, 'aria-label': t('customColor') }) as HTMLInputElement;
+  custom.addEventListener('input', () => choose(custom.value));
+
+  const mark = (): void => {
+    paint.colors.forEach((c, i) => buttons[i].setAttribute('aria-pressed', String(c.hex.toLowerCase() === current.toLowerCase())));
+    custom.value = current;
+  };
+  const choose = (hex: string): void => {
+    current = hex;
+    try {
+      localStorage.setItem(key, hex);
+    } catch {
+      /* private mode: the colour lasts until the page is left */
+    }
+    mark();
+    const scene = getScene();
+    if (scene) apply(scene);
+    onChange();
+  };
+  mark();
+
+  const el = h(
+    'div',
+    { class: 'lab' },
+    h('p', { class: 'lab-intro' }, t('colorIntro')),
+    h('div', { class: 'info-label' }, t('colorPresets')),
+    chips,
+    h('div', { class: 'info-label', style: 'margin-top:14px' }, t('customColor')),
+    custom,
+  );
+  return { el, apply };
+}
+
 /** Mounting-error panel: presets, sliders, contact pattern plot, warnings and values. */
 function createMountPanel(
   getDef: () => MountingDef | undefined,
@@ -544,7 +613,7 @@ function createMountPanel(
   return { el, refresh };
 }
 
-type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure';
+type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure' | 'color';
 
 /** Panels that show a static state: the animation is paused while they are open. */
 const isStatic = (p: Panel): boolean => p === 'stress' || p === 'measure';
@@ -614,6 +683,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const stressBtn = base.stress ? toolBtn(icons.stress, t('stress')) : null;
   const mountBtn = base.mounting ? toolBtn(icons.mount, t('mount')) : null;
   const measureBtn = base.measure ? toolBtn(icons.caliper, t('measure')) : null;
+  const colorBtn = base.paint ? toolBtn(icons.palette, t('color')) : null;
   // Part toggles (e.g. the fairings): shown → see-through → off → shown.
   type ToggleState = 'shown' | 'ghost' | 'hidden';
   const toggleStates = new Map<string, ToggleState>();
@@ -639,7 +709,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     }
   };
   // Two groups: what you see (parts, exploded, labels, section) and the analyses.
-  const analysis = [labBtn, forcesBtn, closeUpBtn, stressBtn, mountBtn, measureBtn].filter((b): b is HTMLButtonElement => !!b);
+  const analysis = [labBtn, forcesBtn, closeUpBtn, stressBtn, mountBtn, measureBtn, colorBtn].filter((b): b is HTMLButtonElement => !!b);
   const toolList = h(
     'div',
     { class: 'tool-rail' },
@@ -991,6 +1061,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
 
   const measurePanel = base.measure ? createMeasurePanel(base.id, () => mech.measure, () => updateMeasure()) : null;
 
+  const colorPanel = base.paint ? createColorPanel(base.paint, base.id, () => scene, () => viewer?.requestRender()) : null;
+
   const labPanel = base.lab
     ? createLabPanel(base.lab, (r, changed) => {
         mech = changed ? r.mechanism : base;
@@ -1113,12 +1185,20 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     window.setTimeout(() => updateInsets(true, mech.camera.views.iso), 300);
   };
 
+  const openColor = (): void => {
+    clearSelection();
+    setPanel('color');
+    if (colorPanel) sheet.open(t('color'), colorPanel.el, { kicker: lt(base.title) });
+    window.setTimeout(() => updateInsets(true, mech.camera.views.iso), 300);
+  };
+
   labBtn?.addEventListener('click', () => (panel === 'lab' ? sheet.close() : openLab()));
   stressBtn?.addEventListener('click', () => (panel === 'stress' ? sheet.close() : openStress()));
   closeUpBtn?.addEventListener('click', () => (panel === 'closeup' ? sheet.close() : openCloseUp()));
   mountBtn?.addEventListener('click', () => (panel === 'mount' ? sheet.close() : openMount()));
   measureBtn?.addEventListener('click', () => (panel === 'measure' ? sheet.close() : openMeasure()));
   forcesBtn?.addEventListener('click', () => (panel === 'forces' ? sheet.close() : openForces()));
+  colorBtn?.addEventListener('click', () => (panel === 'color' ? sheet.close() : openColor()));
 
   sheet.onClose(() => {
     const was = panel;
@@ -1185,6 +1265,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
         if (mat?.map && mat.transparent && o.renderOrder === 3) mat.color.setScalar(0.85);
       });
     }
+    colorPanel?.apply(scene);
     scene.inputAngle = inputAngle;
     viewer.scene.add(scene.root);
     const sphere = scene.boundingSphere();
