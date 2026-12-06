@@ -14,7 +14,14 @@ import * as THREE from 'three';
 const TAP_SLOP = 7;
 const NEAR_PX = 26;
 
+/** A mechanism without drawings (yet): a short note instead of the sheet. */
+function emptyDrawingTab(): TabView {
+  const el = h('section', { class: 'drawing-tab' }, h('div', { class: 'home loading-model' }, h('p', null, t('drawNone'))));
+  return { el, activate() {}, deactivate() {}, dispose() {} };
+}
+
 function createDrawingTab(mech: Mechanism): TabView {
+  if (!mech.drawings.length) return emptyDrawingTab();
   const stage = h('div', { class: 'drawing-stage' });
   const paper = h('div', { class: 'drawing-sheet' });
   stage.appendChild(paper);

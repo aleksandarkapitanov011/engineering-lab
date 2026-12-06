@@ -1,12 +1,13 @@
 /**
- * Superbike: a 1000 cm³ four-cylinder sports motorcycle with twin-spar aluminium frame, USD fork, monoshock,
- * chain final drive and full fairings (that come off with one button). The engine drives the rear wheel at the
- * true ratios of the primary drive, 6th gear and the chain; the front wheel rolls with it.
+ * Superbike: a 90° V4 sports motorcycle, shown with a detailed model (glb.ts). The engine drives the rear wheel
+ * through the primary drive, 6th gear and the chain; the front wheel rolls with it. The fairings come off with
+ * one button.
  */
 import type { Mechanism } from '../../core/types';
 import { fmt } from '../../i18n';
 import { FAIRINGS, makeParts } from './parts';
-import { CRANK, CS, FW, I_TOTAL, PRIMARY, RW, R_TYRE, F_TYRE, S, SIXTH, Z_F, Z_R, kmh } from './params';
+import { CRANK, CS, FW, I_TOTAL, PRIMARY, RW, R_ROLL, F_ROLL, S, SIXTH, Z_F, Z_R, kmh } from './params';
+import { CREDIT, loadBike } from './glb';
 import { assembly } from './assembly';
 import { theory } from './theory';
 import { quiz } from './quiz';
@@ -22,11 +23,16 @@ const thumbnail = `<svg viewBox="0 0 120 80" aria-hidden="true" fill="none" stro
 export const superbike: Mechanism = {
   kind: 'mechanism',
   id: 'superbike',
-  category: 'vehicles',
+  category: 'mechanisms',
   title: L('Супербайк', 'Superbike'),
-  subtitle: L('Спортен мотор 1000 cm³: рама, окачване, двигател, верига и обтекатели', '1000 cm³ sports bike: frame, suspension, engine, chain and fairings'),
+  subtitle: L('Спортен мотор V4: рама, окачване, двигател, верига и обтекатели', 'V4 sports bike: frame, suspension, engine, chain and fairings'),
   thumbnail,
   parts: makeParts(),
+  preload: loadBike,
+  credit: {
+    text: L(`3D модел: ${CREDIT.title} от ${CREDIT.author} (Sketchfab), ${CREDIT.license}, с промени`, `3D model: ${CREDIT.title} by ${CREDIT.author} (Sketchfab), ${CREDIT.license}, modified`),
+    href: CREDIT.source,
+  },
   kinematics: {
     input: 'crank',
     output: 'wheelR',
@@ -41,7 +47,7 @@ export const superbike: Mechanism = {
       { kind: 'external-gear', from: 'crank', to: 'cs', zFrom: PRIMARY.z1 * SIXTH.z1, zTo: PRIMARY.z2 * SIXTH.z2 },
       { kind: 'internal-gear', from: 'cs', to: 'wheelR', zFrom: Z_F, zTo: Z_R },
       // Both wheels roll on the road: the speeds are inversely proportional to the radii.
-      { kind: 'internal-gear', from: 'wheelR', to: 'wheelF', zFrom: R_TYRE, zTo: F_TYRE },
+      { kind: 'internal-gear', from: 'wheelR', to: 'wheelF', zFrom: R_ROLL, zTo: F_ROLL },
     ],
   },
   readouts: [

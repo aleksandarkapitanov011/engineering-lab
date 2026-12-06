@@ -1,0 +1,236 @@
+/**
+ * The superbike model: a detailed GLB (CC-BY 4.0, see CREDIT) loaded once and cut into our parts.
+ *
+ * The file's frame is −z forward, y up, x across, in its own units. `TO_SCENE` turns it into ours (mm × S:
+ * x forward, y up, z to the rider's right) with the rear axle at x = 0 and the ground at y = 0. Every mesh is
+ * given to one part by the name of the node it hangs under (`NODES`); anything not listed belongs to the frame.
+ */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import type { PartBuildContext } from '../../core/types';
+import { S } from './params';
+
+export const CREDIT = {
+  title: '“Ducati Panigale V4”',
+  author: 'ROY',
+  authorUrl: 'https://sketchfab.com/roy.gearloft.in',
+  source: 'https://sketchfab.com/3d-models/ducati-panigale-v4-47f87e3d70f644289e34cbff91255d0c',
+  license: 'CC BY 4.0',
+  licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+};
+
+const URL = `${import.meta.env.BASE_URL}models/superbike.glb`;
+
+/** mm per model unit (the wheelbase comes out at 1445 mm), the model's rear axle (z) and ground (y). */
+const K = 921.5;
+const Z_REAR = 0.716;
+const GROUND = -0.684;
+const k = K * S;
+const TO_SCENE = new THREE.Matrix4().set(0, 0, -k, Z_REAR * k, 0, k, 0, -GROUND * k, k, 0, 0, 0, 0, 0, 0, 1);
+
+/** Node names (without non-ASCII characters) → part. The side fairings are one mesh, split at the middle. */
+const NODES: Record<string, string[]> = {
+  wheelR: ['Empty028_96'],
+  wheelF: ['Empty029_87'],
+  sprocketF: ['Cilindro031_62'],
+  chain: ['Crculo002_65'],
+  swingarm: ['Plano021_66', 'Cubo009_64', 'Cubo001_63', 'Cilindro009_24'],
+  shock: ['Torus001_77', 'Cilindro023_27', 'Cilindro029_28', 'caucho002_11', 'Plano011_73'],
+  rearsets: ['Cilindro010_25', 'CHASIS018_21', 'CHASI004_13', 'Plano010_72'],
+  exhaust: ['Cubo002_31', 'Cubo005_33', 'Cubo027_39', 'Cubo029_40', 'CHASIS_TUBERIA001_16', 'Plano006_70', 'CHASI005_14'],
+  engine: ['Cilindro046_29'],
+  radiator: ['carroseria009_9', 'CHASIS_TUBERIAS001_17'],
+  fork: ['CHASIS012_43', 'Crculo001_50', 'Plano017_59', 'Plano028_52', 'Plano029_53', 'Plano030_54', 'Plano032_55', 'Plano033_56'],
+  fender: ['_CAUCHO_DE_ADELANTE006_51'],
+  bars: ['Cilindro018_44', 'Cilindro032_45', 'Cubo012_46', 'Cubo023_47', 'Cubo024_48', 'Cubo025_49', 'Plano007_58', 'Plano023_60', 'Cilindro012_26'],
+  tank: ['carroseria003_3'],
+  seat: ['carroseria001_1'],
+  tail: ['CARROSERIA_0', 'carroseria006_6', 'carroseria018_10', 'carroseria002_2', 'Cubo026_38', 'carroseria007_7'],
+  nose: ['Cubo013_34', 'Cilindro002_23', 'Cubo003_32', 'Cubo017_35', 'Plano022_75', 'Plano025_76', 'Cubo030_41', 'Cubo_30', 'PARA_BRISAS001_69', 'Cubo021_36'],
+  screen: ['PARA_BRISAS_68'],
+  sideL: ['Cubo022_37'],
+  sideR: ['Cubo022_37'],
+  belly: ['Cubo031_42', 'carroseria005_5', 'carroseria008_8'],
+};
+const FALLBACK = 'frame';
+
+const key = (name: string): string => name.replace(/[^\x21-\x7e]/g, '');
+const OWNERS = new Map<string, string[]>();
+for (const [part, names] of Object.entries(NODES)) for (const n of names) OWNERS.set(n, [...(OWNERS.get(n) ?? []), part]);
+
+let meshes: { mesh: THREE.Mesh; parts: string[] }[] | null = null;
+let loading: Promise<void> | null = null;
+
+/** Loads the model (once). */
+export function loadBike(): Promise<void> {
+  if (meshes) return Promise.resolve();
+  loading ??= new GLTFLoader()
+    .setMeshoptDecoder(MeshoptDecoder)
+    .loadAsync(URL)
+    .then((gltf) => {
+      const root = gltf.scene;
+      root.updateMatrixWorld(true);
+      const list: { mesh: THREE.Mesh; parts: string[] }[] = [];
+      root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        let parts: string[] | undefined;
+        for (let p: THREE.Object3D | null = m; p && !parts; p = p.parent) parts = OWNERS.get(key(p.name));
+        m.geometry.userData.smooth = true; // keep the model's own normals
+        m.material = finish(m.material as THREE.MeshStandardMaterial);
+        list.push({ mesh: m, parts: parts ?? [FALLBACK] });
+      });
+      meshes = list;
+    })
+    .catch((e) => {
+      loading = null;
+      throw e;
+    });
+  return loading;
+}
+
+export const bikeLoaded = (): boolean => meshes !== null;
+
+type Look = THREE.MeshPhysicalMaterialParameters & { glow?: string };
+const paint = (color: string): Look => ({ color, metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.035 });
+const lens = (color: string, glow: string): Look => ({ color, metalness: 0, roughness: 0.12, emissive: glow, emissiveIntensity: 1, glow });
+
+/**
+ * The finish of every material of the model, by name: the file only has rough colours (tyres as shiny as
+ * metal, white "metals"). Paint gets a clear coat, metals their own colour and gloss, lights glow.
+ */
+const LOOKS: Record<string, Look> = {
+  body_red_paint: paint('#b30a12'),
+  'body_red_paint.005': paint('#b30a12'),
+  'body_red_paint.002': { metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.035 },
+  'body_red_paint.004': { metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.035 },
+  'body_red_paint.001': { color: '#0b1a3a', metalness: 0.3, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 },
+  body_black_paint: { color: '#0e0f11', metalness: 0.3, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06 },
+  Material_black_plastic: { color: '#121314', metalness: 0, roughness: 0.62 },
+  hard_plastic_black: { color: '#1a1b1d', metalness: 0.05, roughness: 0.55 },
+  rubber_tyre: { color: '#161617', metalness: 0, roughness: 0.88 },
+  heavy_mattle: { color: '#a3a8ae', metalness: 1, roughness: 0.34 },
+  polish_matle: { color: '#c9ccd0', metalness: 1, roughness: 0.2 },
+  'polish_matle.001': { color: '#d9dcdf', metalness: 1, roughness: 0.12 },
+  'Material.038': { color: '#7d8187', metalness: 0.95, roughness: 0.3 },
+  'Material.035': { color: '#2e2f33', metalness: 0.65, roughness: 0.48 },
+  'Material.030': { color: '#8d7c63', metalness: 1, roughness: 0.32 },
+  'Material.031': { color: '#8e8478', metalness: 1, roughness: 0.26 },
+  'Material.029': { color: '#e0b400', metalness: 0.2, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.1 },
+  'Material.026': { color: '#cf9a1c', metalness: 1, roughness: 0.2 },
+  'Material.028': { color: '#d8c27a', metalness: 1, roughness: 0.28 },
+  'Material.027': { color: '#eceef0', metalness: 1, roughness: 0.12 },
+  'Material.037': lens('#ffffff', '#e8f2ff'),
+  'glass.004': lens('#ff3030', '#d0100c'),
+  'Material.034': { color: '#1a1b1d', metalness: 0.2, roughness: 0.4 },
+  mirror: { color: '#dfe3e7', metalness: 1, roughness: 0.03 },
+  'mirror.001': { color: '#dfe3e7', metalness: 1, roughness: 0.03 },
+};
+
+/** Replaces a material of the file by its finished version (glass by plain see-through: no extra render pass). */
+function finish(src: THREE.MeshStandardMaterial): THREE.Material {
+  const phys = src as THREE.MeshPhysicalMaterial;
+  if (phys.transmission > 0) {
+    const glass = new THREE.MeshPhysicalMaterial({ name: src.name, color: '#e9eef2', metalness: 0, roughness: 0.04, transparent: true, opacity: 0.22, depthWrite: false, clearcoat: 1 });
+    glass.userData.noCap = true;
+    return glass;
+  }
+  const { glow, ...look } = LOOKS[src.name] ?? {};
+  const m = new THREE.MeshPhysicalMaterial({
+    name: src.name,
+    color: src.color,
+    map: src.map,
+    normalMap: src.normalMap,
+    roughnessMap: src.roughnessMap,
+    metalnessMap: src.metalnessMap,
+    aoMap: src.aoMap,
+    alphaMap: src.alphaMap,
+    transparent: src.transparent,
+    opacity: src.opacity,
+    alphaTest: src.alphaTest,
+    side: src.side,
+    metalness: src.metalness,
+    roughness: src.roughness,
+    ...look,
+  });
+  if (glow) m.userData.glow = new THREE.Color(glow);
+  m.userData.noCap = true; // thin shells: a section shows what is inside, not a cut face
+  return m;
+}
+
+/** Part-specific finishes (same material in the file, other surface on the bike). */
+const PART_LOOKS: Record<string, Record<string, Look>> = {
+  seat: { body_black_paint: { color: '#151516', metalness: 0, roughness: 0.92, clearcoat: 0 } },
+  swingarm: { hard_plastic_black: { color: '#26272a', metalness: 0.7, roughness: 0.42 } },
+  screen: { 'glass.005': { color: '#4a545e', opacity: 0.42 } },
+};
+
+/** The triangles of a geometry on one side of the bike (centroid left of the middle or right of it). */
+const halves = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry[]>();
+function half(mesh: THREE.Mesh, left: boolean): THREE.BufferGeometry {
+  const geo = mesh.geometry;
+  let pair = halves.get(geo);
+  if (!pair) {
+    const pos = geo.attributes.position;
+    const index = geo.index ?? new THREE.BufferAttribute(Uint32Array.from({ length: pos.count }, (_, i) => i), 1);
+    const toScene = TO_SCENE.clone().multiply(mesh.matrixWorld);
+    const v = new THREE.Vector3();
+    const l: number[] = [];
+    const r: number[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      let z = 0;
+      for (let j = 0; j < 3; j++) z += v.fromBufferAttribute(pos, index.getX(i + j)).applyMatrix4(toScene).z;
+      (z < 0 ? l : r).push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+    }
+    pair = [l, r].map((ids) => {
+      const g = new THREE.BufferGeometry();
+      for (const [name, attr] of Object.entries(geo.attributes)) g.setAttribute(name, attr);
+      g.setIndex(ids);
+      g.userData.smooth = true;
+      return g;
+    });
+    halves.set(geo, pair);
+  }
+  return pair[left ? 0 : 1];
+}
+
+/**
+ * Builds one part from the model. Parts on a turning body (`centre` given, scene units) are moved so the
+ * middle of their bounding box sits on the body axis: they then turn about their own centre.
+ */
+export function bikePart(id: string, ctx: PartBuildContext, centre?: THREE.Vector2): THREE.Group {
+  if (!meshes) throw new Error('Superbike model is not loaded (call loadBike first)');
+  const g = new THREE.Group();
+  // The assembly game's ghost kit hands out one shared material: show the ghost in it.
+  const ghost = ctx.materials.steel() === ctx.materials.steel() ? ctx.materials.steel() : null;
+  const own = new Map<THREE.Material, THREE.Material>();
+  const material = (m: THREE.Material): THREE.Material => {
+    if (ghost) return ghost;
+    let c = own.get(m);
+    if (!c) {
+      c = m.clone();
+      const look = PART_LOOKS[id]?.[m.name];
+      if (look) c.setValues(look);
+      own.set(m, c);
+    }
+    return c;
+  };
+  for (const { mesh, parts } of meshes) {
+    if (!parts.includes(id)) continue;
+    const geo = id === 'sideL' || id === 'sideR' ? half(mesh, id === 'sideL') : mesh.geometry;
+    const m = new THREE.Mesh(geo, material(mesh.material as THREE.Material));
+    m.name = mesh.name;
+    m.matrixAutoUpdate = false;
+    m.matrix.multiplyMatrices(TO_SCENE, mesh.matrixWorld);
+    g.add(m);
+  }
+  if (centre) {
+    g.updateMatrixWorld(true);
+    const c = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3());
+    const shift = new THREE.Matrix4().makeTranslation(-c.x, -c.y, 0);
+    for (const m of g.children) m.matrix.premultiply(shift);
+    centre.set(c.x, c.y);
+  }
+  return g;
+}

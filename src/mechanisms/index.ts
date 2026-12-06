@@ -8,6 +8,7 @@ import { registerCategory, registerEntry } from '../core/registry';
 import { spurGear } from './spur-gear';
 import { helicalBevel } from './helical-bevel';
 import { bevelGearPair } from './bevel-gear';
+import { superbike } from './superbike';
 import { planetaryPreview, wormPreview } from './previews';
 import { gearLibraryPreview, mechanismLibraryPreview } from './libraryPreviews';
 import * as dp from './domainPreviews';
@@ -97,6 +98,7 @@ const planetThumb = `<svg viewBox="0 0 120 80" aria-hidden="true">
 </svg>`;
 
 registerEntry(helicalBevel);
+registerEntry(superbike);
 registerEntry({
   kind: 'teaser',
   id: 'planetary',

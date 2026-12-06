@@ -567,6 +567,21 @@ p {
   transition: opacity 0.2s;
 }
 
+/* Author of a model taken from elsewhere (licence attribution). */
+.model-credit {
+  position: absolute;
+  left: 12px;
+  top: 58px;
+  max-width: 60%;
+  font-size: 11px;
+  color: var(--text-dim);
+  opacity: 0.8;
+  text-decoration: none;
+}
+.model-credit:hover {
+  text-decoration: underline;
+}
+
 .tap-hint.hidden {
   opacity: 0;
 }
@@ -2267,4 +2282,28 @@ input[type='range'] {
   inset: 0;
   pointer-events: none;
   background: radial-gradient(ellipse at 50% 46%, transparent 50%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+/* Waiting for a mechanism's model (GLB) to load. */
+.loading-model {
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+}
+.loading-model .spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-top-color: currentColor;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

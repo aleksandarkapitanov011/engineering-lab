@@ -203,11 +203,16 @@ export function thumbnail(id: string, preview: Preview3D, done: (url: string) =>
     done(url);
     return true;
   }
-  queue.push({ id, preview, done, size });
-  if (!running) {
-    running = true;
-    window.setTimeout(pump, 50);
-  }
+  const enqueue = (): void => {
+    queue.push({ id, preview, done, size });
+    if (!running) {
+      running = true;
+      window.setTimeout(pump, 50);
+    }
+  };
+  // A model that is still to be loaded keeps its drawing until it is there (no picture if it fails).
+  if (preview.load) preview.load().then(enqueue, () => undefined);
+  else enqueue();
   return false;
 }
 
@@ -216,6 +221,7 @@ export function mechanismPreview(mech: Mechanism): Preview3D {
   return (
     mech.preview ?? {
       dir: mech.camera.views.iso,
+      load: mech.preload,
       build: () => {
         const s = new MechanismScene(mech);
         s.setArrows(false);

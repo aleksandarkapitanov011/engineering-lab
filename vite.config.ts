@@ -32,7 +32,8 @@ function serviceWorker(): Plugin {
     name: 'el-service-worker',
     apply: 'build',
     generateBundle(_options, bundle) {
-      const files = ['./', ...Object.keys(bundle).filter((f) => !f.endsWith('.map')), ...publicFiles()];
+      // Large 3D models (public/models) are not fetched on install: they are cached when first opened.
+      const files = ['./', ...Object.keys(bundle).filter((f) => !f.endsWith('.map')), ...publicFiles().filter((f) => !f.startsWith('models/'))];
       const hash = createHash('sha256');
       hash.update('sw-template-2'); // bump when the worker code below changes
       for (const [name, item] of Object.entries(bundle)) {

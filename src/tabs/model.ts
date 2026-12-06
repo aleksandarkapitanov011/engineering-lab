@@ -781,6 +781,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     );
   };
   el.append(callouts.el, h('div', { class: 'overlay-top' }, viewBtns, groupRow), toolCol, hint, controlPanel);
+  if (mech.credit) el.append(h('a', { class: 'model-credit', href: mech.credit.href, target: '_blank', rel: 'noopener' }, lt(mech.credit.text)));
   el.appendChild(sheet.el); // keep the sheet on top of the panel
   // Collapsing the sheet hides the speed panel too and lets the model fill the freed space
   // (close-up views keep their zoom, the forces view keeps room for the arrows).
@@ -1150,6 +1151,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     viewer.setFloor(scene.minY(), 900, [sphere.center.x, 0, sphere.center.z]);
     const bigChange = newRadius > radius * 1.2 || newRadius < radius * 0.75;
     radius = newRadius;
+    viewer.aimStudio(mech.camera.views.iso, radius);
     if (fit) viewer.viewFrom(mech.camera.views.iso, mech.camera.target, radius, false);
     else viewer.viewFrom(viewer.viewDirection(), mech.camera.target, radius, bigChange);
     scene.setExploded(exploded);

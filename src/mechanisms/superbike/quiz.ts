@@ -1,5 +1,5 @@
 import type { QuizQuestion } from '../../core/types';
-import { I_FINAL, I_TOTAL, TRAIL, Z_F, Z_R } from './params';
+import { I_FINAL, I_PRIMARY, I_SIXTH, I_TOTAL, TRAIL, Z_F, Z_R } from './params';
 
 const L = (bg: string, en: string) => ({ bg: bg.replace(/(\d)\.(\d)/g, '$1,$2'), en });
 
@@ -14,7 +14,7 @@ export const quiz: QuizQuestion[] = [
     q: L('Как се получава общото предавателно отношение от двигателя до колелото?', 'How is the total ratio from the engine to the wheel found?'),
     options: [L('Произведение на първичната, предавката и веригата', 'Product of the primary drive, the gear and the chain'), L('Сбор на трите отношения', 'Sum of the three ratios'), L('Само от предавката', 'From the gear alone'), L('Средно аритметично', 'Their average')],
     correct: 0,
-    explain: L(`Отношенията се умножават: i = 1.65 · 1.19 · 2.65 ≈ ${I_TOTAL.toFixed(1)}.`, `The ratios multiply: i = 1.65 · 1.19 · 2.65 ≈ ${I_TOTAL.toFixed(1)}.`),
+    explain: L(`Отношенията се умножават: i = ${I_PRIMARY.toFixed(2)} · ${I_SIXTH.toFixed(2)} · ${I_FINAL.toFixed(2)} ≈ ${I_TOTAL.toFixed(1)}.`, `The ratios multiply: i = ${I_PRIMARY.toFixed(2)} · ${I_SIXTH.toFixed(2)} · ${I_FINAL.toFixed(2)} ≈ ${I_TOTAL.toFixed(1)}.`),
   },
   {
     q: L('Какво е „следа“ (trail) при предното колело?', 'What is the trail of the front wheel?'),

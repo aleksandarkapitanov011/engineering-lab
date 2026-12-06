@@ -15,13 +15,15 @@ describe('catalogue card pictures', () => {
   for (const [id, p] of list) {
     it(`${id} has a 3D model that builds into a sensible size`, () => {
       expect(p).toBeDefined();
+      expect(p!.dir.some((v) => v !== 0)).toBe(true);
+      // A model loaded from a file (GLB) is only built in the browser, once it is loaded.
+      if (p!.load) return;
       const obj = p!.build(createMaterialKit());
       obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj);
       const size = box.getSize(new THREE.Vector3()).length();
       expect(size).toBeGreaterThan(40);
       expect(size).toBeLessThan(600);
-      expect(p!.dir.some((v) => v !== 0)).toBe(true);
     });
   }
 });

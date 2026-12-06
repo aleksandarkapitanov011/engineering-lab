@@ -244,9 +244,26 @@ export class Viewer {
     if (!this.spot) return;
     const c = new THREE.Vector3(this.gridCenter[0], this.gridY, this.gridCenter[2]);
     const t = this.controls.target;
-    this.spot.position.set(t.x + 260, this.gridY + 520, t.z + 330);
+    // From the side the model is looked at, high above; farther for bigger models.
+    const d = new THREE.Vector3(this.studioDir[0], 0, this.studioDir[2]);
+    if (d.lengthSq() < 1e-6) d.set(0.6, 0, 0.8);
+    d.normalize();
+    const k = Math.max(1, this.studioRadius / 110);
+    this.spot.position.set(t.x + d.x * 420 * k, this.gridY + 540 * k, t.z + d.z * 420 * k);
     this.spot.target.position.set(t.x, (t.y + c.y) / 2, t.z);
     this.spot.target.updateMatrixWorld();
+    this.spot.shadow.camera.far = 1500 * k;
+    this.spot.shadow.camera.updateProjectionMatrix();
+  }
+
+  private studioDir: Vec3 = [1, 0.85, 1.25];
+  private studioRadius = 100;
+  /** Where the studio light comes from: the side of the model's main view, scaled to its size. */
+  aimStudio(dir: Vec3, radius: number): void {
+    this.studioDir = dir;
+    this.studioRadius = radius;
+    this.aimSpot();
+    this.requestRender();
   }
 
   private placeCinemaFloor(): void {

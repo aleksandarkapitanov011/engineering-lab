@@ -8,3 +8,6 @@ android/build
 android/.gradle
 android/local.properties
 android/.idea
+
+# Source assets (large originals; the app ships the processed copies in public/)
+assets-src

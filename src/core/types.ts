@@ -449,6 +449,13 @@ export interface Mechanism {
   lab?: LabDef;
   /** Buttons that make groups of parts see-through or take them off (e.g. the fairings of a motorcycle). */
   toggles?: PartToggle[];
+  /**
+   * Loads what the part builders need (e.g. a GLB model) before any scene of this mechanism is built.
+   * Resolves at once when it is already loaded.
+   */
+  preload?(): Promise<void>;
+  /** Author of a model taken from elsewhere (e.g. a CC BY licence): shown with a link in the Model tab. */
+  credit?: { text: LText; href: string };
   /** Optional forces & strength check for the Model tab. */
   forces?: ForcesDef;
   id: string;
@@ -478,6 +485,8 @@ export interface Mechanism {
 /** A 3D picture for a catalogue card: built once, rendered to an image and cached. */
 export interface Preview3D {
   build(kit: MaterialKit): THREE.Object3D;
+  /** Loads the assets `build` needs first (the picture waits for it). */
+  load?(): Promise<void>;
   /** Viewing direction (from the model towards the camera). */
   dir: Vec3;
 }

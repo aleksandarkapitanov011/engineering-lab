@@ -45,6 +45,8 @@ interface BodyInstance {
 
 const ACCENT = new THREE.Color('#ff7a1a');
 const CAP_COLOR = '#b4553f';
+/** No glow. Parts that glow by themselves (lights, screens) keep `material.userData.glow` through fades and highlights. */
+const BLACK = new THREE.Color(0, 0, 0);
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 export class MechanismScene {
@@ -124,7 +126,8 @@ export class MechanismScene {
         cap.visible = false;
         cap.raycast = () => undefined;
         cap.userData.isCap = true;
-        if (mat.transparent) cap.userData.skip = true;
+        // See-through parts, and thin-shell models (no inside to show), get no cut face.
+        if (mat.transparent || mat.userData.noCap) cap.userData.skip = true;
         m.add(cap);
         caps.push(cap);
       }
@@ -332,7 +335,7 @@ export class MechanismScene {
         s.mat.opacity = s.opacity;
         s.mat.transparent = s.transparent;
         s.mat.depthWrite = s.depthWrite;
-        s.mat.emissive.setRGB(0, 0, 0);
+        s.mat.emissive.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
         s.mat.needsUpdate = true;
       }
     }
@@ -421,7 +424,7 @@ export class MechanismScene {
         s.mat.opacity = keep ? s.opacity : Math.min(s.opacity, 0.1);
         s.mat.transparent = keep ? s.transparent : true;
         s.mat.depthWrite = keep ? s.depthWrite : false;
-        s.mat.emissive.setRGB(0, 0, 0);
+        s.mat.emissive.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
         s.mat.needsUpdate = true;
       }
       for (const m of p.meshes) m.castShadow = keep && !p.mats[0]?.transparent;
@@ -437,7 +440,7 @@ export class MechanismScene {
           s.mat.opacity = s.opacity;
           s.mat.transparent = s.transparent;
           s.mat.depthWrite = s.depthWrite;
-          s.mat.emissive.setRGB(0, 0, 0);
+          s.mat.emissive.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
         } else if (pid === id) {
           s.mat.opacity = Math.max(s.opacity, s.transparent ? 0.55 : 1);
           s.mat.transparent = s.transparent;
@@ -447,7 +450,7 @@ export class MechanismScene {
           s.mat.transparent = true;
           s.mat.opacity = Math.min(s.opacity, 0.14);
           s.mat.depthWrite = false;
-          s.mat.emissive.setRGB(0, 0, 0);
+          s.mat.emissive.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
         }
         s.mat.needsUpdate = true;
       }

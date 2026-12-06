@@ -9,6 +9,7 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "model:superbike": "node scripts/compress-model.mjs",
     "cap:sync": "npm run build && npx cap sync android"
   },
   "dependencies": {
@@ -19,7 +20,11 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.2",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@types/three": "^0.187.0",
+    "meshoptimizer": "^1.3.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"

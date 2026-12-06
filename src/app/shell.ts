@@ -66,6 +66,10 @@ export class Shell {
         return;
       }
       const tab = (TABS.find((x) => x.id === parts[2])?.id ?? 'model') as TabId;
+      if (mech.preload && !this.loaded.has(mech.id)) {
+        this.loadMechanism(mech);
+        return;
+      }
       this.showMechanism(mech, tab);
     } else if (parts[0] === 'c' && parts[1] && getCategory(parts[1])) {
       this.leaveMechanism();
@@ -227,6 +231,26 @@ export class Shell {
 
   private showLocked(): void {
     showDialog(t('lockedTitle'), h('p', null, t('lockedBody')), [{ label: t('ok'), primary: true }]);
+  }
+
+  /** Mechanisms whose assets are loaded (see Mechanism.preload). */
+  private readonly loaded = new Set<string>();
+
+  private loadMechanism(mech: Mechanism): void {
+    this.leaveMechanism();
+    const msg = h('p', null, t('loadingModel'));
+    this.root.replaceChildren(h('div', { class: 'home loading-model' }, h('div', { class: 'spinner', 'aria-hidden': 'true' }), msg));
+    mech.preload!().then(
+      () => {
+        this.loaded.add(mech.id);
+        this.route();
+      },
+      (e) => {
+        console.warn('model failed to load', mech.id, e);
+        msg.textContent = t('loadFailed');
+        msg.after(h('a', { class: 'btn', href: '#/c/' + mech.category }, t('back')));
+      },
+    );
   }
 
   private renderNotFound(): void {

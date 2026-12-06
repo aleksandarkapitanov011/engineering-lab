@@ -193,6 +193,9 @@ const bg = {
   nbGrade2: 'Прочети пак записките :)',
 
   notFound: 'Механизмът не е намерен.',
+  loadingModel: 'Зареждане на 3D модела…',
+  drawNone: 'Чертежите на този модел предстоят.',
+  loadFailed: '3D моделът не можа да се зареди. Проверете връзката с интернет.',
   webglError: 'Устройството не поддържа WebGL, затова 3D моделът не може да се покаже.',
 };
 
@@ -387,6 +390,9 @@ const en: Record<StringKey, string> = {
   nbGrade2: 'Read the notes again :)',
 
   notFound: 'Mechanism not found.',
+  loadingModel: 'Loading the 3D model…',
+  drawNone: 'The drawings of this model are still to come.',
+  loadFailed: 'The 3D model could not be loaded. Check the internet connection.',
   webglError: 'This device does not support WebGL, so the 3D model cannot be shown.',
 };
 
