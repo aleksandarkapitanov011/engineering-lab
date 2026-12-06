@@ -408,7 +408,7 @@ export class Shell {
       this.leaveMechanism();
       const content = h('main', { class: 'tab-content' });
       const tabbar = h('nav', { class: 'tabbar', role: 'tablist' });
-      for (const spec of TABS) {
+      for (const [i, spec] of TABS.entries()) {
         tabbar.appendChild(
           h(
             'a',
@@ -419,11 +419,15 @@ export class Shell {
               'data-tab': spec.id,
               'aria-selected': 'false',
             },
+            h('span', { class: 'tab-num', 'aria-hidden': 'true' }, String(i + 1).padStart(2, '0')),
             fromHTML(icons[spec.icon]),
-            h('span', null, t(spec.label)),
+            h('span', { class: 'tab-label' }, t(spec.label)),
           ),
         );
       }
+      // The orange line above the active tab, sliding from tab to tab.
+      tabbar.append(h('span', { class: 'tab-ink', 'aria-hidden': 'true' }));
+      tabbar.style.setProperty('--tabs', String(TABS.length));
       const header = h(
         'header',
         { class: 'mech-head' },
@@ -451,10 +455,11 @@ export class Shell {
     }
     view.el.hidden = false;
     cur.active = tab;
-    cur.root.querySelectorAll<HTMLElement>('.tab').forEach((a) => {
+    cur.root.querySelectorAll<HTMLElement>('.tab').forEach((a, i) => {
       const on = a.dataset.tab === tab;
       a.classList.toggle('active', on);
       a.setAttribute('aria-selected', String(on));
+      if (on) cur.root.querySelector<HTMLElement>('.tabbar')?.style.setProperty('--i', String(i));
     });
     view.activate();
   }
