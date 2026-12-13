@@ -1,8 +1,10 @@
 /**
- * Motions for the Model tab: the rear wheel riding over a bump. A hump of road runs under the rear tyre; the
- * wheel follows it, so the swingarm (with the wheel, the sprocket, the chain, the caliper and the guards) swings
- * about its spindle and the shock is pushed in through the linkage; past the hump the damper lets the wheel back
- * down with a small, quickly dying rebound. The rest of the bike stays put, as if held level.
+ * Motions for the Model tab. The bump: a hump of road runs back under the bike, first under the front tyre,
+ * then under the rear one. At the front the wheel pushes the fork in (the inner tubes slide up into the outer
+ * ones, along the steering axis); at the back it swings the swingarm (with the wheel, the sprocket, the chain,
+ * the caliper and the guards) about its spindle and pushes the shock in through the linkage. Past the hump the
+ * dampers let each wheel back down with a small, quickly dying rebound. The rest of the bike stays put, as if
+ * held level.
  */
 import * as THREE from 'three';
 import type { MotionDef } from '../../core/types';
@@ -10,6 +12,7 @@ import { FORK_OFFSET, FW, F_ROLL, RAKE_DEG, RW, R_ROLL, S, TRAIL } from './param
 import { PIVOT } from './swingarm';
 import { linkRatio } from './physics';
 import { setShockTravel } from './shock';
+import { forkTravel, setForkTravel } from './fork';
 
 const L = (bg: string, en: string) => ({ bg, en });
 
@@ -41,12 +44,14 @@ export function holdInRoot(obj: THREE.Object3D, root: THREE.Object3D, angle = 0,
   turned.decompose(obj.position, obj.quaternion, obj.scale);
 }
 
-/** The hump: height and length (mm), and how far it runs under the bike in one go. */
+/** The hump: height and length (mm). */
 const HUMP = { h: 48, len: 520, width: 380 };
-const RUN = 1500;
-/** Seconds: the hump crossing, then the wheel settling. */
-const CROSS = 3.2;
-const DURATION = 5.4;
+/** The hump's middle runs from ahead of the front wheel to behind the rear one (mm, along x). */
+const START = FW.x + 600;
+const END = RW.x - 600;
+/** Seconds: the hump crossing (both wheels), then the wheels settling. */
+const CROSS = 5;
+const DURATION = 7.4;
 
 const ARM_LEN = Math.hypot(RW.x - PIVOT.x, RW.y - PIVOT.y);
 const ARM0 = Math.atan2(RW.y - PIVOT.y, RW.x - PIVOT.x);
@@ -55,18 +60,24 @@ const ARM0 = Math.atan2(RW.y - PIVOT.y, RW.x - PIVOT.x);
 const humpAt = (u: number): number => (Math.abs(u) < HUMP.len / 2 ? (HUMP.h * (1 + Math.cos((2 * Math.PI * u) / HUMP.len))) / 2 : 0);
 
 /** Where the hump's middle is (mm, along x) at time t. */
-const humpX = (t: number): number => RW.x + RUN / 2 - (RUN * Math.min(t, CROSS)) / CROSS - (t > CROSS ? 1e5 : 0);
+const humpX = (t: number): number => START - ((START - END) * Math.min(t, CROSS)) / CROSS - (t > CROSS ? 1e5 : 0);
 
-/** Wheel travel (mm) at time t: on the hump, then a damped rebound once it has passed. */
-export function wheelTravel(t: number): number {
-  const u = RW.x - humpX(t);
-  const onHump = humpAt(u);
-  // Time since the wheel left the hump (its back edge passed the axle).
-  const tLeave = (CROSS * (RUN / 2 + HUMP.len / 2)) / RUN;
-  if (t < tLeave) return onHump;
+/**
+ * Travel (mm) of the wheel whose axle is at x: on the hump, then a damped rebound once it has passed; the
+ * front wheel (lighter, softer) bounces a little more.
+ */
+function travelAt(t: number, x: number, bounce: number): number {
+  // The hump's back edge passes the axle.
+  const tLeave = (CROSS * (START - x + HUMP.len / 2)) / (START - END);
+  if (t < tLeave) return humpAt(x - humpX(t));
   const s = t - tLeave;
-  return -0.16 * HUMP.h * Math.exp(-5 * s) * Math.sin(2 * Math.PI * 2.2 * s);
+  return -bounce * HUMP.h * Math.exp(-5 * s) * Math.sin(2 * Math.PI * 2.2 * s);
 }
+
+/** Rear wheel travel (mm) at time t. */
+export const wheelTravel = (t: number): number => travelAt(t, RW.x, 0.16);
+/** Front wheel travel (mm, upright) at time t. */
+export const frontTravel = (t: number): number => travelAt(t, FW.x, 0.2);
 
 /** Shock travel (mm) for a wheel travel (mm), through the rising-rate linkage. */
 export const shockTravel = (w: number): number => w / linkRatio(Math.max(0, w));
@@ -139,10 +150,14 @@ export const motions: MotionDef[] = [
   {
     id: 'bump',
     label: L('Неравност', 'Bump'),
-    caption: L('Колелото минава през неравност: махалото се люлее около оста си, амортисьорът се свива', 'The wheel rides over a bump: the swingarm swings about its spindle and the shock is pushed in'),
+    caption: L(
+      'Неравността минава под двете колела: отпред вилката се свива (вътрешните тръби влизат във външните); отзад махалото се люлее около оста си и свива амортисьора',
+      'The bump runs under both wheels: at the front the fork is pushed in (the inner tubes slide into the outer ones); at the back the swingarm swings about its spindle and pushes the shock in',
+    ),
     duration: DURATION,
     rigs: [
       { id: 'arm', parts: ['swingarm', 'brakeR', 'sprocketCover', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
+      { id: 'front', parts: ['brakeF', 'fender'], bodies: ['wheelF'] },
       { id: 'road', parts: [] },
     ],
     pose(t, rig, part) {
@@ -160,6 +175,12 @@ export const motions: MotionDef[] = [
       }
       const shock = part('shock');
       if (shock) setShockTravel(shock, shockTravel(w));
+      // Front: the wheel, the calipers and the mudguard ride on the fork's feet, up along the legs.
+      const f = t === 0 ? 0 : forkTravel(frontTravel(t));
+      const front = rig('front');
+      if (front) front.position.copy(STEER_DIR).multiplyScalar(f * S);
+      const fk = part('fork');
+      if (fk) setForkTravel(fk, f);
       // The bars ride on the rear wheel's body (for the dash): keep them with the frame.
       const bars = part('bars');
       if (bars && arm?.parent) holdInRoot(bars, arm.parent);

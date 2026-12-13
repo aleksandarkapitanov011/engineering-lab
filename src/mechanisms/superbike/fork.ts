@@ -134,6 +134,8 @@ export function fork(k: MaterialKit): THREE.Group {
   const outer: THREE.BufferGeometry[] = [];
   const inner: THREE.BufferGeometry[] = [];
   const black: THREE.BufferGeometry[] = [...lowerClamp()];
+  // What moves with the wheel when the fork is pushed in: the inner tubes and the feet.
+  const feet: THREE.BufferGeometry[] = [];
   for (const e of [-1, 1]) {
     const z = e * LEG_Z;
     const x = LEG_X;
@@ -146,18 +148,22 @@ export function fork(k: MaterialKit): THREE.Group {
     // Dust wiper at the mouth of the outer tube.
     black.push(yCyl(R_INNER + 2.5, R_OUTER + 1.5, OUTER_BOTTOM - 7, OUTER_BOTTOM + 1, x, z));
     // Foot: a boss round the inner tube, the axle clamp across it.
-    black.push(yCyl(29, R_INNER + 4, -24, FOOT_TOP, x, z));
-    black.push(zCyl(25, z - e * 22, z + e * 22, 0, 0));
-    black.push(yCyl(27, 29, -36, -24, x, z));
+    feet.push(yCyl(29, R_INNER + 4, -24, FOOT_TOP, x, z));
+    feet.push(zCyl(25, z - e * 22, z + e * 22, 0, 0));
+    feet.push(yCyl(27, 29, -36, -24, x, z));
   }
   const g = new THREE.Group();
   g.scale.setScalar(S);
   const c = caps();
   // Gold anodised outer tubes, darker titanium-nitride inner tubes, black feet and clamp, dark bolts.
+  const dark = anodised(k, '#1c1d20');
+  const lower = new THREE.Group();
+  lower.name = 'fork-lower';
+  lower.add(new THREE.Mesh(merge(inner), anodised(k, '#7d6236')), new THREE.Mesh(merge(feet), dark));
   g.add(
     new THREE.Mesh(merge(outer), anodised(k, '#c08d1c')),
-    new THREE.Mesh(merge(inner), anodised(k, '#7d6236')),
-    new THREE.Mesh(merge(black), anodised(k, '#1c1d20')),
+    lower,
+    new THREE.Mesh(merge(black), dark),
     new THREE.Mesh(merge(hardware()), k.darkSteel()),
     new THREE.Mesh(merge(c.nut), anodised(k, '#2c2e33')),
     new THREE.Mesh(merge(c.adjuster), anodised(k, '#c9961e')),
@@ -165,3 +171,12 @@ export function fork(k: MaterialKit): THREE.Group {
   );
   return g;
 }
+
+/** Pushes the fork in by `travel` mm (along the legs): the inner tubes and the feet slide up into the outer tubes. */
+export function setForkTravel(obj: THREE.Object3D, travel: number): void {
+  const lower = obj.getObjectByName('fork-lower');
+  if (lower) lower.position.copy(AXIS).multiplyScalar(travel);
+}
+
+/** Fork travel (mm, along the legs) for a rise of the front axle (mm, upright). */
+export const forkTravel = (w: number): number => w / Math.cos(rake);
