@@ -10,6 +10,7 @@ import { chainFin, chainGuard, sprocketCover } from './guards';
 import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
 import { frontBrakes, frontHub } from './brakes';
 import { rearLineArm, rearMaster, splitPedal } from './rearBrake';
+import { gearSensorHarness } from './wiring';
 import { fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
@@ -43,7 +44,7 @@ export function makeParts(): PartDef[] {
     {
       id: 'frame',
       meta: meta(['Рама', 'Frame'], ['Алуминиева сплав', 'Aluminium alloy'], ['Предна рама (monocoque): свързва главата на кормилото с двигателя, който сам е носещ елемент. Държи и въздушната кутия.', 'Front frame (monocoque): links the steering head to the engine, which is itself a stressed member. It also forms the airbox.'], [['Маса', 'Mass', '≈ 4 kg'], ['Ъгъл на кормилото', 'Rake', `${RAKE_DEG}°`]]),
-      build: (c) => fixedPart('frame')(c).add(frameArms(c.materials)),
+      build: (c) => fixedPart('frame')(c).add(frameArms(c.materials), gearSensorHarness(c.materials)),
       position: [0, 0, 0],
       explode: { offset: [0, 0, 0], order: 0 },
       fixed: true,

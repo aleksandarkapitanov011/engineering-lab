@@ -458,9 +458,49 @@ function dropOldMasterBoot(geo: THREE.BufferGeometry): void {
     }
     if (!inBox(x, y, z, boot) && !inBox(x, y, z, outlet)) keep.push(a[i], a[i + 1], a[i + 2]);
   }
-  geo.setIndex(keep);
+  geo.setIndex(dropSlivers(geo, keep, [495, 525, 500, 545, 60, 105]));
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
+}
+
+/**
+ * The cut leaves a few loose triangles of the line's wall at its edge: drop every piece of fewer than a dozen
+ * triangles (pieces joined by shared corners) lying wholly in box `b` (mm).
+ */
+function dropSlivers(geo: THREE.BufferGeometry, tris: number[], b: number[]): number[] {
+  const p = geo.attributes.position;
+  const ids = new Map<string, number>();
+  const id = (v: number): number => {
+    const k = `${Math.round(p.getX(v) * 1e4)},${Math.round(p.getY(v) * 1e4)},${Math.round(p.getZ(v) * 1e4)}`;
+    let n = ids.get(k);
+    if (n === undefined) ids.set(k, (n = ids.size));
+    return n;
+  };
+  const vid = tris.map(id);
+  const up = Array.from({ length: ids.size }, (_, i) => i);
+  const root = (i: number): number => {
+    while (up[i] !== i) i = up[i] = up[up[i]];
+    return i;
+  };
+  for (let i = 0; i < vid.length; i += 3) {
+    up[root(vid[i + 1])] = root(vid[i]);
+    up[root(vid[i + 2])] = root(vid[i]);
+  }
+  const count = new Map<number, number>();
+  const inside = new Map<number, boolean>();
+  for (let i = 0; i < vid.length; i++) {
+    const r = root(vid[i]);
+    if (i % 3 === 0) count.set(r, (count.get(r) ?? 0) + 1);
+    const v = tris[i];
+    const ok = p.getX(v) > b[0] * S && p.getX(v) < b[1] * S && p.getY(v) > b[2] * S && p.getY(v) < b[3] * S && p.getZ(v) > b[4] * S && p.getZ(v) < b[5] * S;
+    inside.set(r, (inside.get(r) ?? true) && ok);
+  }
+  const out: number[] = [];
+  for (let i = 0; i < tris.length; i += 3) {
+    const r = root(vid[i]);
+    if (!(inside.get(r) && count.get(r)! < 12)) out.push(tris[i], tris[i + 1], tris[i + 2]);
+  }
+  return out;
 }
 
 /** Paint of the bodywork (fairings, tank, tail): what the Model tab's colour panel repaints. */

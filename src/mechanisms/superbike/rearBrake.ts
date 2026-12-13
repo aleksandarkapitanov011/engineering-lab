@@ -31,6 +31,9 @@ const RESERVOIR = new THREE.Vector3(505, 474, 146);
 /** The line beside the arm: its centre this far outside the arm's outer face. */
 const LINE_Z = 7;
 /** Where the line meets the arm: on the pivot's axis, clear of the end of the pivot spindle. */
+/** Where the model's old rear brake line now ends (mm), and the way it was heading. */
+const OLD_WIRE_END = new THREE.Vector3(514.4, 537, 95.6);
+const OLD_WIRE_DIR = new THREE.Vector3(-0.8, -0.58, -0.19).normalize();
 const ON_AXIS = new THREE.Vector3(PIVOT.x, PIVOT.y, 146);
 
 const AXIS = MASTER_TOP.clone().sub(MASTER_PIN);
@@ -97,7 +100,7 @@ function braided(k: MaterialKit, length: number): THREE.Material {
 
 /* ------------------------------------------------------------------ geometry helpers */
 
-function mergeAll(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
+export function mergeAll(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const pos: number[] = [];
   const nrm: number[] = [];
   const uv: number[] = [];
@@ -116,7 +119,7 @@ function mergeAll(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 /** A cylinder of radius r from `a` to `b`. */
-function between(r: number, a: THREE.Vector3, b: THREE.Vector3, seg = 20): THREE.BufferGeometry {
+export function between(r: number, a: THREE.Vector3, b: THREE.Vector3, seg = 20): THREE.BufferGeometry {
   const d = b.clone().sub(a);
   const g = new THREE.CylinderGeometry(r, r, d.length(), seg);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
@@ -125,7 +128,7 @@ function between(r: number, a: THREE.Vector3, b: THREE.Vector3, seg = 20): THREE
 }
 
 /** A hex (nut or bolt head) of radius r, thickness t, on the axis `dir` at `c`. */
-function hexAt(r: number, t: number, c: THREE.Vector3, dir: THREE.Vector3): THREE.BufferGeometry {
+export function hexAt(r: number, t: number, c: THREE.Vector3, dir: THREE.Vector3): THREE.BufferGeometry {
   return new THREE.CylinderGeometry(r, r, t, 6)
     .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize()))
     .translate(c.x, c.y, c.z);
@@ -141,7 +144,7 @@ interface Line {
  * A hose along a smooth curve through `pts`, radius r, with a crimped ferrule at each end unless left out
  * (`ferrules` false at an end that runs on into another piece).
  */
-function hoseAlong(pts: THREE.Vector3[], r: number, ferrules: [boolean, boolean] = [true, true]): Line {
+export function hoseAlong(pts: THREE.Vector3[], r: number, ferrules: [boolean, boolean] = [true, true]): Line {
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
   const length = curve.getLength();
   const tube = new THREE.TubeGeometry(curve, Math.max(24, Math.round(length / 4)), r, 14);
@@ -240,6 +243,34 @@ export function rearMaster(k: MaterialKit): THREE.Group {
     [true, false],
   );
 
+  // Brake light switch: the banjo's hollow bolt is a pressure switch; its wire is the model's old line from the
+  // front, carried on round and down onto it (a sleeve over the joint).
+  const up = new THREE.Vector3(0, 1, 0);
+  const at = (h: number): THREE.Vector3 => top.clone().addScaledVector(up, h);
+  const switchSteel = [hexAt(5, 3, at(12), up)]; // on the banjo bolt's head
+  const switchBody = [between(5, at(13.5), at(18), 20)];
+  // A right-angled plug: the wire leaves it outwards, clear of the brake line that runs back just above.
+  const out = new THREE.Vector3(0, 0, 1);
+  const plugAt = at(19.5);
+  const switchBoot = [between(4.4, at(18), at(21), 16), between(3.8, plugAt, plugAt.clone().addScaledVector(out, 8), 16)];
+  const J = OLD_WIRE_END.clone();
+  const jd = OLD_WIRE_DIR.clone();
+  const wire = hoseAlong(
+    [
+      J,
+      J.clone().addScaledVector(jd, 10),
+      new THREE.Vector3(504, 518, 104),
+      new THREE.Vector3(519, 502, 128),
+      new THREE.Vector3(537, 482, 150),
+      plugAt.clone().add(new THREE.Vector3(-4, 16, 11)),
+      plugAt.clone().add(new THREE.Vector3(-1, 2, 11)),
+      plugAt.clone().addScaledVector(out, 6),
+    ],
+    3.45,
+    [false, false],
+  );
+  const sleeve = [between(4.4, J.clone().addScaledVector(jd, -3), J.clone().addScaledVector(jd, 7), 16)];
+
   const g = new THREE.Group();
   g.name = 'rear-master';
   const add = (parent: THREE.Object3D, name: string, list: THREE.BufferGeometry[], mat: THREE.Material): void => {
@@ -255,6 +286,9 @@ export function rearMaster(k: MaterialKit): THREE.Group {
   add(g, 'reservoir', pot, smoke(k));
   add(g, 'cap', [...cap, ...clips], rubber(k));
   add(g, 'feed', [feed.tube], rubber(k));
+  add(g, 'switch', [...switchSteel], k.chrome());
+  add(g, 'switch-body', [...switchBody], anodised(k, '#17181b'));
+  add(g, 'wire', [wire.tube, ...switchBoot, ...sleeve], rubber(k));
   add(g, 'line', [line.tube], braided(k, line.length));
   const rod = new THREE.Group();
   rod.name = 'rear-master-rod';
@@ -331,14 +365,18 @@ export function rearLineArm(k: MaterialKit): THREE.Group {
  * The pedal, out of the model's rearsets (its own piece among their metal), on a group turning about its
  * pivot, with the shaft through the hanger and the crank inside it that works the pushrod.
  */
-export function splitPedal(part: THREE.Object3D, k: MaterialKit): void {
+/**
+ * Takes the pieces of the part's heavy_mattle meshes that lie wholly in `box` (mm) out into a group of their own,
+ * named `name`, that turns about the z axis through `at`: a pedal or lever of the model's rearsets.
+ */
+export function takeOut(part: THREE.Object3D, box: { x: number[]; y: number[]; z: number[] }, at: THREE.Vector2, name: string): THREE.Group {
   const meshes: THREE.Mesh[] = [];
   part.traverse((o) => {
     if ((o as THREE.Mesh).isMesh && o.name.endsWith(':heavy_mattle')) meshes.push(o as THREE.Mesh);
   });
   const pivot = new THREE.Group();
-  pivot.name = 'brake-pedal';
-  pivot.position.set(PEDAL_PIVOT.x * S, PEDAL_PIVOT.y * S, 0);
+  pivot.name = name;
+  pivot.position.set(at.x * S, at.y * S, 0);
   for (const mesh of meshes) {
     const geo = mesh.geometry;
     const index = geo.index;
@@ -363,16 +401,16 @@ export function splitPedal(part: THREE.Object3D, k: MaterialKit): void {
       parent[find(id[a[i + 1]])] = r;
       parent[find(id[a[i + 2]])] = r;
     }
-    const box = new Map<number, THREE.Box3>();
+    const bounds = new Map<number, THREE.Box3>();
     for (let i = 0; i < pos.count; i++) {
       const r = find(id[i]);
-      if (!box.has(r)) box.set(r, new THREE.Box3());
-      box.get(r)!.expandByPoint(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)).multiplyScalar(1 / S));
+      if (!bounds.has(r)) bounds.set(r, new THREE.Box3());
+      bounds.get(r)!.expandByPoint(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)).multiplyScalar(1 / S));
     }
     const isPedal = (r: number): boolean => {
-      const b = box.get(r)!;
+      const b = bounds.get(r)!;
       return (
-        b.min.x > PEDAL_BOX.x[0] && b.max.x < PEDAL_BOX.x[1] && b.min.y > PEDAL_BOX.y[0] && b.max.y < PEDAL_BOX.y[1] && b.min.z > PEDAL_BOX.z[0] && b.max.z < PEDAL_BOX.z[1]
+        b.min.x > box.x[0] && b.max.x < box.x[1] && b.min.y > box.y[0] && b.max.y < box.y[1] && b.min.z > box.z[0] && b.max.z < box.z[1]
       );
     };
     const keep: number[] = [];
@@ -387,11 +425,17 @@ export function splitPedal(part: THREE.Object3D, k: MaterialKit): void {
     const own = geo.clone();
     own.setIndex(pedal);
     own.userData = { ...geo.userData, keep: false };
-    own.translate(-PEDAL_PIVOT.x * S, -PEDAL_PIVOT.y * S, 0);
+    own.translate(-at.x * S, -at.y * S, 0);
     const m = new THREE.Mesh(own, mesh.material);
     m.name = mesh.name;
     pivot.add(m);
   }
+  part.add(pivot);
+  return pivot;
+}
+
+export function splitPedal(part: THREE.Object3D, k: MaterialKit): void {
+  const pivot = takeOut(part, PEDAL_BOX, PEDAL_PIVOT, 'brake-pedal');
   // Shaft through the hanger and the crank back to the pin, in the pedal's frame (mm, about the pivot).
   const p = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x - PEDAL_PIVOT.x, y - PEDAL_PIVOT.y, z);
   const shaft = between(7, p(PEDAL_PIVOT.x, PEDAL_PIVOT.y, MASTER_PIN.z - 7), p(PEDAL_PIVOT.x, PEDAL_PIVOT.y, 172), 20);
@@ -403,7 +447,6 @@ export function splitPedal(part: THREE.Object3D, k: MaterialKit): void {
   const pinMesh = new THREE.Mesh(pin.scale(S, S, S), k.chrome());
   pinMesh.name = 'brake-pedal:pin';
   pivot.add(crankMesh, pinMesh);
-  part.add(pivot);
 }
 
 /** Pedal pressed by k (0 … 1). */
