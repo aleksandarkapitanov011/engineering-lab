@@ -392,6 +392,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'fender') narrowFender(geometry);
     if (id === 'frame' && material.name === 'heavy_mattle') dropModelArms(geometry); // see frameArms.ts
     if (id === 'exhaust' && material.name === 'Material.031') dropRightTip(geometry); // see silencer.ts
+    if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
     geometry.userData.smooth = true; // keep the model's own normals
     geometry.userData.keep = true; // shared: no scene disposes it
     return { geometry, material };
@@ -403,6 +404,25 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
 
 /** Paint of the bodywork (fairings, tank, tail): what the Model tab's colour panel repaints. */
 export const PAINT = ['body_red_paint', 'body_red_paint.002', 'body_red_paint.004', 'body_red_paint.005'];
+
+/**
+ * The engine's two gold side covers are closed cups: their flat backs, well inside the crankcase, would stand in
+ * front of the clutch and the gearbox in a section. Only their outer shells are kept.
+ */
+function dropCoverBacks(geo: THREE.BufferGeometry): void {
+  const index = geo.index;
+  if (!index) return;
+  const p = geo.attributes.position;
+  const a = index.array;
+  const keep: number[] = [];
+  for (let i = 0; i < a.length; i += 3) {
+    const z = (p.getZ(a[i]) + p.getZ(a[i + 1]) + p.getZ(a[i + 2])) / 3;
+    if (Math.abs(z) > 110 * S) keep.push(a[i], a[i + 1], a[i + 2]);
+  }
+  geo.setIndex(keep);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
 
 /**
  * Builds one part from the model. Parts on a turning body (`centre` given, scene units) are moved so the

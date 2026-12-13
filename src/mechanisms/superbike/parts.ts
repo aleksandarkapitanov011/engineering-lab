@@ -14,6 +14,7 @@ import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
 import { frameArms } from './frameArms';
 import { sideSilencer } from './silencer';
+import { SHOCK_LEN, SHOCK_STROKE, isStockShock, rearShock } from './shock';
 import { radiatorPack } from './radiator';
 import { FRONT_TYRE, REAR_TYRE, fitTyre } from './tyres';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
@@ -170,8 +171,12 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'shock',
-      meta: meta(['Заден амортисьор', 'Rear shock'], ['Стомана, алуминий, газ азот', 'Steel, aluminium, nitrogen gas'], ['Пружината носи тежестта, а хидравликата гаси люлеенето. Лостовият механизъм прави окачването прогресивно.', 'The spring carries the weight and the damper stops the bouncing. The linkage makes the suspension progressive.'], [['Ход на колелото', 'Wheel travel', '130 mm']], ['Амортисьор', 'Shock']),
-      build: fixedPart('shock'),
+      meta: meta(['Заден амортисьор', 'Rear shock'], ['Стомана, алуминий, газ азот', 'Steel, aluminium, nitrogen gas'], ['Пружината носи тежестта, а хидравликата гаси люлеенето. Отгоре е тялото с позлатената глава и резбата, по която гайката с контрагайката задава предварителното натягане на пружината; отстрани е резервоарът с азот и копчето за компресията. Отдолу хромираният прът влиза в тялото, гумен ограничител спира удара в края на хода, а копчето до долното око регулира отскока. Лостовият механизъм прави окачването прогресивно.', 'The spring carries the weight and the damper stops the bouncing. At the top are the body with its gold head and the thread on which the collar and its lock ring set the spring preload; beside it sits the nitrogen reservoir with the compression knob. Below, the chrome shaft slides into the body, a rubber bump stop takes the end of the stroke, and the knob by the bottom eye sets the rebound. The linkage makes the suspension progressive.'], [['Ход на колелото', 'Wheel travel', '130 mm'], ['Дължина между очите', 'Eye to eye', `${Math.round(SHOCK_LEN)} mm`], ['Ход на амортисьора', 'Shock stroke', `${SHOCK_STROKE} mm`]], ['Амортисьор', 'Shock']),
+      build: (c) => {
+        const g = fixedPart('shock')(c);
+        g.children.filter((m) => isStockShock(m as THREE.Mesh)).forEach((m) => m.removeFromParent());
+        return g.add(rearShock(c.materials));
+      },
       position: [0, 0, 0],
       explode: { offset: sc(-60, 470, 0), order: 3 },
     },

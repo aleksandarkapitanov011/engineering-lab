@@ -357,14 +357,17 @@ export function valvetrain(k: MaterialKit): THREE.Group {
     cam.name = `cam${bank}${kind}`;
     const centre = camCentre(bank, kind);
     cam.position.copy(centre);
-    const lobes: THREE.BufferGeometry[] = [zCyl(10, -96, 96, 0, 0, 20)];
+    // Each camshaft and its drive gear stay inside the model's head: the front head is narrow on the right
+    // (its wall is about 73 mm out), the rear one on the left of its lobes has more room.
+    const [z0, z1, g0, g1] = bank === 'F' ? [-84, 70, 65.5, 69.5] : [-73, 84, -72.5, -69];
+    const lobes: THREE.BufferGeometry[] = [zCyl(10, z0, z1, 0, 0, 20)];
     const toValve = valveAxis(bank, kind).negate();
     for (const c of CYLS.filter((q) => q.bank === bank)) {
       // The lobe points at the valve when this valve is at full lift.
       const lambda = Math.atan2(toValve.y, toValve.x) - peak(c, kind) / 2;
       for (const dz of [-VALVE_DZ, VALVE_DZ]) lobes.push(lobe(c.z + dz - 6, c.z + dz + 6).rotateZ(lambda));
     }
-    cam.add(mesh(mergeList(lobes), camMat), mesh(gear(28, 26, 3, 100, 108, 8), k.darkSteel()));
+    cam.add(mesh(mergeList(lobes), camMat), mesh(gear(28, 26, 3, g0, g1, 8), k.darkSteel()));
     out.push(cam);
   }
   CYLS.forEach((c, i) => {
