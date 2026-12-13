@@ -422,53 +422,12 @@ export function valvetrain(k: MaterialKit): THREE.Group {
     plugCeramic.push(along(yRev([[0, VALVE_A + 33], [5.5, VALVE_A + 33], [5.5, VALVE_A + 92], [3, VALVE_A + 96], [0, VALVE_A + 96]], 16), u, V(0, 0, c.z)));
   });
   out.push(mesh(mergeList(plugMetal), k.steel()), mesh(mergeList(plugCeramic), k.paint('#efece4', 0, 0.3)));
-  // The spark at each plug's electrode, and the flame front that spreads through the chamber after it.
-  CYLS.forEach((c, i) => {
-    const tip = axis(c.bank).multiplyScalar(VALVE_A - 6).setZ(c.z);
-    const glow = (color: string, opacity: number): THREE.MeshBasicMaterial =>
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-    const spark = new THREE.Group();
-    spark.name = `spark${i}`;
-    spark.position.copy(tip);
-    const core = new THREE.Mesh(new THREE.SphereGeometry(5, 12, 8), glow('#f2fbff', 1));
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(16, 16, 10), glow('#4aa8ff', 0.6));
-    spark.add(core, halo);
-    const flame = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), glow('#ffa21c', 0.9));
-    flame.name = `flame${i}`;
-    flame.position.copy(axis(c.bank).multiplyScalar(VALVE_A - 14).setZ(c.z));
-    flame.quaternion.setFromUnitVectors(V(0, 1, 0), axis(c.bank));
-    flame.scale.set(1, 0.45, 1);
-    flame.material.depthTest = false;
-    flame.renderOrder = 11;
-    for (const o of [core, halo, flame]) o.userData.glow = true;
-    spark.visible = false;
-    flame.visible = false;
-    out.push(spark, flame);
-  });
   const g = scaledGroup(...out);
   driveValvetrain(g, 0);
   return g;
 }
 
 export function driveValvetrain(obj: THREE.Object3D, theta: number): void {
-  // Ignition 12° before the firing top dead centre; the flame burns through the first 60° of the power stroke.
-  CYLS.forEach((c, i) => {
-    const a = (theta - c.fire) / deg;
-    const since = a - 720 * Math.floor((a + 360) / 720); // −360 … 360, 0 = firing TDC
-    const spark = byName(obj, `spark${i}`);
-    if (spark) spark.visible = since > -12 && since < 4;
-    const flame = byName(obj, `flame${i}`);
-    if (flame) {
-      const on = since > -6 && since < 60;
-      flame.visible = on;
-      if (on) {
-        const k = (since + 6) / 66;
-        const r = 10 + 28 * Math.min(1, k * 1.6);
-        flame.scale.set(r, r * 0.6, r);
-        ((flame as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.6 * (1 - k) + 0.08;
-      }
-    }
-  });
   for (const { bank, kind } of CAMS) {
     const cam = byName(obj, `cam${bank}${kind}`);
     if (cam) cam.rotation.z = theta / 2;

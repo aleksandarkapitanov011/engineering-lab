@@ -72,21 +72,3 @@ describe('superbike: steering', () => {
     expect(rigs.get('steer')!.quaternion.w).toBeCloseTo(1, 9);
   });
 });
-
-describe('superbike: sparks in the firing order', () => {
-  it('lights each plug just before its own firing top dead centre, one cylinder at a time', async () => {
-    const { valvetrain, driveValvetrain, CYLS } = await import('../src/mechanisms/superbike/engine');
-    const { createMaterialKit } = await import('../src/three/materials');
-    const vt = valvetrain(createMaterialKit());
-    const lit = (deg: number): number[] => {
-      driveValvetrain(vt, (deg * Math.PI) / 180);
-      return CYLS.map((_, i) => i).filter((i) => vt.getObjectByName(`spark${i}`)!.visible);
-    };
-    CYLS.forEach((c, i) => expect(lit((c.fire * 180) / Math.PI - 5)).toEqual([i]));
-    expect(lit(45)).toEqual([]);
-    // The flame burns on after the spark, in the same cylinder.
-    driveValvetrain(vt, ((CYLS[3].fire * 180) / Math.PI + 30) * (Math.PI / 180));
-    expect(vt.getObjectByName('flame3')!.visible).toBe(true);
-    expect(vt.getObjectByName('flame0')!.visible).toBe(false);
-  });
-});
