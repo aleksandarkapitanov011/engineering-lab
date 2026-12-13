@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
 import { I_FINAL, I_PRIMARY, RW, S, kmh, shift } from './params';
+import { playback } from '../../three/playback';
 import { aluminium, anodised, plastic, rubber, smoke } from './look';
 import { LEG, LEG_X, LEG_Z, legPoint } from './fork';
 
@@ -290,8 +291,6 @@ export function cockpit(k: MaterialKit): THREE.Group {
   return g;
 }
 
-/** The model tab shows the drive slowed down this much (tabs/model.ts VISUAL_SCALE): the dash reads true speeds. */
-const SLOWED = 30;
 
 /**
  * The bars as a part on the rear wheel's body (for its angle, which the dash turns into speeds); built in
@@ -327,7 +326,8 @@ export function driveDash(obj: THREE.Object3D, angle: number): void {
   st.a = angle;
   if (Math.abs(w) > 1e3) return; // the angle was reset
   st.w = (st.w ?? 0) + (w - (st.w ?? 0)) * 0.5;
-  const wheelRpm = ((Math.abs(st.w) * 60) / (2 * Math.PI)) * SLOWED;
+  // The Model tab may run the drive slowed down: the dash reads true speeds.
+  const wheelRpm = ((Math.abs(st.w) * 60) / (2 * Math.PI)) * playback.slowed;
   // The engine speed through the gear in use (the gear-change motion changes it).
   const rpm = wheelRpm * I_PRIMARY * shift.ratio * I_FINAL;
   const speed = kmh(wheelRpm);

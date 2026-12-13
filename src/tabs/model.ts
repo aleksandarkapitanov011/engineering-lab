@@ -20,6 +20,7 @@ import { createSheet } from '../ui/sheet';
 import { createCallouts } from '../ui/callouts';
 import { enterLandscape, exitLandscape, isLandscapeMode, onLandscapeMode } from '../ui/landscape';
 import { createMeasurePanel } from './measurePanel';
+import { SLOWED_DEFAULT, playback } from '../three/playback';
 
 /** Canvas plots of the mechanisms write Bulgarian text: translate it on the way to the canvas. */
 function translateCtx(ctx: CanvasRenderingContext2D): CanvasRenderingContext2D {
@@ -36,7 +37,7 @@ function translateCtx(ctx: CanvasRenderingContext2D): CanvasRenderingContext2D {
 /** Extra slow motion in the close-up so the contact can be followed by eye. */
 const CLOSEUP_SLOWDOWN = 10;
 
-export const VISUAL_SCALE = 1 / 30;
+export const VISUAL_SCALE = 1 / SLOWED_DEFAULT;
 
 export function partInfo(def: PartDef): HTMLElement {
   const dl = h('dl', { class: 'dims' });
@@ -853,6 +854,20 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     'aria-label': t('inputSpeed'),
   }) as HTMLInputElement;
   const rpmLabel = h('output', { class: 'rpm-value' });
+  // Slowed down (to follow the parts) or at the real speed: a click on the note under the slider.
+  const speedNote = h('button', { class: 'speed-note speed-mode', type: 'button' });
+  const showSpeedMode = (): void => {
+    const real = playback.slowed === 1;
+    speedNote.textContent = real ? t('visualReal') : t('visualSlowed');
+    speedNote.title = real ? t('visualToSlow') : t('visualToReal');
+    speedNote.setAttribute('aria-pressed', String(real));
+  };
+  speedNote.addEventListener('click', () => {
+    playback.slowed = playback.slowed === 1 ? SLOWED_DEFAULT : 1;
+    showSpeedMode();
+    viewer?.requestRender();
+  });
+  showSpeedMode();
   const readouts = h('div', { class: 'readouts' });
   let readoutEls: { r: Mechanism['readouts'][number]; v: HTMLElement; icon: HTMLElement }[] = [];
   const buildReadouts = (): void => {
@@ -883,7 +898,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           h('span', { class: 'speed-val' }, rpmLabel, h('span', { class: 'speed-unit' }, t('rpm'))),
         ),
         slider,
-        h('div', { class: 'speed-note' }, t('visualSlowed')),
+        speedNote,
       ),
     ),
     readouts,
@@ -1473,7 +1488,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           const s = scene;
           if (!s) return false;
           const slow = panel === 'closeup' || panel === 'mount' ? CLOSEUP_SLOWDOWN : 1;
-          if (playing && rpm > 0) s.advance(dt, rpm, VISUAL_SCALE / slow);
+          if (playing && rpm > 0) s.advance(dt, rpm, 1 / playback.slowed / slow);
           const anim = s.update(dt);
           // A motion may change what the readouts show (e.g. another gear): refresh them now and then.
           if (s.motionPlaying()) {
