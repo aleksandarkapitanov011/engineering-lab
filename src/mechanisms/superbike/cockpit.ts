@@ -218,6 +218,7 @@ function drawDash(c: HTMLCanvasElement, rpm: number, speed: number, gear: string
 /** The dash: housing, screen and the bracket to the fairing stay. */
 function dash(k: MaterialKit): THREE.Group {
   const g = new THREE.Group();
+  g.name = 'dash';
   g.position.set(DASH.x, DASH.y, 0);
   g.rotation.z = -DASH.tilt;
   // Housing: a rounded case whose face is towards the rider (−x), a hood over the top of the screen.

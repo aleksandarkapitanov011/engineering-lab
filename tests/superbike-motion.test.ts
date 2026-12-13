@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { superbike } from '../src/mechanisms/superbike';
-import { shockTravel, wheelTravel } from '../src/mechanisms/superbike/motion';
+import { shockTravel, steerAngle, wheelTravel } from '../src/mechanisms/superbike/motion';
 import { SHOCK_STROKE, setShockTravel } from '../src/mechanisms/superbike/shock';
 
 const bump = superbike.motions!.find((m) => m.id === 'bump')!;
@@ -43,5 +43,32 @@ describe('superbike: the rear wheel over a bump', () => {
     expect(rigs.get('arm')!.rotation.z).toBeCloseTo(0, 6);
     expect(lower.position.y).toBeCloseTo(0, 6);
     setShockTravel(shock, 0);
+  });
+});
+
+describe('superbike: steering', () => {
+  const steer = superbike.motions!.find((m) => m.id === 'steer')!;
+
+  it('names the rake and the trail in both languages', () => {
+    expect(steer.caption!.bg).toMatch(/24,5°|24\.5°/);
+    expect(steer.caption!.en).toMatch(/trail \d+ mm/);
+    expect(steer.caption!.en).toMatch(/^[\x20-\x7e°]+$/);
+  });
+
+  it('turns the fork about the raked axis, lock to lock within 22°, and back to straight at t = 0', () => {
+    const rigs = new Map(steer.rigs.map((r) => [r.id, new THREE.Group()]));
+    let most = 0;
+    for (let t = 0; t < steer.duration; t += 0.05) most = Math.max(most, Math.abs(steerAngle(t)));
+    expect(most).toBeGreaterThan(0.3);
+    expect(most).toBeLessThanOrEqual((22 * Math.PI) / 180 + 1e-9);
+    steer.pose(steer.duration / 4, (id) => rigs.get(id), () => undefined);
+    const q = rigs.get('steer')!.quaternion;
+    // The axis leans back: it has an x (backwards) and a y part, nothing across the bike.
+    const axis = new THREE.Vector3(q.x, q.y, q.z).normalize();
+    expect(axis.x).toBeLessThan(-0.3);
+    expect(axis.y).toBeGreaterThan(0.8);
+    expect(Math.abs(axis.z)).toBeLessThan(1e-9);
+    steer.pose(0, (id) => rigs.get(id), () => undefined);
+    expect(rigs.get('steer')!.quaternion.w).toBeCloseTo(1, 9);
   });
 });
