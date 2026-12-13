@@ -44,6 +44,12 @@ interface BodyInstance {
   factor: number;
   /** Extra rotation from a pose override (mounting error), rad. */
   phase: number;
+  /**
+   * Speed of the body as a multiple of its kinematic speed (a motion can change it, e.g. another gear), and
+   * the turn that keeps the angle running on smoothly when it changes.
+   */
+  rate: number;
+  ratePhase: number;
   arrow?: THREE.Mesh;
 }
 
@@ -87,7 +93,7 @@ export class MechanismScene {
       pivot.position.set(...b.origin);
       pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...b.axis).normalize());
       this.root.add(pivot);
-      const inst: BodyInstance = { id: b.id, pivot, factor: factors.get(b.id) ?? 0, phase: 0 };
+      const inst: BodyInstance = { id: b.id, pivot, factor: factors.get(b.id) ?? 0, phase: 0, rate: 1, ratePhase: 0 };
       if (b.arrow) {
         inst.arrow = makeArrow(b.arrow.radius);
         inst.arrow.position.z = b.arrow.z;
@@ -209,6 +215,10 @@ export class MechanismScene {
       m.def.pose(0, (id) => m.rigs.get(id), (id) => this.parts.get(id)?.content.children[0]);
       for (const [obj, parent] of m.moved) parent.add(obj);
       for (const r of m.rigs.values()) r.removeFromParent();
+      for (const b of this.bodies.values()) {
+        b.rate = 1;
+        b.ratePhase = 0;
+      }
       this.motion = null;
     }
     if (!def) {
@@ -263,6 +273,8 @@ export class MechanismScene {
       const m = this.motion;
       m.t = (m.t + dt) % m.def.duration;
       m.def.pose(m.t, (id) => m.rigs.get(id), (id) => this.parts.get(id)?.content.children[0]);
+      const rates = m.def.rates?.(m.t);
+      if (rates) for (const [id, r] of Object.entries(rates)) this.setRate(id, r);
       animating = true;
     }
     if (this.ghost) {
@@ -284,7 +296,15 @@ export class MechanismScene {
   private bodyAngle(bodyId?: string): number {
     if (!bodyId) return 0;
     const b = this.bodies.get(bodyId);
-    return b ? this.inputAngle * b.factor + b.phase : 0;
+    return b ? this.inputAngle * b.factor * b.rate + b.phase + b.ratePhase : 0;
+  }
+
+  /** Changes how fast a body turns (× its kinematic speed) without a jump in its angle. */
+  private setRate(bodyId: string, rate: number): void {
+    const b = this.bodies.get(bodyId);
+    if (!b || rate === b.rate) return;
+    b.ratePhase += this.inputAngle * b.factor * (b.rate - rate);
+    b.rate = rate;
   }
 
   /** Moves / tilts a kinematic body (e.g. to show a mounting error). `null` restores the nominal pose. */
@@ -335,10 +355,14 @@ export class MechanismScene {
     }
     content.rotation.z = angle;
     if (def.spin) {
+      // The spinning children turn at their own multiple of the body's kinematic speed, also while a motion
+      // makes the body itself turn at another rate (they mesh with gears that keep the kinematic speed).
+      const b = def.body ? this.bodies.get(def.body) : undefined;
+      const nominal = b && b.rate !== 1 ? (angle - b.ratePhase) / b.rate : angle;
       const inner = content.children[0];
       for (const [name, f] of Object.entries(def.spin)) {
         const child = inner?.getObjectByName(name);
-        if (child) child.rotation.z = angle * (f - 1);
+        if (child) child.rotation.z = nominal * f - angle;
       }
     }
   }

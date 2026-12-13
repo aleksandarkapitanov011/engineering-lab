@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
-import { I_TOTAL, RW, S, kmh } from './params';
+import { I_FINAL, I_PRIMARY, RW, S, kmh, shift } from './params';
 import { aluminium, anodised, plastic, rubber, smoke } from './look';
 import { LEG, LEG_X, LEG_Z, legPoint } from './fork';
 
@@ -328,9 +328,10 @@ export function driveDash(obj: THREE.Object3D, angle: number): void {
   if (Math.abs(w) > 1e3) return; // the angle was reset
   st.w = (st.w ?? 0) + (w - (st.w ?? 0)) * 0.5;
   const wheelRpm = ((Math.abs(st.w) * 60) / (2 * Math.PI)) * SLOWED;
-  const rpm = wheelRpm * I_TOTAL;
+  // The engine speed through the gear in use (the gear-change motion changes it).
+  const rpm = wheelRpm * I_PRIMARY * shift.ratio * I_FINAL;
   const speed = kmh(wheelRpm);
-  const gear = rpm < 300 ? 'N' : '6';
+  const gear = rpm < 300 ? 'N' : shift.gear;
   const shown = `${Math.round(rpm / 50)}|${Math.round(speed)}|${gear}`;
   if (shown === st.shown) return;
   st.shown = shown;

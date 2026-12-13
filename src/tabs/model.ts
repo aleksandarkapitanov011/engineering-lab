@@ -773,7 +773,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   // Motions (e.g. the suspension over a bump): one plays at a time, looping, until its button is pressed again.
   let motionId: string | null = null;
   const motionBtns = (base.motions ?? []).map((mo) => {
-    const b = toolBtn(icons.bump, lt(mo.label));
+    const b = toolBtn((icons as Record<string, string>)[mo.icon ?? 'bump'] ?? icons.bump, lt(mo.label));
     b.dataset.motion = mo.id;
     b.addEventListener('click', () => {
       motionId = motionId === mo.id ? null : mo.id;
@@ -998,6 +998,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     else updateInsets(!isZoomed(panel), undefined, 1);
   });
 
+  let readoutClock = 0;
   const updateReadouts = (): void => {
     const speeds = solveSpeeds(mech.kinematics, playing ? rpm : 0);
     const shown = solveSpeeds(mech.kinematics, rpm);
@@ -1474,6 +1475,14 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           const slow = panel === 'closeup' || panel === 'mount' ? CLOSEUP_SLOWDOWN : 1;
           if (playing && rpm > 0) s.advance(dt, rpm, VISUAL_SCALE / slow);
           const anim = s.update(dt);
+          // A motion may change what the readouts show (e.g. another gear): refresh them now and then.
+          if (s.motionPlaying()) {
+            readoutClock += dt;
+            if (readoutClock > 0.25) {
+              readoutClock = 0;
+              updateReadouts();
+            }
+          }
           // The arrows are in model coordinates: they follow the model when it is lifted onto its floor.
           if (arrows) arrows.group.position.copy(s.root.position);
           if (overlay) closeUpPanel?.setContacts(overlay.update(s.inputAngle).contacts);

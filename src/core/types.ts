@@ -85,6 +85,8 @@ export interface MotionDef {
   label: LText;
   /** Shown under the model while the motion plays. */
   caption?: LText;
+  /** Name of the button's icon (ui/icons.ts); a bump by default. */
+  icon?: string;
   /** Groups of parts (and kinematic bodies with all their parts) that move together. */
   rigs: { id: string; parts: string[]; bodies?: string[] }[];
   /** One run, s: it loops while the button is on. */
@@ -94,6 +96,11 @@ export interface MotionDef {
    * frame) and anything inside the parts. `part` gives the object a part's builder made.
    */
   pose(t: number, rig: (id: string) => THREE.Object3D | undefined, part: (id: string) => THREE.Object3D | undefined): void;
+  /**
+   * Optional: kinematic bodies that turn at another speed at time t, as a multiple of their own (e.g. the
+   * output shaft and the wheels in another gear). They go back to 1 when the motion stops.
+   */
+  rates?(t: number): Record<string, number>;
 }
 
 /** An extra button in the Model tab that takes a group of parts away: see-through first, then off. */

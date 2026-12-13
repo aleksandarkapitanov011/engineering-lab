@@ -111,7 +111,7 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'mainshaft',
-      meta: meta(['Първичен вал', 'Input shaft'], ['Хромоникелова стомана, закалена', 'Case-hardened nickel-chrome steel'], ['Носи съединителя и шестте зъбни колела на входа на скоростната кутия. Всички двойки колела са винаги зацепени; включената предавка се избира с плъзгащи се колела с кулачета.', 'Carries the clutch and the six gears at the input of the gearbox. All the pairs are always in mesh; the gear in use is chosen by sliding gears with dogs.'], [['Предавки', 'Gears', '6'], ['Зъби (1-ва … 6-та)', 'Teeth (1st … 6th)', GEARS.map((g) => g.z1).join(' · ')]]),
+      meta: meta(['Първичен вал', 'Input shaft'], ['Хромоникелова стомана, закалена', 'Case-hardened nickel-chrome steel'], ['Носи съединителя и шестте зъбни колела на входа на скоростната кутия. Всички двойки колела са винаги зацепени; включената предавка се избира с пръстени с кулачета на изходящия вал.', 'Carries the clutch and the six gears at the input of the gearbox. All the pairs are always in mesh; the gear in use is chosen by dog rings on the output shaft.'], [['Предавки', 'Gears', '6'], ['Зъби (1-ва … 6-та)', 'Teeth (1st … 6th)', GEARS.map((g) => g.z1).join(' · ')]]),
       build: (c) => mainShaft(c.materials),
       body: 'main',
       castShadow: false, // inside the engine
@@ -120,7 +120,7 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'countershaft',
-      meta: meta(['Вторичен (изходящ) вал', 'Output shaft (countershaft)'], ['Хромоникелова стомана, закалена', 'Case-hardened nickel-chrome steel'], ['Колелата му се въртят свободно, всяко със своята скорост, докато кулачетата не заключат едно от тях за вала (тук – 6-та). Предното зъбно колело на веригата е на края му.', 'Its gears turn freely, each at its own speed, until the dogs lock one of them to the shaft (here 6th). The front sprocket of the chain sits on its end.'], [['Предавателни числа', 'Ratios', GEARS.map((g) => (g.z2 / g.z1).toFixed(2)).join(' · ')]]),
+      meta: meta(['Вторичен (изходящ) вал', 'Output shaft (countershaft)'], ['Хромоникелова стомана, закалена', 'Case-hardened nickel-chrome steel'], ['Колелата му се въртят свободно, всяко със своята скорост; трите пръстена с кулачета се въртят с вала и, плъзнати встрани, заключват едно от колелата за него (в покой – 6-та). Предното зъбно колело на веригата е на края му.', 'Its gears turn freely, each at its own speed; the three dog rings turn with the shaft and, slid sideways, lock one of the gears to it (6th at rest). The front sprocket of the chain sits on its end.'], [['Предавателни числа', 'Ratios', GEARS.map((g) => (g.z2 / g.z1).toFixed(2)).join(' · ')]]),
       build: (c) => countershaft(c.materials),
       body: 'cs',
       spin: COUNTER_SPIN,
@@ -130,7 +130,7 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'shifter',
-      meta: meta(['Механизъм за превключване', 'Gear selector'], ['Стомана, вилки с бронзово покритие', 'Steel, bronze-coated forks'], ['Педалът завърта барабана с една стъпка; каналите в него местят трите вилки, а те – плъзгащите се колела по валовете. Така се сменя предавката.', 'The pedal turns the drum by one step; its grooves move the three forks, and they move the sliding gears along the shafts. That is how the gear is changed.'], [['Вилки', 'Forks', '3'], ['Схема', 'Pattern', '1 – N – 2 – 3 – 4 – 5 – 6']], ['Превключване', 'Selector']),
+      meta: meta(['Механизъм за превключване', 'Gear selector'], ['Стомана, вилки с бронзово покритие', 'Steel, bronze-coated forks'], ['Педалът завърта барабана с една стъпка; трите канала в него местят вилките, а те плъзгат пръстените с кулачета по изходящия вал. Така се сменя предавката.', 'The pedal turns the drum by one step; its three grooves move the forks, and they slide the dog rings along the output shaft. That is how the gear is changed.'], [['Вилки', 'Forks', '3'], ['Схема', 'Pattern', '1 – N – 2 – 3 – 4 – 5 – 6']], ['Превключване', 'Selector']),
       build: (c) => shifter(c.materials),
       castShadow: false, // inside the engine
       position: [0, 0, 0],

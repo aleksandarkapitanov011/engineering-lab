@@ -13,6 +13,8 @@ import { PIVOT } from './swingarm';
 import { linkRatio } from './physics';
 import { setShockTravel } from './shock';
 import { forkTravel, setForkTravel } from './fork';
+import { DRUM_GEARS, gearRate, gearRatio, setDogRings, setShifter } from './gearbox';
+import { shift } from './params';
 
 const L = (bg: string, en: string) => ({ bg, en });
 
@@ -146,6 +148,41 @@ function steerGeometry(groundY: number): THREE.Group {
   return g;
 }
 
+/* ------------------------------------------------------------------ gear change */
+
+/** Drum positions in turn (0 = 1st, 1 = N, 2 … 6 = 2nd … 6th): down from 6th to 1st, through N, and back up. */
+const SHIFT_SEQ = [6, 5, 4, 3, 2, 1, 0, 1, 2, 3, 4, 5, 6];
+/** Each gear is held, then the pedal turns the drum one step (s). */
+const SHIFT_HOLD = 1.1;
+const SHIFT_MOVE = 0.5;
+const SHIFT_STEP = SHIFT_HOLD + SHIFT_MOVE;
+const SHIFT_T = (SHIFT_SEQ.length - 1) * SHIFT_STEP;
+const ease = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+
+/** The drum's position at time t. */
+export function drumAt(t: number): number {
+  const i = Math.min(SHIFT_SEQ.length - 2, Math.floor(t / SHIFT_STEP));
+  const u = t - i * SHIFT_STEP;
+  const from = SHIFT_SEQ[i];
+  const to = SHIFT_SEQ[i + 1];
+  return from + (to - from) * ease((u - SHIFT_HOLD) / SHIFT_MOVE);
+}
+
+/** The gear in use at time t ('N' while no dogs are in) and the output shaft's speed as a multiple of 6th's. */
+export function gearAt(t: number): { gear: string; gearNo: number; rate: number } {
+  const p = drumAt(t);
+  const near = Math.round(p);
+  const inGear = Math.abs(p - near) < 0.2 ? DRUM_GEARS[near] : 0;
+  // The drive keeps the last gear's speed through neutral; a new gear takes over as its dogs go in.
+  let last = 6;
+  const i = Math.min(SHIFT_SEQ.length - 2, Math.floor(t / SHIFT_STEP));
+  for (let j = 0; j <= i; j++) if (DRUM_GEARS[SHIFT_SEQ[j]]) last = DRUM_GEARS[SHIFT_SEQ[j]];
+  const next = DRUM_GEARS[SHIFT_SEQ[i + 1]];
+  const k = next ? ease((t - i * SHIFT_STEP - SHIFT_HOLD - 0.6 * SHIFT_MOVE) / (0.4 * SHIFT_MOVE)) : 0;
+  const rate = gearRate(last) + (next ? (gearRate(next) - gearRate(last)) * k : 0);
+  return { gear: inGear ? `${inGear}` : 'N', gearNo: inGear || (k >= 1 ? next : last), rate };
+}
+
 export const motions: MotionDef[] = [
   {
     id: 'bump',
@@ -198,6 +235,36 @@ export const motions: MotionDef[] = [
         hump.visible = t > 0 && t < CROSS;
         hump.position.set(humpX(t) * S, hump.userData.y as number, 0);
       }
+    },
+  },
+  {
+    id: 'shift',
+    label: L('Предавки', 'Gears'),
+    icon: 'mesh',
+    caption: L(
+      'Барабанът се завърта с една стъпка, каналите му местят вилките, а те – пръстените с кулачета',
+      'The drum turns one step, its grooves move the forks, and they slide the dog rings',
+    ),
+    duration: SHIFT_T,
+    rigs: [],
+    pose(t, _rig, part) {
+      const p = t === 0 ? 6 : drumAt(t);
+      const g = t === 0 ? { gear: '6', gearNo: 6 } : gearAt(t);
+      shift.gear = g.gear;
+      shift.ratio = gearRatio(g.gearNo);
+      const cs = part('countershaft');
+      if (cs) setDogRings(cs, p);
+      const sel = part('shifter');
+      if (sel) setShifter(sel, p);
+      // The crankcase and the fairings in front of it are out of the way while the gears change.
+      for (const id of ['engine', 'sideL', 'sideR', 'belly', 'sprocketCover']) {
+        const o = part(id);
+        if (o) o.visible = t === 0;
+      }
+    },
+    rates(t) {
+      const r = t === 0 ? 1 : gearAt(t).rate;
+      return { cs: r, wheelR: r, wheelF: r };
     },
   },
   {
