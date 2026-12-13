@@ -203,9 +203,9 @@ export function rearMaster(k: MaterialKit): THREE.Group {
   const boot = on(new THREE.LatheGeometry(ribs, 24).translate(0, -9, 0), bore - 18, bore);
   // The pushrod, lock nut and clevis: their own group, pushed up the bore when braking (setMasterRod).
   const rodParts = [cyl(3.5, 8, bore, 16), on(new THREE.CylinderGeometry(6, 6, 5, 6), 14, 19), on(new THREE.BoxGeometry(11, 16, 14), -6, 10)];
-  // Banjo on the front end: bolt along the bore, the line leaving upwards.
-  const top = MASTER_PIN.clone().addScaledVector(U, len + 5);
-  const bj = banjo(top, U);
+  // Banjo on top of the front end: bolt upright, the line leaving forwards.
+  const top = MASTER_PIN.clone().addScaledVector(U, len - 7).add(new THREE.Vector3(0, 15, 0));
+  const bj = banjo(top, new THREE.Vector3(0, 1, 0));
   // Inlet from the reservoir: an elbow on top of the body.
   const inlet = MASTER_PIN.clone().addScaledVector(U, len - 32).add(new THREE.Vector3(0, 9, 0));
   const elbowOut = inlet.clone().add(new THREE.Vector3(-8, 16, 0));
@@ -228,12 +228,12 @@ export function rearMaster(k: MaterialKit): THREE.Group {
     const d = c.getTangentAt(t);
     return between(5.6, p.clone().addScaledVector(d, -2.5), p.clone().addScaledVector(d, 2.5), 16);
   });
-  // The line: up out of the banjo onto the pivot's axis, heading back along the arm.
+  // The line: forward out of the banjo, sweeping up in one arc onto the pivot's axis (it carries on round and back along the arm).
   const line = hoseAlong(
     [
-      top.clone().add(new THREE.Vector3(0, 7, 0)),
-      top.clone().add(new THREE.Vector3(0, 17, 0)),
-      new THREE.Vector3(ON_AXIS.x + 2.5, ON_AXIS.y - 8, ON_AXIS.z),
+      top.clone().add(new THREE.Vector3(7, 0, 0)),
+      top.clone().add(new THREE.Vector3(17, 1, 0)),
+      new THREE.Vector3(ON_AXIS.x - 2, ON_AXIS.y - 13, ON_AXIS.z),
       ON_AXIS.clone(),
     ],
     3.8,
@@ -285,7 +285,7 @@ function alongArm(i: number): THREE.Vector3 {
 /** On the swingarm (the rear brake part carries it): the line from the pivot's axis to the caliper's banjo. */
 export function rearLineArm(k: MaterialKit): THREE.Group {
   // From the pivot's axis (past the spindle's end) back along the arm's outer face, at its middle.
-  const pts: THREE.Vector3[] = [ON_AXIS.clone(), ON_AXIS.clone().add(new THREE.Vector3(-3, 6, 0)), ON_AXIS.clone().add(new THREE.Vector3(-26, 6, -2))];
+  const pts: THREE.Vector3[] = [ON_AXIS.clone(), ON_AXIS.clone().add(new THREE.Vector3(-2, 9, 0)), ON_AXIS.clone().add(new THREE.Vector3(-13, 14, -1)), ON_AXIS.clone().add(new THREE.Vector3(-28, 12, -2))];
   for (let i = 38; i >= 10; i -= 2) pts.push(alongArm(i));
   // Then down off the arm to the banjo on the caliper's front end.
   const ang = THREE.MathUtils.degToRad(-40);
