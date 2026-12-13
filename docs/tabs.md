@@ -1,0 +1,30 @@
+# The four tabs (`src/tabs`)
+
+## 01 Model – `model.ts`
+
+- Input speed slider (0 – `maxInputRpm`), readouts, direction-of-rotation arrows.
+- View bar: Isometric / Front / Top / Side. Tools: exploded view, section, labels, full screen.
+- Tap a part → bottom sheet with its `meta`.
+- Optional panels, shown when the mechanism defines them: Parameters (`lab`), Forces (`forces`), Mesh close-up
+  (`closeUp`), FEM (`stress`), Mounting (`mounting`), Measuring (`measure`; panel `measurePanel.ts`, scale `ui/micrometer.ts`).
+- Motions (`motions`) as buttons in the VIEW panel, with a caption under the model while they play.
+- Toggles (fairings, covers), Colour (`paint`, remembered), CINEMATIC, the model credit line.
+
+## 02 Assemble – `assemble.ts`
+
+Assemble (drag a card onto the model, or tap card then target) and Disassemble (outside in). Bearings, gears and
+keys ask *how* they go on or come off (press on the inner ring, heating, puller… against a hammer on the outer
+ring). A key can be forgotten: then the gear stands still while its shaft turns. Timer, mistakes, 1–3 stars,
+best scores per mode in `localStorage`.
+
+## 03 Drawing – `drawing.ts`
+
+A3 SVG sheets. Kit: `ui/svgdraw.ts` (`dim`, `roughness`, `leader`, `titleBlock`, `part3d`, `text`…), `ui/gdt.ts`
+(ISO 1101 tolerance frames, datums, ISO 6411 centre holes, detail marks), `ui/kinematic.ts` (ISO 3952 symbols).
+Pinch-zoom and pan; an element wrapped with a `note` key opens its explanation.
+
+## 04 Theory – `theory.ts`
+
+Spiral notebook: cover (3D photo or `coverSketch`), contents, pages with notebook markup and annotations, quiz.
+Pages turn by finger, buttons or arrow keys. Figures are SVG (`ui/illus.ts`) or 3D (`ui/illus3d.ts`:
+`figure3d`, `sheet3d`); the superbike's are drawn on the real bike (`superbike/theoryFigs.ts`, `theoryFigs2.ts`).

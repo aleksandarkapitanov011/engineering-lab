@@ -1,0 +1,23 @@
+# Engineering Lab – architecture notes
+
+Start with [AGENTS.md](../AGENTS.md) (rules, commands, commits). The root [README.md](../README.md) covers
+installing, running and building for Android.
+
+| Note | What is in it |
+|---|---|
+| [architecture.md](architecture.md) | Layers, folders, how a mechanism is opened and rendered |
+| [data-model.md](data-model.md) | The `Mechanism` interface and everything around it |
+| [shell-and-catalogue.md](shell-and-catalogue.md) | App shell, hash router, catalogue, registry, UI pieces |
+| [three-engine.md](three-engine.md) | `src/three`: viewer, scene, materials, looks, performance |
+| [tabs.md](tabs.md) | Model, Assemble, Drawing and Theory tabs |
+| [i18n.md](i18n.md) | Bulgarian / English |
+| [deploy.md](deploy.md) | PWA and offline cache, GitHub Pages, Android |
+| [testing.md](testing.md) | The test suite and what it covers |
+| [mechanisms.md](mechanisms.md) | The models in the catalogue |
+| [superbike.md](superbike.md) | The superbike: source model, frame, dimensions, kinematics, parts |
+| [superbike-parts.md](superbike-parts.md) | Every part built in code on top of the model |
+| [superbike-motions.md](superbike-motions.md) | Bump, braking, gear change, steering |
+| [superbike-rear-brake-and-gear-lever.md](superbike-rear-brake-and-gear-lever.md) | Rear hydraulics, pedal, gear lever, wiring |
+| [adding-a-mechanism.md](adding-a-mechanism.md) | Step by step |
+| [browser-debugging.md](browser-debugging.md) | Inspecting the scene and checking collisions |
+| [history.md](history.md) | How the project grew |

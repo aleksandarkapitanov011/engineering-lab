@@ -1,0 +1,23 @@
+# 3D engine (`src/three`)
+
+| File | Role |
+|---|---|
+| `viewer.ts` | Renderer, camera, touch orbit controls, lights, floor with shadows, camera tweens, tap detection, on-demand rendering. Quality steps: starts at the step this device managed last time and steps down by itself when the frame rate drops; phones never go below 1.5× resolution, animate at 30 fps and update shadows at half rate. `viewFrom(dir, target, dist, animate)`. |
+| `mechanismScene.ts` | Turns a `Mechanism` into a live scene graph: kinematic bodies, exploded view, highlight, section caps, ghosts and install animations for the game, motion rigs, `setBodyPose`. Nothing mechanism-specific. |
+| `materials.ts` | `MaterialKit` (steel, chrome, paint, translucent…). Every call returns a new material, so highlighting one part never affects another. In the assembly game the kit is a ghost kit: every call returns one shared material. |
+| `geom.ts` | Procedural helpers in mm, axis +Z: stepped keyed shaft, keyed bore, ball bearing, extrusions, `merge`. |
+| `lite.ts` | The default light look: physical materials become plain standard ones (cheap on phones). |
+| `cinematic.ts` | The CINEMATIC button: studio environment, spotlight with soft shadows, dark floor, rim light, deep-gloss materials. |
+| `finish.ts` | Shader patch adding fine surface grain from the object position (no UVs). |
+| `post.ts` | Bloom on the brightest highlights (HDR half-float, multisampled). |
+| `decals.ts` | Nameplates, cast lettering, stickers (canvas texture on a thin plane, polygon offset). |
+| `forceArrows.ts` | Force vectors with labels. |
+| `colormap.ts` | Turbo colour scale for stresses (over 100 % → magenta). |
+| `inkView.ts`, `orthoView.ts`, `orthoAxes.ts` | The superbike drawings: the real 3D model drawn in ink in true-scale orthographic views. |
+| `thumbnails.ts`, `thumbs.ts` | Part thumbnails for the game tray; catalogue and cover pictures. |
+| `playback.ts` | How much the animation is slowed down (superbike ×30, or real speed). |
+
+## Performance rules
+
+One `MeshStandardMaterial` per part, merged geometry per part, one 1024² shadow map, pixel ratio ≤ 2, rendering
+only when something moves, WebGL context released when the tab is hidden.

@@ -1,0 +1,29 @@
+# Offline, PWA, deployment and Android
+
+## Installable web app
+
+- `public/manifest.webmanifest`, icons in `public/icons/` (drawn by `scripts/icons.mjs`).
+- `vite.config.ts` emits `sw.js` listing every built file. Cache name `el-<hash>` changes with the content.
+- Big models (`public/models/`) are not fetched on install: they are cached on first use in `el-models`, which
+  survives app updates (the model URL carries its own version).
+- Navigation is network-first (`cache: no-store`); offline it falls back to the cached page.
+- `main.ts` looks for an update whenever the app becomes visible and reloads once on `controllerchange`.
+- The native Android app does not register the service worker.
+- `index.html` has a static intro and an Open Graph card (`public/og-image.jpg`) for link previews.
+
+## GitHub Pages
+
+`.github/workflows/pages.yml`: on every push to `main` it runs `npm ci`, `npx vitest run`, `npm run build` and
+publishes `dist/`. One-time setup: Settings → Pages → Source: "GitHub Actions".
+
+## Android (Capacitor)
+
+`capacitor.config.ts`: appId `com.engineeringlab.app`, webDir `dist`, background `#131518`.
+`npm run cap:sync`, then Android Studio or `cd android && ./gradlew assembleDebug` (JDK 21, SDK 36).
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`. iOS can be added later with `@capacitor/ios`.
+
+## Superbike model file
+
+`npm run model:superbike` runs `scripts/compress-model.mjs`: the source GLB in `assets-src/` (not in git) →
+`public/models/superbike.glb` (meshopt, simplified to about a third of the triangles, node names kept because
+the app finds its parts by them).
