@@ -206,3 +206,55 @@ export function frontHub(k: MaterialKit): THREE.Group {
   g.add(new THREE.Mesh(barrel, aluminium(k)));
   return g;
 }
+
+/**
+ * The rear brake's master cylinder (the model's bronze cylinder with the rubber boot, behind the engine on the
+ * right) had nothing holding it. It gets the bracket it hangs from on the real bike: a clamp round its body,
+ * a flat arm across over the swingarm (clear of it at full bump) to the right footrest hanger, and an upright
+ * foot bolted to the inside of the hanger with two bolts. Black anodised aluminium, built in mm.
+ */
+export function rearMasterBracket(k: MaterialKit): THREE.Group {
+  // The cylinder's axis (from the boot to the nose) and the clamp's place on it.
+  const a = new THREE.Vector3(491, 495, 79);
+  const b = new THREE.Vector3(582, 516, 70);
+  const axis = b.clone().sub(a).normalize();
+  const at = a.clone().lerp(b, 0.54);
+  const clamp = new THREE.CylinderGeometry(17, 17, 22, 32)
+    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis))
+    .translate(at.x, at.y, at.z);
+  // Pinch bolt under the clamp.
+  const pinch = new THREE.CylinderGeometry(3.2, 3.2, 26, 12)
+    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis))
+    .translate(at.x, at.y - 15, at.z);
+  const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): THREE.BufferGeometry =>
+    new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const arm = box(at.x - 9, at.x + 9, 490, 500, at.z, 160);
+  const foot = box(at.x - 13, at.x + 13, 438, 500, 153, 161);
+  const heads = [-6, 6].map((dx) =>
+    new THREE.CylinderGeometry(5, 5, 4, 6).rotateX(Math.PI / 2).translate(at.x + dx, 451, 151),
+  );
+  const g = new THREE.Group();
+  g.name = 'rear-master-bracket';
+  const body = new THREE.Mesh(mergeAll([clamp, arm, foot]), anodised(k, '#17181b'));
+  body.name = 'rear-master-bracket:body';
+  const bolts = new THREE.Mesh(mergeAll([pinch, ...heads]), k.chrome());
+  bolts.name = 'rear-master-bracket:bolts';
+  g.add(body, bolts);
+  g.scale.setScalar(S);
+  return g;
+}
+
+/** Several geometries into one (positions and normals only). */
+function mergeAll(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  for (const g0 of list) {
+    const g = g0.index ? g0.toNonIndexed() : g0;
+    pos.push(...Array.from(g.attributes.position.array as ArrayLike<number>));
+    nrm.push(...Array.from(g.attributes.normal.array as ArrayLike<number>));
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  return out;
+}

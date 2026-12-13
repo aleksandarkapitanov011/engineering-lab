@@ -8,7 +8,7 @@ import { bikePart } from './glb';
 import { LINKS, SAG, chain, driveChain, frontSprocket, rearSprocket } from './chain';
 import { chainFin, chainGuard, sprocketCover } from './guards';
 import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
-import { frontBrakes, frontHub } from './brakes';
+import { frontBrakes, frontHub, rearMasterBracket } from './brakes';
 import { fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
@@ -154,7 +154,7 @@ export function makeParts(): PartDef[] {
     {
       id: 'exhaust',
       meta: meta(['Ауспух', 'Exhaust'], ['Стомана и титан', 'Steel and titanium'], ['Колекторите на предните и задните цилиндри се събират в съд под двигателя: така тежестта е ниско и в средата, а свързваща тръба отвежда газовете до заглушителя отдясно на задното колело.', 'The headers of the front and rear cylinders meet in a box under the engine: the weight sits low and in the middle, and a link pipe takes the gases to the silencer on the right of the rear wheel.'], [['Колектори', 'Headers', '4 → 1'], ['Заглушител', 'Silencer', 'Ø 112 mm']]),
-      build: (c) => fixedPart('exhaust')(c).add(sideSilencer(c.materials)),
+      build: (c) => fixedPart('exhaust')(c).add(sideSilencer(c.materials), rearMasterBracket(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(0, -300, 400), order: 3 },
     },
