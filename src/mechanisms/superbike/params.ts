@@ -18,9 +18,10 @@ export const I_TOTAL = I_PRIMARY * I_SIXTH * I_FINAL;
 
 /**
  * The gear in use: 6th, unless the gear-change motion is running ('N' while the dogs are out). `ratio` is the
- * gearbox ratio the drive turns at (in neutral, the last gear's: the wheel rolls on).
+ * gearbox ratio the drive turns at (in neutral, the last gear's: the wheel rolls on). `pace` is the share of
+ * the set speed the drive turns at (the braking motion slows it down).
  */
-export const shift = { gear: '6', ratio: I_SIXTH };
+export const shift = { gear: '6', ratio: I_SIXTH, pace: 1 };
 
 /** Rolling radius of the tyres: 200/60 ZR17 at the back, 120/70 ZR17 at the front. */
 export const R_TYRE = 336;

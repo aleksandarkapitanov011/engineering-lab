@@ -62,8 +62,44 @@ function rounded(pts: [number, number][], r: number): THREE.Shape {
   return s;
 }
 
+/** Half the disc's thickness, and how far the pads stand off it when the brake is off (drawn wider than the real ≈ 0.2 mm). */
+export const DISC_HALF = 2.5;
+export const PAD_GAP = 3;
+
+/** One pad of a caliper: friction lining, backing plate and the piston(s) behind it, on side f (±1 in z) of a disc. */
+export interface Pad {
+  f: number;
+  lining: THREE.BufferGeometry[];
+  plate: THREE.BufferGeometry[];
+  pistons: THREE.BufferGeometry[];
+}
+
+/**
+ * The pads and pistons of a caliper as a group each, named 'brake-pad'; userData.toward is the way (±1 in z)
+ * the pad moves to grip the disc.
+ */
+export function padGroups(k: MaterialKit, pads: Pad[]): THREE.Group[] {
+  const lining = k.paint('#3a3330', 0.05, 0.9);
+  const plate = k.steel();
+  const piston = k.chrome();
+  return pads.map((p) => {
+    const g = new THREE.Group();
+    g.name = 'brake-pad';
+    g.userData.toward = -p.f;
+    g.add(new THREE.Mesh(merge(p.lining), lining), new THREE.Mesh(merge(p.plate), plate), new THREE.Mesh(merge(p.pistons), piston));
+    return g;
+  });
+}
+
+/** Moves every pad of a brake part towards its disc: k = 0 off (standing off by PAD_GAP), 1 gripping. */
+export function setPads(obj: THREE.Object3D, k: number): void {
+  obj.traverse((o) => {
+    if (o.name === 'brake-pad') o.position.z = (o.userData.toward as number) * PAD_GAP * k;
+  });
+}
+
 /** One side's caliper, its mount and hose; side = +1 right, −1 left. */
-function side(sgn: 1 | -1): { body: THREE.BufferGeometry[]; mount: THREE.BufferGeometry[]; bolts: THREE.BufferGeometry[]; hose: THREE.BufferGeometry } {
+function side(sgn: 1 | -1): { body: THREE.BufferGeometry[]; mount: THREE.BufferGeometry[]; bolts: THREE.BufferGeometry[]; hose: THREE.BufferGeometry; pads: Pad[] } {
   const ux = Math.cos(ANGLE); // outwards from the axle
   const uy = Math.sin(ANGLE);
   const tx = uy; // along the disc's edge (towards the top end of the caliper)
@@ -127,7 +163,19 @@ function side(sgn: 1 | -1): { body: THREE.BufferGeometry[]; mount: THREE.BufferG
     legPoint(-110, 600, sgn * (LEG_Z - 30)),
   ]);
   const hose = new THREE.TubeGeometry(curve, 48, 4, 8, false);
-  return { body: [inner, outer, bridge, ...lugs, ...bosses], mount: [plate], bolts, hose };
+  // Inside the body: a pad on each face of the disc, two pistons behind each (hidden until the body is see-through).
+  const padShape = rounded([P(-42, RC - 24), P(42, RC - 24), P(37, RC + 16), P(-37, RC + 16)], 6);
+  const pads: Pad[] = [-1, 1].map((f) => {
+    const z0 = zd + f * (DISC_HALF + PAD_GAP);
+    const lining = slab(padShape, z0, z0 + f * 5, 0.6);
+    const plate = slab(padShape, z0 + f * 5, z0 + f * 7, 0.4);
+    const pistons = [-1, 1].map((e) => {
+      const [x, y] = P(e * 22, RC - 2);
+      return new THREE.CylinderGeometry(13, 13, 14, 28).rotateX(Math.PI / 2).translate(x, y, z0 + f * 14);
+    });
+    return { f, lining: [lining], plate: [plate], pistons };
+  });
+  return { body: [inner, outer, bridge, ...lugs, ...bosses], mount: [plate], bolts, hose, pads };
 }
 
 /** Both front calipers with their mounts and hoses. */
@@ -138,8 +186,11 @@ export function frontBrakes(k: MaterialKit): THREE.Group {
   g.scale.setScalar(S);
   const body = merge([...l.body, ...r.body]);
   body.userData.smooth = true;
+  const shell = new THREE.Mesh(body, anodised(k, '#b8893a'));
+  shell.name = 'caliper-body';
   g.add(
-    new THREE.Mesh(body, anodised(k, '#b8893a')),
+    shell,
+    ...padGroups(k, [...l.pads, ...r.pads]),
     new THREE.Mesh(merge([...l.mount, ...r.mount]), aluminium(k)),
     new THREE.Mesh(merge([...l.bolts, ...r.bolts]), k.chrome()),
     new THREE.Mesh(merge([l.hose, r.hose]), plastic(k)),

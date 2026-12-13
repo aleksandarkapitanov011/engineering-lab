@@ -17,6 +17,7 @@ import { extrudeCentered } from '../../three/geom';
 import { CHAIN_Z, PATH } from './chain';
 import { RW, S } from './params';
 import { aluminium, anodised, plastic } from './look';
+import { DISC_HALF, PAD_GAP, padGroups, type Pad } from './brakes';
 
 /** Swingarm pivot (through the engine case, from the model) and the rear axle. */
 export const PIVOT = { x: 586, y: 442 };
@@ -273,8 +274,27 @@ export function rearCaliper(k: MaterialKit): THREE.Group {
   const nipple = new THREE.CylinderGeometry(2.4, 2.4, 9, 8)
     .rotateZ(ang)
     .translate(cx + 25 * Math.cos(ang), cy + 25 * Math.sin(ang), zDisc + 10);
+  // A pad on each face of the disc, one piston behind each (seen when the body is made see-through).
+  const pad = new THREE.Shape();
+  pad.moveTo(-22, -12);
+  pad.lineTo(22, -12);
+  pad.quadraticCurveTo(25, 0, 21, 12);
+  pad.lineTo(-21, 12);
+  pad.quadraticCurveTo(-25, 0, -22, -12);
+  const pads: Pad[] = [-1, 1].map((f) => {
+    const z0 = zDisc + f * (DISC_HALF + PAD_GAP);
+    return {
+      f,
+      lining: [place(slab(pad, Math.min(z0, z0 + f * 4), Math.max(z0, z0 + f * 4), 0.4))],
+      plate: [place(slab(pad, Math.min(z0 + f * 4, z0 + f * 6), Math.max(z0 + f * 4, z0 + f * 6), 0.3))],
+      pistons: [place(new THREE.CylinderGeometry(12, 12, 8, 24).rotateX(Math.PI / 2).translate(0, -1, z0 + f * 10))],
+    };
+  });
+  const shell = new THREE.Mesh(caliper, anodised(k, '#b8893a'));
+  shell.name = 'caliper-body';
   return scaled(
-    new THREE.Mesh(caliper, anodised(k, '#b8893a')),
+    shell,
+    ...padGroups(k, pads),
     new THREE.Mesh(carrier, aluminium(k)),
     new THREE.Mesh(merge([...bolts, nipple]), k.chrome()),
   );

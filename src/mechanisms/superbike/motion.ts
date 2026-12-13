@@ -15,6 +15,8 @@ import { setShockTravel } from './shock';
 import { forkTravel, setForkTravel } from './fork';
 import { DRUM_GEARS, gearRate, gearRatio, setDogRings, setShifter } from './gearbox';
 import { shift } from './params';
+import { setPads } from './brakes';
+import { wheelLoads } from './physics';
 
 const L = (bg: string, en: string) => ({ bg, en });
 
@@ -148,6 +150,82 @@ function steerGeometry(groundY: number): THREE.Group {
   return g;
 }
 
+/* ------------------------------------------------------------------ braking */
+
+/** Seconds: cruising, the brakes on, released, and speeding up again. */
+const BRAKE_ON = 0.8;
+const BRAKE_OFF = 3.6;
+const BRAKE_T = 7;
+/** Lowest share of the speed reached (1 g for 2.7 s from about 100 km/h). */
+const BRAKE_LOW = 0.15;
+/** At full braking: the front axle rises this much towards the chassis, the rear drops away from it (mm). */
+export const DIVE = 55;
+export const LIFT = 22;
+/** Wheel loads at rest and braking at 1 g (shares of the weight, %). */
+const STILL = wheelLoads(0);
+const STOP = wheelLoads(-1);
+const share = (l: { front: number; rear: number }): [number, number] => {
+  const f = Math.round((100 * l.front) / (l.front + l.rear));
+  return [f, 100 - f];
+};
+const [F0, R0] = share(STILL);
+const [F1, R1] = share(STOP);
+
+/** The braking at time t: pads (0 off … 1 gripping), load transfer (1 = full, with a rebound after), drive speed. */
+export function brakeAt(t: number): { pads: number; load: number; pace: number } {
+  const pads = t < BRAKE_OFF ? ease((t - BRAKE_ON) / 0.25) : 1 - ease((t - BRAKE_OFF) / 0.25);
+  let load: number;
+  if (t < BRAKE_OFF) load = ease((t - BRAKE_ON - 0.1) / 0.45);
+  else {
+    const s = t - BRAKE_OFF;
+    load = Math.exp(-4 * s) * Math.cos(2 * Math.PI * 1.3 * s);
+  }
+  let pace = 1;
+  if (t > BRAKE_ON + 0.1 && t <= BRAKE_OFF) pace = 1 - ((1 - BRAKE_LOW) * (t - BRAKE_ON - 0.1)) / (BRAKE_OFF - BRAKE_ON - 0.1);
+  else if (t > BRAKE_OFF) pace = BRAKE_LOW + (1 - BRAKE_LOW) * ease((t - BRAKE_OFF - 0.3) / (BRAKE_T - BRAKE_OFF - 0.6));
+  return { pads, load, pace };
+}
+
+/** Parts that pitch with the chassis while braking (the rest ride on the swingarm or the fork). */
+const CHASSIS = ['frame', 'engine', 'cylinders', 'shifter', 'radiator', 'exhaust', 'shock', 'fork', 'rearsets', 'tank', 'seat', 'tail', 'nose', 'screen', 'sideL', 'sideR', 'belly'];
+
+/** See-through caliper bodies (to show the pads inside) while braking; null puts the own material back. */
+function seeThrough(obj: THREE.Object3D | undefined, on: boolean): void {
+  obj?.traverse((o) => {
+    if (o.name !== 'caliper-body') return;
+    const m = o as THREE.Mesh;
+    const own = (m.userData.own ??= m.material) as THREE.Material;
+    if (!on) {
+      m.material = own;
+      return;
+    }
+    if (!m.userData.ghost) {
+      const g = (own as THREE.MeshStandardMaterial).clone();
+      g.transparent = true;
+      g.opacity = 0.3;
+      g.depthWrite = false;
+      m.userData.ghost = g;
+    }
+    m.material = m.userData.ghost as THREE.Material;
+  });
+}
+
+/** The brake light: brighter while the brakes are on. */
+function brakeLight(tail: THREE.Object3D | undefined, k: number): void {
+  tail?.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+    if (!m || !o.name.endsWith(':glass.004')) return;
+    const base = (m.userData.baseGlow ??= m.emissiveIntensity) as number;
+    m.emissiveIntensity = base * (1 + 5 * k);
+  });
+}
+
+const _mc = new THREE.Matrix4();
+const _ma = new THREE.Matrix4();
+const setMatrix = (o: THREE.Object3D, m: THREE.Matrix4): void => {
+  m.decompose(o.position, o.quaternion, o.scale);
+};
+
 /* ------------------------------------------------------------------ gear change */
 
 /** Drum positions in turn (0 = 1st, 1 = N, 2 … 6 = 2nd … 6th): down from 6th to 1st, through N, and back up. */
@@ -235,6 +313,68 @@ export const motions: MotionDef[] = [
         hump.visible = t > 0 && t < CROSS;
         hump.position.set(humpX(t) * S, hump.userData.y as number, 0);
       }
+    },
+  },
+  {
+    id: 'brake',
+    label: L('Спиране', 'Braking'),
+    icon: 'caliper',
+    caption: L(
+      `Спиране с 1 g: накладките стискат дисковете; отпред ${F1} % от тежестта, отзад ${R1} % (в покой ${F0} / ${R0})`,
+      `Braking at 1 g: the pads grip the discs; ${F1} % of the weight on the front, ${R1} % on the rear (at rest ${F0} / ${R0})`,
+    ),
+    duration: BRAKE_T,
+    rigs: [
+      { id: 'chassis', parts: CHASSIS, bodies: ['crank', 'idler', 'main', 'cs'] },
+      { id: 'arm', parts: ['swingarm', 'brakeR', 'sprocketCover', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
+      { id: 'front', parts: ['brakeF', 'fender'], bodies: ['wheelF'] },
+    ],
+    pose(t, rig, part) {
+      const b = t === 0 ? { pads: 0, load: 0, pace: 1 } : brakeAt(t);
+      shift.pace = b.pace;
+      const d = DIVE * b.load;
+      const e = LIFT * b.load;
+      // The chassis pitches nose down about the rear axle and rises there by e: the front drops by d.
+      const theta = -(d + e) / (FW.x - RW.x);
+      const rx = RW.x * S;
+      const ry = RW.y * S;
+      _mc
+        .makeTranslation(rx, ry + e * S, 0)
+        .multiply(new THREE.Matrix4().makeRotationZ(theta))
+        .multiply(new THREE.Matrix4().makeTranslation(-rx, -ry, 0));
+      const chassis = rig('chassis');
+      if (chassis) setMatrix(chassis, _mc.clone());
+      // The swingarm drops by e about its spindle (in the chassis), the shock extends.
+      const arm = rig('arm');
+      if (arm) {
+        const dy = (RW.y - e - PIVOT.y) / ARM_LEN;
+        const ang = Math.atan2(dy, -Math.sqrt(Math.max(0, 1 - dy * dy))) - ARM0;
+        const px = PIVOT.x * S;
+        const py = PIVOT.y * S;
+        _ma.makeTranslation(px, py, 0).multiply(new THREE.Matrix4().makeRotationZ(ang)).multiply(new THREE.Matrix4().makeTranslation(-px, -py, 0));
+        setMatrix(arm, _mc.clone().multiply(_ma));
+      }
+      const shock = part('shock');
+      if (shock) setShockTravel(shock, shockTravel(-e));
+      // The fork is pushed in by d (upright): the wheel, the calipers and the mudguard rise along the legs.
+      const f = forkTravel(d);
+      const front = rig('front');
+      if (front) setMatrix(front, _mc.clone().multiply(new THREE.Matrix4().makeTranslation(STEER_DIR.x * f * S, STEER_DIR.y * f * S, 0)));
+      const fk = part('fork');
+      if (fk) setForkTravel(fk, f);
+      // The bars ride on the rear wheel's body (for the dash): keep them with the chassis.
+      const bars = part('bars');
+      if (bars && chassis) holdInRoot(bars, chassis);
+      const bf = part('brakeF');
+      const br = part('brakeR');
+      for (const o of [bf, br]) if (o) setPads(o, b.pads);
+      seeThrough(bf, t > 0);
+      seeThrough(br, t > 0);
+      brakeLight(part('tail'), b.pads);
+    },
+    rates(t) {
+      const r = t === 0 ? 1 : brakeAt(t).pace;
+      return { crank: r, idler: r, main: r, cs: r, wheelR: r, wheelF: r };
     },
   },
   {

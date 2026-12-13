@@ -118,9 +118,9 @@ export const superbike: Mechanism = {
     ],
   },
   readouts: [
-    { label: L('Двигател', 'Engine'), value: (s) => `${fmt(Math.abs(s.get('crank') ?? 0))}` },
+    { label: L('Двигател', 'Engine'), value: (s) => `${fmt(Math.abs(s.get('crank') ?? 0) * shift.pace)}` },
     // Through the gear in use (6th, unless the gear-change motion runs).
-    { label: L('Скорост', 'Speed'), value: (s) => `${fmt(kmh(Math.abs(s.get('crank') ?? 0) / (I_PRIMARY * shift.ratio * I_FINAL)))} km/h` },
+    { label: L('Скорост', 'Speed'), value: (s) => `${fmt(kmh((Math.abs(s.get('crank') ?? 0) * shift.pace) / (I_PRIMARY * shift.ratio * I_FINAL)))} km/h` },
     { label: L('Предавка · i общо', 'Gear · i total'), value: () => `${shift.gear} · ${fmt(I_PRIMARY * shift.ratio * I_FINAL, 2)}` },
   ],
   assembly,

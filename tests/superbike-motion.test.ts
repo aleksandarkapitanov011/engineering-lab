@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { superbike } from '../src/mechanisms/superbike';
-import { drumAt, frontTravel, gearAt, shockTravel, steerAngle, wheelTravel } from '../src/mechanisms/superbike/motion';
+import { DIVE, brakeAt, drumAt, frontTravel, gearAt, shockTravel, steerAngle, wheelTravel } from '../src/mechanisms/superbike/motion';
 import { COUNTER_SPIN, DRUM_GEARS, DRUM_STEP, RINGS, SLIDE, gearRate, ringOffset } from '../src/mechanisms/superbike/gearbox';
 import { shift } from '../src/mechanisms/superbike/params';
 import { SHOCK_STROKE, setShockTravel } from '../src/mechanisms/superbike/shock';
@@ -166,5 +166,57 @@ describe('superbike: changing gear', () => {
     expect(shift.gear).toBe('6');
     expect(ring0.position.z).toBeCloseTo(RINGS[0].at, 6);
     expect(drum.rotation.z).toBeCloseTo(6 * DRUM_STEP, 6);
+  });
+});
+
+describe('superbike: braking', () => {
+  const br = superbike.motions!.find((m) => m.id === 'brake')!;
+
+  it('names the load on each wheel in both languages', () => {
+    expect(br.caption!.en).toMatch(/^[\x20-\x7e]+$/);
+    expect(br.caption!.bg).toMatch(/1 g/);
+    const [f, r] = br.caption!.en.match(/(\d+) % of the weight on the front, (\d+) %/)!.slice(1).map(Number);
+    expect(f + r).toBe(100);
+    expect(f).toBeGreaterThan(85);
+  });
+
+  it('grips, slows the drive down to about a sixth and lets it go again, back at rest at the end', () => {
+    expect(brakeAt(0.3)).toEqual({ pads: 0, load: 0, pace: 1 });
+    const mid = brakeAt(3);
+    expect(mid.pads).toBe(1);
+    expect(mid.load).toBeCloseTo(1, 3);
+    expect(mid.pace).toBeLessThan(0.4);
+    const end = brakeAt(br.duration - 0.01);
+    expect(end.pads).toBe(0);
+    expect(Math.abs(end.load)).toBeLessThan(0.01);
+    expect(end.pace).toBeCloseTo(1, 2);
+    // Every body of the drive slows down together (the gears stay in mesh).
+    const r = br.rates!(3);
+    expect(new Set(Object.values(r)).size).toBe(1);
+    expect(Object.keys(r).sort()).toEqual(['crank', 'cs', 'idler', 'main', 'wheelF', 'wheelR']);
+  });
+
+  it('dives: the chassis pitches nose down, the fork goes in, the pads close; all back at t = 0', () => {
+    const rigs = new Map(br.rigs.map((r) => [r.id, new THREE.Group()]));
+    const fork = new THREE.Group();
+    const lower = new THREE.Group();
+    lower.name = 'fork-lower';
+    fork.add(lower);
+    const brake = new THREE.Group();
+    const pad = new THREE.Group();
+    pad.name = 'brake-pad';
+    pad.userData.toward = -1;
+    brake.add(pad);
+    const parts = (id: string) => (id === 'fork' ? fork : id === 'brakeF' ? brake : undefined);
+    br.pose(3, (id) => rigs.get(id), parts);
+    expect(rigs.get('chassis')!.rotation.z).toBeLessThan(-0.02);
+    expect(lower.position.y).toBeGreaterThan(DIVE * 0.9);
+    expect(pad.position.z).toBeLessThan(-2);
+    br.pose(0, (id) => rigs.get(id), parts);
+    expect(rigs.get('chassis')!.rotation.z).toBeCloseTo(0, 6);
+    expect(rigs.get('chassis')!.position.length()).toBeCloseTo(0, 6);
+    expect(lower.position.length()).toBeCloseTo(0, 6);
+    expect(pad.position.z).toBeCloseTo(0, 6);
+    expect(shift.pace).toBe(1);
   });
 });
