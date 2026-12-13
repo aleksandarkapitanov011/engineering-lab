@@ -159,6 +159,10 @@ export function createForces(): ForcesDef {
       { color: C_DRIVE, label: L('Задвижване (верига)', 'Drive (chain)') },
     ],
     evaluate(inputs, rpm): ForcesResult {
+      // Missing or invalid inputs fall back to the defaults.
+      const val = (id: string, d: number): number => (Number.isFinite(inputs[id]) ? inputs[id] : d);
+      inputs = { k: val('k', 2), brake: val('brake', 1), v: val('v', 80), R: Math.max(1, val('R', 60)) };
+      rpm = Number.isFinite(rpm) ? Math.max(0, rpm) : 0;
       const k = Math.max(0, Math.min(GEARS.length - 1, Math.round(inputs.k) - 1));
       const r = bikeForces(rpm, k, inputs.brake, inputs.v, inputs.R);
       const W = MASS * G;
