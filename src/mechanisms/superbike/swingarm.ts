@@ -27,6 +27,9 @@ const Z_REAR = 168;
 const Z_FRONT = 109;
 const WIDTH = 36;
 
+/** Station of the arms (of 44) where the cross tube joins them. */
+const CROSS_AT = 28;
+
 type Station = { x: number; y: number; z: number; h: number; w: number };
 
 const smooth = (a: number, b: number, t: number): number => {
@@ -190,8 +193,9 @@ function slider(): THREE.BufferGeometry {
 export function swingarmArms(k: MaterialKit): THREE.Group {
   const arms = [armStations(-1), armStations(1)];
   const beams = arms.map(sweep);
-  // Cross tube in front of the tyre, and the bosses round the pivot spindle.
-  const tube = arms[0][Math.round(0.74 * 44)];
+  // Cross tube just in front of the tyre (behind the exhaust pipes that come down from the rear cylinders,
+  // which it would run through further forward), and the bosses round the pivot spindle.
+  const tube = arms[0][CROSS_AT];
   const cross = zCyl(21, -Z_FRONT, Z_FRONT, tube.x, tube.y);
   const bosses = [-1, 1].map((s) => zCyl(31, s * (Z_FRONT - WIDTH / 2 - 1), s * (Z_FRONT + WIDTH / 2 + 1), PIVOT.x, PIVOT.y, 32));
   const zo = Z_REAR + WIDTH / 2; // outer faces of the arm ends
