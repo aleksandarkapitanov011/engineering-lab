@@ -16,6 +16,7 @@ import { forkTravel, setForkTravel } from './fork';
 import { DRUM_GEARS, gearRate, gearRatio, setDogRings, setShifter } from './gearbox';
 import { shift } from './params';
 import { setPads } from './brakes';
+import { setMasterRod, setPedal } from './rearBrake';
 import { wheelLoads } from './physics';
 
 const L = (bg: string, en: string) => ({ bg, en });
@@ -371,6 +372,9 @@ export const motions: MotionDef[] = [
       seeThrough(bf, t > 0);
       seeThrough(br, t > 0);
       brakeLight(part('tail'), b.pads);
+      // The rear pedal is pressed and pushes the rod into the master cylinder.
+      setPedal(part('rearsets'), b.pads);
+      setMasterRod(part('exhaust'), b.pads);
     },
     rates(t) {
       const r = t === 0 ? 1 : brakeAt(t).pace;

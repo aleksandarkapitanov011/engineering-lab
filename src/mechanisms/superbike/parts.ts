@@ -8,7 +8,8 @@ import { bikePart } from './glb';
 import { LINKS, SAG, chain, driveChain, frontSprocket, rearSprocket } from './chain';
 import { chainFin, chainGuard, sprocketCover } from './guards';
 import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
-import { frontBrakes, frontHub, rearMaster } from './brakes';
+import { frontBrakes, frontHub } from './brakes';
+import { rearLineArm, rearMaster, splitPedal } from './rearBrake';
 import { fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
@@ -194,8 +195,8 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'brakeR',
-      meta: meta(['Задна спирачка', 'Rear brake'], ['Двубутален апарат от анодиран алуминий, стоманен диск', 'Two-piston anodised aluminium caliper, steel disc'], ['Апаратът стиска диска на задното колело с две накладки. Седи на носач, надянат на оста: така следва колелото, когато веригата се опъва, а ограничител на махалото не го оставя да се завърти с диска.', 'The caliper squeezes the rear wheel disc between two pads. It sits on a carrier that fits on the axle, so it follows the wheel when the chain is adjusted, and a stop on the swingarm keeps it from turning with the disc.'], [['Бутала', 'Pistons', '2 × Ø 34 mm']], ['Спирачка', 'Brake']),
-      build: (c) => rearCaliper(c.materials),
+      meta: meta(['Задна спирачка', 'Rear brake'], ['Двубутален апарат от анодиран алуминий, стоманен диск', 'Two-piston anodised aluminium caliper, steel disc'], ['Апаратът стиска диска на задното колело с две накладки. Седи на носач, надянат на оста: така следва колелото, когато веригата се опъва, а ограничител на махалото не го оставя да се завърти с диска. Натискът идва от педала: рамо на оста му бута буталце в помпата до стъпенката, а оплетен стоманен маркуч води течността покрай оста на махалото и по рамото му до апарата.', 'The caliper squeezes the rear wheel disc between two pads. It sits on a carrier that fits on the axle, so it follows the wheel when the chain is adjusted, and a stop on the swingarm keeps it from turning with the disc. The pressure comes from the pedal: a crank on its shaft pushes a rod into the master cylinder by the footrest, and a braided steel line takes the fluid past the swingarm pivot and along the arm to the caliper.'], [['Бутала', 'Pistons', '2 × Ø 34 mm']], ['Спирачка', 'Brake']),
+      build: (c) => new THREE.Group().add(rearCaliper(c.materials), rearLineArm(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(-120, -160, 260), order: 1 },
     },
@@ -291,7 +292,11 @@ export function makeParts(): PartDef[] {
     {
       id: 'rearsets',
       meta: meta(['Стъпенки', 'Rearsets'], ['Алуминий', 'Aluminium'], ['Стъпенки със скоростен (ляво) и спирачен (дясно) лост, високо и назад – за наклон в завой.', 'Footrests with the gear lever (left) and brake lever (right), high and back for leaning.'], [['Наклон до допир', 'Lean angle', '≈ 58°']]),
-      build: fixedPart('rearsets'),
+      build: (c) => {
+        const g = fixedPart('rearsets')(c);
+        splitPedal(g, c.materials);
+        return g;
+      },
       position: [0, 0, 0],
       explode: { offset: sc(-190, -530, 50), order: 2 },
     },

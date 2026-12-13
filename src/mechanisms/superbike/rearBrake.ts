@@ -1,0 +1,419 @@
+/**
+ * The rear brake's hydraulics, from the pedal to the caliper.
+ *
+ * The pedal turns on its boss on the right footrest hanger; inside the hanger a crank on its shaft stands up
+ * from the pivot, so that pressing the toe down swings the crank's end forward. There a clevis takes a short
+ * pushrod (with its lock nut for the free play) forward through a ribbed rubber boot into the master cylinder,
+ * which lies along the bike on the inside of the hanger, in the gap between the hanger and the swingarm, and is
+ * bolted to the hanger by a flange. A remote reservoir (smoked plastic, black cap) above it feeds it through a
+ * rubber hose with clips; from the banjo on its front end a braided stainless line with crimped steel ends rises
+ * to the swingarm's pivot, runs back along the outside of the right arm in rubber-lined clips, and drops to the
+ * banjo on the end of the caliper. The line meets the arm on the pivot's axis, the one point of the arm that does
+ * not move as it swings, so the piece on the bike and the piece on the arm never part. Built in mm in the bike's frame (x forward, y up, z right), shown at the scale S.
+ */
+import * as THREE from 'three';
+import type { MaterialKit } from '../../three/materials';
+import { anodised, rubber, smoke } from './look';
+import { PIVOT, armStations } from './swingarm';
+import { RW, S } from './params';
+
+/* ------------------------------------------------------------------ layout */
+
+/** The pedal's pivot (its axis runs across the bike) and how far it turns at full braking (rad). */
+export const PEDAL_PIVOT = new THREE.Vector2(476, 388);
+export const PEDAL_TRAVEL = 0.3;
+/** The crank's pin, where the clevis sits (above the pivot: it swings forward as the toe goes down). */
+export const MASTER_PIN = new THREE.Vector3(476, 409, 148);
+/** Front end of the master cylinder (it lies along the bike). */
+export const MASTER_TOP = new THREE.Vector3(562, 409, 146);
+/** The reservoir: middle of its body. */
+const RESERVOIR = new THREE.Vector3(505, 474, 146);
+/** The line beside the arm: its centre this far outside the arm's outer face. */
+const LINE_Z = 7;
+/** Where the line meets the arm: on the pivot's axis, clear of the end of the pivot spindle. */
+const ON_AXIS = new THREE.Vector3(PIVOT.x, PIVOT.y, 146);
+
+const AXIS = MASTER_TOP.clone().sub(MASTER_PIN);
+const BORE_LEN = AXIS.length();
+const U = AXIS.clone().normalize();
+
+/** Box that is the pedal in the model (its own piece among the rearsets' metal), in mm. */
+const PEDAL_BOX = { x: [440, 560], y: [325, 410], z: [160, 215] };
+
+/** How far the pin rises along the cylinder's axis at full braking (mm): the pushrod's stroke. */
+export function pushrodStroke(k: number): number {
+  const r = new THREE.Vector2(MASTER_PIN.x - PEDAL_PIVOT.x, MASTER_PIN.y - PEDAL_PIVOT.y);
+  const a = -PEDAL_TRAVEL * k;
+  const moved = r.clone().rotateAround(new THREE.Vector2(), a).sub(r);
+  return moved.x * U.x + moved.y * U.y;
+}
+
+/* ------------------------------------------------------------------ materials */
+
+let braidTex: THREE.Texture | null = null;
+/** Woven stainless wire over the hose: two sets of strands crossing, one tile. */
+function braidTexture(): THREE.Texture | null {
+  if (typeof document === 'undefined') return null;
+  if (!braidTex) {
+    const n = 64;
+    const c = document.createElement('canvas');
+    c.width = c.height = n;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#1e2226';
+    g.fillRect(0, 0, n, n);
+    for (const dir of [1, -1]) {
+      for (let i = -n; i < 2 * n; i += 8) {
+        const grad = g.createLinearGradient(i, 0, i + 6, 0);
+        grad.addColorStop(0, '#6f767e');
+        grad.addColorStop(0.5, '#e8ecef');
+        grad.addColorStop(1, '#7c838b');
+        g.strokeStyle = grad;
+        g.lineWidth = 3.2;
+        g.beginPath();
+        g.moveTo(i, dir > 0 ? 0 : n);
+        g.lineTo(i + n, dir > 0 ? n : 0);
+        g.stroke();
+      }
+    }
+    braidTex = new THREE.CanvasTexture(c);
+    braidTex.colorSpace = THREE.SRGBColorSpace;
+    braidTex.wrapS = braidTex.wrapT = THREE.RepeatWrapping;
+    braidTex.anisotropy = 8;
+  }
+  return braidTex;
+}
+
+/** Braided line: the weave repeats every 9 mm along it, three times round. */
+function braided(k: MaterialKit, length: number): THREE.Material {
+  // A kit that hands out one material for all (the see-through views) keeps it.
+  if (k.steel() === k.steel()) return k.steel();
+  const tex = braidTexture();
+  if (!tex) return k.steel();
+  const t = tex.clone();
+  t.needsUpdate = true;
+  t.repeat.set(length / 9, 3);
+  return new THREE.MeshStandardMaterial({ name: 'brake_line', map: t, metalness: 0.85, roughness: 0.38 });
+}
+
+/* ------------------------------------------------------------------ geometry helpers */
+
+function mergeAll(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const uv: number[] = [];
+  for (const g0 of list) {
+    const g = g0.index ? g0.toNonIndexed() : g0;
+    pos.push(...Array.from(g.attributes.position.array as ArrayLike<number>));
+    nrm.push(...Array.from(g.attributes.normal.array as ArrayLike<number>));
+    const u = g.attributes.uv;
+    for (let i = 0; i < g.attributes.position.count; i++) uv.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return out;
+}
+
+/** A cylinder of radius r from `a` to `b`. */
+function between(r: number, a: THREE.Vector3, b: THREE.Vector3, seg = 20): THREE.BufferGeometry {
+  const d = b.clone().sub(a);
+  const g = new THREE.CylinderGeometry(r, r, d.length(), seg);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
+  const c = a.clone().add(b).multiplyScalar(0.5);
+  return g.translate(c.x, c.y, c.z);
+}
+
+/** A hex (nut or bolt head) of radius r, thickness t, on the axis `dir` at `c`. */
+function hexAt(r: number, t: number, c: THREE.Vector3, dir: THREE.Vector3): THREE.BufferGeometry {
+  return new THREE.CylinderGeometry(r, r, t, 6)
+    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize()))
+    .translate(c.x, c.y, c.z);
+}
+
+interface Line {
+  tube: THREE.BufferGeometry;
+  length: number;
+  ends: THREE.BufferGeometry[];
+}
+
+/**
+ * A hose along a smooth curve through `pts`, radius r, with a crimped ferrule at each end unless left out
+ * (`ferrules` false at an end that runs on into another piece).
+ */
+function hoseAlong(pts: THREE.Vector3[], r: number, ferrules: [boolean, boolean] = [true, true]): Line {
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  const length = curve.getLength();
+  const tube = new THREE.TubeGeometry(curve, Math.max(24, Math.round(length / 4)), r, 14);
+  const ends: THREE.BufferGeometry[] = [];
+  for (const [i, t] of [
+    [0, 0],
+    [1, 1],
+  ] as const) {
+    if (!ferrules[i]) continue;
+    const p = curve.getPointAt(t);
+    const d = curve.getTangentAt(t).multiplyScalar(t === 0 ? 1 : -1);
+    ends.push(between(r + 1.6, p, p.clone().addScaledVector(d, 15), 18));
+    ends.push(between(r + 2.1, p.clone().addScaledVector(d, 3), p.clone().addScaledVector(d, 7), 18)); // crimp ring
+  }
+  return { tube, length, ends };
+}
+
+/** A banjo: the ring round its hollow bolt at `c` (bolt along `axis`), the bolt's head and its copper washers. */
+function banjo(c: THREE.Vector3, axis: THREE.Vector3): { steel: THREE.BufferGeometry[]; copper: THREE.BufferGeometry[] } {
+  const a = axis.clone().normalize();
+  return {
+    steel: [between(7, c.clone().addScaledVector(a, -4.5), c.clone().addScaledVector(a, 4.5), 20), hexAt(6, 4.5, c.clone().addScaledVector(a, 8.5), a)],
+    copper: [
+      between(7.4, c.clone().addScaledVector(a, -6), c.clone().addScaledVector(a, -4.5), 20),
+      between(7.4, c.clone().addScaledVector(a, 4.5), c.clone().addScaledVector(a, 6), 20),
+    ],
+  };
+}
+
+const copperMat = (k: MaterialKit): THREE.Material => anodised(k, '#c06a3a');
+
+/* ------------------------------------------------------------------ the parts */
+
+/**
+ * On the bike (the 'exhaust' part carries it, as it carried the model's own cylinder): the master cylinder
+ * with its pushrod, the reservoir and its hose, and the line from the cylinder to the swingarm's pivot.
+ */
+export function rearMaster(k: MaterialKit): THREE.Group {
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), U);
+  const on = (g: THREE.BufferGeometry, s0: number, s1: number): THREE.BufferGeometry => {
+    const c = MASTER_PIN.clone().addScaledVector(U, (s0 + s1) / 2);
+    return g.applyQuaternion(q).translate(c.x, c.y, c.z);
+  };
+  const cyl = (r: number, s0: number, s1: number, seg = 24): THREE.BufferGeometry => on(new THREE.CylinderGeometry(r, r, s1 - s0, seg), s0, s1);
+  const len = BORE_LEN;
+  const bodyTop = len - 6;
+  // Body, collar at the boot end, a cap on top; the lug bolted to the hanger.
+  const bore = len - 42; // where the body starts
+  const body = [cyl(10.5, bore, bodyTop), cyl(12, bore, bore + 6), cyl(9, bodyTop, len, 20)];
+  // Flange against the hanger (a web from the body, a plate on the hanger's inner face) and its two bolts.
+  const lugAt = MASTER_PIN.clone().addScaledVector(U, len - 20);
+  body.push(new THREE.BoxGeometry(30, 12, 8).translate(lugAt.x, lugAt.y, 154));
+  body.push(new THREE.BoxGeometry(34, 36, 4).translate(lugAt.x, lugAt.y, 160));
+  const bolts = [-1, 1].map((sg) => hexAt(5, 4, new THREE.Vector3(lugAt.x + sg * 9, lugAt.y + sg * 13, 156), new THREE.Vector3(0, 0, 1)));
+  // Boot between the rod and the collar.
+  const ribs: THREE.Vector2[] = [new THREE.Vector2(3.6, 0)];
+  for (let i = 0; i <= 8; i++) ribs.push(new THREE.Vector2(i % 2 ? 9 : 6.5, 1 + (16 * i) / 8));
+  ribs.push(new THREE.Vector2(3.6, 18));
+  const boot = on(new THREE.LatheGeometry(ribs, 24).translate(0, -9, 0), bore - 18, bore);
+  // The pushrod, lock nut and clevis: their own group, pushed up the bore when braking (setMasterRod).
+  const rodParts = [cyl(3.5, 8, bore, 16), on(new THREE.CylinderGeometry(6, 6, 5, 6), 14, 19), on(new THREE.BoxGeometry(11, 16, 14), -6, 10)];
+  // Banjo on the front end: bolt along the bore, the line leaving upwards.
+  const top = MASTER_PIN.clone().addScaledVector(U, len + 5);
+  const bj = banjo(top, U);
+  // Inlet from the reservoir: an elbow on top of the body.
+  const inlet = MASTER_PIN.clone().addScaledVector(U, len - 32).add(new THREE.Vector3(0, 9, 0));
+  const elbowOut = inlet.clone().add(new THREE.Vector3(-8, 16, 0));
+  const elbow = [between(4.5, inlet, inlet.clone().add(new THREE.Vector3(0, 9, 0)), 14), between(4.2, inlet.clone().add(new THREE.Vector3(0, 9, 0)), elbowOut, 14)];
+  // Reservoir: smoked body, black cap with its screws, a tab to the hanger, the outlet below.
+  const R = RESERVOIR;
+  const pot = [between(14, R.clone().add(new THREE.Vector3(0, -19, 0)), R.clone().add(new THREE.Vector3(0, 19, 0)), 28)];
+  const cap = [between(15.5, R.clone().add(new THREE.Vector3(0, 19, 0)), R.clone().add(new THREE.Vector3(0, 26, 0)), 28)];
+  const potOut = R.clone().add(new THREE.Vector3(0, -19, 0));
+  cap.push(between(4.2, potOut, potOut.clone().add(new THREE.Vector3(0, -9, 0)), 14));
+  const tab = [new THREE.BoxGeometry(18, 22, 5).translate(R.x, R.y - 6, 162.5), new THREE.BoxGeometry(14, 10, 8).translate(R.x, R.y - 6, 157)];
+  const feed = hoseAlong(
+    feedPts(potOut, elbowOut),
+    4,
+    [false, false],
+  );
+  const clips = [0.12, 0.88].map((t) => {
+    const c = new THREE.CatmullRomCurve3(feedPts(potOut, elbowOut), false, 'centripetal');
+    const p = c.getPointAt(t);
+    const d = c.getTangentAt(t);
+    return between(5.6, p.clone().addScaledVector(d, -2.5), p.clone().addScaledVector(d, 2.5), 16);
+  });
+  // The line: up out of the banjo onto the pivot's axis, heading back along the arm.
+  const line = hoseAlong(
+    [
+      top.clone().add(new THREE.Vector3(0, 7, 0)),
+      top.clone().add(new THREE.Vector3(0, 17, 0)),
+      new THREE.Vector3(ON_AXIS.x + 2.5, ON_AXIS.y - 8, ON_AXIS.z),
+      ON_AXIS.clone(),
+    ],
+    3.8,
+    [true, false],
+  );
+
+  const g = new THREE.Group();
+  g.name = 'rear-master';
+  const add = (parent: THREE.Object3D, name: string, list: THREE.BufferGeometry[], mat: THREE.Material): void => {
+    const m = new THREE.Mesh(mergeAll(list), mat);
+    m.name = `rear-master:${name}`;
+    parent.add(m);
+  };
+  add(g, 'body', body, anodised(k, '#b8954f'));
+  add(g, 'tab', tab, anodised(k, '#17181b'));
+  add(g, 'steel', [...bolts, ...elbow, ...bj.steel, ...line.ends], k.chrome());
+  add(g, 'copper', bj.copper, copperMat(k));
+  add(g, 'boot', [boot], rubber(k));
+  add(g, 'reservoir', pot, smoke(k));
+  add(g, 'cap', [...cap, ...clips], rubber(k));
+  add(g, 'feed', [feed.tube], rubber(k));
+  add(g, 'line', [line.tube], braided(k, line.length));
+  const rod = new THREE.Group();
+  rod.name = 'rear-master-rod';
+  add(rod, 'rod', rodParts, k.chrome());
+  g.add(rod);
+  g.scale.setScalar(S);
+  return g;
+}
+
+/** The reservoir's hose: down from the pot, round to the elbow on the cylinder. */
+function feedPts(potOut: THREE.Vector3, elbowOut: THREE.Vector3): THREE.Vector3[] {
+  const a = potOut.clone().add(new THREE.Vector3(0, -9, 0));
+  return [a, a.clone().add(new THREE.Vector3(1, -5, 0)), elbowOut.clone().add(new THREE.Vector3(-7, 5, 0)), elbowOut];
+}
+
+/** z of the line's centre beside the right arm at station i (just outside its outer face). */
+function armOuterZ(i: number): number {
+  const s = armStations(1)[i];
+  return s.z + s.w / 2 + LINE_Z;
+}
+
+/** The line's centre beside the right arm at station i. */
+function alongArm(i: number): THREE.Vector3 {
+  const s = armStations(1)[i];
+  return new THREE.Vector3(s.x, s.y, armOuterZ(i));
+}
+
+/** On the swingarm (the rear brake part carries it): the line from the pivot's axis to the caliper's banjo. */
+export function rearLineArm(k: MaterialKit): THREE.Group {
+  // From the pivot's axis (past the spindle's end) back along the arm's outer face, at its middle.
+  const pts: THREE.Vector3[] = [ON_AXIS.clone(), ON_AXIS.clone().add(new THREE.Vector3(-3, 6, 0)), ON_AXIS.clone().add(new THREE.Vector3(-26, 6, -2))];
+  for (let i = 38; i >= 10; i -= 2) pts.push(alongArm(i));
+  // Then down off the arm to the banjo on the caliper's front end.
+  const ang = THREE.MathUtils.degToRad(-40);
+  const radial = new THREE.Vector2(Math.cos(ang), Math.sin(ang));
+  const tangent = new THREE.Vector2(-radial.y, radial.x);
+  const cc = new THREE.Vector2(RW.x + 86 * radial.x, RW.y + 86 * radial.y);
+  const eye = new THREE.Vector3(cc.x + tangent.x * 37, cc.y + tangent.y * 37, 140);
+  const last = pts[pts.length - 1];
+  pts.push(new THREE.Vector3(last.x - 3, last.y - 28, last.z + 2));
+  pts.push(new THREE.Vector3(eye.x + 5, eye.y - 8, last.z - 6));
+  pts.push(new THREE.Vector3(eye.x + 1, eye.y, eye.z + 20));
+  pts.push(eye.clone().add(new THREE.Vector3(0, 0, 9)));
+  const line = hoseAlong(pts, 3.8, [false, true]);
+  const bj = banjo(eye, new THREE.Vector3(-tangent.x, -tangent.y, 0));
+  // P-clips holding it to the arm.
+  const CLIPS = [36, 30, 18, 13];
+  const clipAt = CLIPS.map((i) => {
+    const p = alongArm(i);
+    return new THREE.BoxGeometry(10, 12, 2).translate(p.x, p.y, p.z - 5.5);
+  });
+  const clipRing = CLIPS.map((i) => {
+    const p = alongArm(i);
+    return new THREE.TorusGeometry(5, 1.2, 8, 20).rotateY(Math.PI / 2).translate(p.x, p.y, p.z);
+  });
+  const g = new THREE.Group();
+  g.name = 'rear-line';
+  const mk = (name: string, list: THREE.BufferGeometry[], mat: THREE.Material): THREE.Mesh => {
+    const m = new THREE.Mesh(mergeAll(list), mat);
+    m.name = `rear-line:${name}`;
+    return m;
+  };
+  g.add(
+    mk('line', [line.tube], braided(k, line.length)),
+    mk('steel', [...line.ends, ...bj.steel, ...clipRing], k.chrome()),
+    mk('copper', bj.copper, copperMat(k)),
+    mk('clips', clipAt, rubber(k)),
+  );
+  g.scale.setScalar(S);
+  return g;
+}
+
+/**
+ * The pedal, out of the model's rearsets (its own piece among their metal), on a group turning about its
+ * pivot, with the shaft through the hanger and the crank inside it that works the pushrod.
+ */
+export function splitPedal(part: THREE.Object3D, k: MaterialKit): void {
+  const meshes: THREE.Mesh[] = [];
+  part.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && o.name.endsWith(':heavy_mattle')) meshes.push(o as THREE.Mesh);
+  });
+  const pivot = new THREE.Group();
+  pivot.name = 'brake-pedal';
+  pivot.position.set(PEDAL_PIVOT.x * S, PEDAL_PIVOT.y * S, 0);
+  for (const mesh of meshes) {
+    const geo = mesh.geometry;
+    const index = geo.index;
+    if (!index) continue;
+    const pos = geo.attributes.position;
+    // Pieces joined by shared corners (welded by position).
+    const key = new Map<string, number>();
+    const id: number[] = [];
+    for (let i = 0; i < pos.count; i++) {
+      const kk = `${Math.round(pos.getX(i) * 1e3)},${Math.round(pos.getY(i) * 1e3)},${Math.round(pos.getZ(i) * 1e3)}`;
+      if (!key.has(kk)) key.set(kk, key.size);
+      id.push(key.get(kk)!);
+    }
+    const parent = [...Array(key.size).keys()];
+    const find = (a: number): number => {
+      while (parent[a] !== a) a = parent[a] = parent[parent[a]];
+      return a;
+    };
+    const a = index.array;
+    for (let i = 0; i < a.length; i += 3) {
+      const r = find(id[a[i]]);
+      parent[find(id[a[i + 1]])] = r;
+      parent[find(id[a[i + 2]])] = r;
+    }
+    const box = new Map<number, THREE.Box3>();
+    for (let i = 0; i < pos.count; i++) {
+      const r = find(id[i]);
+      if (!box.has(r)) box.set(r, new THREE.Box3());
+      box.get(r)!.expandByPoint(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)).multiplyScalar(1 / S));
+    }
+    const isPedal = (r: number): boolean => {
+      const b = box.get(r)!;
+      return (
+        b.min.x > PEDAL_BOX.x[0] && b.max.x < PEDAL_BOX.x[1] && b.min.y > PEDAL_BOX.y[0] && b.max.y < PEDAL_BOX.y[1] && b.min.z > PEDAL_BOX.z[0] && b.max.z < PEDAL_BOX.z[1]
+      );
+    };
+    const keep: number[] = [];
+    const pedal: number[] = [];
+    for (let i = 0; i < a.length; i += 3) (isPedal(find(id[a[i]])) ? pedal : keep).push(a[i], a[i + 1], a[i + 2]);
+    if (!pedal.length) continue;
+    // The model's geometry is shared: the part gets its own copy without the pedal.
+    const rest = geo.clone();
+    rest.setIndex(keep);
+    rest.userData = { ...geo.userData, keep: false };
+    mesh.geometry = rest;
+    const own = geo.clone();
+    own.setIndex(pedal);
+    own.userData = { ...geo.userData, keep: false };
+    own.translate(-PEDAL_PIVOT.x * S, -PEDAL_PIVOT.y * S, 0);
+    const m = new THREE.Mesh(own, mesh.material);
+    m.name = mesh.name;
+    pivot.add(m);
+  }
+  // Shaft through the hanger and the crank back to the pin, in the pedal's frame (mm, about the pivot).
+  const p = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x - PEDAL_PIVOT.x, y - PEDAL_PIVOT.y, z);
+  const shaft = between(7, p(PEDAL_PIVOT.x, PEDAL_PIVOT.y, MASTER_PIN.z - 7), p(PEDAL_PIVOT.x, PEDAL_PIVOT.y, 172), 20);
+  const crank = between(5.5, p(PEDAL_PIVOT.x, PEDAL_PIVOT.y, MASTER_PIN.z + 8), p(MASTER_PIN.x, MASTER_PIN.y, MASTER_PIN.z + 8), 16);
+  const boss = between(8, p(MASTER_PIN.x, MASTER_PIN.y, MASTER_PIN.z + 4), p(MASTER_PIN.x, MASTER_PIN.y, MASTER_PIN.z + 12), 18);
+  const pin = between(3, p(MASTER_PIN.x, MASTER_PIN.y, MASTER_PIN.z - 9), p(MASTER_PIN.x, MASTER_PIN.y, MASTER_PIN.z + 12), 12);
+  const crankMesh = new THREE.Mesh(mergeAll([shaft, crank, boss]).scale(S, S, S), anodised(k, '#17181b'));
+  crankMesh.name = 'brake-pedal:crank';
+  const pinMesh = new THREE.Mesh(pin.scale(S, S, S), k.chrome());
+  pinMesh.name = 'brake-pedal:pin';
+  pivot.add(crankMesh, pinMesh);
+  part.add(pivot);
+}
+
+/** Pedal pressed by k (0 … 1). */
+export function setPedal(part: THREE.Object3D | undefined, k: number): void {
+  const p = part?.getObjectByName('brake-pedal');
+  if (p) p.rotation.z = -PEDAL_TRAVEL * k;
+}
+
+/** Pushrod pushed up the bore with the pedal. */
+export function setMasterRod(part: THREE.Object3D | undefined, k: number): void {
+  const r = part?.getObjectByName('rear-master-rod');
+  if (r) r.position.copy(U).multiplyScalar(pushrodStroke(k));
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { superbike } from '../src/mechanisms/superbike';
+import { pushrodStroke } from '../src/mechanisms/superbike/rearBrake';
 import { DIVE, brakeAt, drumAt, frontTravel, gearAt, shockTravel, steerAngle, wheelTravel } from '../src/mechanisms/superbike/motion';
 import { COUNTER_SPIN, DRUM_GEARS, DRUM_STEP, RINGS, SLIDE, gearRate, ringOffset } from '../src/mechanisms/superbike/gearbox';
 import { shift } from '../src/mechanisms/superbike/params';
@@ -218,5 +219,35 @@ describe('superbike: braking', () => {
     expect(lower.position.length()).toBeCloseTo(0, 6);
     expect(pad.position.z).toBeCloseTo(0, 6);
     expect(shift.pace).toBe(1);
+  });
+});
+
+describe('superbike: rear brake pedal and pushrod', () => {
+  const br = superbike.motions!.find((m) => m.id === 'brake')!;
+
+  it('pressing the pedal pushes the rod into the cylinder, a few mm', () => {
+    expect(pushrodStroke(0)).toBeCloseTo(0, 9);
+    const full = pushrodStroke(1);
+    expect(full).toBeGreaterThan(3);
+    expect(full).toBeLessThan(12);
+  });
+
+  it('braking presses the pedal and moves the rod; t = 0 puts both back', () => {
+    const rigs = new Map(br.rigs.map((r) => [r.id, new THREE.Group()]));
+    const rearsets = new THREE.Group();
+    const pedal = new THREE.Group();
+    pedal.name = 'brake-pedal';
+    rearsets.add(pedal);
+    const exhaust = new THREE.Group();
+    const rod = new THREE.Group();
+    rod.name = 'rear-master-rod';
+    exhaust.add(rod);
+    const parts = (id: string) => (id === 'rearsets' ? rearsets : id === 'exhaust' ? exhaust : undefined);
+    br.pose(3, (id) => rigs.get(id), parts);
+    expect(pedal.rotation.z).toBeLessThan(-0.2);
+    expect(rod.position.x).toBeGreaterThan(3);
+    br.pose(0, (id) => rigs.get(id), parts);
+    expect(pedal.rotation.z).toBeCloseTo(0, 9);
+    expect(rod.position.length()).toBeCloseTo(0, 9);
   });
 });

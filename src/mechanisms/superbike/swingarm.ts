@@ -30,7 +30,7 @@ const WIDTH = 36;
 /** Station of the arms (of 44) where the cross tube joins them. */
 const CROSS_AT = 28;
 
-type Station = { x: number; y: number; z: number; h: number; w: number };
+export type Station = { x: number; y: number; z: number; h: number; w: number };
 
 const smooth = (a: number, b: number, t: number): number => {
   const u = Math.min(1, Math.max(0, (t - a) / (b - a)));
@@ -38,7 +38,7 @@ const smooth = (a: number, b: number, t: number): number => {
 };
 
 /** One arm's centre line and section: t = 0 at the axle, 1 at the pivot (slightly past both ends). */
-function armStations(side: 1 | -1): Station[] {
+export function armStations(side: 1 | -1): Station[] {
   const dx = PIVOT.x - AX.x;
   const dy = PIVOT.y - AX.y;
   const len = Math.hypot(dx, dy);
