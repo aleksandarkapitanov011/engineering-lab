@@ -1,9 +1,10 @@
 /**
  * Rear shock: a monoshock with a piggyback reservoir, in place of the model's simple one (a bare body with a
- * short ring for a spring). From the top eye down: the eye with its bushing, a black anodised body with a gold
- * head, the threaded preload collar and its lock ring, the yellow coil spring over the whole stroke, the chrome
- * shaft, the lower spring seat and the clevis with the bottom eye and the rebound knob. The reservoir sits on
- * the head, behind the body, with its compression knob on the end.
+ * short ring for a spring), in the colours of a racing shock. From the top eye down: the eye with its spherical
+ * bearing, a black head, a gold anodised body, the red preload collar with its black lock ring, the yellow coil
+ * spring over the whole stroke, the chrome shaft, the black spring seat with its circlip and the clevis with the
+ * bottom eye and the red rebound knob. The gold reservoir sits on the head, beside the spring, with a blue
+ * compression knob on its blue end cap.
  * The lower end (shaft, seat, clevis) moves up the axis when the shock is compressed and the spring shortens
  * with it: see setShockTravel.
  * Built in mm (the model's frame: x forward, y up, z to the right), shown at the scale S.
@@ -13,11 +14,11 @@ import type { MaterialKit } from '../../three/materials';
 import { S } from './params';
 
 /**
- * The eyes' centres, measured on the model's shock and moved left (−z: 16 mm at the top, 6 mm at the bottom),
- * so that the spring (fatter than the model's) clears the exhaust's header pipes that pass on its right.
+ * The eyes' centres, measured on the model's shock and moved left (−z: 13 mm at the top, 1 mm at the bottom):
+ * there the spring clears the exhaust's header pipes on its right and the engine's casting on its left.
  */
-export const SHOCK_TOP = new THREE.Vector3(549, 632, -37);
-export const SHOCK_BOTTOM = new THREE.Vector3(481, 441, -46);
+export const SHOCK_TOP = new THREE.Vector3(549, 632, -34);
+export const SHOCK_BOTTOM = new THREE.Vector3(481, 441, -41);
 /** Eye-to-eye length at rest, and the stroke. */
 export const SHOCK_LEN = SHOCK_TOP.distanceTo(SHOCK_BOTTOM);
 export const SHOCK_STROKE = 60;
@@ -26,8 +27,8 @@ export const SHOCK_STROKE = 60;
 const SPRING_TOP = 46;
 const SPRING_BOTTOM = SHOCK_LEN - 26;
 const SPRING_LEN = SPRING_BOTTOM - SPRING_TOP;
-const COIL_R = 29; // coil centre radius
-const WIRE_R = 4.6;
+const COIL_R = 26.5; // coil centre radius (an inside diameter of 45 mm, as on a sports bike)
+const WIRE_R = 4;
 const TURNS = 7.5;
 
 /** A lathe on the local axis (local −y, t down): profile [radius, t]. */
@@ -122,9 +123,11 @@ const merge = (list: THREE.BufferGeometry[]): THREE.BufferGeometry => {
 };
 
 export function rearShock(k: MaterialKit): THREE.Group {
-  const body = k.paint('#25272b', 0.55, 0.38);
-  const gold = k.paint('#c79a3a', 0.85, 0.3);
-  const yellow = k.paint('#f2c014', 0.25, 0.4);
+  const black = k.paint('#1d1f23', 0.55, 0.38);
+  const body = k.paint('#d6a933', 0.9, 0.24); // gold anodised
+  const red = k.paint('#c81e2a', 0.7, 0.3);
+  const blue = k.paint('#1f5ccc', 0.7, 0.3);
+  const yellow = k.paint('#f5c518', 0.2, 0.35);
   const steel = k.steel();
   const chrome = k.chrome();
   const dark = k.darkSteel();
@@ -143,6 +146,7 @@ export function rearShock(k: MaterialKit): THREE.Group {
 
   // Upper end, fixed to the frame: eye, head, body, preload collar.
   add(g, 'eye_top', merge([...eye(0, 13, 24), band(5.5, -12, 12).rotateX(Math.PI / 2).translate(0, 0, 0)]), dark);
+  add(g, 'bearing_top', new THREE.SphereGeometry(8, 20, 14).scale(1, 1, 0.9), chrome);
   add(
     g,
     'head',
@@ -150,42 +154,45 @@ export function rearShock(k: MaterialKit): THREE.Group {
       turned([
         [0, 8],
         [11, 8],
-        [16, 12],
-        [25, 14],
-        [26, 15],
-        [26, 30],
-        [24.5, 31],
+        [15, 12],
+        [22.5, 14],
+        [23.5, 15],
+        [23.5, 30],
+        [22, 31],
         [0, 31],
       ]),
     ]),
-    gold,
+    black,
   );
-  add(g, 'body', band(23, 31, 116), body);
-  // Thread for the preload collar, and the collar with its lock ring (slots for the C-spanner).
-  add(g, 'thread', band(24, 34, 58, 48), steel);
-  const collar = merge([band(33, SPRING_TOP - 8, SPRING_TOP - 1), band(32, SPRING_TOP - 13, SPRING_TOP - 9.5)]);
-  add(g, 'collar', collar, gold);
+  add(g, 'body', band(20.5, 31, 116), body);
+  // A black band near the top of the body, and the thread for the preload collar.
+  add(g, 'body_band', band(21, 62, 70), black);
+  add(g, 'thread', band(21.5, 34, 58, 48), steel);
+  // The preload collar (red) and its lock ring (black), with the slots for the C-spanner.
+  add(g, 'collar', band(30, SPRING_TOP - 8, SPRING_TOP - 1), red);
+  add(g, 'lock_ring', band(29, SPRING_TOP - 13, SPRING_TOP - 9.5), black);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    add(g, 'slot', new THREE.BoxGeometry(3, 5, 4).translate(33 * Math.cos(a), -(SPRING_TOP - 4.5), 33 * Math.sin(a)).rotateY(0), dark);
+    add(g, 'slot', new THREE.BoxGeometry(3, 5, 4).translate(30 * Math.cos(a), -(SPRING_TOP - 4.5), 30 * Math.sin(a)), dark);
   }
   add(g, 'body_end', band(22, 114, 120), dark);
 
   // Piggyback reservoir on the head, beside the spring towards the rear wheel (local −x after placing) and a
   // little to the left, where it clears the spring, the exhaust pipes and the tail.
-  const RES_D = 54;
+  const RES_D = 50;
   const RES_A = THREE.MathUtils.degToRad(190);
   const res = new THREE.Group();
   res.name = 'reservoir';
-  add(res, 'reservoir', band(17, 0, 78), body);
-  add(res, 'reservoir_cap', band(17.6, 70, 80), gold);
-  add(res, 'compression_knob', knob(9, 9).translate(0, -80, 0), gold);
+  add(res, 'reservoir', band(16, 0, 78), body);
+  add(res, 'reservoir_band', band(16.4, 8, 14), black);
+  add(res, 'reservoir_cap', band(16.6, 70, 80), blue);
+  add(res, 'compression_knob', knob(9, 9).translate(0, -80, 0), blue);
   // The neck from the reservoir in to the head.
   const neckLen = RES_D - 20;
   const toAxis = new THREE.Vector3(-Math.cos(RES_A), 0, -Math.sin(RES_A));
   const neck = new THREE.CylinderGeometry(9, 9, neckLen, 20).translate(0, neckLen / 2, 0);
   neck.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), toAxis)).translate(0, -12, 0);
-  add(res, 'neck', neck, gold);
+  add(res, 'neck', neck, black);
   res.position.set(RES_D * Math.cos(RES_A), -16, RES_D * Math.sin(RES_A));
   g.add(res);
 
@@ -199,16 +206,18 @@ export function rearShock(k: MaterialKit): THREE.Group {
     'seat',
     turned([
       [0, SPRING_BOTTOM],
-      [34, SPRING_BOTTOM],
-      [34, SPRING_BOTTOM + 3],
+      [31, SPRING_BOTTOM],
+      [31, SPRING_BOTTOM + 3],
       [20, SPRING_BOTTOM + 7],
       [0, SPRING_BOTTOM + 7],
     ]),
-    gold,
+    black,
   );
+  add(lower, 'circlip', band(19, SPRING_BOTTOM + 7, SPRING_BOTTOM + 9, 24), steel);
   add(lower, 'clevis', merge([band(15, SPRING_BOTTOM + 6, SHOCK_LEN - 8), new THREE.BoxGeometry(26, 18, 26).translate(0, -(SHOCK_LEN - 6), 0)]), dark);
   add(lower, 'eye_bottom', merge([...eye(SHOCK_LEN, 12, 26), band(5.5, -13, 13).rotateX(Math.PI / 2).translate(0, -SHOCK_LEN, 0)]), steel);
-  add(lower, 'rebound_knob', knob(7, 7).rotateZ(Math.PI / 2).translate(-14, -(SHOCK_LEN - 12), 0), gold);
+  add(lower, 'rebound_knob', knob(7, 7).rotateZ(Math.PI / 2).translate(-14, -(SHOCK_LEN - 12), 0), red);
+  add(lower, 'bearing_bottom', new THREE.SphereGeometry(7.5, 20, 14).scale(1, 1, 0.9).translate(0, -SHOCK_LEN, 0), chrome);
   g.add(lower);
 
   const spring = add(g, 'spring', coil(), yellow);
@@ -238,9 +247,12 @@ export function setShockTravel(obj: THREE.Object3D, travel: number): void {
   if (spring) spring.scale.y = (SPRING_LEN - t) / SPRING_LEN;
 }
 
-/** The model's own shock meshes this one replaces (body, spring ring and its seat); its bracket stays. */
+/**
+ * The model's own shock meshes this one replaces: body, spring ring and its seat, and the arm of its old top
+ * mount (it would run through the preload collar of this one).
+ */
 export function isStockShock(mesh: THREE.Mesh): boolean {
   const name = mesh.name;
-  if (name.endsWith(':hard_plastic_black') || name.endsWith(':Material.029')) return true;
+  if (name.endsWith(':hard_plastic_black') || name.endsWith(':Material.029') || name.endsWith(':Material.038')) return true;
   return name.endsWith(':heavy_mattle') && mesh.geometry.attributes.position.count > 450;
 }
