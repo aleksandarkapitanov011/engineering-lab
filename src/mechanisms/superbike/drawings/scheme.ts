@@ -13,7 +13,8 @@ import { N_RED, N_PEAK_TORQUE, gearRatio, speedKmh, totalRatio, tractive } from 
 import { CHAIN } from '../sprocketData';
 import { L, N, T, nb, table, tableH } from './kit';
 
-export const SHEETS = 3;
+import { SHEETS } from './assembly';
+export { SHEETS };
 const ORD = ['1-ва', '2-ра', '3-та', '4-та', '5-та', '6-та'];
 
 const notes: Record<string, DrawingNote> = {

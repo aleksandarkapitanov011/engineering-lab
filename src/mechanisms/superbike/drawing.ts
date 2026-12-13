@@ -1,7 +1,7 @@
 /** Drawings of the superbike, in sheet order. */
 import type { DrawingDef } from '../../core/types';
 import { schemeSheet } from './drawings/scheme';
-import { layoutSheet } from './drawings/layout';
-import { sprocketSheet } from './drawings/sprocket';
+import { generalSheet } from './drawings/general';
+import { engineSheet, frontSheet, gearboxSheet, rearSheet } from './drawings/assemblies';
 
-export const drawings: DrawingDef[] = [schemeSheet, layoutSheet, sprocketSheet];
+export const drawings: DrawingDef[] = [schemeSheet, generalSheet, engineSheet, gearboxSheet, rearSheet, frontSheet];

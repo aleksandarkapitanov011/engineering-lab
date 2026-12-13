@@ -8,6 +8,7 @@ import { h, capturePointer } from '../ui/dom';
 import { icons } from '../ui/icons';
 import { createSheet } from '../ui/sheet';
 import { thumbnail } from '../three/thumbs';
+import { renderOrthoViews, type OrthoSpec } from '../three/orthoView';
 import { GDT_NOTES } from '../ui/gdt';
 import * as THREE from 'three';
 
@@ -126,6 +127,19 @@ function createDrawingTab(mech: Mechanism): TabView {
         { w: 640, h: Math.max(120, Math.round((640 * Number(img.getAttribute('height'))) / Math.max(1, Number(img.getAttribute('width'))))) },
       );
     });
+    // Orthographic views of the model, all those of the sheet in one batch.
+    const views = [...paper.querySelectorAll('image[data-view3d]')];
+    if (views.length) {
+      const first = JSON.parse(decodeURIComponent(views[0].getAttribute('data-view3d')!)) as { S: number };
+      renderOrthoViews(
+        mech,
+        first.S,
+        views.map((img) => {
+          const raw = img.getAttribute('data-view3d')!;
+          return { key: `${mech.id}:${raw}`, spec: (JSON.parse(decodeURIComponent(raw)) as { spec: OrthoSpec }).spec, done: (url: string) => img.setAttribute('href', url) };
+        }),
+      );
+    }
     const svg = paper.querySelector('svg')!;
     svgW = Number(svg.getAttribute('width'));
     svgH = Number(svg.getAttribute('height'));

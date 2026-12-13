@@ -294,3 +294,19 @@ export function part3d(x: number, y: number, w: number, h: number, partId: strin
 export function sheetEnd(): string {
   return '</svg>';
 }
+
+/**
+ * A view of the 3D model on the sheet (orthographic, see three/orthoView.ts): the window `spec` (model mm,
+ * centre and size) is drawn at (x, y) at `k` sheet mm per model mm, so dimensions placed with the same
+ * transform land on the picture. `S` is the mechanism's scene units per mm. The drawing tab renders it.
+ */
+export function view3d(x: number, y: number, k: number, spec: { dir: string; centre: [number, number, number]; w: number; h: number; ink?: object }, S: number): string {
+  const data = encodeURIComponent(JSON.stringify({ spec: { ...spec, sheetK: k }, S }));
+  const img = `<image class="view3d" data-view3d="${data}" x="${f(x)}" y="${f(y)}" width="${f(spec.w * k)}" height="${f(spec.h * k)}" preserveAspectRatio="none"`;
+  if (!spec.ink) return `${img}/>`;
+  // A pen drawing: its lines wander a little, as drawn by hand – slowly, a fraction of a millimetre.
+  handSeq += 1;
+  const id = `hand${handSeq}`;
+  return `<filter id="${id}" x="-2%" y="-2%" width="104%" height="104%" filterUnits="objectBoundingBox"><feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="${handSeq * 7}"/><feDisplacementMap in="SourceGraphic" scale="0.55" xChannelSelector="R" yChannelSelector="G"/></filter>${img} filter="url(#${id})"/>`;
+}
+let handSeq = 0;

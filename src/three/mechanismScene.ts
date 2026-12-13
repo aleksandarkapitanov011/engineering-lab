@@ -330,6 +330,12 @@ export class MechanismScene {
     }
   }
 
+  /** Moves the cutting plane (scene units): it keeps the side where normal·p + constant ≥ 0. */
+  setSectionPlane(normal: THREE.Vector3, constant: number): void {
+    this.plane.normal.copy(normal).normalize();
+    this.plane.constant = constant;
+  }
+
   isSection(): boolean {
     return this.sectionOn;
   }
