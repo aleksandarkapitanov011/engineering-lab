@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
 import { CS, RW, S, Z_F, Z_R } from './params';
+import { SPROCKET_R, boltAngle, windowAngle } from './sprocketData';
 
 export const PITCH = 15.875; // chain 520 (5/8″)
 /** Across the bike, the plane of the chain (left side): just outside the tyre and the wheel hub, inside the
@@ -166,16 +167,16 @@ export function frontSprocket(k: MaterialKit): THREE.Group {
 /** Rear sprocket on the rear hub (rear wheel frame): lightened aluminium with its carrier bolts. */
 export function rearSprocket(k: MaterialKit): THREE.Group {
   const s = sprocketShape(Z_R, RR, PATH.phaseR);
-  s.holes.push(circle(46, 0, 0, 40));
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.5;
+  s.holes.push(circle(SPROCKET_R.bore / 2, 0, 0, 40));
+  for (let i = 0; i < SPROCKET_R.windows; i++) {
+    const a = windowAngle(i);
     // Rounded-triangle windows between the arms.
     const w = new THREE.Path();
     const n = 14;
     for (let j = 0; j <= n; j++) {
       const t = j / n;
-      const ang = a - 0.36 + 0.72 * t;
-      const rr = 56 + 22 * Math.sin(Math.PI * t) ** 0.6;
+      const ang = a - SPROCKET_R.winHalf + 2 * SPROCKET_R.winHalf * t;
+      const rr = SPROCKET_R.winIn + (SPROCKET_R.winOut - SPROCKET_R.winIn) * Math.sin(Math.PI * t) ** 0.6;
       const x = rr * Math.cos(ang);
       const y = rr * Math.sin(ang);
       if (j === 0) w.moveTo(x, y);
@@ -184,11 +185,12 @@ export function rearSprocket(k: MaterialKit): THREE.Group {
     w.closePath();
     s.holes.push(w);
   }
-  const plate = extrudeCentered(s, 6, { bevel: 0.5, curveSegments: 4 }).translate(0, 0, CHAIN_Z);
+  const plate = extrudeCentered(s, SPROCKET_R.b, { bevel: 0.5, curveSegments: 4 }).translate(0, 0, CHAIN_Z);
   const bolts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    bolts.push(new THREE.CylinderGeometry(5.5, 5.5, 5, 6).rotateX(Math.PI / 2).translate(52 * Math.cos(a), 52 * Math.sin(a), CHAIN_Z - 5));
+  // Six M8 nuts on the arms between the windows (drawings/sprocket.ts: SPROCKET_R).
+  for (let i = 0; i < SPROCKET_R.bolts; i++) {
+    const a = boltAngle(i);
+    bolts.push(new THREE.CylinderGeometry(6.5, 6.5, 5, 6).rotateX(Math.PI / 2).translate(SPROCKET_R.pcd / 2 * Math.cos(a), SPROCKET_R.pcd / 2 * Math.sin(a), CHAIN_Z - 5));
   }
   // Carrier (cush drive) from the sprocket in to the hub.
   const carrier = zCyl(50, CHAIN_Z + 3, -86, 40); // into the wheel hub (its left face is at z -88)
