@@ -104,3 +104,95 @@ export const V_POWER = (() => {
   }
   return lo;
 })();
+
+// ------------------------------------------------------------------ more parts of the bike (notebook pages 7–11)
+
+/** Wet multi-plate clutch: friction plates, friction coefficient in oil, friction ring radii (m), springs, reserve. */
+export const CLUTCH = { plates: 9, mu: 0.14, rIn: 0.052, rOut: 0.068, springs: 6, reserve: 1.3 };
+/** Friction faces (each friction plate rubs on both sides), mean radius (m). */
+export const CLUTCH_Z = 2 * CLUTCH.plates;
+export const CLUTCH_RM = (CLUTCH.rIn + CLUTCH.rOut) / 2;
+/** Torque on the clutch basket at peak engine torque (N·m) and the spring force needed to carry it with reserve (N). */
+export const CLUTCH_T = M_PEAK * I_PRIMARY;
+export const CLUTCH_F = (CLUTCH.reserve * CLUTCH_T) / (CLUTCH.mu * CLUTCH_Z * CLUTCH_RM);
+/** Torque the clutch carries with a clamping force F (N). */
+export const clutchTorque = (F: number): number => CLUTCH.mu * F * CLUTCH_Z * CLUTCH_RM;
+
+/**
+ * Valve timing (crank degrees, 0° = top dead centre at the start of the power stroke): the intake opens 30°
+ * before the TDC of the gas exchange and closes 60° after BDC; the exhaust opens 60° before BDC and closes 30°
+ * after TDC. Lift in mm.
+ */
+export const VALVES = {
+  intake: { open: 330, dur: 270, lift: 10.5 },
+  exhaust: { open: 120, dur: 270, lift: 9.2 },
+};
+/** Valve lift (mm) at crank angle a (deg) for a valve opening at `open` for `dur` degrees. */
+export function valveLift(v: { open: number; dur: number; lift: number }, a: number): number {
+  const x = ((((a - v.open) % 720) + 720) % 720) / v.dur;
+  return x > 1 ? 0 : (v.lift * (1 - Math.cos(2 * Math.PI * x))) / 2;
+}
+/** Overlap of the two valves round the TDC of the gas exchange (deg). */
+export const OVERLAP = VALVES.exhaust.open + VALVES.exhaust.dur - VALVES.intake.open;
+/** Highest valve acceleration (m/s²) at engine speed n for that lift law. */
+export const valveAccel = (n: number, v = VALVES.intake): number => {
+  const t = v.dur / (6 * n);
+  return ((v.lift / 1000) / 2) * ((2 * Math.PI) / t) ** 2;
+};
+
+/** Chain 520 (pitch, m) and the polygon effect: chain speed varies by 1 − cos(180°/z). */
+export const CHAIN_P = 0.015875;
+export const polygonEffect = (z: number): number => 1 - Math.cos(Math.PI / z);
+/** Chain speed (m/s) at engine speed n in gear k, and the chain pull (N) at peak torque in gear k. */
+export const chainSpeed = (n: number, k: number, zF = 15): number => (zF * CHAIN_P * n) / (I_PRIMARY * gearRatio(k) * 60);
+export const chainPull = (k: number, zF = 15): number => {
+  const r = CHAIN_P / (2 * Math.sin(Math.PI / zF));
+  return (M_PEAK * I_PRIMARY * gearRatio(k) * ETA) / r;
+};
+/** Tensile strength of a road-racing 520 chain (N). */
+export const CHAIN_STRENGTH = 42000;
+
+/**
+ * Rear suspension (quarter of the bike): sprung mass on the rear wheel, unsprung mass (wheel, tyre, sprocket,
+ * half the swingarm), tyre stiffness, spring rate and the linkage ratio (shock travel per wheel travel goes
+ * from 1/2.4 at full extension to 1/1.9 at full compression – a rising rate).
+ */
+export const SUSP = { ms: MASS * (1 - FRONT_SHARE), mu: 22, kt: 200000, ks: 95000, travel: 130, lrTop: 2.4, lrBottom: 1.9 };
+/** Linkage ratio (wheel travel per shock travel) at wheel travel s (mm). */
+export const linkRatio = (s: number): number => SUSP.lrTop + ((SUSP.lrBottom - SUSP.lrTop) * Math.min(Math.max(s, 0), SUSP.travel)) / SUSP.travel;
+/** Wheel rate (N/m) at wheel travel s: spring rate over the ratio squared. */
+export const wheelRate = (s: number): number => SUSP.ks / linkRatio(s) ** 2;
+/** Static sag (mm) – the bike settles until wheel rate × travel carries its weight (preload ignored). */
+export const SAG = (() => {
+  let s = 0;
+  for (let i = 0; i < 200; i++) s = (SUSP.ms * G * 1000) / wheelRate(s);
+  return s;
+})();
+/** Natural frequency of the sprung mass (Hz) at the sag. */
+export const F_NAT = Math.sqrt(wheelRate(SAG) / SUSP.ms) / (2 * Math.PI);
+
+/**
+ * Cornering: lean angle for a = v²/R with a tyre of crown radius RT (m): the resultant of weight and
+ * centripetal force passes through the contact patch, which moves out onto the side of the tyre, so the bike
+ * leans further than atan(v²/gR).
+ */
+export const TYRE_RT = 0.1;
+export const MU_TYRE = 1.2;
+/** Lean of the line contact → CG (rad) for v (m/s) on radius R (m). */
+export const leanIdeal = (v: number, R: number): number => Math.atan((v * v) / (G * R));
+/** Lean of the bike itself (rad): the CG lies on that line with the contact under the tyre crown. */
+export function leanBike(v: number, R: number): number {
+  const phi0 = leanIdeal(v, R);
+  const h = H_CG / 1000;
+  let lo = 0;
+  let hi = Math.PI / 2;
+  for (let i = 0; i < 60; i++) {
+    const m = (lo + hi) / 2;
+    const ang = Math.atan2((h - TYRE_RT) * Math.sin(m), TYRE_RT + (h - TYRE_RT) * Math.cos(m));
+    if (ang < phi0) lo = m;
+    else hi = m;
+  }
+  return lo;
+}
+/** Highest cornering speed (m/s) on radius R that the tyres hold. */
+export const vCorner = (R: number): number => Math.sqrt(MU_TYRE * G * R);

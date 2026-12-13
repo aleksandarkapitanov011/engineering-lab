@@ -1,7 +1,8 @@
 /**
  * Theory notebook of the superbike (Bulgarian and English): the drive from the crank to the wheel, the V4
- * engine, the gearbox and tractive force, the steering geometry, braking, and air drag. The numbers come from
- * the model (params.ts) and from physics.ts.
+ * engine, the gearbox and tractive force, the steering geometry, braking, air drag, and then the parts: the
+ * clutch, the valve train, the chain, the suspension and leaning into a turn. The numbers come from the model
+ * (params.ts) and from physics.ts.
  */
 import type { LText, TheoryPage } from '../../core/types';
 import { GEARS, Z_IDLER } from './gearbox';
@@ -23,12 +24,33 @@ import {
   V_POWER,
   V_REV,
   WHEELIE_G,
+  CHAIN_STRENGTH,
+  CLUTCH,
+  CLUTCH_F,
+  CLUTCH_RM,
+  CLUTCH_T,
+  CLUTCH_Z,
+  F_NAT,
+  MU_TYRE,
+  OVERLAP,
+  SAG,
+  SUSP,
+  VALVES,
+  chainPull,
+  chainSpeed,
+  leanBike,
+  leanIdeal,
+  polygonEffect,
+  valveAccel,
+  vCorner,
+  wheelRate,
   powerNeeded,
   totalRatio,
   tractive,
   wheelLoads,
 } from './physics';
 import { aeroFig, brakingFig, driveFig, engineFig, steeringFig, tractionFig } from './theoryFigs';
+import { chainFig, clutchFig, leanFig, suspensionFig, valveFig } from './theoryFigs2';
 
 /** Bulgarian text uses a decimal comma: numbers formatted with a point are converted here. */
 const L = (bg: string, en: string): LText => ({ bg: bg.replace(/(\d)\.(\d)/g, '$1,$2'), en });
@@ -232,5 +254,167 @@ export const theory: TheoryPage[] = [
     },
     formula: 'P = ½ · ρ · c·A · v³ + f · m · g · v',
     illustration: aeroFig,
+  },
+  {
+    id: 'clutch',
+    title: L('Съединителят – много дискове в масло', 'The clutch – many plates in oil'),
+    sentences: [
+      L(
+        'Съединителят свързва двигателя с кутията и ги ==разделя при потегляне и смяна на предавка==. Кошът се върти с първичната предавка, главината – с вала на кутията.',
+        'The clutch joins the engine to the gearbox and ==separates them to pull away and to change gear==. The basket turns with the primary drive, the hub with the gearbox shaft.',
+      ),
+      L(
+        `Между тях са **${CLUTCH.plates} фрикционни** и стоманени диска, редувани един след друг. Пружините ги притискат със сила около ${f(CLUTCH_F / 100) }00 N и триенето предава момента.`,
+        `Between them sit **${CLUTCH.plates} friction** and steel plates, one after the other. The springs press them together with about ${f(CLUTCH_F / 100)}00 N and friction carries the torque.`,
+      ),
+      L(
+        `Всеки фрикционен диск трие от ==двете си страни==, затова повърхнините са z = ${CLUTCH_Z}. Много малки дискове предават толкова, колкото един огромен – и се събират в мотора.`,
+        `Every friction plate rubs on ==both its faces==, so there are z = ${CLUTCH_Z} surfaces. Many small plates carry as much as one huge one – and they fit in the engine.`,
+      ),
+      L(
+        `Нужни са ${f(CLUTCH_T)} N·m; при μ = ${f(CLUTCH.mu, 2)} в масло и rₘ = ${f(CLUTCH_RM * 1000)} mm съединителят държи с ((30 % резерв)). Когато се приплъзва, дисковете се __загряват__.`,
+        `It has to carry ${f(CLUTCH_T)} N·m; with μ = ${f(CLUTCH.mu, 2)} in oil and rₘ = ${f(CLUTCH_RM * 1000)} mm the clutch holds with ((30 % reserve)). While it slips the plates __heat up__.`,
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 7 – съединителят в разрез', 'fig. 7 – the clutch in section'),
+      formulaNote: L('z – брой триещи се повърхнини', 'z – the number of friction faces'),
+      sticky: L(
+        'Анти-хопинг (slipper) съединителят се отваря сам, когато задното колело тика двигателя при рязко намаляване – колелото не подскача.',
+        'A slipper clutch opens by itself when the rear wheel drives the engine on a hard downshift – the wheel does not hop.',
+      ),
+      warning: L('Дълго приплъзване изгаря дисковете!', 'Long slipping burns the plates!'),
+    },
+    formula: 'M = μ · F · z · rₘ',
+    illustration: clutchFig,
+  },
+  {
+    id: 'valves',
+    title: L('Газоразпределение – гърбици и клапани', 'Valve train – cams and valves'),
+    sentences: [
+      L(
+        'Всеки цилиндър има ==четири клапана==: два за свежата смес и два за изгорелите газове. Отварят ги **гърбици** на два разпределителни вала над тях (DOHC).',
+        'Every cylinder has ==four valves==: two for the fresh charge and two for the burnt gas. They are opened by **cams** on two camshafts above them (DOHC).',
+      ),
+      L(
+        'Разпределителният вал се върти ==два пъти по-бавно== от коляновия: клапанът се отваря веднъж на цикъл, а цикълът е два оборота.',
+        'The camshaft turns ==at half the speed== of the crankshaft: a valve opens once a cycle, and a cycle is two turns.',
+      ),
+      L(
+        `Клапаните се отварят по-рано и затварят по-късно от мъртвите точки – газът има инерция. Около ГМТ двата са отворени заедно ((${f(OVERLAP)}°)) – __застъпване__.`,
+        `The valves open earlier and close later than the dead centres – the gas has inertia. Round TDC both are open together ((${f(OVERLAP)}°)) – the __overlap__.`,
+      ),
+      L(
+        `При 14000 min⁻¹ всмукателният клапан се отваря ${f(14000 / 120)} пъти в секунда и ускорява с около **${f(Math.round(valveAccel(14000) / 9.81 / 100) * 100)} g**. Пружините трябва да го върнат навреме.`,
+        `At 14000 rpm the intake valve opens ${f(14000 / 120)} times a second and accelerates at about **${f(Math.round(valveAccel(14000) / 9.81 / 100) * 100)} g**. The springs have to bring it back in time.`,
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 8 – клапаните и ходът им за 720°', 'fig. 8 – the valves and their lift over 720°'),
+      formulaNote: L(`ход: всм. ${f(VALVES.intake.lift, 1)} mm, изп. ${f(VALVES.exhaust.lift, 1)} mm`, `lift: intake ${f(VALVES.intake.lift, 1)} mm, exhaust ${f(VALVES.exhaust.lift, 1)} mm`),
+      sticky: L(
+        'Ако пружината не смогне, клапанът „плава“ и може да удари буталото – затова оборотите са ограничени.',
+        'If the spring cannot keep up the valve “floats” and may hit the piston – that is why the revs are limited.',
+      ),
+    },
+    formula: 'n_cam = n / 2',
+    illustration: valveFig,
+  },
+  {
+    id: 'chain',
+    title: L('Веригата и полигоналният ефект', 'The chain and the polygon effect'),
+    sentences: [
+      L(
+        'Веригата не обвива зъбното колело като ремък по окръжност, а ==като многоъгълник== – звената са твърди и се огъват само в шарнирите.',
+        'A chain does not wrap the sprocket round a circle like a belt but ==like a polygon== – the links are rigid and bend only at the joints.',
+      ),
+      L(
+        'Затова клонът ѝ ==се повдига и спуска== с всеки зъб и скоростта ѝ пулсира, дори двигателят да се върти равномерно.',
+        'So its run ==rises and falls== with every tooth and its speed pulses, even when the engine turns evenly.',
+      ),
+      L(
+        `Колебанието е 1 − cos(180°/z): при предното колело z = ${Z_F} – ((${f(polygonEffect(Z_F) * 100, 1)} %)), при задното z = ${Z_R} – само ${f(polygonEffect(Z_R) * 100, 1)} %. **Малките зъбни колела** вибрират и износват веригата повече.`,
+        `The variation is 1 − cos(180°/z): at the front sprocket z = ${Z_F} it is ((${f(polygonEffect(Z_F) * 100, 1)} %)), at the rear z = ${Z_R} only ${f(polygonEffect(Z_R) * 100, 1)} %. **Small sprockets** vibrate and wear the chain more.`,
+      ),
+      L(
+        `В 1-ва при максимален момент веригата тегли с около ${f(chainPull(0) / 1000, 1)} kN – близо до __половината__ от якостта ѝ (${f(CHAIN_STRENGTH / 1000)} kN). В 6-та при ограничителя се движи с ${f(chainSpeed(14000, 5), 1)} m/s.`,
+        `In 1st at peak torque the chain pulls with about ${f(chainPull(0) / 1000, 1)} kN – close to __half__ its strength (${f(CHAIN_STRENGTH / 1000)} kN). In 6th at the limiter it runs at ${f(chainSpeed(14000, 5), 1)} m/s.`,
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 9 – предното зъбно колело и клонът на веригата', 'fig. 9 – the front sprocket and the chain run'),
+      formulaNote: L('z – брой зъби, p – стъпка 15,875 mm', 'z – number of teeth, p – pitch 15.875 mm'),
+      sticky: L(
+        'Веригата се разтяга от износване на шарнирите. Колелото се мести назад, за да се опъне – и се сменя, когато стане 1–2 % по-дълга.',
+        'The chain stretches as the joints wear. The wheel is moved back to tension it – and it is replaced once it grows 1–2 % longer.',
+      ),
+    },
+    formula: 'Δv / v = 1 − cos(180° / z)',
+    illustration: chainFig,
+  },
+  {
+    id: 'suspension',
+    title: L('Окачване – пружина и демпфер', 'Suspension – spring and damper'),
+    sentences: [
+      L(
+        '**Пружината** носи тежестта и поема удара от неравността. Сама тя обаче ==люлее== мотора нагоре-надолу дълго след това.',
+        'The **spring** carries the weight and absorbs the bump. On its own, though, it ==bounces== the bike up and down long afterwards.',
+      ),
+      L(
+        '**Демпферът** (амортисьорът) прекарва масло през малки отвори и превръща движението в топлина – люлеенето ==спира за едно-две трептения==.',
+        'The **damper** pushes oil through small holes and turns the motion into heat – the bouncing ==stops within one or two swings==.',
+      ),
+      L(
+        `Задният амортисьор е свързан с махалото през ==лостов механизъм==: ходът на колелото е ${f(SUSP.lrTop, 1)} пъти по-голям от този на пружината в началото и ${f(SUSP.lrBottom, 1)} пъти в края – окачването става __по-твърдо__ към края на хода.`,
+        `The rear shock is connected to the swingarm through a ==linkage==: the wheel travels ${f(SUSP.lrTop, 1)} times as far as the spring at first and ${f(SUSP.lrBottom, 1)} times at the end – the suspension gets __stiffer__ towards the end of its travel.`,
+      ),
+      L(
+        `Твърдост на колелото k ≈ ${f(wheelRate(SAG) / 1000)} N/mm при ${SUSP.ms} kg отзад: собствената честота е ((${f(F_NAT, 1)} Hz)) – типична за спортен мотор.`,
+        `Wheel rate k ≈ ${f(wheelRate(SAG) / 1000)} N/mm with ${SUSP.ms} kg at the rear: the natural frequency is ((${f(F_NAT, 1)} Hz)) – typical of a sports bike.`,
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 10 – задното колело минава през неравност', 'fig. 10 – the rear wheel rides over a bump'),
+      formulaNote: L('k – твърдост на колелото, m – подресорена маса', 'k – wheel rate, m – sprung mass'),
+      sticky: L(
+        `Без предварително натягане пружината би слегнала ${f(SAG)} mm. С натягане хлътването се настройва на 30–35 mm – колелото може и да падне в дупка, и да поеме удар.`,
+        `Without preload the spring would sag ${f(SAG)} mm. With preload the sag is set to 30–35 mm – the wheel can drop into a hole as well as take a bump.`,
+      ),
+    },
+    formula: 'f = (1/2π) · √(k / m)',
+    illustration: suspensionFig,
+  },
+  {
+    id: 'lean',
+    title: L('Наклон в завой', 'Leaning into a turn'),
+    sentences: [
+      L(
+        'В завой гумата трябва да даде ==центростремителна сила== m·v²/R. Моторът се накланя, докато сумата от нея и теглото ==мине през допира на гумата== – тогава не пада.',
+        'In a turn the tyre has to supply the ==centripetal force== m·v²/R. The bike leans until the sum of that and its weight ==passes through the tyre contact== – then it does not fall.',
+      ),
+      L(
+        'Наклонът зависи само от скоростта и радиуса: tan φ₀ = v²/(g·R). Тежък или лек, моторът се накланя еднакво.',
+        'The lean depends only on the speed and the radius: tan φ₀ = v²/(g·R). Heavy or light, the bike leans the same.',
+      ),
+      L(
+        `Гумата обаче е **кръгла в профил**: допирът се изнася встрани и моторът трябва да легне ==повече==. При 90 km/h в завой R = 60 m: φ₀ = ${f(leanIdeal(25, 60) / (Math.PI / 180))}°, а моторът – ${f(leanBike(25, 60) / (Math.PI / 180))}°.`,
+        `But the tyre is **round in section**: the contact moves out to the side and the bike has to lean ==further==. At 90 km/h on a 60 m radius: φ₀ = ${f(leanIdeal(25, 60) / (Math.PI / 180))}°, the bike ${f(leanBike(25, 60) / (Math.PI / 180))}°.`,
+      ),
+      L(
+        `Границата е сцеплението: tan φ₀ ≤ μ. С μ ≈ ${f(MU_TYRE, 1)} в този завой – най-много ((${f(vCorner(60) * 3.6)} km/h)).`,
+        `The limit is grip: tan φ₀ ≤ μ. With μ ≈ ${f(MU_TYRE, 1)} on this turn – at most ((${f(vCorner(60) * 3.6)} km/h)).`,
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 11 – моторът отзад в завой наляво', 'fig. 11 – the bike from behind in a left turn'),
+      formulaNote: L('φ₀ – наклон на линията допир–ЦТ', 'φ₀ – lean of the line contact–CG'),
+      sticky: L(
+        'Водачът, който се изнася навътре от мотора, премества ЦТ – моторът може да е по-изправен при същата скорост.',
+        'A rider hanging off to the inside moves the CG – the bike can stay more upright at the same speed.',
+      ),
+      warning: L('Газ или спирачка в наклон изяждат от сцеплението за завоя!', 'Throttle or brake while leaned eat into the grip for the turn!'),
+    },
+    formula: 'tan φ₀ = v² / (g · R)',
+    illustration: leanFig,
   },
 ];

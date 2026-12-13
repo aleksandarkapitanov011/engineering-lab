@@ -38,27 +38,27 @@ import {
   wheelLoads,
 } from './physics';
 
-const INK = 'var(--nb-ink)';
-const RED = 'var(--nb-red)';
-const PENCIL = 'var(--nb-pencil)';
-const BLUE = '#3c78c8';
-const ORANGE = '#e0782f';
-const deg = Math.PI / 180;
+export const INK = 'var(--nb-ink)';
+export const RED = 'var(--nb-red)';
+export const PENCIL = 'var(--nb-pencil)';
+export const BLUE = '#3c78c8';
+export const ORANGE = '#e0782f';
+export const deg = Math.PI / 180;
 
-const L = (bg: string, en: string): LText => ({ bg: bg.replace(/(\d)\.(\d)/g, '$1,$2'), en });
+export const L = (bg: string, en: string): LText => ({ bg: bg.replace(/(\d)\.(\d)/g, '$1,$2'), en });
 /** Text in the current language. */
-const T = (bg: string, en: string): string => lt(L(bg, en));
+export const T = (bg: string, en: string): string => lt(L(bg, en));
 
 type Attrs = Record<string, string | number>;
-const line = (p: Element, x1: number, y1: number, x2: number, y2: number, a: Attrs = {}): SVGLineElement =>
+export const line = (p: Element, x1: number, y1: number, x2: number, y2: number, a: Attrs = {}): SVGLineElement =>
   svg('line', { x1, y1, x2, y2, stroke: INK, 'stroke-width': 1.6, 'stroke-linecap': 'round', ...a }, p);
-const setLine = (el: SVGLineElement, [x1, y1]: [number, number], [x2, y2]: [number, number]): void => {
+export const setLine = (el: SVGLineElement, [x1, y1]: [number, number], [x2, y2]: [number, number]): void => {
   el.setAttribute('x1', x1.toFixed(1));
   el.setAttribute('y1', y1.toFixed(1));
   el.setAttribute('x2', x2.toFixed(1));
   el.setAttribute('y2', y2.toFixed(1));
 };
-const text = (p: Element, x: number, y: number, t: string, o: Parameters<typeof label>[4] = {}): SVGTextElement =>
+export const text = (p: Element, x: number, y: number, t: string, o: Parameters<typeof label>[4] = {}): SVGTextElement =>
   label(p, x, y, t, { color: INK, size: 13, weight: 700, ...o });
 const move = (el: SVGElement, x: number, y: number): void => {
   el.setAttribute('x', x.toFixed(1));
@@ -72,7 +72,7 @@ const halo = (el: SVGTextElement): SVGTextElement => {
   el.setAttribute('stroke-linejoin', 'round');
   return el;
 };
-const smooth = (x: number): number => {
+export const smooth = (x: number): number => {
   const t = Math.min(1, Math.max(0, x));
   return t * t * (3 - 2 * t);
 };
@@ -238,11 +238,11 @@ export function engineFig(host: HTMLElement): IllustrationHandle {
 
 // ------------------------------------------------------------------ Plot frame shared by figs 3 and 6
 
-interface Plot {
+export interface Plot {
   x(v: number): number;
   y(v: number): number;
 }
-function plotFrame(
+export function plotFrame(
   root: SVGSVGElement,
   o: { x0: number; x1: number; y0: number; y1: number; xMax: number; yMax: number; xTicks: number[]; yTicks: number[]; xLabel: string; yLabel: string },
 ): Plot {
@@ -264,7 +264,7 @@ function plotFrame(
   return { x, y };
 }
 
-const pathOf = (pts: [number, number][]): string => `M${pts.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join('L')}`;
+export const pathOf = (pts: [number, number][]): string => `M${pts.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join('L')}`;
 
 // ------------------------------------------------------------------ Fig. 3 – tractive force in every gear
 
