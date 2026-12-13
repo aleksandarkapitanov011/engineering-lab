@@ -1,9 +1,10 @@
 # Testing
 
-`npx vitest run` – 23 files, 279 tests (December 2026). `npm run build` type-checks the tests too (strict).
+Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests too (strict).
 
 | File | Covers |
 |---|---|
+| `model-contract.test.ts` | Every playable entry, motion and body references, reachable assembly, drawing note links, lessons and quiz answers |
 | `kinematics.test.ts` | n₂ = n₁·z₁/z₂, directions, idler and internal meshes, inconsistent loops, involute gears mesh without overlap |
 | `assembly.test.ts` | order rules, completion, scoring, step validation |
 | `fem2d.test.ts` | patch test and a cantilever against theory |
@@ -18,3 +19,11 @@
 Tests run without a DOM: canvas textures and decals are left out when there is no `document`.
 
 3D collisions are not unit-tested; they are checked in the browser ([browser-debugging.md](browser-debugging.md)).
+
+
+## Checking a model during development
+
+Run `npm run model:check -- superbike` with the requested catalogue ID in place of `superbike`.
+The command rejects a missing ID or teaser and checks all playable entries plus English-mode coverage.
+The shared tests discover entries through the registry. They run in the full suite too. Keep dedicated
+engineering tests for each model and follow the [browser checklist](model-workflow.md) separately.

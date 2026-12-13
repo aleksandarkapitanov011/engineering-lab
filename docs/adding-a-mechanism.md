@@ -1,5 +1,7 @@
 # Adding a mechanism
 
+Use this checklist within the [complete model workflow](model-workflow.md).
+
 1. New folder `src/mechanisms/<id>/`.
 2. `params.ts`: every dimension in one place (mm); describe the world frame in a comment.
 3. `parts.ts`: `PartDef[]` with `build({ materials })`, `body`, bilingual `meta`, `explode`, optionally `approach`, `spin`, `fixed`.

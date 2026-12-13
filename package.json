@@ -9,6 +9,7 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "model:check": "node scripts/check-model.mjs",
     "model:superbike": "node scripts/compress-model.mjs",
     "cap:sync": "npm run build && npx cap sync android"
   },
