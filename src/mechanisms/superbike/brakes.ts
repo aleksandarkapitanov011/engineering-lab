@@ -8,7 +8,7 @@ import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
 import { DISC_Z } from './glb';
 import { FW, S } from './params';
-import { aluminium, anodised, plastic } from './look';
+import { aluminium, anodised, plastic, rubber } from './look';
 import { LEG_Z, LEG, legPoint } from './fork';
 
 /** The caliper's angle round the axle (from forward) and its radius. */
@@ -208,38 +208,76 @@ export function frontHub(k: MaterialKit): THREE.Group {
 }
 
 /**
- * The rear brake's master cylinder (the model's bronze cylinder with the rubber boot, behind the engine on the
- * right) had nothing holding it. It gets the bracket it hangs from on the real bike: a clamp round its body,
- * a flat arm across over the swingarm (clear of it at full bump) to the right footrest hanger, and an upright
- * foot bolted to the inside of the hanger with two bolts. Black anodised aluminium, built in mm.
+ * The rear brake's master cylinder, upright on the inside of the right footrest hanger, in the gap between the
+ * hanger and the swingarm, right above the brake pedal: the pedal's pin pushes a short rod (in a clevis, with
+ * its lock nut for the free play) up through a rubber boot into the cylinder; a lug on the body is bolted to
+ * the hanger, and a short hose from the banjo on top joins the brake line. It takes the place of the model's
+ * cylinder, which lay across behind the engine, out of reach of the pedal. Built in mm, shown at the scale S.
  */
-export function rearMasterBracket(k: MaterialKit): THREE.Group {
-  // The cylinder's axis (from the boot to the nose) and the clamp's place on it.
-  const a = new THREE.Vector3(491, 495, 79);
-  const b = new THREE.Vector3(582, 516, 70);
-  const axis = b.clone().sub(a).normalize();
-  const at = a.clone().lerp(b, 0.54);
-  const clamp = new THREE.CylinderGeometry(17, 17, 22, 32)
-    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis))
-    .translate(at.x, at.y, at.z);
-  // Pinch bolt under the clamp.
-  const pinch = new THREE.CylinderGeometry(3.2, 3.2, 26, 12)
-    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis))
-    .translate(at.x, at.y - 15, at.z);
-  const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): THREE.BufferGeometry =>
-    new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-  const arm = box(at.x - 9, at.x + 9, 490, 500, at.z, 160);
-  const foot = box(at.x - 13, at.x + 13, 438, 500, 153, 161);
-  const heads = [-6, 6].map((dx) =>
-    new THREE.CylinderGeometry(5, 5, 4, 6).rotateX(Math.PI / 2).translate(at.x + dx, 451, 151),
+/** Pedal pin (where the clevis sits) and the top of the cylinder. */
+export const MASTER_PIN = new THREE.Vector3(484, 382, 148);
+export const MASTER_TOP = new THREE.Vector3(494, 500, 144);
+/** Where the short hose joins the model's brake line. */
+const LINE_JOIN = new THREE.Vector3(522, 537, 96);
+const LINE_DIR = new THREE.Vector3(1, 0.6, 0.1).normalize();
+
+export function rearMaster(k: MaterialKit): THREE.Group {
+  const u = MASTER_TOP.clone().sub(MASTER_PIN);
+  const len = u.length();
+  u.normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), u);
+  // A geometry built round the y axis from s0 to s1, put on the cylinder's axis.
+  const on = (g: THREE.BufferGeometry, s0: number, s1: number): THREE.BufferGeometry => {
+    const c = MASTER_PIN.clone().addScaledVector(u, (s0 + s1) / 2);
+    return g.applyQuaternion(q).translate(c.x, c.y, c.z);
+  };
+  const cyl = (r: number, s0: number, s1: number, seg = 24): THREE.BufferGeometry => on(new THREE.CylinderGeometry(r, r, s1 - s0, seg), s0, s1);
+  const hex = (r: number, s0: number, s1: number): THREE.BufferGeometry => on(new THREE.CylinderGeometry(r, r, s1 - s0, 6), s0, s1);
+  const bodyTop = len - 6;
+  // Body: bore r 10.5 from s 64 to the top, a collar at the boot end, the banjo on top.
+  const body = [cyl(10.5, 64, bodyTop), cyl(12, 64, 70), cyl(8, bodyTop, len, 20)];
+  // Lug to the hanger: from the body out to its inner face (z 160), with two bolt heads on the outside.
+  const lugAt = MASTER_PIN.clone().addScaledVector(u, 88);
+  const lug = new THREE.BoxGeometry(14, 30, 16).applyQuaternion(q).translate(lugAt.x, lugAt.y, 152);
+  const boltHeads = [-8, 8].map((d) => {
+    const c = MASTER_PIN.clone().addScaledVector(u, 88 + d);
+    return new THREE.CylinderGeometry(5.5, 5.5, 5, 6).rotateX(Math.PI / 2).translate(c.x, c.y, 160 - 3.5);
+  });
+  // Rod, lock nut and clevis with its pin through the pedal's.
+  const rod = [cyl(3.5, 8, 64, 16), hex(6, 16, 21)];
+  const clevis = on(new THREE.BoxGeometry(11, 16, 14), -6, 10);
+  const pin = new THREE.CylinderGeometry(3, 3, 22, 12).rotateX(Math.PI / 2).translate(MASTER_PIN.x, MASTER_PIN.y, 152);
+  // Rubber boot: ribbed, from the rod to the body's collar.
+  const ribs: THREE.Vector2[] = [];
+  for (let i = 0; i <= 8; i++) ribs.push(new THREE.Vector2(i % 2 ? 9 : 6.5, 46 + (18 * i) / 8));
+  const boot = new THREE.LatheGeometry([new THREE.Vector2(3.6, 46), ...ribs, new THREE.Vector2(3.6, 64)], 24);
+  boot.translate(0, -55, 0);
+  const bootG = on(boot, 46, 64);
+  // Hose from the banjo round to the brake line.
+  const top = MASTER_PIN.clone().addScaledVector(u, len);
+  const hose = new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3([
+      top.clone().add(new THREE.Vector3(0, 6, -9)),
+      top.clone().add(new THREE.Vector3(4, 14, -24)),
+      LINE_JOIN.clone().addScaledVector(LINE_DIR, -22).add(new THREE.Vector3(0, -2, 8)),
+      LINE_JOIN.clone().addScaledVector(LINE_DIR, -6),
+      LINE_JOIN.clone().addScaledVector(LINE_DIR, 3),
+    ]),
+    40,
+    3.6,
+    12,
   );
   const g = new THREE.Group();
-  g.name = 'rear-master-bracket';
-  const body = new THREE.Mesh(mergeAll([clamp, arm, foot]), anodised(k, '#17181b'));
-  body.name = 'rear-master-bracket:body';
-  const bolts = new THREE.Mesh(mergeAll([pinch, ...heads]), k.chrome());
-  bolts.name = 'rear-master-bracket:bolts';
-  g.add(body, bolts);
+  g.name = 'rear-master';
+  const add = (name: string, list: THREE.BufferGeometry[], mat: THREE.Material): void => {
+    const m = new THREE.Mesh(mergeAll(list), mat);
+    m.name = `rear-master:${name}`;
+    g.add(m);
+  };
+  add('body', [...body, lug], anodised(k, '#b8954f'));
+  add('steel', [...rod, clevis, pin, ...boltHeads], k.chrome());
+  add('boot', [bootG], rubber(k));
+  add('hose', [hose], rubber(k));
   g.scale.setScalar(S);
   return g;
 }

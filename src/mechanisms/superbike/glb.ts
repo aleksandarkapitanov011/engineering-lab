@@ -402,12 +402,26 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
             return g.boundingBox!.max.y > 700 * S;
           }),
         );
+  // The rear brake's master cylinder lay across behind the engine, out of the pedal's reach: rebuilt upright
+  // over the pedal (brakes.ts, rearMaster). Its body is a piece of its own among the exhaust's.
+  if (id === 'exhaust')
+    for (const [m, geos] of groups)
+      if (m.name === 'Material.030')
+        groups.set(
+          m,
+          geos.filter((g) => {
+            g.computeBoundingBox();
+            const b = g.boundingBox!;
+            return !(b.min.x > 480 * S && b.max.x < 600 * S && b.max.y < 540 * S);
+          }),
+        );
   for (const [m, geos] of groups) if (!geos.length) groups.delete(m);
   list = [...groups].map(([material, geos]) => {
     const geometry = geos.length === 1 ? geos[0] : mergeGeometries(geos)!;
     if (id === 'rearsets') widenRearsets(geometry);
     if (id === 'fender') narrowFender(geometry);
     if (id === 'frame' && material.name === 'heavy_mattle') dropModelArms(geometry); // see frameArms.ts
+    if (id === 'frame' && material.name === 'Material_black_plastic') dropOldMasterBoot(geometry);
     if (id === 'exhaust' && material.name === 'Material.031') dropRightTip(geometry); // see silencer.ts
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
     geometry.userData.smooth = true; // keep the model's own normals
@@ -417,6 +431,36 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
   if (id === 'wheelF') spreadFrontDiscs(list);
   merged.set(id, list);
   return list;
+}
+
+/**
+ * The rubber boot of the model's rear master cylinder and the first bit of the brake line from its outlet go
+ * with the cylinder (see above): the new cylinder's own hose joins the line where it rises past them.
+ */
+function dropOldMasterBoot(geo: THREE.BufferGeometry): void {
+  const index = geo.index;
+  if (!index) return;
+  const p = geo.attributes.position;
+  const a = index.array;
+  const inBox = (x: number, y: number, z: number, b: number[]): boolean =>
+    x > b[0] * S && x < b[1] * S && y > b[2] * S && y < b[3] * S && z > b[4] * S && z < b[5] * S;
+  const boot = [385, 506, 425, 497, 55, 92];
+  const outlet = [503, 520, 503, 537, 66, 100];
+  const keep: number[] = [];
+  for (let i = 0; i < a.length; i += 3) {
+    let x = 0;
+    let y = 0;
+    let z = 0;
+    for (let j = 0; j < 3; j++) {
+      x += p.getX(a[i + j]) / 3;
+      y += p.getY(a[i + j]) / 3;
+      z += p.getZ(a[i + j]) / 3;
+    }
+    if (!inBox(x, y, z, boot) && !inBox(x, y, z, outlet)) keep.push(a[i], a[i + 1], a[i + 2]);
+  }
+  geo.setIndex(keep);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
 }
 
 /** Paint of the bodywork (fairings, tank, tail): what the Model tab's colour panel repaints. */
