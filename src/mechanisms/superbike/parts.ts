@@ -146,7 +146,7 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'radiator',
-      meta: meta(['Радиатор', 'Radiator'], ['Алуминий, неръждаема мрежа, силикон', 'Aluminium, stainless mesh, silicone'], ['Охлажда течността на двигателя с въздуха, който минава през него; сините силиконови маркучи я водят до двигателя и обратно. Отпред мрежа от неръждаема тел в полирана рамка пази тънките ребра от камъчета, без да спира въздуха.', 'Cools the engine coolant with the air flowing through it; the blue silicone hoses carry it to the engine and back. In front, a stainless wire mesh in a polished frame keeps stones off the thin fins without stopping the air.'], [['Площ', 'Area', '≈ 0.14 m²']]),
+      meta: meta(['Радиатор', 'Radiator'], ['Алуминий, неръждаема мрежа, силикон', 'Aluminium, stainless mesh, silicone'], ['Охлажда течността на двигателя с въздуха, който минава през него; сините силиконови маркучи я водят до двигателя и обратно. Отпред мрежа от неръждаема тел в полирана рамка пази тънките ребра от камъчета, без да спира въздуха.', 'Cools the engine coolant with the air flowing through it; the blue silicone hoses carry it to the engine and back. In front, a stainless wire mesh in a polished frame keeps stones off the thin fins without stopping the air.'], [['Челна площ', 'Frontal area', '≈ 0.11 m²']]),
       build: (c) => fixedPart('radiator')(c).add(radiatorPack(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(630, -60, 20), order: 2 },

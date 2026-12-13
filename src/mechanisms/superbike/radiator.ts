@@ -22,7 +22,7 @@ interface Pack {
 }
 
 /** Main radiator: from just above the lower one up under the nose, leaning back as the model's. */
-const MAIN: Pack = { bottom: new THREE.Vector2(1088, 372), top: new THREE.Vector2(1158, 650), thick: 30, half: [110, 128], tank: 17 };
+const MAIN: Pack = { bottom: new THREE.Vector2(1088, 372), top: new THREE.Vector2(1160, 658), thick: 30, half: [125, 143], tank: 17 };
 /** Lower radiator, upright in front of the engine. */
 const LOWER: Pack = { bottom: new THREE.Vector2(1048, 192), top: new THREE.Vector2(1052, 340), thick: 34, half: [52, 60], tank: 11 };
 
