@@ -11,6 +11,7 @@ import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
 import { frontBrakes, frontHub } from './brakes';
 import { rearLineArm, rearMaster, splitPedal } from './rearBrake';
 import { gearSensorHarness } from './wiring';
+import { splitGearLever } from './gearLever';
 import { fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
@@ -132,7 +133,7 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'shifter',
-      meta: meta(['Механизъм за превключване', 'Gear selector'], ['Стомана, вилки с бронзово покритие', 'Steel, bronze-coated forks'], ['Педалът завърта барабана с една стъпка; трите канала в него местят вилките, а те плъзгат пръстените с кулачета по изходящия вал. Така се сменя предавката.', 'The pedal turns the drum by one step; its three grooves move the forks, and they slide the dog rings along the output shaft. That is how the gear is changed.'], [['Вилки', 'Forks', '3'], ['Схема', 'Pattern', '1 – N – 2 – 3 – 4 – 5 – 6']], ['Превключване', 'Selector']),
+      meta: meta(['Механизъм за превключване', 'Gear selector'], ['Стомана, вилки с бронзово покритие', 'Steel, bronze-coated forks'], ['Педалът завърта барабана с една стъпка; трите канала в него местят вилките, а те плъзгат пръстените с кулачета по изходящия вал. Така се сменя предавката. Лостът на лявата стъпенка е свързан с вала на механизма чрез щанга със сферични накрайници: надолу – по-ниска предавка, нагоре – по-висока.', 'The pedal turns the drum by one step; its three grooves move the forks, and they slide the dog rings along the output shaft. That is how the gear is changed. The lever on the left footrest works the selector shaft through a rod with ball-joint ends: down for a lower gear, up for a higher one.'], [['Вилки', 'Forks', '3'], ['Схема', 'Pattern', '1 – N – 2 – 3 – 4 – 5 – 6']], ['Превключване', 'Selector']),
       build: (c) => shifter(c.materials),
       castShadow: false, // inside the engine
       position: [0, 0, 0],
@@ -296,6 +297,7 @@ export function makeParts(): PartDef[] {
       build: (c) => {
         const g = fixedPart('rearsets')(c);
         splitPedal(g, c.materials);
+        splitGearLever(g, c.materials);
         return g;
       },
       position: [0, 0, 0],

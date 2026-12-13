@@ -15,6 +15,7 @@ import { setShockTravel } from './shock';
 import { forkTravel, setForkTravel } from './fork';
 import { DRUM_GEARS, gearRate, gearRatio, setDogRings, setShifter } from './gearbox';
 import { shift } from './params';
+import { LEVER_TRAVEL, setGearLever } from './gearLever';
 import { setPads } from './brakes';
 import { setMasterRod, setPedal } from './rearBrake';
 import { wheelLoads } from './physics';
@@ -247,6 +248,17 @@ export function drumAt(t: number): number {
   return from + (to - from) * ease((u - SHIFT_HOLD) / SHIFT_MOVE);
 }
 
+/**
+ * The gear lever's angle at time t (rad): while the drum turns, the toe goes down for a lower gear and up for a
+ * higher one, and springs back.
+ */
+export function leverAt(t: number): number {
+  const i = Math.min(SHIFT_SEQ.length - 2, Math.floor(t / SHIFT_STEP));
+  const u = (t - i * SHIFT_STEP - SHIFT_HOLD + 0.1) / (SHIFT_MOVE + 0.2);
+  if (u <= 0 || u >= 1) return 0;
+  return Math.sign(SHIFT_SEQ[i + 1] - SHIFT_SEQ[i]) * LEVER_TRAVEL * Math.sin(Math.PI * u);
+}
+
 /** The gear in use at time t ('N' while no dogs are in) and the output shaft's speed as a multiple of 6th's. */
 export function gearAt(t: number): { gear: string; gearNo: number; rate: number } {
   const p = drumAt(t);
@@ -400,6 +412,7 @@ export const motions: MotionDef[] = [
       if (cs) setDogRings(cs, p);
       const sel = part('shifter');
       if (sel) setShifter(sel, p);
+      setGearLever(part('rearsets'), t === 0 ? 0 : leverAt(t));
       // The crankcase and the fairings in front of it are out of the way while the gears change.
       for (const id of ['engine', 'sideL', 'sideR', 'belly', 'sprocketCover']) {
         const o = part(id);

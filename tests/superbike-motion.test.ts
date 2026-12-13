@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { superbike } from '../src/mechanisms/superbike';
 import { pushrodStroke } from '../src/mechanisms/superbike/rearBrake';
-import { DIVE, brakeAt, drumAt, frontTravel, gearAt, shockTravel, steerAngle, wheelTravel } from '../src/mechanisms/superbike/motion';
+import { LEVER_TRAVEL, shiftArmAngle } from '../src/mechanisms/superbike/gearLever';
+import { leverAt, DIVE, brakeAt, drumAt, frontTravel, gearAt, shockTravel, steerAngle, wheelTravel } from '../src/mechanisms/superbike/motion';
 import { COUNTER_SPIN, DRUM_GEARS, DRUM_STEP, RINGS, SLIDE, gearRate, ringOffset } from '../src/mechanisms/superbike/gearbox';
 import { shift } from '../src/mechanisms/superbike/params';
 import { SHOCK_STROKE, setShockTravel } from '../src/mechanisms/superbike/shock';
@@ -249,5 +250,23 @@ describe('superbike: rear brake pedal and pushrod', () => {
     br.pose(0, (id) => rigs.get(id), parts);
     expect(pedal.rotation.z).toBeCloseTo(0, 9);
     expect(rod.position.length()).toBeCloseTo(0, 9);
+  });
+});
+
+describe('superbike: gear lever', () => {
+  it('rests between gear changes and moves only while the drum turns', () => {
+    expect(leverAt(0.5)).toBe(0);
+    expect(Math.abs(leverAt(1.35))).toBeCloseTo(LEVER_TRAVEL, 2);
+  });
+
+  it('toe down for a lower gear (6th to 5th), toe up for a higher one (1st to N)', () => {
+    expect(leverAt(1.35)).toBeLessThan(0);
+    expect(leverAt(6 * 1.6 + 1.35)).toBeGreaterThan(0);
+  });
+
+  it('the rod turns the shift arm with the lever, and both sit upright at rest', () => {
+    expect(shiftArmAngle(0)).toBeCloseTo(0, 6);
+    expect(shiftArmAngle(-LEVER_TRAVEL)).toBeLessThan(-0.1);
+    expect(shiftArmAngle(LEVER_TRAVEL)).toBeGreaterThan(0.1);
   });
 });
