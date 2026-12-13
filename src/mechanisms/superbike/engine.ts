@@ -17,7 +17,7 @@ const deg = Math.PI / 180;
 export const CRANK_R = 26.75;
 export const ROD = 95;
 const COMP = 24;
-const BORE_R = 40.5;
+export const BORE_R = 40.5;
 /** From the crank axis to the face of the head, and to the face of the valves. */
 const DECK = 148;
 const VALVE_A = 150;
