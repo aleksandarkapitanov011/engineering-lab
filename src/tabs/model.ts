@@ -1099,7 +1099,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
         () => rpm,
         (a) => {
           lastArrows = a;
-          arrows?.set(a);
+          arrows?.set(a, mech.forces?.arrowScale);
           viewer?.requestRender();
         },
         (g) => showForceGroup(g),
@@ -1434,7 +1434,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       viewer.controls.autoRotate = cinematic;
       arrows = new ForceArrows();
       viewer.scene.add(arrows.group);
-      arrows.set(lastArrows);
+      arrows.set(lastArrows, mech.forces?.arrowScale);
       arrows.group.visible = panel === 'forces';
       updateInsets();
       buildScene(true);
@@ -1452,6 +1452,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           const slow = panel === 'closeup' || panel === 'mount' ? CLOSEUP_SLOWDOWN : 1;
           if (playing && rpm > 0) s.advance(dt, rpm, VISUAL_SCALE / slow);
           const anim = s.update(dt);
+          // The arrows are in model coordinates: they follow the model when it is lifted onto its floor.
+          if (arrows) arrows.group.position.copy(s.root.position);
           if (overlay) closeUpPanel?.setContacts(overlay.update(s.inputAngle).contacts);
           mountOverlay?.update(s.inputAngle);
           updateCallouts();

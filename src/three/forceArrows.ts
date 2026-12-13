@@ -47,13 +47,14 @@ export class ForceArrows {
     this.group.name = 'force-arrows';
   }
 
-  set(arrows: ForceArrow[]): void {
+  /** `scale` sizes the arrows and labels for big models (1 = the gearboxes). */
+  set(arrows: ForceArrow[], scale = 1): void {
     this.clear();
     const max = Math.max(1e-9, ...arrows.map((a) => a.magnitude));
     for (const a of arrows) {
       if (!(a.magnitude > 0)) continue;
       const dir = new THREE.Vector3(...a.dir).normalize();
-      const len = MIN_LEN + (MAX_LEN - MIN_LEN) * (a.magnitude / max);
+      const len = (MIN_LEN + (MAX_LEN - MIN_LEN) * (a.magnitude / max)) * scale;
       const at = new THREE.Vector3(...a.at);
       let tail: THREE.Vector3;
       if (a.mode === 'to') {
@@ -63,9 +64,9 @@ export class ForceArrows {
         tail = at.clone();
       }
       const mat = new THREE.MeshBasicMaterial({ color: a.color, depthTest: false, transparent: true, opacity: 0.95 });
-      const headLen = Math.min(9, len * 0.45);
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, len - headLen, 10), mat);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(3.2, headLen, 16), mat);
+      const headLen = Math.min(9 * scale, len * 0.45);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.1 * scale, 1.1 * scale, len - headLen, 10), mat);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(3.2 * scale, headLen, 16), mat);
       shaft.position.y = (len - headLen) / 2;
       cone.position.y = len - headLen / 2;
       const arrow = new THREE.Group();
@@ -77,8 +78,9 @@ export class ForceArrows {
         m.raycast = () => undefined;
       }
       this.group.add(arrow);
-      const label = labelSprite(a.label, a.color);
-      const along = a.labelAt !== undefined ? a.labelAt * len : a.mode === 'to' ? -6 : len + 7;
+      if (!a.label) continue;
+      const label = labelSprite(a.label, a.color, 7.5 * scale);
+      const along = a.labelAt !== undefined ? a.labelAt * len : a.mode === 'to' ? -6 * scale : len + 7 * scale;
       const tip = tail.clone().addScaledVector(dir, along);
       label.position.copy(tip);
       label.raycast = () => undefined;

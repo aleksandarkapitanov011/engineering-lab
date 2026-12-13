@@ -377,7 +377,7 @@ export class MechanismScene {
         s.mat.opacity = s.opacity;
         s.mat.transparent = s.transparent;
         s.mat.depthWrite = s.depthWrite;
-        s.mat.emissive.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
+        (s.mat.emissive as THREE.Color | undefined)?.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
         s.mat.needsUpdate = true;
       }
     }
@@ -466,7 +466,7 @@ export class MechanismScene {
         s.mat.opacity = keep ? s.opacity : Math.min(s.opacity, 0.1);
         s.mat.transparent = keep ? s.transparent : true;
         s.mat.depthWrite = keep ? s.depthWrite : false;
-        s.mat.emissive.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
+        (s.mat.emissive as THREE.Color | undefined)?.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
         s.mat.needsUpdate = true;
       }
       for (const m of p.meshes) m.castShadow = p.def.castShadow !== false && keep && !p.mats[0]?.transparent;
@@ -482,17 +482,17 @@ export class MechanismScene {
           s.mat.opacity = s.opacity;
           s.mat.transparent = s.transparent;
           s.mat.depthWrite = s.depthWrite;
-          s.mat.emissive.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
+          (s.mat.emissive as THREE.Color | undefined)?.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
         } else if (pid === id) {
           s.mat.opacity = Math.max(s.opacity, s.transparent ? 0.55 : 1);
           s.mat.transparent = s.transparent;
           s.mat.depthWrite = s.depthWrite;
-          s.mat.emissive.copy(ACCENT).multiplyScalar(0.45);
+          (s.mat.emissive as THREE.Color | undefined)?.copy(ACCENT).multiplyScalar(0.45);
         } else {
           s.mat.transparent = true;
           s.mat.opacity = Math.min(s.opacity, 0.14);
           s.mat.depthWrite = false;
-          s.mat.emissive.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
+          (s.mat.emissive as THREE.Color | undefined)?.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
         }
         s.mat.needsUpdate = true;
       }

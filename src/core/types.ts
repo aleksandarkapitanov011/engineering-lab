@@ -311,6 +311,8 @@ export interface ForcesDef {
    */
   groups?: ForceGroup[];
   evaluate(values: Record<string, number>, inputRpm: number): ForcesResult;
+  /** Size of the arrows and their labels (1 by default; more for a big model such as a whole bike). */
+  arrowScale?: number;
 }
 
 /** Overlay drawn on top of the model in the close-up view, synced with the rotation. */
