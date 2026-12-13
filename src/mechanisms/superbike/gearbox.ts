@@ -181,6 +181,17 @@ export function countershaft(k: MaterialKit): THREE.Group {
  * of the gear with the plates inside, the pressure plate and its bolts outermost, under the round cover.
  */
 const BASKET_R = 40;
+/** The plate pack as the model draws it (mm): eight friction plates and seven steel plates, 3.6 mm apart. */
+export const CLUTCH_PACK = {
+  back: PRIMARY_Z1,
+  front: COVER_Z - 7,
+  friction: 8,
+  rIn: 22,
+  rOut: BASKET_R - 3.2,
+  steelIn: 17,
+  steelOut: BASKET_R - 6,
+  step: 3.6,
+};
 export function clutch(k: MaterialKit): THREE.Group {
   const back = PRIMARY_Z1;
   const front = COVER_Z - 7;

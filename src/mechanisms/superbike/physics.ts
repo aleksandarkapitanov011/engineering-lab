@@ -6,7 +6,7 @@
  * sports bike – they are not the data of any one maker.
  */
 import { BORE_R, CRANK_R } from './engine';
-import { GEARS } from './gearbox';
+import { CLUTCH_PACK, GEARS } from './gearbox';
 import { I_FINAL, I_PRIMARY, R_TYRE, WHEELBASE } from './params';
 
 export const G = 9.81;
@@ -107,8 +107,8 @@ export const V_POWER = (() => {
 
 // ------------------------------------------------------------------ more parts of the bike (notebook pages 7–11)
 
-/** Wet multi-plate clutch: friction plates, friction coefficient in oil, friction ring radii (m), springs, reserve. */
-export const CLUTCH = { plates: 9, mu: 0.14, rIn: 0.052, rOut: 0.068, springs: 6, reserve: 1.3 };
+/** Wet multi-plate clutch of the model (gearbox.ts): friction plates, μ in oil, friction ring radii (m), springs, reserve. */
+export const CLUTCH = { plates: CLUTCH_PACK.friction, mu: 0.14, rIn: CLUTCH_PACK.rIn / 1000, rOut: CLUTCH_PACK.rOut / 1000, springs: 6, reserve: 1.3 };
 /** Friction faces (each friction plate rubs on both sides), mean radius (m). */
 export const CLUTCH_Z = 2 * CLUTCH.plates;
 export const CLUTCH_RM = (CLUTCH.rIn + CLUTCH.rOut) / 2;
@@ -119,13 +119,13 @@ export const CLUTCH_F = (CLUTCH.reserve * CLUTCH_T) / (CLUTCH.mu * CLUTCH_Z * CL
 export const clutchTorque = (F: number): number => CLUTCH.mu * F * CLUTCH_Z * CLUTCH_RM;
 
 /**
- * Valve timing (crank degrees, 0° = top dead centre at the start of the power stroke): the intake opens 30°
- * before the TDC of the gas exchange and closes 60° after BDC; the exhaust opens 60° before BDC and closes 30°
- * after TDC. Lift in mm.
+ * Valve timing of the model (engine.ts: cam lobes of 260° crank, full lift 110° either side of the TDC of the
+ * gas exchange), crank degrees from the TDC at the start of the power stroke: the exhaust opens 60° before BDC
+ * and closes 20° after TDC, the intake opens 20° before TDC and closes 60° after BDC. Lift in mm.
  */
 export const VALVES = {
-  intake: { open: 330, dur: 270, lift: 10.5 },
-  exhaust: { open: 120, dur: 270, lift: 9.2 },
+  intake: { open: 340, dur: 260, lift: 10 },
+  exhaust: { open: 120, dur: 260, lift: 10 },
 };
 /** Valve lift (mm) at crank angle a (deg) for a valve opening at `open` for `dur` degrees. */
 export function valveLift(v: { open: number; dur: number; lift: number }, a: number): number {

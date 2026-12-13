@@ -29,6 +29,7 @@ import {
   wheelRate,
 } from '../src/mechanisms/superbike/physics';
 import { I_TOTAL } from '../src/mechanisms/superbike/params';
+import { CYLS, valveLift as engineLift } from '../src/mechanisms/superbike/engine';
 
 describe('superbike physics', () => {
   it('engine: 81 × 53.5 mm, four cylinders ≈ 1103 cm³, peak power near the red line', () => {
@@ -70,14 +71,19 @@ describe('superbike physics', () => {
   it('clutch: the spring force carries the torque on the basket with 30 % reserve', () => {
     expect(clutchTorque(CLUTCH_F) / CLUTCH_T).toBeCloseTo(1.3, 9);
     expect(CLUTCH_F).toBeGreaterThan(1000);
-    expect(CLUTCH_F).toBeLessThan(3000);
+    expect(CLUTCH_F).toBeLessThan(6000);
   });
 
-  it('valves: closed outside their event, full lift in the middle, 60° overlap round the TDC of the gas exchange', () => {
+  it('valves: closed outside their event, full lift in the middle, 40° overlap round the TDC of the gas exchange', () => {
     const v = VALVES.intake;
     expect(valveLift(v, v.open - 1)).toBe(0);
     expect(valveLift(v, v.open + v.dur / 2)).toBeCloseTo(v.lift, 9);
-    expect(OVERLAP).toBe(60);
+    expect(OVERLAP).toBe(40);
+    // The same lift law as the model's cams (engine.ts), cylinder 1 fires at 0°.
+    for (let a = 0; a < 720; a += 7) {
+      expect(valveLift(VALVES.intake, a)).toBeCloseTo(engineLift(CYLS[0], 'I', a * (Math.PI / 180)), 6);
+      expect(valveLift(VALVES.exhaust, a)).toBeCloseTo(engineLift(CYLS[0], 'E', a * (Math.PI / 180)), 6);
+    }
     expect(valveLift(VALVES.exhaust, 360) > 0 && valveLift(v, 360) > 0).toBe(true);
     expect(valveAccel(14000) / 9.81).toBeGreaterThan(1000);
   });

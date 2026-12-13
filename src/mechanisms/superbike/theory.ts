@@ -277,7 +277,7 @@ export const theory: TheoryPage[] = [
       ),
     ],
     annotations: {
-      caption: L('фиг. 7 – съединителят в разрез', 'fig. 7 – the clutch in section'),
+      caption: L('фиг. 7 – съединителят на първичния вал', 'fig. 7 – the clutch on the input shaft'),
       formulaNote: L('z – брой триещи се повърхнини', 'z – the number of friction faces'),
       sticky: L(
         'Анти-хопинг (slipper) съединителят се отваря сам, когато задното колело тика двигателя при рязко намаляване – колелото не подскача.',

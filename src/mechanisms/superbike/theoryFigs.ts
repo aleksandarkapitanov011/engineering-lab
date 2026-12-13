@@ -65,7 +65,7 @@ const move = (el: SVGElement, x: number, y: number): void => {
   el.setAttribute('y', y.toFixed(1));
 };
 /** A white halo behind overlay text, so it reads over the 3D picture. */
-const halo = (el: SVGTextElement): SVGTextElement => {
+export const halo = (el: SVGTextElement): SVGTextElement => {
   el.setAttribute('paint-order', 'stroke');
   el.setAttribute('stroke', '#fffdf6');
   el.setAttribute('stroke-width', '3.5');
@@ -80,10 +80,10 @@ export const smooth = (x: number): number => {
 // ------------------------------------------------------------------ the bike in a figure
 
 /** Model millimetres → scene units. */
-const P = (x: number, y: number, z = 0): THREE.Vector3 => new THREE.Vector3(x * S, y * S, z * S);
+export const P = (x: number, y: number, z = 0): THREE.Vector3 => new THREE.Vector3(x * S, y * S, z * S);
 
 /** The bike (light look) with only the `keep` parts shown (all of them when omitted). */
-function bike(c: Fig3DContext, keep?: string[]): MechanismScene {
+export function bike(c: Fig3DContext, keep?: string[]): MechanismScene {
   const s = new MechanismScene(superbike, c.kit, true, true);
   if (keep) for (const [id, p] of s.parts) p.wrapper.visible = keep.includes(id);
   s.update(0);
@@ -92,13 +92,13 @@ function bike(c: Fig3DContext, keep?: string[]): MechanismScene {
 }
 
 /** Crank speed of the figures (min⁻¹): slow enough to follow the pistons and the teeth. */
-const RPM = 24;
-const turn = (s: MechanismScene, dt: number, rpm = RPM): void => {
+export const RPM = 24;
+export const turn = (s: MechanismScene, dt: number, rpm = RPM): void => {
   s.advance(dt, rpm, 1);
   s.update(dt);
 };
 
-const pin = (c: Fig3DContext, at: THREE.Vector3 | (() => THREE.Vector3), t: string, o: Parameters<Fig3DContext['pin']>[2] = {}): SVGTextElement =>
+export const pin = (c: Fig3DContext, at: THREE.Vector3 | (() => THREE.Vector3), t: string, o: Parameters<Fig3DContext['pin']>[2] = {}): SVGTextElement =>
   halo(c.pin(at, t, { color: INK, size: 15, ...o }));
 
 // ------------------------------------------------------------------ Fig. 1 – the drive from the crank to the wheel
@@ -153,14 +153,14 @@ export function driveFig(host: HTMLElement): IllustrationHandle {
 // ------------------------------------------------------------------ Fig. 2 – the V4 engine
 
 /** Strokes in the 720° cycle, counted from the firing top dead centre. */
-const STROKES = [
+export const STROKES = [
   { name: L('работен ход', 'power'), color: '#d8452c' },
   { name: L('изпускане', 'exhaust'), color: '#8a7a6a' },
   { name: L('всмукване', 'intake'), color: '#5d93d0' },
   { name: L('сгъстяване', 'compression'), color: '#9a9a9a' },
 ];
 /** Crank angle (degrees, 0–720) since the cylinder's firing top dead centre. */
-const cycleDeg = (theta: number, fire: number): number => ((((theta - fire) / deg) % 720) + 720) % 720;
+export const cycleDeg = (theta: number, fire: number): number => ((((theta - fire) / deg) % 720) + 720) % 720;
 
 export function engineFig(host: HTMLElement): IllustrationHandle {
   return figure3d(host, (c) => {
