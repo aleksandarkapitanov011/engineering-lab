@@ -175,7 +175,7 @@ describe('superbike: braking', () => {
   it('names the load on each wheel in both languages', () => {
     expect(br.caption!.en).toMatch(/^[\x20-\x7e]+$/);
     expect(br.caption!.bg).toMatch(/1 g/);
-    const [f, r] = br.caption!.en.match(/(\d+) % of the weight on the front, (\d+) %/)!.slice(1).map(Number);
+    const [f = 0, r = 0] = (br.caption!.en ?? "").match(/(\d+) % of the weight on the front, (\d+) %/)!.slice(1).map(Number);
     expect(f + r).toBe(100);
     expect(f).toBeGreaterThan(85);
   });
