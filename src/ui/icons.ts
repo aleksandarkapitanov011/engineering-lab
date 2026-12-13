@@ -41,6 +41,7 @@ export const icons = {
   forces: wrap('<path d="M12 12V3.5M12 3.5 9 6.5M12 3.5l3 3M12 12h8.5M20.5 12l-3-3M20.5 12l-3 3"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M5 19l3.5-3.5" stroke-dasharray="2 2"/>'),
   sliders: wrap('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/>'),
   layers: wrap('<path d="M12 3 21 8l-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5" stroke-dasharray="2 2.2"/>'),
+  bump: wrap('<circle cx="8" cy="9" r="4"/><path d="M8 9h0.01"/><path d="M2 19h5c2 0 3-4 5.5-4S16 19 18 19h4"/><path d="M8 13v2" stroke-dasharray="1.5 1.5"/>'),
   film: wrap('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5 21 7.5v9l-5-3"/><path d="M6.5 6V4.5M9.5 6V4.5M12.5 6V4.5"/>'),
   expand: wrap('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
   palette: wrap('<circle cx="12" cy="12" r="9"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.5 5.5l2.8 2.8M15.7 15.7l2.8 2.8M5.5 18.5l2.8-2.8M15.7 8.3l2.8-2.8"/><circle cx="12" cy="12" r="3" fill="currentColor" stroke-width="0.5"/>'),

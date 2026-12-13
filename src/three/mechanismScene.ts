@@ -5,7 +5,7 @@
  */
 import { liten } from './lite';
 import * as THREE from 'three';
-import type { BodyPose, Mechanism, PartDef, Vec3 } from '../core/types';
+import type { BodyPose, Mechanism, MotionDef, PartDef, Vec3 } from '../core/types';
 import { speedFactors } from '../core/kinematics';
 import { createGhostKit, createMaterialKit, type MaterialKit } from './materials';
 import { creased, merge } from './geom';
@@ -200,6 +200,42 @@ export class MechanismScene {
     return this.explodeTarget > 0;
   }
 
+  private motion: { def: MotionDef; t: number; rigs: Map<string, THREE.Group>; moved: [THREE.Object3D, THREE.Object3D][] } | null = null;
+
+  /** Plays a motion (looping) on the assembled mechanism; null stops it and puts everything back. */
+  playMotion(def: MotionDef | null): void {
+    const m = this.motion;
+    if (m) {
+      m.def.pose(0, (id) => m.rigs.get(id), (id) => this.parts.get(id)?.content.children[0]);
+      for (const [obj, parent] of m.moved) parent.add(obj);
+      for (const r of m.rigs.values()) r.removeFromParent();
+      this.motion = null;
+    }
+    if (!def) {
+      this.applyPose();
+      return;
+    }
+    const rigs = new Map<string, THREE.Group>();
+    const moved: [THREE.Object3D, THREE.Object3D][] = [];
+    for (const r of def.rigs) {
+      const g = new THREE.Group();
+      g.name = `rig:${r.id}`;
+      this.root.add(g);
+      rigs.set(r.id, g);
+      const objs = [...r.parts.map((id) => this.parts.get(id)?.wrapper), ...(r.bodies ?? []).map((id) => this.bodies.get(id)?.pivot)];
+      for (const o of objs) {
+        if (!o?.parent) continue;
+        moved.push([o, o.parent]);
+        g.add(o);
+      }
+    }
+    this.motion = { def, t: 0, rigs, moved };
+  }
+
+  motionPlaying(): string | null {
+    return this.motion?.def.id ?? null;
+  }
+
   /** Per-frame update. Returns true while something is still animating. */
   update(dt: number): boolean {
     let animating = false;
@@ -222,6 +258,12 @@ export class MechanismScene {
         if ((dir > 0 && p.away >= p.awayTarget) || (dir < 0 && p.away <= p.awayTarget)) p.away = p.awayTarget;
         animating = true;
       }
+    }
+    if (this.motion) {
+      const m = this.motion;
+      m.t = (m.t + dt) % m.def.duration;
+      m.def.pose(m.t, (id) => m.rigs.get(id), (id) => this.parts.get(id)?.content.children[0]);
+      animating = true;
     }
     if (this.ghost) {
       this.ghost.t += dt;

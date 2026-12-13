@@ -76,6 +76,26 @@ export interface PaintDef {
   colors: { name: LText; hex: string }[];
 }
 
+/**
+ * A motion the Model tab can play on the assembled mechanism (e.g. the rear wheel riding over a bump): parts and
+ * kinematic bodies are gathered into rigs that pose() moves; it may also move details inside a part.
+ */
+export interface MotionDef {
+  id: string;
+  label: LText;
+  /** Shown under the model while the motion plays. */
+  caption?: LText;
+  /** Groups of parts (and kinematic bodies with all their parts) that move together. */
+  rigs: { id: string; parts: string[]; bodies?: string[] }[];
+  /** One run, s: it loops while the button is on. */
+  duration: number;
+  /**
+   * The pose at time t (t = 0 is the rest pose): sets each rig's transform (scene units, in the mechanism's
+   * frame) and anything inside the parts. `part` gives the object a part's builder made.
+   */
+  pose(t: number, rig: (id: string) => THREE.Object3D | undefined, part: (id: string) => THREE.Object3D | undefined): void;
+}
+
 /** An extra button in the Model tab that takes a group of parts away: see-through first, then off. */
 export interface PartToggle {
   id: string;
@@ -458,6 +478,8 @@ export interface Mechanism {
   closeUp?: CloseUpDef;
   /** Optional parameter lab for the Model tab. */
   lab?: LabDef;
+  /** Motions the Model tab can play (e.g. the suspension over a bump). */
+  motions?: MotionDef[];
   /** Buttons that make groups of parts see-through or take them off (e.g. the fairings of a motorcycle). */
   toggles?: PartToggle[];
   /** Optional colour panel in the Model tab: repaints every material named here (e.g. the bodywork). */

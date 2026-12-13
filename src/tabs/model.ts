@@ -770,6 +770,24 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     });
     return b;
   });
+  // Motions (e.g. the suspension over a bump): one plays at a time, looping, until its button is pressed again.
+  let motionId: string | null = null;
+  const motionBtns = (base.motions ?? []).map((mo) => {
+    const b = toolBtn(icons.bump, lt(mo.label));
+    b.dataset.motion = mo.id;
+    b.addEventListener('click', () => {
+      motionId = motionId === mo.id ? null : mo.id;
+      applyMotion();
+    });
+    return b;
+  });
+  const applyMotion = (): void => {
+    const def = (mech.motions ?? []).find((mo) => mo.id === motionId) ?? null;
+    for (const b of motionBtns) b.setAttribute('aria-pressed', String(b.dataset.motion === motionId));
+    scene?.playMotion(def);
+    hint.textContent = def?.caption ? lt(def.caption) : t('tapHint');
+    viewer?.requestRender();
+  };
   const applyToggles = (): void => {
     for (const tg of mech.toggles ?? []) {
       const st = toggleStates.get(tg.id) ?? 'shown';
@@ -786,6 +804,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     explodeBtn,
     labelsBtn,
     sectionBtn,
+    ...motionBtns,
     analysis.length ? h('div', { class: 'rail-head' }, t('railAnalysis')) : null,
     ...analysis,
   );
@@ -1389,6 +1408,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     scene.setExploded(exploded);
     scene.setSection(section);
     applyToggles();
+    if (motionId) applyMotion();
     if (selected && mech.parts.some((p) => p.id === selected)) scene.highlight(selected);
     else selected = null;
     if (panel === 'forces') forcesPanel?.refresh();

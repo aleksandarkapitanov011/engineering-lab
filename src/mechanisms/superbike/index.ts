@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { CREDIT, PAINT, bikePreview, loadBike } from './glb';
 import { createForces } from './forces';
+import { motions } from './motion';
 import type { ForcesDef } from '../../core/types';
 
 let forcesDef: ForcesDef | undefined;
@@ -138,6 +139,7 @@ export const superbike: Mechanism = {
   // camera (left, −z) is taken away.
   section: { normal: [0, 0, 1], constant: -50 * S },
   maxInputRpm: 14000,
+  motions,
   // Made on first use: its data imports the gearbox, which must not load before this module is done.
   get forces() {
     return (forcesDef ??= createForces());
