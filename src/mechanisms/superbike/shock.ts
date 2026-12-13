@@ -12,9 +12,12 @@ import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { S } from './params';
 
-/** The eyes' centres, measured on the model's shock. */
-export const SHOCK_TOP = new THREE.Vector3(549, 632, -21);
-export const SHOCK_BOTTOM = new THREE.Vector3(481, 441, -40);
+/**
+ * The eyes' centres, measured on the model's shock and moved left (−z: 16 mm at the top, 6 mm at the bottom),
+ * so that the spring (fatter than the model's) clears the exhaust's header pipes that pass on its right.
+ */
+export const SHOCK_TOP = new THREE.Vector3(549, 632, -37);
+export const SHOCK_BOTTOM = new THREE.Vector3(481, 441, -46);
 /** Eye-to-eye length at rest, and the stroke. */
 export const SHOCK_LEN = SHOCK_TOP.distanceTo(SHOCK_BOTTOM);
 export const SHOCK_STROKE = 60;
@@ -168,14 +171,22 @@ export function rearShock(k: MaterialKit): THREE.Group {
   }
   add(g, 'body_end', band(22, 114, 120), dark);
 
-  // Piggyback reservoir on the head, behind the body (local +x is toward the rear wheel after placing).
+  // Piggyback reservoir on the head, beside the spring towards the rear wheel (local −x after placing) and a
+  // little to the left, where it clears the spring, the exhaust pipes and the tail.
+  const RES_D = 54;
+  const RES_A = THREE.MathUtils.degToRad(190);
   const res = new THREE.Group();
   res.name = 'reservoir';
   add(res, 'reservoir', band(17, 0, 78), body);
   add(res, 'reservoir_cap', band(17.6, 70, 80), gold);
   add(res, 'compression_knob', knob(9, 9).translate(0, -80, 0), gold);
-  add(res, 'neck', new THREE.CylinderGeometry(9, 9, 34, 20).rotateZ(Math.PI / 2).translate(-17, -12, 0), gold);
-  res.position.set(44, -16, 0);
+  // The neck from the reservoir in to the head.
+  const neckLen = RES_D - 20;
+  const toAxis = new THREE.Vector3(-Math.cos(RES_A), 0, -Math.sin(RES_A));
+  const neck = new THREE.CylinderGeometry(9, 9, neckLen, 20).translate(0, neckLen / 2, 0);
+  neck.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), toAxis)).translate(0, -12, 0);
+  add(res, 'neck', neck, gold);
+  res.position.set(RES_D * Math.cos(RES_A), -16, RES_D * Math.sin(RES_A));
   g.add(res);
 
   // Lower end, on the linkage: shaft, bump stop, spring seat, clevis, bottom eye, rebound knob.

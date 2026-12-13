@@ -14,7 +14,6 @@ import { FINISHES, withFinish, type Finish } from '../../three/finish';
 import { S } from './params';
 import { dropModelArms } from './frameArms';
 import { dropRightTip } from './silencer';
-import { SHOCK_BOTTOM, SHOCK_TOP } from './shock';
 import { onTyreAxis } from './wheelAxle';
 
 export const CREDIT = {
@@ -391,6 +390,19 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     const tyre = [...groups].find(([m]) => m.name === 'rubber_tyre')?.[1][0];
     if (tyre) onTyreAxis([...groups.values()].flat(), tyre);
   }
+  // The black heat shield the model wraps round the header pipes under the seat runs through the pipes and the
+  // shock: it is left out (it is the one of the frame's black plastics that lies wholly below the seat tray).
+  if (id === 'frame')
+    for (const [m, geos] of groups)
+      if (m.name === 'hard_plastic_black')
+        groups.set(
+          m,
+          geos.filter((g) => {
+            g.computeBoundingBox();
+            return g.boundingBox!.max.y > 700 * S;
+          }),
+        );
+  for (const [m, geos] of groups) if (!geos.length) groups.delete(m);
   list = [...groups].map(([material, geos]) => {
     const geometry = geos.length === 1 ? geos[0] : mergeGeometries(geos)!;
     if (id === 'rearsets') widenRearsets(geometry);
@@ -398,7 +410,6 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'frame' && material.name === 'heavy_mattle') dropModelArms(geometry); // see frameArms.ts
     if (id === 'exhaust' && material.name === 'Material.031') dropRightTip(geometry); // see silencer.ts
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
-    if ((id === 'frame' && material.name === 'hard_plastic_black') || (id === 'exhaust' && material.name === 'Material.030')) clearOfShock(geometry);
     geometry.userData.smooth = true; // keep the model's own normals
     geometry.userData.keep = true; // shared: no scene disposes it
     return { geometry, material };
@@ -424,34 +435,6 @@ function dropCoverBacks(geo: THREE.BufferGeometry): void {
   for (let i = 0; i < a.length; i += 3) {
     const z = (p.getZ(a[i]) + p.getZ(a[i + 1]) + p.getZ(a[i + 2])) / 3;
     if (Math.abs(z) > 110 * S) keep.push(a[i], a[i + 1], a[i + 2]);
-  }
-  geo.setIndex(keep);
-  geo.computeBoundingBox();
-  geo.computeBoundingSphere();
-}
-
-/**
- * The rear shock (shock.ts) is fatter than the model's: its spring would pass through the black plastic under
- * the seat and touch the exhaust's heat shield. Those parts get an opening round it, as on the real bike.
- */
-const SHOCK_CLEAR = 37;
-function clearOfShock(geo: THREE.BufferGeometry): void {
-  const index = geo.index;
-  if (!index) return;
-  const axis = new THREE.Line3(SHOCK_TOP.clone().multiplyScalar(S), SHOCK_BOTTOM.clone().multiplyScalar(S));
-  const p = geo.attributes.position;
-  const a = index.array;
-  const keep: number[] = [];
-  const c = new THREE.Vector3();
-  const on = new THREE.Vector3();
-  for (let i = 0; i < a.length; i += 3) {
-    c.set(0, 0, 0);
-    for (let j = 0; j < 3; j++) c.add(on.fromBufferAttribute(p, a[i + j]));
-    c.multiplyScalar(1 / 3);
-    const t = axis.closestPointToPointParameter(c, false);
-    axis.at(THREE.MathUtils.clamp(t, 0, 1), on);
-    if (t > -0.05 && t < 1.05 && c.distanceTo(on) < SHOCK_CLEAR * S) continue;
-    keep.push(a[i], a[i + 1], a[i + 2]);
   }
   geo.setIndex(keep);
   geo.computeBoundingBox();
