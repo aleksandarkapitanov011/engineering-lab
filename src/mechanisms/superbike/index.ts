@@ -93,8 +93,8 @@ export const superbike: Mechanism = {
   preview: picture,
   cover: picture,
   credit: {
-    text: L(`3D модел: ${CREDIT.title} от ${CREDIT.author} (Sketchfab), ${CREDIT.license}, с промени`, `3D model: ${CREDIT.title} by ${CREDIT.author} (Sketchfab), ${CREDIT.license}, modified`),
-    href: CREDIT.source,
+    text: L(`3D модел: ${CREDIT.author} (Sketchfab), ${CREDIT.license}, с промени`, `3D model: ${CREDIT.author} (Sketchfab), ${CREDIT.license}, modified`),
+    href: CREDIT.authorUrl,
   },
   kinematics: {
     input: 'crank',

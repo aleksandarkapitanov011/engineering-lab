@@ -17,10 +17,8 @@ import { dropRightTip } from './silencer';
 import { onTyreAxis } from './wheelAxle';
 
 export const CREDIT = {
-  title: '“Ducati Panigale V4”',
   author: 'ROY',
   authorUrl: 'https://sketchfab.com/roy.gearloft.in',
-  source: 'https://sketchfab.com/3d-models/ducati-panigale-v4-47f87e3d70f644289e34cbff91255d0c',
   license: 'CC BY 4.0',
   licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
 };
@@ -225,6 +223,12 @@ const LOOKS: Record<string, Look> = {
   'mirror.001': { color: '#dfe3e7', metalness: 1, roughness: 0.03 },
 };
 
+/**
+ * Paints that carry the maker's logos as a texture (the tank's wordmark, the shields on the side fairings): shown
+ * as plain paint of the same red, so the bike has no brand on it.
+ */
+const LOGO_PAINTS: Record<string, string> = { 'body_red_paint.004': '#d9241c', 'body_red_paint.002': '#e0121f' };
+
 /** Replaces a material of the file by its finished version (glass by plain see-through: no extra render pass). */
 function finish(src: THREE.MeshStandardMaterial): THREE.Material {
   const phys = src as THREE.MeshPhysicalMaterial;
@@ -236,8 +240,8 @@ function finish(src: THREE.MeshStandardMaterial): THREE.Material {
   const { glow, ...look } = LOOKS[src.name] ?? {};
   const m = new THREE.MeshPhysicalMaterial({
     name: src.name,
-    color: src.color,
-    map: src.map,
+    color: LOGO_PAINTS[src.name] ? new THREE.Color(LOGO_PAINTS[src.name]) : src.color,
+    map: LOGO_PAINTS[src.name] ? null : src.map,
     normalMap: src.normalMap,
     roughnessMap: src.roughnessMap,
     metalnessMap: src.metalnessMap,
