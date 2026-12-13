@@ -2,8 +2,10 @@
  * The cooling pack in place of the model's two plain blocks: the main radiator, tilted back under the nose, and
  * below it the smaller lower radiator in front of the engine. Each is a core of flat aluminium tubes with fine
  * folded fins between them (a canvas drawing, given relief by a normal map), black header plates top and bottom
- * and cast aluminium side tanks; the main one has its filler cap and the hose stubs on the left tank, and behind
- * it the two electric fans in their shrouds; the lower one has its two banjo fittings.
+ * and polished aluminium side tanks and header plates; in front of each, a stone guard of fine stainless wire
+ * mesh in a polished frame, bolted on at its corners. The main one has its filler cap and two blue silicone
+ * hoses on the left tank, and behind it the two electric fans in their shrouds; the lower one has its two
+ * banjo fittings.
  * Built in mm (the model's frame: x forward, y up, z to the right), shown at the scale S.
  */
 import * as THREE from 'three';
@@ -92,7 +94,7 @@ function coreTile(mode: 'colour' | 'height'): HTMLCanvasElement {
   c.width = c.height = TILE;
   const g = c.getContext('2d')!;
   const mm = TILE / 40;
-  g.fillStyle = mode === 'colour' ? '#0d0e10' : '#000000';
+  g.fillStyle = mode === 'colour' ? '#24272c' : '#000000';
   g.fillRect(0, 0, TILE, TILE);
   // Fins: a zig-zag of thin sheet between each pair of tubes.
   const finPitch = 1.6 * mm;
@@ -102,10 +104,10 @@ function coreTile(mode: 'colour' | 'height'): HTMLCanvasElement {
     for (let x = 0; x < TILE + finPitch; x += finPitch) {
       const grad = g.createLinearGradient(x, 0, x + finPitch, 0);
       if (mode === 'colour') {
-        grad.addColorStop(0, '#2b2e33');
-        grad.addColorStop(0.45, '#6d737b');
-        grad.addColorStop(0.55, '#3a3e44');
-        grad.addColorStop(1, '#141518');
+        grad.addColorStop(0, '#5d636b');
+        grad.addColorStop(0.45, '#c3c8ce');
+        grad.addColorStop(0.55, '#8a9099');
+        grad.addColorStop(1, '#3c4148');
       } else {
         grad.addColorStop(0, '#303030');
         grad.addColorStop(0.5, '#9a9a9a');
@@ -123,9 +125,9 @@ function coreTile(mode: 'colour' | 'height'): HTMLCanvasElement {
     const y = k * 10 * mm;
     const grad = g.createLinearGradient(0, y, 0, y + 2 * mm);
     if (mode === 'colour') {
-      grad.addColorStop(0, '#7d848c');
-      grad.addColorStop(0.4, '#c4c9ce');
-      grad.addColorStop(1, '#5d636a');
+      grad.addColorStop(0, '#a3a9b0');
+      grad.addColorStop(0.4, '#eef1f4');
+      grad.addColorStop(1, '#7d848c');
     } else {
       grad.addColorStop(0, '#d0d0d0');
       grad.addColorStop(0.5, '#ffffff');
@@ -160,6 +162,58 @@ function normals(height: HTMLCanvasElement, strength: number): HTMLCanvasElement
   }
   g.putImageData(img, 0, 0);
   return c;
+}
+
+/**
+ * The stone guard's woven wire, one 40 mm tile: 1 mm wires at a 4 mm pitch both ways, over and under each
+ * other; 'alpha' is the wire (white) against the holes (black).
+ */
+function meshTile(mode: 'colour' | 'alpha'): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = TILE;
+  const g = c.getContext('2d')!;
+  const mm = TILE / 40;
+  g.fillStyle = '#000000';
+  g.fillRect(0, 0, TILE, TILE);
+  const pitch = 4 * mm;
+  const w = 1.05 * mm;
+  for (let dir = 0; dir < 2; dir++) {
+    for (let i = 0; i < 10; i++) {
+      const p0 = i * pitch + pitch / 2 - w / 2;
+      for (let j = 0; j < 10; j++) {
+        // Over, then under: the wire is lit where it crosses on top.
+        const over = (i + j + dir) % 2 === 0;
+        const q0 = j * pitch;
+        if (mode === 'alpha') g.fillStyle = '#ffffff';
+        else {
+          const gr = dir ? g.createLinearGradient(p0, 0, p0 + w, 0) : g.createLinearGradient(0, p0, 0, p0 + w);
+          gr.addColorStop(0, over ? '#8d949c' : '#5f656d');
+          gr.addColorStop(0.5, over ? '#f4f6f8' : '#a9afb6');
+          gr.addColorStop(1, over ? '#7a8189' : '#4d535a');
+          g.fillStyle = gr;
+        }
+        if (dir) g.fillRect(p0, q0, w, pitch);
+        else g.fillRect(q0, p0, pitch, w);
+      }
+    }
+  }
+  return c;
+}
+
+let guardMaps: { color: THREE.Texture; alpha: THREE.Texture } | null = null;
+function meshMaps(): { color: THREE.Texture; alpha: THREE.Texture } | null {
+  if (typeof document === 'undefined') return null;
+  if (!guardMaps) {
+    const tex = (c: HTMLCanvasElement, colour: boolean): THREE.Texture => {
+      const t = new THREE.CanvasTexture(c);
+      if (colour) t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 8;
+      return t;
+    };
+    guardMaps = { color: tex(meshTile('colour'), true), alpha: tex(meshTile('alpha'), false) };
+  }
+  return guardMaps;
 }
 
 let maps: { color: THREE.Texture; normal: THREE.Texture } | null = null;
@@ -227,12 +281,30 @@ export function radiatorPack(k: MaterialKit): THREE.Group {
       color: '#ffffff',
       map: m?.color ?? null,
       normalMap: m?.normal ?? null,
-      metalness: 0.75,
-      roughness: 0.42,
+      metalness: 0.8,
+      roughness: 0.34,
     });
   if (!m && !ghost) (core as THREE.MeshStandardMaterial).color.set('#2a2d31');
-  const tank = ghost ?? new THREE.MeshStandardMaterial({ name: 'radiator_tank', color: '#8e949b', metalness: 1, roughness: 0.5 });
+  const tank = ghost ?? new THREE.MeshStandardMaterial({ name: 'radiator_tank', color: '#c9ced4', metalness: 1, roughness: 0.22 });
   const black = ghost ?? new THREE.MeshStandardMaterial({ name: 'radiator_black', color: '#111214', metalness: 0.3, roughness: 0.55 });
+  const header = ghost ?? new THREE.MeshStandardMaterial({ name: 'radiator_header', color: '#b7bdc4', metalness: 1, roughness: 0.3 });
+  const polished = ghost ?? new THREE.MeshStandardMaterial({ name: 'radiator_guard_frame', color: '#e2e6ea', metalness: 1, roughness: 0.14 });
+  const gm = ghost ? null : meshMaps();
+  const wire =
+    ghost ??
+    new THREE.MeshStandardMaterial({
+      name: 'radiator_guard_mesh',
+      color: gm ? '#ffffff' : '#9aa1a8',
+      map: gm?.color ?? null,
+      alphaMap: gm?.alpha ?? null,
+      transparent: true,
+      opacity: gm ? 1 : 0.35,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      metalness: 0.9,
+      roughness: 0.3,
+    });
+  const silicone = ghost ?? new THREE.MeshStandardMaterial({ name: 'radiator_hose', color: '#1f4fd0', metalness: 0, roughness: 0.55 });
   const plastic = ghost ?? new THREE.MeshStandardMaterial({ name: 'radiator_fan', color: '#16171a', metalness: 0, roughness: 0.7 });
   const brass = ghost ?? new THREE.MeshStandardMaterial({ name: 'radiator_fitting', color: '#c9cdd2', metalness: 1, roughness: 0.25 });
 
@@ -244,14 +316,30 @@ export function radiatorPack(k: MaterialKit): THREE.Group {
     parts.push([slab(p, -a, a, 0, 1, (t) => -hw(t), hw), core]);
     // Header plates top and bottom (a little proud of the core), across the full width with the tanks.
     const pl = 5 / frame(p).h;
-    parts.push([slab(p, -a - 1, a + 1, -pl, 0, (t) => -hw(t) - p.tank, (t) => hw(t) + p.tank), black]);
-    parts.push([slab(p, -a - 1, a + 1, 1, 1 + pl, (t) => -hw(t) - p.tank, (t) => hw(t) + p.tank), black]);
+    parts.push([slab(p, -a - 1, a + 1, -pl, 0, (t) => -hw(t) - p.tank, (t) => hw(t) + p.tank), header]);
+    parts.push([slab(p, -a - 1, a + 1, 1, 1 + pl, (t) => -hw(t) - p.tank, (t) => hw(t) + p.tank), header]);
     // Side tanks: a little thicker than the core, slightly tapered at the ends.
     for (const s of [-1, 1]) {
       const zIn = (t: number): number => s * hw(t);
       const zOut = (t: number): number => s * (hw(t) + p.tank);
       parts.push([slab(p, -a - 3, a + 3, 0, 1, s < 0 ? zOut : zIn, s < 0 ? zIn : zOut), tank]);
     }
+    // Stone guard: wire mesh just in front of the core and the tanks, in a polished frame bolted at the corners.
+    const edge = 12;
+    const fr = edge / frame(p).h;
+    const outer = (t: number): number => hw(t) + p.tank + 2;
+    parts.push([slab(p, a + 6, a + 6.6, 0, 1, (t) => -outer(t), outer), wire]);
+    parts.push([slab(p, a + 5, a + 9, -pl, fr, (t) => -outer(t), outer), polished]);
+    parts.push([slab(p, a + 5, a + 9, 1 - fr, 1 + pl, (t) => -outer(t), outer), polished]);
+    for (const s of [-1, 1]) {
+      const zIn = (t: number): number => s * (outer(t) - edge);
+      const zOut = (t: number): number => s * outer(t);
+      parts.push([slab(p, a + 5, a + 9, fr, 1 - fr, s < 0 ? zOut : zIn, s < 0 ? zIn : zOut), polished]);
+    }
+    const { fwd } = frame(p);
+    const out = new THREE.Vector3(fwd.x, fwd.y, 0);
+    for (const t of [fr / 2, 1 - fr / 2])
+      for (const s of [-1, 1]) parts.push([rod(4, 3, at(p, a + 9, t, s * (outer(t) - edge / 2)), out, 6), black]);
   }
   // Main radiator: filler neck and cap on the right tank's top, hose stubs out of the back of the left tank.
   {
@@ -264,8 +352,10 @@ export function radiatorPack(k: MaterialKit): THREE.Group {
     parts.push([rod(13, 6, at(p, 0, 1, right).addScaledVector(upV, 10), upV, 28), black]);
     for (const t of [0.12, 0.9]) {
       const z = -(halfAt(p)(t) + p.tank / 2);
-      parts.push([rod(12, 34, at(p, -p.thick / 2 - 3, t, z), back), tank]);
-      parts.push([rod(13.5, 6, at(p, -p.thick / 2 - 3, t, z).addScaledVector(back, 26), back), brass]); // hose clip
+      // Aluminium stub, then the blue silicone hose over it with its clip.
+      parts.push([rod(10, 14, at(p, -p.thick / 2 - 3, t, z), back), tank]);
+      parts.push([rod(12.5, 26, at(p, -p.thick / 2 - 3, t, z).addScaledVector(back, 10), back), silicone]);
+      parts.push([rod(13.6, 5, at(p, -p.thick / 2 - 3, t, z).addScaledVector(back, 14), back), brass]); // hose clip
     }
     // The two fans behind the core.
     for (const z of [-58, 58]) {
