@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
-import { FW, RAKE_DEG, S } from './params';
+import { FORK_OFFSET, FW, RAKE_DEG, S } from './params';
 import { aluminium, anodised } from './look';
 
 /**
@@ -20,7 +20,7 @@ import { aluminium, anodised } from './look';
  */
 export const LEG_Z = 112;
 export const LEG_X = 5;
-const OFFSET = 30;
+const OFFSET = FORK_OFFSET;
 const R_OUTER = 27.5;
 const R_INNER = 21.5;
 /** Along the leg from the axle (mm): top of the foot, bottom of the outer tube, lower clamp, top. */

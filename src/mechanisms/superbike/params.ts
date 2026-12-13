@@ -31,8 +31,10 @@ export const CRANK = { x: 830, y: 480 };
 
 export const WHEELBASE = FW.x - RW.x;
 export const RAKE_DEG = 24.5;
-/** Trail: from the tyre contact point back to where the steering axis meets the ground. */
-export const TRAIL = 100;
+/** Fork offset: the legs (and the axle) ahead of the steering axis, as fork.ts builds them. */
+export const FORK_OFFSET = 30;
+/** Trail: from the tyre contact point forward to where the steering axis meets the ground (≈ 110 mm). */
+export const TRAIL = (F_ROLL * Math.sin((RAKE_DEG * Math.PI) / 180) - FORK_OFFSET) / Math.cos((RAKE_DEG * Math.PI) / 180);
 
 /** Rolling speed (km/h) of the rear wheel at n rpm. */
 export const kmh = (nWheel: number): number => (Math.abs(nWheel) * 2 * Math.PI * (R_TYRE / 1000) * 60) / 1000;

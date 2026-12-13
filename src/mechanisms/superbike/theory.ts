@@ -5,7 +5,7 @@
  */
 import type { LText, TheoryPage } from '../../core/types';
 import { GEARS, Z_IDLER } from './gearbox';
-import { F_ROLL, I_FINAL, I_PRIMARY, I_SIXTH, I_TOTAL, PRIMARY, RAKE_DEG, SIXTH, TRAIL, WHEELBASE, Z_F, Z_R } from './params';
+import { FORK_OFFSET, I_FINAL, I_PRIMARY, I_SIXTH, I_TOTAL, PRIMARY, RAKE_DEG, SIXTH, TRAIL, WHEELBASE, Z_F, Z_R } from './params';
 import {
   BORE,
   CDA,
@@ -33,8 +33,7 @@ import { aeroFig, brakingFig, driveFig, engineFig, steeringFig, tractionFig } fr
 /** Bulgarian text uses a decimal comma: numbers formatted with a point are converted here. */
 const L = (bg: string, en: string): LText => ({ bg: bg.replace(/(\d)\.(\d)/g, '$1,$2'), en });
 const f = (v: number, d = 0): string => v.toFixed(d);
-const rake = RAKE_DEG * (Math.PI / 180);
-const OFFSET = F_ROLL * Math.sin(rake) - TRAIL * Math.cos(rake);
+const OFFSET = FORK_OFFSET;
 const LAST = GEARS.length - 1;
 const frontAt1g = (wheelLoads(-1).front / (MASS * 9.81)) * 100;
 
@@ -143,8 +142,8 @@ export const theory: TheoryPage[] = [
         `The steering axis leans back at an angle ε = ${RAKE_DEG}° (rake). Carried down, it ==meets the road ahead of the tyre contact==.`,
       ),
       L(
-        `Разстоянието между двете точки е __следата__ t ≈ ${TRAIL} mm. Допирът ((следва)) оста – като колелцето на количка за пазаруване, и колелото само се изправя.`,
-        `The distance between the two points is the __trail__ t ≈ ${TRAIL} mm. The contact ((trails)) the axis – like a shopping trolley castor – so the wheel straightens itself.`,
+        `Разстоянието между двете точки е __следата__ t ≈ ${f(TRAIL)} mm. Допирът ((следва)) оста – като колелцето на количка за пазаруване, и колелото само се изправя.`,
+        `The distance between the two points is the __trail__ t ≈ ${f(TRAIL)} mm. The contact ((trails)) the axis – like a shopping trolley castor – so the wheel straightens itself.`,
       ),
       L(
         'По-голям ъгъл и по-дълга следа → **по-стабилно** на права, но по-бавно влизане в завой. Спортните мотори имат малък ε и къса следа.',
