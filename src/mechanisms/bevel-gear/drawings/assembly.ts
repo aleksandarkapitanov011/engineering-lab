@@ -143,6 +143,8 @@ export const assemblyNotes: Record<string, DrawingNote> = {
     ),
   ),
 };
+// Every balloon of the drawing (p1 … p10) opens its row of the parts list.
+BOM.forEach((b) => (assemblyNotes[b.key] = N(b.name, L(`Позиция в спецификацията: ${b.mat}.`, `Item of the parts list: ${b.mat}.`))));
 
 function assemblySvg(): string {
   let s = sheetStart();
