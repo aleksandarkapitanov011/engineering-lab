@@ -55,18 +55,22 @@ function checkPrimitive(where, prim, problems) {
   if (!idx) return problems.push(`${where}: not indexed`), 0;
   if (prim.getMode() !== 4) problems.push(`${where}: mode ${prim.getMode()}, expected triangles`);
   const p = pos.getArray();
+  const count = pos.getCount();
   if (!p.every(Number.isFinite)) problems.push(`${where}: non-finite position`);
   if (nrm) {
     const n = nrm.getArray();
+    if (nrm.getCount() !== count) problems.push(`${where}: ${nrm.getCount()} normals for ${count} positions`);
+    if (!n.every(Number.isFinite)) problems.push(`${where}: non-finite normal`);
     for (let i = 0; i < n.length; i += 3) {
-      if (Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - 1) > EPS) {
+      // A NaN length fails this test too, since NaN <= EPS is false.
+      if (!(Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - 1) <= EPS)) {
         problems.push(`${where}: normal ${i / 3} is not unit length`);
         break;
       }
     }
   }
   const ix = idx.getArray();
-  const count = pos.getCount();
+  if (ix.length % 3) return problems.push(`${where}: ${ix.length} indices, not a multiple of 3`), 0;
   let degenerate = 0;
   for (let t = 0; t < ix.length; t += 3) {
     const [a, b, c] = [ix[t], ix[t + 1], ix[t + 2]];
@@ -161,23 +165,26 @@ export async function validateGlb(glbPath, expected) {
     if (!mesh) continue;
     const w = n.getWorldMatrix();
     for (const prim of mesh.listPrimitives()) {
-      const p = prim.getAttribute('POSITION').getArray();
+      const p = prim.getAttribute('POSITION')?.getArray();
+      if (!p) continue; // reported by checkPrimitive
       for (let i = 0; i < p.length; i += 3) {
         const v = [0, 1, 2].map((r) => w[r] * p[i] + w[4 + r] * p[i + 1] + w[8 + r] * p[i + 2] + w[12 + r]);
         for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
       }
     }
   }
-  const sizeM = hi.map((h, k) => +(h - lo[k]).toFixed(4));
+  const sizeM = hi.map((h, k) => (h >= lo[k] ? +(h - lo[k]).toFixed(4) : 0));
   if (Math.max(...sizeM) > 10) problems.push(`scene is ${Math.max(...sizeM)} m across: units are probably not metres`);
 
   const shaft = byName.get('shaft');
   if (expected && shaft?.getMesh()) {
     // The shaft is built along Blender Z; glTF is Y-up, so it must come out along Y.
-    const p = shaft.getMesh().listPrimitives()[0].getAttribute('POSITION');
+    const p = shaft.getMesh().listPrimitives()[0]?.getAttribute('POSITION');
+    if (p) {
     const mn = p.getMin([]), mx = p.getMax([]);
     const ext = [0, 1, 2].map((k) => mx[k] - mn[k]);
     if (!(ext[1] > ext[0] && ext[1] > ext[2])) problems.push(`shaft is not along Y (extent ${ext.map((x) => x.toFixed(3))}): wrong up axis`);
+    }
   }
 
   return {

@@ -45,8 +45,8 @@ without any change to `PATH`.
 - Every expected node with its exact name and parent, no unexpected or duplicate node.
 - Each mesh node: its material and `partId`, and the triangle count Blender reported.
 - Materials: base colour, metallic and roughness within 0.001 of what was authored; factors in 0..1; no empty texture.
-- Geometry: POSITION, NORMAL and indices on every primitive, triangles only, finite positions,
-  unit normals, indices in range, no zero-area triangle.
+- Geometry: POSITION, NORMAL and indices on every primitive, triangles only, an index count that is a multiple of 3, finite positions,
+  finite unit normals (one per position), indices in range, no zero-area triangle. A broken primitive is reported, never thrown.
 - Units and axes: the scene is under 10 m across (catches a missing mm → m conversion) and Y is up.
 
 `tests/blender-pipeline.test.ts` proves each check rejects a broken file, without Blender. Where

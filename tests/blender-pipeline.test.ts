@@ -2,7 +2,7 @@
  * The Blender → GLB pipeline: the validator rejects broken files, and (where Blender
  * is installed) the test scene exports with its names, hierarchy and PBR materials.
  */
-import { Document, NodeIO } from '@gltf-transform/core';
+import { Document, NodeIO, type Primitive } from '@gltf-transform/core';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,7 +29,15 @@ function box(doc: Document, half: number, long = 1) {
     .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(idx)));
 }
 
-interface Options { roughness?: number; parentOfShaft?: 'root' | 'none'; scale?: number; shaftAlongZ?: boolean; extraNode?: boolean }
+interface Options {
+  roughness?: number;
+  parentOfShaft?: 'root' | 'none';
+  scale?: number;
+  shaftAlongZ?: boolean;
+  extraNode?: boolean;
+  /** Break the shaft primitive directly. */
+  breakShaft?: (prim: Primitive, doc: Document) => void;
+}
 
 /** A two-part scene (root → shaft, root → housing) written as GLB; options break one thing. */
 async function writeScene(name: string, o: Options = {}) {
@@ -45,6 +53,7 @@ async function writeScene(name: string, o: Options = {}) {
     for (let i = 0; i < a.length; i += 3) [a[i + 1], a[i + 2]] = [a[i + 2], a[i + 1]];
     pos.setArray(a);
   }
+  o.breakShaft?.(shaftPrim, doc);
   const shaft = doc.createNode('shaft').setMesh(doc.createMesh('shaft').addPrimitive(shaftPrim)).setExtras({ partId: 'shaft' });
   const housing = doc.createNode('housing').setMesh(doc.createMesh('housing').addPrimitive(box(doc, 0.04 * s).setMaterial(steel)))
     .setExtras({ partId: 'housing' });
@@ -82,6 +91,29 @@ describe('validateGlb', () => {
   ])('rejects %s', async (_label, options, message) => {
     const { problems } = await validateGlb(await writeScene('bad', options), EXPECTED);
     expect(problems.join('\n')).toContain(message);
+  });
+
+  it.each([
+    ['a non-finite normal', (p: Primitive) => {
+      const n = p.getAttribute('NORMAL')!;
+      const a = n.getArray()!.slice();
+      a[4] = NaN;
+      n.setArray(a);
+    }, 'shaft primitive 0: non-finite normal'],
+    ['fewer normals than positions', (p: Primitive) => {
+      const n = p.getAttribute('NORMAL')!;
+      n.setArray(n.getArray()!.slice(0, 18));
+    }, 'shaft primitive 0: 6 normals for 8 positions'],
+    ['an index count that is not a multiple of 3', (p: Primitive) => {
+      const i = p.getIndices()!;
+      i.setArray(i.getArray()!.slice(0, 35));
+    }, 'shaft primitive 0: 35 indices, not a multiple of 3'],
+    ['a primitive without POSITION', (p: Primitive) => {
+      p.setAttribute('POSITION', null);
+    }, 'shaft primitive 0: no POSITION'],
+  ])('rejects %s without throwing', async (_label, breakShaft, message) => {
+    const { problems } = await validateGlb(await writeScene('broken', { breakShaft }), EXPECTED);
+    expect(problems).toContain(message);
   });
 
   it('rejects a missing node and a lost part id', async () => {
