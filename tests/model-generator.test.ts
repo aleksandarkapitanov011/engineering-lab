@@ -1,0 +1,73 @@
+/**
+ * Model generator (scripts/create-model.mjs): refuses what it must, and what it writes is a mechanism that
+ * passes the data checks and the lesson checks for both templates.
+ */
+import { afterAll, describe, expect, it } from 'vitest';
+import { existsSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { TYPES, camel, createModel, planModel } from '../scripts/create-model.mjs';
+import { checkMechanism, DRAFT_MARKER } from '../src/core/quality';
+import { checkLesson, type LessonDef } from '../src/core/education';
+import { createMaterialKit } from '../src/three/materials';
+import type { Mechanism } from '../src/core/types';
+
+const root = resolve(__dirname, '..');
+const written: string[] = [];
+
+afterAll(() => {
+  for (const p of written) rmSync(join(root, p), { recursive: true, force: true });
+});
+
+describe('model generator', () => {
+  it('plans the files of a new model without writing', () => {
+    const plan = planModel({ id: 'demo-press' }, root);
+    expect(plan.files.map((f) => f.path)).toEqual([
+      'src/mechanisms/demo-press/params.ts',
+      'src/mechanisms/demo-press/kinematics.ts',
+      'src/mechanisms/demo-press/parts.ts',
+      'src/mechanisms/demo-press/assembly.ts',
+      'src/mechanisms/demo-press/drawings/index.ts',
+      'src/mechanisms/demo-press/theory.ts',
+      'src/mechanisms/demo-press/quiz.ts',
+      'src/mechanisms/demo-press/lesson.ts',
+      'src/mechanisms/demo-press/index.ts',
+      'tests/demo-press.test.ts',
+      'docs/models/demo-press.md',
+    ]);
+    expect(existsSync(join(root, 'src/mechanisms/demo-press'))).toBe(false);
+    expect(plan.notes.join('\n')).toMatch(/registerEntry\(demoPress\)/);
+    expect(camel('planetary-gear-set')).toBe('planetaryGearSet');
+  });
+
+  it('refuses a taken id, a bad id, an unknown type or folder', () => {
+    expect(() => planModel({ id: 'spur-gear' }, root)).toThrow(/already used/);
+    expect(() => planModel({ id: 'Planetary_Gear' }, root)).toThrow(/kebab-case/);
+    expect(() => planModel({ id: 'x', type: 'warp-drive' as never }, root)).toThrow(/type must be/);
+    expect(() => planModel({ id: 'x', category: 'nope' }, root)).toThrow(/unknown category/);
+  });
+
+  it('notes a teaser with the same id instead of refusing it', () => {
+    expect(planModel({ id: 'planetary' }, root).notes[0]).toMatch(/teaser "planetary"/);
+  });
+
+  for (const type of TYPES) {
+    it(`writes a ${type} model that passes its checks and never overwrites`, async () => {
+      const id = `zz-selftest-${type}`;
+      written.push(`src/mechanisms/${id}`, `tests/${id}.test.ts`, `docs/models/${id}.md`);
+      createModel({ id, type: type as 'gear-pair' | 'single-shaft' }, root);
+      expect(() => createModel({ id, type: type as 'gear-pair' }, root)).toThrow();
+
+      const mod = (await import(pathToFileURL(join(root, `src/mechanisms/${id}/index.ts`)).href)) as Record<string, unknown>;
+      const { lesson } = (await import(pathToFileURL(join(root, `src/mechanisms/${id}/lesson.ts`)).href)) as { lesson: LessonDef };
+      const m = mod[camel(id)] as Mechanism;
+      expect(mod.STATUS).toBe('draft');
+      const draft = checkMechanism(m, { inlineEnglish: true, allowDraft: true });
+      expect(draft.errors).toEqual([]);
+      // Registered as it is, it would be refused: the placeholder text is an error then.
+      expect(checkMechanism(m).errors.some((e) => e.includes(DRAFT_MARKER))).toBe(true);
+      expect(checkLesson(lesson)).toEqual([]);
+      for (const p of m.parts) expect(p.build({ materials: createMaterialKit() })).toBeTruthy();
+    });
+  }
+});

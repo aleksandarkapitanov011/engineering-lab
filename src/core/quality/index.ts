@@ -217,9 +217,14 @@ export function checkTheory(theory: readonly TheoryPage[]): string[] {
 
 /**
  * Runs every data-level check on a mechanism. `inlineEnglish`: also require `en` on every LText.
- * `sharedNotes`: see checkDrawings.
+ * `sharedNotes`: see checkDrawings. `allowDraft`: placeholder text of the generator is a warning, not an error
+ * (for a model still being written; a registered one never passes it).
  */
-export function checkMechanism(m: Mechanism, opts: { inlineEnglish?: boolean; sharedNotes?: Iterable<string> } = {}): QualityReport {
+export function checkMechanism(
+  m: Mechanism,
+  opts: { inlineEnglish?: boolean; sharedNotes?: Iterable<string>; allowDraft?: boolean } = {},
+): QualityReport {
+  const drafts = checkDraftMarkers(m);
   const kin = checkKinematics(m.kinematics);
   const drw = checkDrawings(m.drawings, opts.sharedNotes);
   const errors = [
@@ -229,12 +234,12 @@ export function checkMechanism(m: Mechanism, opts: { inlineEnglish?: boolean; sh
     ...drw.errors,
     ...checkTheory(m.theory),
     ...checkQuiz(m.quiz),
-    ...checkDraftMarkers(m),
+    ...(opts.allowDraft ? [] : drafts),
     ...checkNumbers({ camera: m.camera, section: m.section, maxInputRpm: m.maxInputRpm }),
     ...(opts.inlineEnglish ? checkInlineTranslations(m) : []),
   ];
   if (!(m.maxInputRpm > 0)) errors.push('maxInputRpm must be > 0');
-  const warnings = [...kin.warnings, ...drw.warnings];
+  const warnings = [...kin.warnings, ...drw.warnings, ...(opts.allowDraft ? drafts : [])];
   if (m.quiz.length < 3) warnings.push(`quiz: only ${m.quiz.length} questions`);
   return { errors, warnings };
 }
