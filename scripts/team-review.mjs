@@ -4,7 +4,9 @@ import { realpathSync, statSync } from 'node:fs';
 import { resolve, relative, isAbsolute, sep } from 'node:path';
 
 function run(command, args, input, codes = [0]) {
-  const result = spawnSync(command, args, {
+  // Node wrappers work on both platforms without sending review text through a shell.
+  const wrapper = command.endsWith('.mjs');
+  const result = spawnSync(wrapper ? process.execPath : command, wrapper ? [command, ...args] : args, {
     input, encoding: 'utf8', timeout: 180_000, maxBuffer: 1024 * 1024,
   });
   if (result.error) throw result.error;

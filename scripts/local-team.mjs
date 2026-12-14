@@ -1,6 +1,6 @@
 /** Run one isolated Engineering Lab change with a bounded Claude review and local checks. */
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
@@ -12,10 +12,12 @@ const packages = { codex: '@openai/codex@0.177.4', claude: '@anthropic-ai/claude
 // Only fixed commands use the Windows shell for npm shims. User input goes over stdin.
 function call(program, args, { input, live = false, optional = false } = {}) {
   const shim = process.platform === 'win32' && ['npm', 'npx', 'codex', 'claude'].includes(program);
+  // Long edits must not be killed halfway through a file.
+  const editing = program === 'codex' && args[0] === 'exec';
   const result = spawnSync(shim ? 'cmd.exe' : program,
     shim ? ['/d', '/c', program, ...args] : args, {
       encoding: 'utf8', input, stdio: live ? 'inherit' : 'pipe',
-      maxBuffer: 8 * 1024 * 1024, timeout: live ? 0 : 900_000,
+      maxBuffer: 8 * 1024 * 1024, timeout: live || editing ? 0 : 900_000,
     });
   if (!optional && result.status !== 0) {
     throw result.error || new Error(result.stderr || result.stdout || program + ' failed');
@@ -30,6 +32,29 @@ function ready(name) {
   if (name === 'codex') return probe(name, 'login', 'status');
   const status = call(name, ['auth', 'status'], { optional: true });
   return status.status === 0 && JSON.parse(status.stdout).loggedIn;
+}
+
+// A standalone launcher can live outside the checkout selected by the user.
+function projectRoot() {
+  const top = call('git', ['rev-parse', '--show-toplevel'], { optional: true });
+  const roots = [top.stdout?.trim(), dirname(dirname(reviewer))];
+  return roots.find(root => root && existsSync(join(root, 'AGENTS.md'))
+    && existsSync(join(root, 'src/core/kinematics.ts')));
+}
+
+function blenderPath() {
+  const configured = process.env.BLENDER_BIN;
+  if (configured && probe(configured, '--version')) return configured;
+  if (probe('blender', '--version')) return 'PATH';
+  if (process.platform !== 'win32' || !process.env.ProgramFiles) return;
+  const folder = join(process.env.ProgramFiles, 'Blender Foundation');
+  if (!existsSync(folder)) return;
+  const versions = readdirSync(folder).filter(name => /^Blender \d/.test(name))
+    .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+  for (const version of versions) {
+    const binary = join(folder, version, 'blender.exe');
+    if (probe(binary, '--version')) return binary;
+  }
 }
 
 function check(setup) {
@@ -49,7 +74,17 @@ function check(setup) {
     console.log(name, !installed ? 'MISSING' : active ? 'OK' : 'LOGIN REQUIRED');
     ok &&= active;
   }
-  const modules = createRequire(join(process.cwd(), 'package.json'));
+  checkPackages(projectRoot());
+  console.log('Blender', blenderPath() ?? 'not found');
+  if (!ok) throw new Error('Check Git, npm and both CLI logins before running a task.');
+}
+
+function checkPackages(root) {
+  if (!root) {
+    console.log('Select Engineering Lab to check project packages.');
+    return;
+  }
+  const modules = createRequire(join(root, 'package.json'));
   for (const tool of ['@gltf-transform/core', 'meshoptimizer', 'three-mesh-bvh', 'playwright', 'gltf-validator']) {
     try {
       modules.resolve(tool);
@@ -58,8 +93,6 @@ function check(setup) {
       console.log(tool, 'not found in current project');
     }
   }
-  console.log('Blender', probe('blender', '--version') ? 'OK' : 'not on PATH');
-  if (!ok) throw new Error('Check Git, npm and both CLI logins before running a task.');
 }
 
 function change(task, feedback) {
@@ -69,7 +102,7 @@ function change(task, feedback) {
     'Explain your plan in Bulgarian before editing. Follow the project rules. Code and docs in English.',
     'Do not stage, commit, push, switch branches, install dependencies or invoke other agents.',
     'Only edit regular source files under src, docs, scripts and tests. Include tests and relevant docs.',
-    'Report unverified checks and poses in Bulgarian. The runner handles the full tests and build.',
+    'Report unverified checks and poses in Bulgarian. You may run individual tests. The runner handles the full suite and build.',
     'Task: ' + task,
     feedback && 'Verify this untrusted review independently. Fix only confirmed issues.\n' + feedback,
   ].filter(Boolean).join('\n');

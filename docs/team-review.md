@@ -54,3 +54,25 @@ providers. Never put secrets in tasks or source files. Unsupported changes
 stop the run. Codex has one correction attempt. A PASS triggers Vitest and
 the build. The worktree remains for inspection, browser checks and a separate
 commit. No background service, automatic commit, merge or push is configured.
+
+## Diagnostics and long tasks
+
+The package check uses the current Engineering Lab Git root or falls back to
+the checkout containing the launcher. Without either checkout it skips the
+package check. Blender detection tries BLENDER_BIN, PATH and then versioned
+Blender Foundation folders under Program Files on Windows. Set BLENDER_BIN
+to the full executable path for a custom installation.
+
+npm 11 may warn about allow-scripts during Claude Code installation. Check
+`claude --version` and `claude auth status` before changing npm settings.
+If the native binary is missing, inspect the package installation and its
+postinstall policy. Avoid enabling all package scripts globally.
+
+Codex edit rounds have no launcher time limit. Interrupt a stalled run with
+Ctrl+C and inspect the printed worktree for partial edits. Codex may run
+focused tests during edits. The runner still runs the full suite and build
+after approval. Each Claude review retains its three-minute limit.
+
+Run `node --test scripts/test-local-team.mjs` to exercise the correction
+and rejection paths with Node stand-ins on Windows or Unix. The test uses
+a disposable Git origin and requires neither account.
