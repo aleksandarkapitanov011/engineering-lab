@@ -26,3 +26,31 @@ The reviewer cannot assess hidden dependencies or verify physical fit from a
 diff alone. Keep the existing browser checks. Split large reviews by file.
 Deleted files, binary assets and changes outside the supported folders need
 separate review. The command does not stage, commit, push or merge.
+
+## Local launcher
+
+Use Node 22.12+ with npm, Git and a trusted Engineering Lab checkout with
+origin/main. On Windows, double-click scripts/Engineering-Lab.cmd. Paste the
+folder containing AGENTS.md. Setup installs missing CLIs globally via npm and
+opens login for each missing session. Press Enter at the task prompt to stop
+after setup. Optional 3D tools are reported only. A CLI login status can be
+stale. Only an actual request confirms access. Local CLI billing settings apply.
+
+From a terminal, run the following in the project root. The scripts can live
+elsewhere if local-team.mjs and team-review.mjs stay together.
+
+```sh
+node scripts/local-team.mjs
+node scripts/local-team.mjs --setup
+node scripts/local-team.mjs --run "Improve the fastener clearance tests"
+```
+
+The first command only checks tools. A task fetches main and creates a sibling
+Git worktree at the fetched commit, without switching the original checkout.
+It runs npm ci there. Unmerged local branches are excluded. Codex edits with
+workspace-write. Claude receives the task and all supported changed files,
+including new files. Use this only for work suitable to share with both
+providers. Never put secrets in tasks or source files. Unsupported changes
+stop the run. Codex has one correction attempt. A PASS triggers Vitest and
+the build. The worktree remains for inspection, browser checks and a separate
+commit. No background service, automatic commit, merge or push is configured.

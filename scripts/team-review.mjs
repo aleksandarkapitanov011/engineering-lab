@@ -1,7 +1,7 @@
 /** Ask Claude Code to review a bounded Git diff for the active Codex task. */
 import { spawnSync } from 'node:child_process';
 import { realpathSync, statSync } from 'node:fs';
-import { resolve, relative, isAbsolute } from 'node:path';
+import { resolve, relative, isAbsolute, sep } from 'node:path';
 
 function run(command, args, input, codes = [0]) {
   const result = spawnSync(command, args, {
@@ -13,7 +13,14 @@ function run(command, args, input, codes = [0]) {
 }
 
 const git = (...args) => run('git', args);
-const claude = process.env.CLAUDE_BIN || 'claude';
+// An npm .cmd shim cannot be launched directly by spawnSync on Windows.
+function claudeBinary() {
+  if (process.env.CLAUDE_BIN) return process.env.CLAUDE_BIN;
+  if (process.platform !== 'win32') return 'claude';
+  const location = run('where.exe', ['claude']).split(/\r?\n/)[0];
+  return /\.exe$/i.test(location) ? location
+    : resolve(location, '..', 'node_modules/@anthropic-ai/claude-code/bin/claude.exe');
+}
 
 function review() {
   const [task, ...files] = process.argv.slice(2);
@@ -25,7 +32,7 @@ function review() {
 
   // Include new files without staging anything or sending unrelated work.
   const patches = files.map(file => {
-    const path = relative(root, resolve(file));
+    const path = relative(root, resolve(file)).split(sep).join('/');
     if (!/^(src|tests|scripts|docs)\/[\w./-]+\.(ts|mjs|md|css)$/.test(file)
       || path !== file || isAbsolute(path) || realpathSync(file) !== resolve(file)
       || !statSync(file).isFile() || statSync(file).size > 512_000) {
@@ -41,6 +48,7 @@ function review() {
   });
   const patch = patches.join('\n').trim();
   if (!patch || patch.length > 48000) throw new Error('Expected 1 to 48000 characters of changes.');
+  const claude = claudeBinary();
   if (!JSON.parse(run(claude, ['auth', 'status'], undefined, [0, 1])).loggedIn) throw new Error('Claude login required.');
 
   const instructions = [
