@@ -73,6 +73,11 @@ const BOM: { key: string; name: LText; qty: number; mat: string }[] = [
 ];
 
 export const assemblyNotes: Record<string, DrawingNote> = {
+  // Balloons and parts-list rows share a key so both open the same specification.
+  ...Object.fromEntries(BOM.map(({ key, name, qty, mat }) => [
+    key,
+    N(name, L(`Количество — ${qty} бр. Материал или стандарт — ${mat}.`, `Quantity — ${qty}. Material or standard — ${mat}.`)),
+  ])),
   title: COMMON_NOTES.title,
   section: N(
     L('Разрез през осите', 'Section through the axes'),
@@ -143,8 +148,6 @@ export const assemblyNotes: Record<string, DrawingNote> = {
     ),
   ),
 };
-// Every balloon of the drawing (p1 … p10) opens its row of the parts list.
-BOM.forEach((b) => (assemblyNotes[b.key] = N(b.name, L(`Позиция в спецификацията: ${b.mat}.`, `Item of the parts list: ${b.mat}.`))));
 
 function assemblySvg(): string {
   let s = sheetStart();
