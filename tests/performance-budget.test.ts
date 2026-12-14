@@ -1,0 +1,61 @@
+/**
+ * Performance budgets: a model that suddenly needs many more triangles or meshes (draw calls), or a 3D file that
+ * grows, fails here instead of on a phone. Budgets are the measured values (2026-12-14) plus about 15 %;
+ * raise one on purpose, in the commit that needs it, never to silence a regression.
+ */
+import { describe, expect, it } from 'vitest';
+import { statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import * as THREE from 'three';
+import '../src/mechanisms';
+import { catalogue } from '../src/core/registry';
+import { createMaterialKit } from '../src/three/materials';
+import type { Mechanism } from '../src/core/types';
+
+/** Triangles and meshes of every procedural model (built in code, no file to load). */
+const BUDGET: Record<string, { triangles: number; meshes: number }> = {
+  'spur-gear': { triangles: 94000, meshes: 36 },
+  'bevel-gear': { triangles: 104000, meshes: 26 },
+  'helical-bevel-gearbox': { triangles: 186000, meshes: 44 },
+};
+/** Ceiling for any procedural model on a mid-range phone. */
+const MAX = { triangles: 300000, meshes: 150 };
+
+/** Size of the 3D files in public/models, bytes. */
+const FILE_BUDGET: Record<string, number> = { 'superbike.glb': 3_400_000 };
+
+function measure(m: Mechanism): { triangles: number; meshes: number } {
+  let triangles = 0;
+  let meshes = 0;
+  const materials = createMaterialKit();
+  for (const p of m.parts)
+    p.build({ materials }).traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const g = mesh.geometry as THREE.BufferGeometry;
+      meshes++;
+      triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    });
+  return { triangles, meshes };
+}
+
+const procedural = catalogue().filter((e): e is Mechanism => e.kind === 'mechanism' && !e.preload);
+
+describe('performance budgets', () => {
+  for (const m of procedural) {
+    it(`${m.id} stays within its triangle and mesh budget`, () => {
+      const budget = BUDGET[m.id];
+      expect(budget, `add a budget for ${m.id} (measured: ${JSON.stringify(measure(m))})`).toBeDefined();
+      expect(budget.triangles).toBeLessThanOrEqual(MAX.triangles);
+      expect(budget.meshes).toBeLessThanOrEqual(MAX.meshes);
+      const got = measure(m);
+      expect(got.triangles, 'triangles').toBeLessThanOrEqual(budget.triangles);
+      expect(got.meshes, 'meshes').toBeLessThanOrEqual(budget.meshes);
+    });
+  }
+
+  it('3D files stay within their size budget', () => {
+    const dir = resolve(__dirname, '../public/models');
+    for (const [name, max] of Object.entries(FILE_BUDGET)) expect(statSync(join(dir, name)).size, name).toBeLessThanOrEqual(max);
+  });
+});
