@@ -88,14 +88,26 @@ optional first, so existing callers keep compiling.
 |---|---|
 | `GearSpec` | `m` mm, `z`, `alphaDeg` (default 20), `x` profile shift (default 0), `b` mm, `helixDeg?`, `boreD?` mm |
 | `ShaftSpec` | `segments: { length, d, role? }[]` mm, from the left end |
-| `BearingSpec` | `designation`, `d` `D` `B` mm, `C` `C0` N, `kind` (`'ball'` \| `'roller'`) |
+| `BearingSpec` | `designation`, `d` `D` `B` mm, `C` `C0` N, `kind` (`'ball'` \| `'roller'`), `balls?: { count, diameter mm, pitchDiameter mm, source }` |
 | `SpringSpec` | `d` wire mm, `D` mean coil mm, `nActive`, `nTotal?`, `L0` mm, `G` MPa |
-| `BoltSpec` | `thread` (e.g. `'M8'`), `d` mm, `pitch` mm, `length` mm, `head` (`'hex'` \| `'socket'` \| `'flange'` \| `'button'`), `grade?` (e.g. `'8.8'`) |
+| `BoltSpec` | `thread` (e.g. `'M8'`), `d` mm, `pitch` mm, `length` mm, `head` (`'hex'` \| `'socket'` \| `'flange'` \| `'button'`), `grade?` (e.g. `'8.8'`), `headDims?: { k, s?, dk?, socketS?, socketT? mm, source }` |
 | `HoseSpec` | `points: Vec3[]` mm, `outerD` mm, `minBendR?` mm |
 
 Standard tables (thread pitches, bearing series, key sizes) are **data with a source**: each table names the
 standard and edition it comes from. A value that cannot be traced to a source is not added; a placeholder is
 marked `// UNVERIFIED` and a test fails on it in release builds.
+
+Optional geometry (v1.1):
+
+- `BoltSpec.headDims`: `boltHead(size, 'hex' | 'socket')` returns verified values. Hex heads come from ISO 4017:2022
+  Table 1 (M3–M6). Socket heads come from ISO 4762:2004 Table 1 (M3–M12). Other sizes are added only with their
+  table. `boltHeadProblems(spec)` checks the head: `s` and `dk` larger than `d`, the socket inside `dk`, the socket
+  shallower than `k`, and a named source.
+- `BearingSpec.balls`: ball count, ball diameter and pitch circle diameter are **not standardised**. ISO 15 fixes only
+  `d`, `D` and `B`. So there is no table: the values come from the manufacturer's data for that designation, and
+  `source` names it. `bearingGeometryProblems(spec)` rejects an impossible set: a non-ball bearing, fewer than 3
+  balls, a pitch circle outside `d`…`D`, a ball larger than the ring section or the width, or balls that overlap on
+  the pitch circle (`Dpw·sin(π/Z) ≤ Dw`).
 
 ## 6. Function rules (`src/core/engineering`)
 
@@ -126,4 +138,5 @@ the change below, and comes in the same PR as the update of every caller.
 
 ### Changes
 
-- v1 (2026-12-14): first proposal.
+- v1 (2026-12-14): first proposal, accepted in principle by Codex.
+- v1.1 (2026-12-14): optional `BearingSpec.balls` and `BoltSpec.headDims` (no breaking change).

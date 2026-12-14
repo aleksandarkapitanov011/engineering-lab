@@ -46,3 +46,31 @@ export function staticSafety(C0: number, P0: number): number {
   assertPositive('P0', P0);
   return C0 / P0;
 }
+
+/**
+ * What is wrong with the ball geometry of a bearing spec (empty when it is absent or consistent):
+ * a ball bearing, a whole number of at least 3 balls, the pitch circle between bore and outside
+ * diameter, balls inside the ring section and not overlapping on the pitch circle, a named source.
+ */
+export function bearingGeometryProblems(spec: BearingSpec): string[] {
+  const b = spec.balls;
+  if (!b) return [];
+  const out: string[] = [];
+  const at = `bearing ${spec.designation}`;
+  if (spec.kind !== 'ball') out.push(`${at}: balls are given for a ${spec.kind} bearing`);
+  if (!Number.isInteger(b.count) || b.count < 3) out.push(`${at}: ball count ${b.count} must be a whole number of at least 3`);
+  for (const [key, v] of [['diameter', b.diameter], ['pitchDiameter', b.pitchDiameter]] as const) {
+    if (!(Number.isFinite(v) && v > 0)) out.push(`${at}: ${key} must be a positive number`);
+  }
+  if (!b.source?.trim()) out.push(`${at}: name the source of the ball geometry`);
+  if (out.length) return out;
+  if (!(b.pitchDiameter > spec.d && b.pitchDiameter < spec.D)) {
+    out.push(`${at}: pitch diameter ${b.pitchDiameter} must lie between d ${spec.d} and D ${spec.D}`);
+  }
+  if (b.diameter >= (spec.D - spec.d) / 2) out.push(`${at}: ball ${b.diameter} does not fit in the ring section ${(spec.D - spec.d) / 2}`);
+  if (b.diameter >= spec.B) out.push(`${at}: ball ${b.diameter} is not narrower than the width ${spec.B}`);
+  // Neighbouring ball centres are a chord Dpw·sin(π/Z) apart; the balls touch when that equals Dw.
+  const chord = b.pitchDiameter * Math.sin(Math.PI / b.count);
+  if (chord <= b.diameter) out.push(`${at}: ${b.count} balls of ${b.diameter} overlap on the pitch circle (centre spacing ${chord.toFixed(2)})`);
+  return out;
+}
