@@ -107,3 +107,19 @@ A fixed ring gives 200 rpm at the carrier for 700 rpm at the sun. The fixture
 samples one repeating pitch and deliberately misaligns the ring to verify
 interference detection. These builders supply geometry only. No planetary
 catalogue entry, motion controller or STEP template is registered here.
+
+### Bearings, seals and splines
+
+The roller and needle builders take RollerSpec, a roller BearingSpec with explicit
+roller count, diameter, length, pitchDiameter and clearance in mm. Each race gets
+half the specified clearance radially. The three children are inner, outer and
+rollers. The rollers share a group for orbital motion. The cage and individual
+roller spin are omitted. The needle variant uses a length of at least three
+diameters. Supply the actual internal dimensions for a particular bearing.
+
+buildOilSeal takes SleeveSpec with the installed shaft diameter d, outside D
+and axial length. Its lip touches the journal. The open side faces +Z.
+buildSplinedShaft and buildSplinedHub share rootD, tipD, teeth and toothWidth.
+Each has its own length. The hub adds outside diameter D and gap per flank
+and radius. Align both zero angles for axial sliding. These are parallel-sided
+splines with circular lands. See tests/running-gear.test.ts for sample fits.
