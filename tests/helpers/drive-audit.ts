@@ -43,8 +43,11 @@ export function checkDrive(model: Mechanism) {
     for (const { partId } of model.assembly.steps) {
       scene.setInstalled(partId, true, true);
       const moving = scene.parts.get(partId)!;
-      for (let frame = 0; frame <= 10; frame++) {
-        scene.update(frame ? 1 / 24 : 0);
+      // Round the 24 Hz step up to a microsecond to avoid a residual fraction at the endpoint.
+      const dt = Math.ceil(1e6 / 24) / 1e6;
+      for (let frame = 0; ; frame++) {
+        if (frame > 240) throw new Error('Insertion did not finish: ' + partId);
+        scene.update(frame ? dt : 0);
         insertionSamples++;
         moving.content.updateWorldMatrix(true, true);
         const box = new Box3().setFromObject(moving.content);
@@ -56,8 +59,8 @@ export function checkDrive(model: Mechanism) {
             throw new Error('Insertion collision: ' + partId + '/' + otherId + ' at frame ' + frame);
           }
         }
+        if (moving.away === 0) break;
       }
-      scene.setInstalled(partId, true);
     }
     return { samples: 13, insertionSamples, radians: period, minimumMeasuredGapMm: minGap };
   } finally {

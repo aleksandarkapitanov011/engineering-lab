@@ -27,6 +27,14 @@ it('drives the output backwards at half speed with clearance over a tooth pitch'
   expect(report.insertionSamples).toBe(44);
 }, 30000);
 
+it('rejects teeth meeting tip to tip when the driven gear slips by half a pitch', () => {
+  const model = makeDrive('bench-pair', pair);
+  const wheel = model.parts.find(p => p.id === 'wheel2')!;
+  const build = wheel.build;
+  wheel.build = ctx => build(ctx).rotateZ(Math.PI / pair.driven);
+  expect(() => checkDrive(model)).toThrow(/Unexpected clearance wheel1\/wheel2/);
+});
+
 it('checks the rotating journal and detects a misplaced support', () => {
   const model = makeDrive('bench-disc', single);
   const report = checkDrive(model);

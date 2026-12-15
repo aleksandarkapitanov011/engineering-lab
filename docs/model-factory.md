@@ -3,9 +3,10 @@
 Use the [dedicated checkout](team-review.md#windows-and-cloud-handoff) with npm ci.
 Install CadQuery in a Python environment, FreeCAD with its command line executable,
 and Chromium with `npx playwright install chromium`. The cloud trial used Python
-3.12, CadQuery 2.7.0 and FreeCAD 1.0.0. Windows also searches Program Files for
-FreeCAD. Set CADQUERY_PYTHON, FREECAD_BIN and CHROMIUM_BIN to executable paths
-when the defaults point to another installation. No CAD programs ship in the app.
+3.12, CadQuery 2.7.0 and FreeCAD 1.0.0. On Windows the factory selects the newest numbered FreeCAD installation
+across Program Files and %LOCALAPPDATA%\Programs. FREECAD_BIN takes priority.
+For a Python virtual environment, point CADQUERY_PYTHON at its Scripts\python.exe.
+Set CHROMIUM_BIN to override the browser path. No CAD programs ship in the app.
 
     npm run cad:check
     npm run model:factory -- bench-disc single-shaft 80
@@ -28,13 +29,15 @@ The original model:create remains available for open-ended drafts.
   wheel starts with a gap facing the first tooth.
 - CadQuery exports one solid per part. FreeCAD independently reads the STEP
   file, checks validity, solid count and volume preservation, and rejects
-  pairwise common volume above 0.00001 mm³ at rest. The sampled tooth profile
-  matches the viewer. This is teaching geometry, unsuitable for manufacture.
+  pairwise common volume above 0.00001 mm³ at rest. Each involute flank uses the same eight straight segments
+  as the viewer. This is teaching geometry, unsuitable for manufacture.
 - checkDrive checks the bilingual content and all broad-phase candidate pairs
   in 13 poses over a pitch or a disc revolution. The wheel bore and its shaft
   are intentional coincident fits rotating as one, tested once. The journal
   plate has 0.1 mm radial clearance. Other surfaces must stay at least 0.001 mm
-  apart. The assembly test samples 11 frames per insertion in the listed order.
+  apart. The assembly test samples at approximately 24 Hz until the scene reports
+  each insertion complete (currently 11 frames). A stalled insertion fails after ten seconds
+  of simulated time.
   Sampling cannot prove continuous clearance or detect every containment.
 - Playwright renders front, oblique and rear views. Blank or edge-clipped
   images fail. With --baseline, Pixelmatch also rejects changes over 0.2%

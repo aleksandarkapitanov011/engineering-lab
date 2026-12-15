@@ -17,7 +17,7 @@
     "asset:import": "node scripts/assets/models.mjs import",
     "asset:ktx2": "node scripts/assets/texture.mjs",
     "lab:browser": "node scripts/browser-check.mjs",
-    "lab:check": "node --test scripts/test-local-team.mjs scripts/assets/check.test.mjs scripts/factory/visual.test.mjs && npm run asset:check && vitest run && npm run build && npm run lab:browser --",
+    "lab:check": "node --test scripts/test-local-team.mjs scripts/assets/check.test.mjs scripts/factory/cad.test.mjs scripts/factory/visual.test.mjs && npm run asset:check && vitest run && npm run build && npm run lab:browser --",
     "model:factory": "node scripts/factory/run.mjs",
     "cad:check": "node scripts/factory/run.mjs cad-probe single-shaft 80 --cad-only"
   },

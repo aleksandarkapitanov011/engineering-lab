@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { build, createServer } from 'vite';
 import { camel, planModel } from '../create-model.mjs';
-import { exportCad } from './cad.mjs';
+import { CadSetupError, exportCad } from './cad.mjs';
 import { capture } from './visual.mjs';
 
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
@@ -48,9 +48,13 @@ try {
     await server.listen();
     await capture(server.resolvedUrls.local[0], id, spec, out, values.baseline);
   }
+} catch (error) {
+  if (!(error instanceof CadSetupError)) throw error;
+  console.error(error.message);
+  process.exitCode = 1;
 } finally { await server.close(); }
 
-if (!values['cad-only']) {
+if (!process.exitCode && !values['cad-only']) {
   // Register only in this isolated build so ordinary catalogue builds stay unchanged.
   const outDir = join(out, 'preview');
   // Vite's earlier development server sets NODE_ENV. Production must include the offline worker.
