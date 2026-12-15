@@ -108,3 +108,5 @@ export function buildHose({ points, outerD, minBendR = 0 }: HoseSpec, kit: Mater
 export { buildRingGear, buildCarrier, carrierCentres, ringProfilePoints, type CarrierSpec, type RingGearSpec } from './planetary';
 export { buildRollerBearing, buildNeedleBearing, buildOilSeal, buildSplinedHub, buildSplinedShaft,
   type RollerSpec, type SplineSpec } from './runningGear';
+export { buildPulley, buildBelt, buildSprocket, buildChain, chainStations,
+  type PulleySpec, type BeltSpec, type SprocketSpec, type ChainSpec } from './transmission';

@@ -123,3 +123,15 @@ buildSplinedShaft and buildSplinedHub share rootD, tipD, teeth and toothWidth.
 Each has its own length. The hub adds outside diameter D and gap per flank
 and radius. Align both zero angles for axial sliding. These are parallel-sided
 splines with circular lands. See tests/running-gear.test.ts for sample fits.
+
+### Belt and chain drives
+
+Use the exports from `src/components3d` with axes along +Z and the second centre on +X.
+`buildPulley` uses running diameter D, bore d, clear face width and equal flange height and thickness.
+`buildBelt` takes both pulley specs and their centre distance in mm. It follows external tangents
+with a small faceting allowance. Keep belt width below both face widths.
+
+`buildSprocket` puts a roller seat at +Y. `buildChain` pairs two identical even-tooth wheels at
+`spanLinks * pitch` mm. `chainStations` returns the ordered pin centres without a duplicate endpoint.
+The inner width must clear the tooth face. Plates, rollers and pins are batched by finish.
+Both loops represent a stationary assembly. The pockets are illustrative, unsuitable for manufacture.
