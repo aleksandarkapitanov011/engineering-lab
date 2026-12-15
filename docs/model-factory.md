@@ -83,3 +83,27 @@ Supply measured or sourced dimensions. No clearances are added to nominal bores.
 
 See tests/hardware.test.ts for the M6 socket depth, washer seating, pin clearance,
 key alignment, invalid dimensions, triangle budget and ghost materials.
+
+### Planetary components
+
+Use `buildRingGear(spec, kit, phase, backlash)` for a centred internal spur gear.
+RingGearSpec extends GearSpec with internal set to true and outerD in mm.
+Omit boreD. Only zero shift and zero helix are supported. The internal tip and
+root radii are pitch radius minus one module and plus 1.25 modules respectively.
+The tip must stay at or above the base circle. Tooth zero is centred at phase
+in radians. Backlash removes thickness at the pitch circle in mm. The helper
+`ringProfilePoints` returns the sampled inner contour for drawings. It uses
+eight segments per involute flank and omits manufacturing fillets.
+
+Use `buildCarrier(spec, kit, phase)` for a drilled plate. D, boreD and b are the
+outside diameter, centre bore diameter and thickness. Supply count, pitchD
+and pinD for the equally spaced bores. Optional reliefD adds a lightening
+hole between each pair. Use `carrierCentres(spec, phase)` for the XY locations
+of separate pins and planets. The first bore starts at phase in radians.
+
+The test fixture in tests/planetary-parts.test.ts uses a 24-tooth sun, three
+18-tooth planets, a 60-tooth ring and module 2. The pin circle is 84 mm across.
+A fixed ring gives 200 rpm at the carrier for 700 rpm at the sun. The fixture
+samples one repeating pitch and deliberately misaligns the ring to verify
+interference detection. These builders supply geometry only. No planetary
+catalogue entry, motion controller or STEP template is registered here.

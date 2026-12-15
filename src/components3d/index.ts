@@ -104,3 +104,5 @@ export function buildHose({ points, outerD, minBendR = 0 }: HoseSpec, kit: Mater
       minBendRadius(points) < Math.max(minBendR, outerD / 2)) throw new RangeError('Invalid hose route');
   return new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(path), 12 * path.length, outerD / 2, 12), kit.darkSteel());
 }
+
+export { buildRingGear, buildCarrier, carrierCentres, ringProfilePoints, type CarrierSpec, type RingGearSpec } from './planetary';
