@@ -60,3 +60,26 @@ The hex bolt has a smooth nominal thread envelope. The simplified bearing
 requires explicit ball data and has cylindrical races without a cage. The
 spring has uniform pitch. Hose bend checks use the supplied stations. Check
 the actual routed tube for self-intersection and clearance in each mechanism.
+
+### Shaft hardware
+
+Import these builders from `src/components3d` and pass the spec followed by
+the caller’s MaterialKit. Dimensions are millimetres. Each builder returns
+a separate mesh centred on local +Z, except bolts whose head seats at z = 0.
+Supply measured or sourced dimensions. No clearances are added to nominal bores.
+
+| Builder | Dimensions and orientation |
+|---|---|
+| buildBolt | BoltSpec with hex or socket head. The socket uses verified head dimensions and has a blind recess. |
+| buildNut | d bore, s across flats, height. Smooth thread envelope. |
+| buildStud | d nominal end diameter, length overall, shankD, endLengths from −Z to +Z. Threads shown as envelopes. |
+| buildWasher | d bore, D outside, length axial thickness. Also suitable for spacers. |
+| buildPin | d and length including chamfered ends. |
+| buildBushing | d, D and length including optional flange { D, thickness } at +Z. |
+| buildKey | width along Y, height along X, length along Z including rounded ends. |
+| buildCoupling | d, D, length, keyWidth and keyDepth beyond the bore on +X. |
+| buildORing | d inside and section diameter in the unloaded state. |
+| buildRetainingRing | d inside, D outside, length axial thickness, gapRad in radians about +X and holeD for both plier holes. |
+
+See tests/hardware.test.ts for the M6 socket depth, washer seating, pin clearance,
+key alignment, invalid dimensions, triangle budget and ghost materials.

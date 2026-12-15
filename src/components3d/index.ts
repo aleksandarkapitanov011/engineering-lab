@@ -1,5 +1,8 @@
 /** Reusable machine elements in mm, centred on local +Z. Materials always come from the caller. */
 import * as T from 'three';
+import { socketGeometry } from './hardware';
+export { buildWasher, buildNut, buildStud, buildKey, buildPin, buildBushing, buildCoupling, buildORing, buildRetainingRing,
+  type SleeveSpec, type KeySpec, type PinSpec } from './hardware';
 import { gearDims, gearOutline, type Pt } from '../core/involute';
 import {
   assertPositive, bearingGeometryProblems, boltHead, boltHeadProblems, minBendRadius,
@@ -65,12 +68,13 @@ export function buildBearing(spec: BearingSpec, kit: MaterialKit) {
   return group;
 }
 
-/** Hex head on the positive end. The thread is represented by its nominal envelope. */
+/** Hex or socket head on the positive end. The thread is represented by its nominal envelope. */
 export function buildBolt(spec: BoltSpec, kit: MaterialKit) {
   positive(spec.d, spec.length, spec.pitch);
-  if (spec.head !== 'hex') throw new RangeError('Expected hex head');
-  const h = spec.headDims ?? boltHead(spec.thread, 'hex');
+  if (spec.head !== 'hex' && spec.head !== 'socket') throw new RangeError('Expected hex or socket head');
+  const h = spec.headDims ?? boltHead(spec.thread, spec.head);
   if (boltHeadProblems({ ...spec, headDims: h }).length) throw new RangeError('Invalid bolt head');
+  if (spec.head === 'socket') return new T.Mesh(socketGeometry(spec, h), kit.steel());
   const r = h.s! / Math.sqrt(3);
   const head = new T.CylinderGeometry(r, r, h.k, 6).rotateX(Math.PI / 2).translate(0, 0, h.k / 2);
   const rod = new T.CylinderGeometry(spec.d / 2, spec.d / 2, spec.length, 32)
