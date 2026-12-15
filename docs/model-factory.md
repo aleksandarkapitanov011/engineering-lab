@@ -163,3 +163,24 @@ between the rod guide and bore radii on +Y. Clearance is radial at the bands and
 `buildCylinderBarrel` and `buildCylinderPiston` also work separately. The standalone
 piston starts at zero. The wear bands, rod and piston move together. The clear sleeve
 is a teaching aid. Pressure seals, hidden threads and fluid flow are omitted.
+
+### Dry clutch and opposed-piston disc brake
+
+All friction builders use mm, a +Z rotation axis, bore d, outside D and inner swept
+diameter trackD. Thickness is the bare disc width and lining is the thickness on
+one face. Gap is the released clearance per side. The two assemblies start open.
+
+- `buildDryClutch` returns flywheel, disc and pressure in that order. The disc
+  is also available as `buildClutchDisc` with a specified number of lining sectors.
+  For engagement fraction f from 0 to 1, set disc z to (1 − f) × gap and pressure
+  z to thickness/2 + lining + plateWidth/2 + 2 × disc z. The flywheel stays fixed.
+- `buildDiscBrake` returns rotor, caliper, front and rear. `buildBrakeRotor`
+  places the mounting holes midway between bore and track. `buildBrakePad`
+  includes the backing plate and a piston facing +Z. The assembled rear pad is
+  flipped about X. Set front z to thickness/2 + (1 − f) × gap and rear z to its
+  negative. Both pistons stay inside their jaw bores. Inspect wear through the ribs.
+
+The caller supplies rotation and engagement. The friction faces intentionally
+touch at f = 1. See tests/friction-parts.test.ts for signed axial checks alongside
+triangle distances. These simplified assemblies omit clutch actuation, hydraulic
+lines, seals, heat and wear simulation.

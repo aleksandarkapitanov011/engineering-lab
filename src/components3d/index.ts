@@ -114,3 +114,5 @@ export { buildPiston, buildConnectingRod, buildCrankshaft, buildCamshaft, buildV
   type PistonSpec, type RodSpec, type CrankSpec, type ValveSpec, type CamSpec } from './engine';
 export { buildCylinderBarrel, buildCylinderPiston, buildHydraulicCylinder, buildPneumaticCylinder,
   type CylinderSpec } from './fluid';
+export { buildClutchDisc, buildDryClutch, buildBrakeRotor, buildBrakePad, buildDiscBrake,
+  type FrictionSpec, type ClutchSpec, type BrakeSpec } from './friction';
