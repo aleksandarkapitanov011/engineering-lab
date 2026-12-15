@@ -135,3 +135,18 @@ with a small faceting allowance. Keep belt width below both face widths.
 `spanLinks * pitch` mm. `chainStations` returns the ordered pin centres without a duplicate endpoint.
 The inner width must clear the tooth face. Plates, rollers and pins are batched by finish.
 Both loops represent a stationary assembly. The pockets are illustrative, unsuitable for manufacture.
+
+### Crank train and valve drive
+
+`buildCrankshaft` has one throw pointing up at zero angle. `buildConnectingRod` runs from the
+big end at the origin to the small end at +Y length L. For crank angle t and throw R, place the
+big end at (x, y) = (−R sin t, R cos t), turn the rod by asin(x/L) and place `buildPiston`
+and a separate `buildPin` at Y = y + sqrt(L² − x²). Require L > R. Both rodGap values must
+exceed rod width. The cutaway piston exposes the pin bosses, with three continuous rings
+of outside diameter 1.006 D. Check ring clearance against any cylinder added by the caller.
+
+`buildCamshaft` models a single circular eccentric. With the shaft at the origin, the top
+of the flat follower on `buildValve` travels at Y = −(lobeD + lift cos t)/2 minus clearance.
+Subtract valve length to locate its combustion face. Keep tappet diameter above lift so
+the moving contact point stays on the follower. These are teaching profiles without dwell,
+combustion loads or manufacturing tolerances.
