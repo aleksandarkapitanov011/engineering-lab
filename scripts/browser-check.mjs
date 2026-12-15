@@ -8,7 +8,7 @@ const id = process.argv[2] ?? 'spur-gear';
 if (!/^[a-z][a-z0-9-]*$/.test(id)) throw new Error('Expected catalogue ID');
 const out = join('coverage', 'browser', id);
 mkdirSync(out, { recursive: true });
-const server = await preview({ preview: { host: '127.0.0.1', port: 4173 } });
+const server = await preview({ build: { outDir: process.env.LAB_PREVIEW_DIR || 'dist' }, preview: { host: '127.0.0.1', port: 4173 } });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN, args: ['--enable-unsafe-swiftshader'] }).catch(async error => {
   await server.close();
   throw error;
@@ -32,7 +32,7 @@ try {
         issues.push(text);
       }
     });
-    page.on('pageerror', error => issues.push(error.message));
+    page.on('pageerror', error => { console.error(error.message); issues.push(error.message); });
     page.on('response', res => { if (res.status() >= 400) issues.push(res.url()); });
     await page.addInitScript(value => localStorage.setItem('engineering-lab:lang', value), lang);
     const base = server.resolvedUrls.local[0] + '#/m/' + id + '/';
@@ -42,6 +42,7 @@ try {
       await page.locator(selector).first().waitFor();
       if (tab === 'model') {
         await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+        console.log(lang, 'offline cache ready');
         await page.context().setOffline(true);
         await page.reload();
         await page.locator(selector).first().waitFor();

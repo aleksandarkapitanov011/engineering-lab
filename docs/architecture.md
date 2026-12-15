@@ -20,6 +20,7 @@ src/
   tabs/            the four tabs, generic over Mechanism (see tabs.md)
   ui/              DOM helper h(), icons, bottom sheet, SVG drafting kit, notebook, micrometer, menu backdrop
   i18n/index.ts    every shell string in bg + en
+  components3d/    machine elements built from engineering specs and the caller’s material kit
   mechanisms/      one folder per mechanism + index.ts (the registry) + catalogue preview builders
   styles/          main.css, notebook.css
 tests/             Vitest

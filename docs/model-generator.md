@@ -8,8 +8,7 @@ node scripts/create-model.mjs <id> [--type gear-pair|single-shaft] [--category <
                                    [--title-bg "…"] [--title-en "…"] [--dry-run]
 ```
 
-`npm run model:create -- <id>` will call it once the script line is added to `package.json` (held back while
-Codex's branch also changes `package.json`).
+Use `npm run model:create -- <id>` for this skeleton. For the two working teaching rigs, use the [drive factory](model-factory.md).
 
 ## What it writes
 

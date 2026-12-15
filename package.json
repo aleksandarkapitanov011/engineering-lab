@@ -17,7 +17,9 @@
     "asset:import": "node scripts/assets/models.mjs import",
     "asset:ktx2": "node scripts/assets/texture.mjs",
     "lab:browser": "node scripts/browser-check.mjs",
-    "lab:check": "node --test scripts/test-local-team.mjs scripts/assets/check.test.mjs && npm run asset:check && vitest run && npm run build && npm run lab:browser --"
+    "lab:check": "node --test scripts/test-local-team.mjs scripts/assets/check.test.mjs scripts/factory/visual.test.mjs && npm run asset:check && vitest run && npm run build && npm run lab:browser --",
+    "model:factory": "node scripts/factory/run.mjs",
+    "cad:check": "node scripts/factory/run.mjs cad-probe single-shaft 80 --cad-only"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",
@@ -36,6 +38,7 @@
     "gltf-validator": "^2.0.0-dev.3.10",
     "ktx2-encoder": "^0.6.0",
     "meshoptimizer": "^1.3.0",
+    "pixelmatch": "^7.1.0",
     "playwright": "^1.66.0",
     "sharp": "^0.35.6",
     "three-mesh-bvh": "^0.10.1",

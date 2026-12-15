@@ -13,6 +13,7 @@ installing, running and building for Android.
 | [i18n.md](i18n.md) | Bulgarian / English |
 | [deploy.md](deploy.md) | PWA and offline cache, GitHub Pages, Android |
 | [lab-tools.md](lab-tools.md) | Offline browser tests, surface clearance, licensed imports and texture compression |
+| [model-factory.md](model-factory.md) | Generate and check teaching drives, CAD solids and visual references |
 | [engineering-contract.md](engineering-contract.md) | Units, coordinate frames and shared specs |
 | [model-generator.md](model-generator.md) | Creating unregistered drafts |
 | [education-framework.md](education-framework.md) | Lessons and worked examples |

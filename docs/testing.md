@@ -19,6 +19,8 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 
 Tests run without a DOM: canvas textures and decals are left out when there is no `document`.
 
+See [drive factory](model-factory.md) for the automated CAD, BVH and screenshot checks.
+
 Use [lab tools](lab-tools.md) for BVH surface checks and offline browser captures. Confirm contacts and
 motion visually using [browser debugging](browser-debugging.md).
 
@@ -26,6 +28,6 @@ motion visually using [browser debugging](browser-debugging.md).
 
 Run `npm run model:check -- superbike` with the requested catalogue ID in place of `superbike`.
 The command rejects a missing ID or teaser and checks all playable entries plus English-mode coverage.
-The command runs quality, model-contract and i18n tests. They discover entries through the registry. They run in the full suite too.
-Keep dedicated
-engineering tests for each model and follow the [browser checklist](model-workflow.md) separately.
+The quality, model-contract and i18n tests discover entries through the registry. They also run in the full suite.
+Keep dedicated engineering tests for each model and follow the
+[browser checklist](model-workflow.md) separately.
