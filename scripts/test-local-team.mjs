@@ -44,13 +44,18 @@ ${script}`, { mode: 0o755 });
   stub('codex', `
     if (args[0] === 'login') process.exit(0);
     log('edit');
+    console.log('editing live');
+    writeFileSync('src/core/cad.py', '# CAD');
+    writeFileSync('src/core/types.d.mts', 'export {};');
     writeFileSync('src/core/new.ts', readFileSync(0, 'utf8').includes('FIX issue') ? 'fixed' : 'initial');
   `);
   stub('claude', `
     if (args[0] === 'auth') console.log(JSON.stringify({ loggedIn: true }));
     else {
       log('review');
-      const fixed = readFileSync(0, 'utf8').includes('+fixed');
+      const patch = readFileSync(0, 'utf8');
+      if (!patch.includes('cad.py') || !patch.includes('types.d.mts')) process.exit(1);
+      const fixed = patch.includes('+fixed');
       console.log(fixed && process.env.MODE === 'accept' ? 'PASS' : 'FIX issue');
     }
   `);
@@ -72,10 +77,41 @@ ${script}`, { mode: 0o755 });
     const result = spawnSync(process.execPath, [runner, '--run', 'one task'], {
       cwd, encoding: 'utf8', env: { ...env, MODE: mode, LOG: log },
     });
+    assert.match(result.stdout, /editing live/);
     assert.equal(result.status, mode === 'accept' ? 0 : 1, result.stderr);
     assert.equal(readFileSync(log, 'utf8'), 'ci\nedit\nreview\nedit\nreview\n' +
       (mode === 'accept' ? 'vitest run\nrun build\n' : ''));
     assert.equal(git('branch', '--show-current'), 'main');
     assert.equal(readFileSync(join(cwd, 'AGENTS.md'), 'utf8'), 'local changes');
   }
+});
+
+test('sync fast-forwards only the dedicated clean checkout', t => {
+  const temp = mkdtempSync(join(tmpdir(), 'lab sync '));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const remote = join(temp, 'origin'), cwd = join(temp, 'client');
+  const git = (folder, ...args) => execFileSync('git', args, { cwd: folder, encoding: 'utf8' }).trim();
+  const sync = () => spawnSync(process.execPath, [runner, '--sync'], { cwd, encoding: 'utf8' });
+  mkdirSync(remote);
+  git(remote, 'init', '-q', '-b', 'astra/model-factory');
+  function commit(folder, name) {
+    git(folder, '-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '--allow-empty', '-qm', name);
+  }
+  commit(remote, 'base');
+  git(temp, 'clone', '-q', remote, cwd);
+  commit(remote, 'cloud');
+  git(cwd, 'switch', '-qc', 'main');
+  assert.equal(sync().status, 1);
+  git(cwd, 'switch', '-q', 'astra/model-factory');
+  assert.equal(sync().status, 0);
+  assert.equal(git(cwd, 'rev-parse', 'HEAD'), git(remote, 'rev-parse', 'HEAD'));
+  commit(remote, 'cloud change');
+  writeFileSync(join(cwd, 'notes'), 'local');
+  assert.equal(sync().status, 1);
+  assert.equal(readFileSync(join(cwd, 'notes'), 'utf8'), 'local');
+  git(cwd, 'add', 'notes');
+  commit(cwd, 'local change');
+  const before = git(cwd, 'rev-parse', 'HEAD');
+  assert.equal(sync().status, 1);
+  assert.equal(git(cwd, 'rev-parse', 'HEAD'), before);
 });

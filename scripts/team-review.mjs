@@ -35,7 +35,7 @@ function review() {
   // Include new files without staging anything or sending unrelated work.
   const patches = files.map(file => {
     const path = relative(root, resolve(file)).split(sep).join('/');
-    if (!/^(src|tests|scripts|docs)\/[\w./-]+\.(ts|mjs|md|css)$/.test(file)
+    if (!/^(src|tests|scripts|docs)\/[\w./-]+\.(ts|d\.mts|mjs|md|css|py)$/.test(file)
       || path !== file || isAbsolute(path) || realpathSync(file) !== resolve(file)
       || !statSync(file).isFile() || statSync(file).size > 512_000) {
       throw new Error('Expected a regular source file under the project root: ' + file);

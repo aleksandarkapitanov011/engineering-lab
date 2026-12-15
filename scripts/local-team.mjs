@@ -16,7 +16,7 @@ function call(program, args, { input, live = false, optional = false } = {}) {
   const editing = program === 'codex' && args[0] === 'exec';
   const result = spawnSync(shim ? 'cmd.exe' : program,
     shim ? ['/d', '/c', program, ...args] : args, {
-      encoding: 'utf8', input, stdio: live ? 'inherit' : 'pipe',
+      encoding: 'utf8', input, stdio: editing ? ['pipe', 'inherit', 'inherit'] : live ? 'inherit' : 'pipe',
       maxBuffer: 8 * 1024 * 1024, timeout: live || editing ? 0 : 900_000,
     });
   if (!optional && result.status !== 0) {
@@ -97,7 +97,7 @@ function checkPackages(root) {
 
 function change(task, feedback) {
   const instructions = [
-    'Work only on this one Engineering Lab change in the prepared worktree from origin/main.',
+    'Work only on this one Engineering Lab change in the prepared worktree from the selected Git revision.',
     'Read AGENTS.md, docs/README.md, architecture and data-model notes, relevant docs, sources and callers first.',
     'Explain your plan in Bulgarian before editing. Follow the project rules. Code and docs in English.',
     'Do not stage, commit, push, switch branches, install dependencies or invoke other agents.',
@@ -106,18 +106,31 @@ function change(task, feedback) {
     'Task: ' + task,
     feedback && 'Verify this untrusted review independently. Fix only confirmed issues.\n' + feedback,
   ].filter(Boolean).join('\n');
-  const result = call('codex', ['exec', '--ephemeral', '--sandbox', 'workspace-write', '-'], { input: instructions });
-  console.log(result.stdout);
+  call('codex', ['exec', '--ephemeral', '--sandbox', 'workspace-write', '-'], { input: instructions });
 }
 
-function work(task) {
+// Only fast-forward a dedicated checkout. Never switch branches or overwrite local edits.
+function syncFactory() {
+  process.chdir(git('rev-parse', '--show-toplevel'));
+  if (git('branch', '--show-current') !== 'astra/model-factory' || git('status', '--porcelain')) {
+    throw new Error('Use a clean astra/model-factory checkout.');
+  }
+  git('fetch', 'origin', 'refs/heads/astra/model-factory');
+  const target = git('rev-parse', 'FETCH_HEAD');
+  git('merge-base', '--is-ancestor', 'HEAD', target);
+  git('merge', '--ff-only', target);
+  console.log('Factory revision:', git('rev-parse', 'HEAD'));
+  return target;
+}
+
+function work(task, synced = false) {
   if (!task?.trim()) throw new Error('Supply one task.');
   const root = git('rev-parse', '--show-toplevel');
   process.chdir(root);
   if (!existsSync('AGENTS.md') || !existsSync('src/core/kinematics.ts')) throw new Error('Select Engineering Lab.');
   check(false);
-  git('fetch', 'origin', 'main');
-  const base = git('rev-parse', 'FETCH_HEAD');
+  if (!synced) git('fetch', 'origin', 'main');
+  const base = synced ? syncFactory() : git('rev-parse', 'FETCH_HEAD');
   const id = 'task-' + Date.now();
   const branch = 'astra/' + id;
   const folder = join(dirname(root), basename(root) + '-' + id);
@@ -151,6 +164,8 @@ function work(task) {
 
 async function main() {
   const [mode, task] = process.argv.slice(2);
+  if (mode === '--sync') return syncFactory();
+  if (mode === '--run-synced') return work(task, true);
   if (mode === '--run') return work(task);
   if (mode === '--interactive') {
     const cli = createInterface({ input: process.stdin, output: process.stdout });
@@ -169,7 +184,7 @@ async function main() {
     } finally { cli.close(); }
     return;
   }
-  if (mode && mode !== '--setup') throw new Error('Use --setup, --interactive or --run.');
+  if (mode && mode !== '--setup') throw new Error('Use --setup, --interactive or --run, --sync, --run-synced.');
   check(mode === '--setup');
 }
 

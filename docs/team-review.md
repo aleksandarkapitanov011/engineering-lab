@@ -76,3 +76,21 @@ after approval. Each Claude review retains its three-minute limit.
 Run `node --test scripts/test-local-team.mjs` to exercise the correction
 and rejection paths with Node stand-ins on Windows or Unix. The test uses
 a disposable Git origin and requires neither account.
+
+## Windows and cloud handoff
+
+For a separate Windows checkout run these commands once in the parent directory.
+
+    git clone --single-branch --branch astra/model-factory https://github.com/aleksandarkapitanov011/engineering-lab.git engineering-lab-factory
+    cd engineering-lab-factory
+    npm ci
+
+Run `node scripts/local-team.mjs --sync` in that checkout to fetch and fast-forward
+only astra/model-factory. Run npm ci again when the lockfile changes. Dirty,
+ahead or divergent checkouts stop without switching branches. Only committed
+and explicitly pushed changes transfer. Keep local work in task branches.
+
+Use `node scripts/local-team.mjs --run-synced "task"` to sync before creating
+an isolated worktree from that revision. The original --run still uses main.
+Editing output streams directly to the terminal. The review accepts .py and
+.d.mts alongside existing source extensions. Root manifests stay out of scope.
