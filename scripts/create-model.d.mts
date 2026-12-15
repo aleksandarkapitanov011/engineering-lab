@@ -17,5 +17,7 @@ export interface ModelPlan {
 }
 export const TYPES: readonly string[];
 export function camel(id: string): string;
+export const RESERVED: ReadonlySet<string>;
+export function boundNames(source: string): Set<string>;
 export function planModel(opts: ModelOptions, root?: string): ModelPlan;
 export function createModel(opts: ModelOptions, root?: string): ModelPlan;

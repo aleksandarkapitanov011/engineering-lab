@@ -173,3 +173,45 @@ describe('materials and geometry', () => {
     expect(E.minBendRadius([[0, 0, 0], [1, 0, 0], [2, 0, 0]])).toBe(Infinity);
   });
 });
+
+describe('optional component geometry', () => {
+  it('bolt heads: the tables match the standards and every entry passes its own check', () => {
+    // ISO 4762:2004 Table 1 (M8) and ISO 4017:2022 Table 1 (M6), read from the standards.
+    expect(E.boltHead('M8', 'socket')).toMatchObject({ dk: 13, k: 8, socketS: 6, socketT: 4 });
+    expect(E.boltHead('M6', 'hex')).toMatchObject({ s: 10, k: 4 });
+    expect(() => E.boltHead('M20', 'hex')).toThrow(/no verified hex head/);
+    for (const [size, head, table] of [
+      ...Object.keys(E.HEX_HEAD).map((s) => [s, 'hex', E.HEX_HEAD] as const),
+      ...Object.keys(E.SOCKET_HEAD).map((s) => [s, 'socket', E.SOCKET_HEAD] as const),
+    ]) {
+      const d = Number(size.slice(1));
+      const spec = { thread: size, d, pitch: E.coarsePitch(size), length: 20, head, headDims: table[size] };
+      expect(E.boltHeadProblems(spec), `${size} ${head}`).toEqual([]);
+    }
+  });
+
+  it('bolt heads: inconsistent dimensions are reported', () => {
+    const base = { thread: 'M8', d: 8, pitch: 1.25, length: 30, head: 'socket' as const };
+    expect(E.boltHeadProblems(base)).toEqual([]); // no head geometry: nothing to check
+    const bad = E.boltHeadProblems({ ...base, headDims: { k: 8, dk: 13, socketS: 12, socketT: 9, source: '' } });
+    expect(bad.join('\n')).toMatch(/name the source/);
+    expect(bad.join('\n')).toMatch(/socket 12 does not fit in dk 13/); // 12 / cos 30° = 13.9 mm across corners
+    expect(bad.join('\n')).toMatch(/socket depth 9 must be less than the head height 8/);
+    expect(E.boltHeadProblems({ ...base, head: 'hex', headDims: { k: 5, source: 'x' } })).toEqual(['M8 hex head: needs the width across flats s']);
+  });
+
+  it('bearing balls: consistent geometry passes, impossible geometry is reported', () => {
+    // Made-up numbers to exercise the check, not the data of a real bearing.
+    const spec = { designation: 'test', d: 20, D: 47, B: 14, C: 1, C0: 1, kind: 'ball' as const };
+    const balls = { count: 9, diameter: 7.9, pitchDiameter: 33.5, source: 'test data' };
+    expect(E.bearingGeometryProblems(spec)).toEqual([]);
+    expect(E.bearingGeometryProblems({ ...spec, balls })).toEqual([]);
+    // 14 balls: centre spacing 33.5 · sin(π/14) = 7.45 mm < 7.9 mm, so they overlap.
+    expect(E.bearingGeometryProblems({ ...spec, balls: { ...balls, count: 14 } }).join()).toMatch(/overlap on the pitch circle \(centre spacing 7\.45\)/);
+    expect(E.bearingGeometryProblems({ ...spec, balls: { ...balls, pitchDiameter: 50 } }).join()).toMatch(/must lie between d 20 and D 47/);
+    expect(E.bearingGeometryProblems({ ...spec, balls: { ...balls, diameter: 14 } }).join()).toMatch(/does not fit in the ring section 13.5/);
+    expect(E.bearingGeometryProblems({ ...spec, balls: { ...balls, count: 8.5 } }).join()).toMatch(/whole number/);
+    expect(E.bearingGeometryProblems({ ...spec, kind: 'roller', balls }).join()).toMatch(/for a roller bearing/);
+    expect(E.bearingGeometryProblems({ ...spec, balls: { ...balls, source: ' ' } }).join()).toMatch(/name the source/);
+  });
+});

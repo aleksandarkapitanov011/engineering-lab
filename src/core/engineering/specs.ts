@@ -51,6 +51,21 @@ export interface BearingSpec {
   C: number;
   C0: number;
   kind: 'ball' | 'roller';
+  /**
+   * Optional rolling-element geometry for a ball bearing, for a 3D builder that draws the balls.
+   * Not standardised (ISO 15 fixes only d, D, B): take it from the manufacturer's data for this
+   * designation and name that source. Give all four fields or none; bearingGeometryProblems checks them.
+   */
+  balls?: {
+    /** Number of balls. */
+    count: number;
+    /** Ball diameter Dw, mm. */
+    diameter: number;
+    /** Pitch circle diameter Dpw (through the ball centres), mm. */
+    pitchDiameter: number;
+    /** Where the numbers come from, e.g. a catalogue and page. */
+    source: string;
+  };
 }
 
 /** Cylindrical helical compression spring. */
@@ -82,6 +97,27 @@ export interface BoltSpec {
   head: 'hex' | 'socket' | 'flange' | 'button';
   /** Property class, e.g. '8.8' (ISO 898-1). */
   grade?: string;
+  /**
+   * Optional head geometry, mm. For a standard size, boltHead() gives verified values
+   * (ISO 4017 hex, ISO 4762 socket); otherwise state where they come from.
+   */
+  headDims?: BoltHeadDims;
+}
+
+/** Head dimensions of a screw, mm (letters as in ISO 4017 / ISO 4762). */
+export interface BoltHeadDims {
+  /** Head height k (nominal for hex heads, maximum for socket heads). */
+  k: number;
+  /** Width across flats s of a hex head. */
+  s?: number;
+  /** Head diameter dk of a round (socket) head, maximum. */
+  dk?: number;
+  /** Hexagon socket size s (key size), nominal. */
+  socketS?: number;
+  /** Socket depth t, minimum. */
+  socketT?: number;
+  /** Where the numbers come from. */
+  source: string;
 }
 
 /** A hose or pipe run along a path of points. */

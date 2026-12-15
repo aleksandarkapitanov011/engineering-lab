@@ -19,7 +19,8 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 
 Tests run without a DOM: canvas textures and decals are left out when there is no `document`.
 
-3D collisions are not unit-tested; they are checked in the browser ([browser-debugging.md](browser-debugging.md)).
+Use [lab tools](lab-tools.md) for BVH surface checks and offline browser captures. Confirm contacts and
+motion visually using [browser debugging](browser-debugging.md).
 
 
 ## Checking a model during development

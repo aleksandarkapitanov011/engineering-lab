@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { existsSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { TYPES, camel, createModel, planModel } from '../scripts/create-model.mjs';
+import { TYPES, boundNames, camel, createModel, planModel } from '../scripts/create-model.mjs';
 import { checkMechanism, DRAFT_MARKER } from '../src/core/quality';
 import { checkLesson, type LessonDef } from '../src/core/education';
 import { createMaterialKit } from '../src/three/materials';
@@ -20,6 +20,38 @@ afterAll(() => {
 });
 
 describe('model generator', () => {
+  it.each(['class', 'switch', 'enum', 'interface', 'await', 'undefined'])('refuses the reserved word "%s" as an id', (id) => {
+    expect(() => planModel({ id }, root)).toThrow(/reserved word/);
+  });
+
+  it.each([
+    ['theory', 'src/mechanisms/theory/index.ts'], // import { theory } from './theory'
+    ['quiz', 'src/mechanisms/quiz/index.ts'],
+    ['make-parts', 'src/mechanisms/make-parts/index.ts'],
+    ['check-mechanism', 'tests/check-mechanism.test.ts'],
+    ['lesson', 'tests/lesson.test.ts'],
+    ['expect', 'tests/expect.test.ts'],
+    ['register-entry', 'src/mechanisms/index.ts'],
+  ])('refuses "%s": its identifier collides with a name bound in %s', (id, file) => {
+    expect(() => planModel({ id }, root)).toThrow(new RegExp(`already binds`));
+    expect(() => planModel({ id }, root)).toThrow(file);
+  });
+
+  it('accepts an id whose identifier is only a prefix of a bound name', () => {
+    expect(() => planModel({ id: 'theory-rig' }, root)).not.toThrow();
+    expect(() => planModel({ id: 'quizzical-cam' }, root)).not.toThrow();
+  });
+
+  it('finds every kind of binding the templates use', () => {
+    const names = boundNames(
+      "import type { A, B as C } from 'x';\nimport * as NS from 'y';\nimport D from 'z';\n" +
+        'export const E = 1;\nfunction f(g: number, h = 2) {}\nconst { i, j: k } = o;\nfor (const l of m) {}\n' +
+        'xs.map((n) => n);\nys.map(q => q);',
+    );
+    for (const n of ['A', 'C', 'NS', 'D', 'E', 'f', 'g', 'h', 'i', 'k', 'l', 'n', 'q']) expect(names, n).toContain(n);
+    for (const n of ['B', 'j', 'number']) expect(names, n).not.toContain(n);
+  });
+
   it('plans the files of a new model without writing', () => {
     const plan = planModel({ id: 'demo-press' }, root);
     expect(plan.files.map((f) => f.path)).toEqual([

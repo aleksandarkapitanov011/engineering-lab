@@ -33,6 +33,7 @@ A new template is a new branch in the template functions of the script and a lin
 
 - The id must be kebab-case, not used by another mechanism folder, and the category must be registered.
   A teaser with the same id is allowed (the model will replace it) and is reported.
+- The identifier made from the id (`planetary-gear` → `planetaryGear`) must not be a TypeScript reserved word (`class`, `switch`, `enum`, …) and must not collide with a name the generated `index.ts` and test, or `src/mechanisms/index.ts`, already bind (`theory`, `quiz`, `lesson`, `checkMechanism`, `registerEntry`, …). The check reads the templates themselves, so it follows them when they change.
 - It never overwrites: if any of the files exists, nothing is written.
 - `--dry-run` prints the files and writes nothing.
 - It does **not** register the model. Every placeholder text carries `[draft]`; `tests/quality.test.ts` fails on

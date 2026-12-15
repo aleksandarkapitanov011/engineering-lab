@@ -22,6 +22,45 @@ const D = '[draft]';
 /** 'planetary-gear' → 'planetaryGear'. */
 export const camel = (id) => id.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
 
+/**
+ * Words that cannot name a binding in a TypeScript module (ECMAScript reserved words, strict-mode
+ * reserved words, TypeScript's own declaration keywords) and globals a model must not shadow.
+ */
+export const RESERVED = new Set([
+  'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default', 'delete', 'do', 'else',
+  'enum', 'export', 'extends', 'false', 'finally', 'for', 'function', 'if', 'import', 'in', 'instanceof',
+  'new', 'null', 'return', 'super', 'switch', 'this', 'throw', 'true', 'try', 'typeof', 'var', 'void',
+  'while', 'with', 'implements', 'interface', 'let', 'package', 'private', 'protected', 'public',
+  'static', 'yield', 'await', 'arguments', 'eval', 'any', 'boolean', 'declare', 'never', 'number',
+  'object', 'string', 'symbol', 'type', 'undefined', 'unknown', 'namespace', 'module', 'NaN', 'Infinity',
+]);
+
+/**
+ * Every name a source file binds: imports (local names), declarations, destructured names, and
+ * function and arrow parameters. Deliberately generous: a false hit only asks for another id.
+ */
+export function boundNames(source) {
+  const names = new Set();
+  // In a destructuring pattern "key: local" binds local; in a parameter list "name: Type" binds name.
+  const add = (list, destructuring = false) => {
+    for (let part of list.split(',')) {
+      part = part.replace(/^\s*type\s+/, '').replace(/=.*$/s, '');
+      part = (destructuring ? part.split(':').pop() : part.split(':')[0]).trim();
+      const local = part.split(/\s+as\s+/).pop().trim().replace(/^\.\.\./, '');
+      if (/^[A-Za-z_$][\w$]*$/.test(local)) names.add(local);
+    }
+  };
+  for (const m of source.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s*from/g)) add(m[1]);
+  for (const m of source.matchAll(/import\s+\*\s+as\s+([\w$]+)/g)) names.add(m[1]);
+  for (const m of source.matchAll(/import\s+([\w$]+)\s*(?:,|from)/g)) names.add(m[1]);
+  for (const m of source.matchAll(/\b(?:const|let|var|function|class)\s+([\w$]+)/g)) names.add(m[1]);
+  for (const m of source.matchAll(/\b(?:const|let|var)\s*\{([^}]*)\}/g)) add(m[1], true);
+  for (const m of source.matchAll(/\(([^()]*)\)\s*(?::[^=]*)?=>/g)) add(m[1]);
+  for (const m of source.matchAll(/\bfunction\s*[\w$]*\s*\(([^()]*)\)/g)) add(m[1]);
+  for (const m of source.matchAll(/\b([\w$]+)\s*=>/g)) names.add(m[1]);
+  return names;
+}
+
 /** A TS string literal in single quotes. */
 const q = (s) => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 /** An inline LText literal. */
@@ -66,8 +105,9 @@ export function planModel(opts, root = process.cwd()) {
   const titleBg = opts.titleBg ?? `${D} ${id}`;
   const titleEn = opts.titleEn ?? `${D} ${id}`;
   const name = camel(id);
+  if (RESERVED.has(name)) throw new Error(`id "${id}" gives the identifier "${name}", a reserved word in TypeScript; choose another id`);
   const dir = `src/mechanisms/${id}`;
-  const files = [
+  const render = (name) => [
     { path: `${dir}/params.ts`, content: params(type) },
     { path: `${dir}/kinematics.ts`, content: kinematics(type) },
     { path: `${dir}/parts.ts`, content: parts(type) },
@@ -80,6 +120,18 @@ export function planModel(opts, root = process.cwd()) {
     { path: `tests/${id}.test.ts`, content: test({ id, name }) },
     { path: `docs/models/${id}.md`, content: note({ id, name, type, category }) },
   ];
+  // The export ${name} shares a scope with the imports and locals of the generated index.ts and test,
+  // and later with src/mechanisms/index.ts where it is registered. Render once with a placeholder name
+  // to see what those files bind, so the check follows the templates when they change.
+  const PLACEHOLDER = '__model__';
+  const scopes = render(PLACEHOLDER).filter((f) => /\/index\.ts$|\.test\.ts$/.test(f.path) && !f.path.includes('/drawings/'));
+  scopes.push({ path: 'src/mechanisms/index.ts', content: readFileSync(join(root, 'src/mechanisms/index.ts'), 'utf8') });
+  for (const f of scopes) {
+    if (boundNames(f.content).has(name)) {
+      throw new Error(`id "${id}" gives the identifier "${name}", which ${f.path} already binds; choose another id`);
+    }
+  }
+  const files = render(name);
   for (const f of files) if (existsSync(join(root, f.path))) throw new Error(`${f.path} already exists – nothing was written`);
 
   const notes = [];

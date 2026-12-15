@@ -12,6 +12,12 @@ installing, running and building for Android.
 | [tabs.md](tabs.md) | Model, Assemble, Drawing and Theory tabs |
 | [i18n.md](i18n.md) | Bulgarian / English |
 | [deploy.md](deploy.md) | PWA and offline cache, GitHub Pages, Android |
+| [lab-tools.md](lab-tools.md) | Offline browser tests, surface clearance, licensed imports and texture compression |
+| [engineering-contract.md](engineering-contract.md) | Units, coordinate frames and shared specs |
+| [model-generator.md](model-generator.md) | Creating unregistered drafts |
+| [education-framework.md](education-framework.md) | Lessons and worked examples |
+| [blender-pipeline.md](blender-pipeline.md) | Blender export and geometry checks |
+| [team-review.md](team-review.md) | Local agent setup and review |
 | [testing.md](testing.md) | The test suite and what it covers |
 | [mechanisms.md](mechanisms.md) | The models in the catalogue |
 | [superbike.md](superbike.md) | The superbike: source model, frame, dimensions, kinematics, parts |

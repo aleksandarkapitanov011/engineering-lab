@@ -112,7 +112,7 @@ export class Shell {
           location.reload();
         },
       },
-      other === 'en' ? 'EN' : 'БГ',
+      other.toUpperCase(),
     );
   }
 
