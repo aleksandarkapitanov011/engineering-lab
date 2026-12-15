@@ -100,6 +100,7 @@ export class Viewer {
   private cinema = false;
   private studioEnv: THREE.Texture | null = null;
   private cinemaFloor: THREE.Mesh | null = null;
+  private floorFinish: THREE.Texture | null = null;
   /** Bloom of the studio view (null outside it or on the lower quality steps). */
   private post: StudioPost | null = null;
   private quality = savedQuality();
@@ -227,11 +228,13 @@ export class Viewer {
     const shadowObj = this.scene.getObjectByName('floor-shadow');
     if (on) {
       this.cinema = true;
-      this.studioEnv ??= studioEnvironment(this.renderer);
+      if (!this.studioEnv) {
+        this.studioEnv = studioEnvironment(this.renderer);
+        void this.loadStudioMaps();
+      }
       this.scene.environment = this.studioEnv;
       this.scene.environmentIntensity = 0.7;
       this.scene.background = new THREE.Color('#060708');
-      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.0;
       this.hemi.intensity = 0.06;
@@ -264,7 +267,6 @@ export class Viewer {
       this.frameTimes = [];
       this.scene.environment = this.envTex;
       this.scene.environmentIntensity = 0.85;
-      this.renderer.shadowMap.type = THREE.PCFShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.05;
       this.post?.dispose();
@@ -280,17 +282,14 @@ export class Viewer {
       this.key.shadow.map = null;
       this.rim.color.set('#cfe0ff');
       this.rim.intensity = 0.7;
-      if (this.cinemaFloor) {
-        this.scene.remove(this.cinemaFloor);
-        this.cinemaFloor.geometry.dispose();
-        (this.cinemaFloor.material as THREE.Material).dispose();
-        this.cinemaFloor = null;
-      }
+      this.removeCinemaFloor();
       if (this.grid) this.grid.visible = true;
       if (shadowObj) shadowObj.visible = true;
       this.setTheme(this.theme);
     }
-    // The shadow type is compiled into every material.
+    // A phone can skip shadow updates, but the new light needs its map on the first frame.
+    this.renderer.shadowMap.needsUpdate = true;
+    // The set of shadow-casting lights is compiled into every material.
     this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (Array.isArray(m)) m.forEach((x) => (x.needsUpdate = true));
@@ -421,15 +420,57 @@ export class Viewer {
     this.requestRender();
   }
 
+  /** Keep the procedural studio usable during loading and on devices without texture decoding. */
+  private async loadStudioMaps(): Promise<void> {
+    try {
+      const maps = await import('./studio/maps');
+      if (this.disposed) return;
+      const [lighting, floor] = await Promise.allSettled([maps.reflections(), maps.floorFinish(this.renderer)]);
+      if (this.disposed) {
+        if (lighting.status === 'fulfilled') lighting.value.dispose();
+        if (floor.status === 'fulfilled') floor.value.dispose();
+        return;
+      }
+      if (lighting.status === 'fulfilled') {
+        this.studioEnv?.dispose();
+        this.studioEnv = lighting.value;
+        if (this.cinema) this.scene.environment = this.studioEnv;
+      } else console.warn('Studio lighting unavailable', lighting.reason);
+      if (floor.status === 'fulfilled') {
+        this.floorFinish = floor.value;
+        this.applyFloorFinish();
+      } else console.warn('Studio roughness unavailable', floor.reason);
+      if (lighting.status === 'fulfilled' && floor.status === 'fulfilled') performance.mark('studio-maps-ready');
+      if (this.cinema) this.requestRender();
+    } catch (error) {
+      console.warn('Studio maps unavailable', error);
+    }
+  }
+
+  private applyFloorFinish(): void {
+    if (!this.cinemaFloor || !this.floorFinish) return;
+    const material = this.cinemaFloor.material as THREE.MeshStandardMaterial;
+    material.roughnessMap = this.floorFinish;
+    material.needsUpdate = true;
+  }
+
+  private removeCinemaFloor(): void {
+    if (!this.cinemaFloor) return;
+    this.scene.remove(this.cinemaFloor);
+    this.cinemaFloor.geometry.dispose();
+    const material = this.cinemaFloor.material as THREE.MeshStandardMaterial;
+    // The fade belongs to this floor. Only the viewer owns the reusable roughness map.
+    material.alphaMap?.dispose();
+    material.dispose();
+    this.cinemaFloor = null;
+  }
+
   private placeCinemaFloor(): void {
     this.aimSpot();
-    if (this.cinemaFloor) {
-      this.scene.remove(this.cinemaFloor);
-      this.cinemaFloor.geometry.dispose();
-      (this.cinemaFloor.material as THREE.Material).dispose();
-    }
+    this.removeCinemaFloor();
     const size = Math.max(600, this.gridSize * 1.4);
     this.cinemaFloor = studioFloor(size);
+    this.applyFloorFinish();
     this.cinemaFloor.position.set(this.gridCenter[0], this.gridY - 0.02, this.gridCenter[2]);
     this.scene.add(this.cinemaFloor);
   }
@@ -676,6 +717,7 @@ export class Viewer {
 
   dispose(): void {
     this.disposed = true;
+    this.removeCinemaFloor();
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
     this.controls.dispose();
@@ -692,6 +734,7 @@ export class Viewer {
     });
     this.post?.dispose();
     this.studioEnv?.dispose();
+    this.floorFinish?.dispose();
     this.envTex.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

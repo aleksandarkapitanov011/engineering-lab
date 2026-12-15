@@ -43,3 +43,7 @@ not measure real phone performance.
   Supply dimensions divisible by four. Keep the source. Compare size and
   appearance before adopting a map. KTX2 maps need a local Basis transcoder
   in their consuming renderer. Existing assets are not replaced automatically.
+
+The browser check also opens cinematic mode offline, checks the studio maps
+finished decoding and saves a studio image in both languages. The floor uses
+the local Three.js Basis transcoder. See [studio maps](three-engine.md).

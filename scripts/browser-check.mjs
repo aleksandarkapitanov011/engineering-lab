@@ -24,6 +24,14 @@ try {
   for (const lang of ['bg', 'en']) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
     const issues = [];
+    page.setDefaultTimeout(90000);
+    page.on('console', message => {
+      const text = message.text();
+      if (text.startsWith('Studio ')) console.log(text);
+      if ((message.type() === 'error' || /GL_INVALID_|Shader Error/.test(text)) && !issues.includes(text)) {
+        issues.push(text);
+      }
+    });
     page.on('pageerror', error => issues.push(error.message));
     page.on('response', res => { if (res.status() >= 400) issues.push(res.url()); });
     await page.addInitScript(value => localStorage.setItem('engineering-lab:lang', value), lang);
@@ -45,6 +53,15 @@ try {
         if (lang === 'en' && /[Ѐ-ӿ]/.test(text)) issues.push(tab + ': Cyrillic in English');
         if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) issues.push(tab + ': horizontal overflow');
         await page.screenshot({ path: join(out, `${lang}-${tab}-${width}.png`) });
+      }
+      if (tab === 'model') {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.locator('.cine-btn').click();
+        await page.waitForFunction(() => performance.getEntriesByName('studio-maps-ready').length > 0);
+        await page.locator('.cine-busy').waitFor({ state: 'hidden' });
+        await page.screenshot({ path: join(out, `${lang}-studio.png`) });
+        await page.locator('.cine-bar button').last().click();
+        await page.locator('.model-tab:not(.cine) .cine-btn').waitFor();
       }
     }
     await page.close();

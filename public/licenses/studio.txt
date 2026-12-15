@@ -1,0 +1,15 @@
+Studio Small 08 by Sergej Majboroda
+https://polyhaven.com/a/studio_small_08
+1024 x 512 HDR panorama, unmodified.
+
+Concrete Floor 02 by Rob Tuytel
+https://polyhaven.com/a/concrete_floor_02
+Roughness map resized to 256 x 256 and encoded as linear UASTC KTX2 with mipmaps.
+
+Both maps are CC0 1.0.
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Basis Universal transcoder supplied by Three.js
+https://github.com/BinomialLLC/basis_universal
+Apache License 2.0, see basis-universal.txt.

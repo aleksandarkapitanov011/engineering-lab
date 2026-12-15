@@ -21,3 +21,16 @@
 
 One `MeshStandardMaterial` per part, merged geometry per part, one 1024² shadow map, pixel ratio ≤ 2, rendering
 only when something moves, WebGL context released when the tab is hidden.
+
+## Local studio maps
+
+On the first cinematic view, `studio/maps.ts` loads a 1K equirectangular HDR
+for roughness-dependent reflections and a 256 px linear KTX2 floor roughness
+map. The procedural room and plain floor work while the files load and as
+independent fallbacks. Each viewer owns its maps and releases them on disposal.
+The grid, normal mode, assembly and thumbnails keep their existing lighting.
+
+Vite hashes the maps and the Three.js Basis transcoder into the build. They
+are included in the offline cache even when cinematic mode has never been
+opened. Keep credits in public/licenses/studio.txt and verify offline decoding
+with `npm run lab:browser -- spur-gear` after building.
