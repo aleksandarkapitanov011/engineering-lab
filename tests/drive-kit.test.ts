@@ -76,3 +76,21 @@ it('preserves the shared ghost material and the length of a stepped shaft', () =
     object.traverse(o => { if (o instanceof Mesh) expect(o.material).toBe(ghost); });
   }
 });
+
+it('separates direction mistakes from inverted ratios without duplicating equal gears', () => {
+  for (const [driver, driven, expected] of [[20, 40, 300], [40, 20, 1200], [24, 24, 600]]) {
+    const q = makeDrive('bench', { type: 'gear-pair', driver, driven }).quiz[2];
+    expect(q.options[q.correct]).toEqual({ bg: '−' + expected + ',0 об/мин', en: '−' + expected + '.0 rpm' });
+    expect(q.options.map(o => o.en)).toContain('+' + expected + '.0 rpm');
+    if (driver !== driven) expect(q.options.map(o => o.en)).toContain(driver === 20 ? '−1200.0 rpm' : '−300.0 rpm');
+    for (const lang of ['bg', 'en'] as const) {
+      expect(new Set(q.options.map(o => o[lang])).size).toBe(q.options.length);
+    }
+  }
+});
+
+it('uses radius and diameter mistakes as alternatives to the true rim speed', () => {
+  const q = makeDrive('bench', single).quiz[2];
+  expect(q.options[q.correct].bg).toBe('2,51 м/с');
+  expect(q.options.map(o => o.en)).toEqual(['5.03 m/s', '2.51 m/s', '1.26 m/s']);
+});

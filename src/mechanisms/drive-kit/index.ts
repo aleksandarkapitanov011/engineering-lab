@@ -1,7 +1,7 @@
 /** Build a bilingual teaching rig from the same millimetre dimensions sent to the STEP exporter. */
 import * as T from 'three';
 import { buildDisc, buildGear, buildShaft } from '../../components3d';
-import type { Mechanism, LText, PartDef, AssemblyStep } from '../../core/types';
+import type { Mechanism, LText, PartDef, AssemblyStep, QuizQuestion } from '../../core/types';
 import { gearRatio, outputSpeed, rpmToRadS, mmToM } from '../../core/engineering';
 import { fmt } from '../../i18n';
 import { circlePath, extrudeCentered } from '../../three/geom';
@@ -74,11 +74,32 @@ export function makeDrive(id: string, spec: Drive): Mechanism {
     (pair ? 'a = ' + span + ' mm · ' : '') + 'Ø' + bore + ' mm</text></svg>';
   const principle = pair ? text('Външните колела се въртят в противоположни посоки.', 'External gears turn in opposite directions.')
     : text('Дискът и валът се въртят заедно без приплъзване.', 'The disc turns with the shaft without slip.');
-  const result = pair ? outputSpeed(600, ratio).toFixed(1) : (rpmToRadS(600) * mmToM(spec.diameter) / 2).toFixed(2);
-  const unit = pair ? ' rpm' : ' m/s';
-  const example = pair ? text('При 600 об/мин на входа изходът прави ' + result + ' об/мин.',
-    'At 600 rpm input the output turns at ' + result + ' rpm.')
-    : text('При 600 об/мин периферната скорост е ' + result + ' m/s.', 'At 600 rpm the rim speed is ' + result + ' m/s.');
+  const speed = pair ? outputSpeed(600, ratio) : rpmToRadS(600) * mmToM(spec.diameter) / 2;
+  const result = speed.toFixed(pair ? 1 : 2);
+  const bgResult = result.replace('.', ',');
+  const example = pair ? text(
+    `При +600 об/мин получаваме −600 × ${spec.driver} / ${spec.driven} = −${bgResult} об/мин. Минусът показва обратната посока.`,
+    `At +600 rpm the output is −600 × ${spec.driver} / ${spec.driven} = −${result} rpm. The minus sign indicates reverse rotation.`)
+    : text(`При 600 об/мин периферната скорост е ${bgResult} м/с. Радиусът е половината от диаметъра.`,
+      `At 600 rpm the rim speed is ${result} m/s. The radius is half the diameter.`);
+  const answer = (value: string) => text(value.replace('.', ',') + (pair ? ' об/мин' : ' м/с'),
+    value + (pair ? ' rpm' : ' m/s'));
+  const question: QuizQuestion = pair ? {
+    q: text(`Входът е +600 об/мин. Колелата имат ${spec.driver} и ${spec.driven} зъба. Колко е n₂ със знак?`,
+      `Input is +600 rpm. The driver has ${spec.driver} teeth and the driven gear has ${spec.driven}. What is the signed output speed?`),
+    options: [answer('+' + result), answer('−' + result)],
+    correct: 1, explain: example,
+  } : {
+    q: text(`Каква е периферната скорост на диск Ø${String(spec.diameter).replace('.', ',')} mm при 600 об/мин?`,
+      `What is the rim speed of a Ø${spec.diameter} mm disc at 600 rpm?`),
+    options: [answer((speed * 2).toFixed(2)), answer(result), answer((speed / 2).toFixed(2))],
+    correct: 1, explain: example,
+  };
+  // Inverting a 1:1 ratio would duplicate the correct answer.
+  if (pair && spec.driver !== spec.driven) {
+    const inverted = outputSpeed(600, gearRatio(spec.driven, spec.driver));
+    question.options.push(answer('−' + inverted.toFixed(1)));
+  }
   return {
     kind: 'mechanism', id, category: pair ? 'gears' : 'mechanisms', title, subtitle: pair
       ? text('Зъби ' + spec.driver + ' / ' + spec.driven, 'Teeth ' + spec.driver + ' / ' + spec.driven)
@@ -101,9 +122,7 @@ export function makeDrive(id: string, spec: Drive): Mechanism {
         options: [text('Заедно', 'Together'), text('Противоположно', 'In opposite directions')], correct: pair ? 1 : 0, explain: principle },
       { q: text('Какво причинява наклоненият вал?', 'What does shaft tilt cause?'),
         options: [text('Повече триене', 'More friction'), text('По-малко триене', 'Less friction')], correct: 0, explain: fitNote },
-      { q: pair ? text('Каква е изходната скорост при 600 об/мин?', 'What is the output speed at 600 rpm?')
-        : text('Каква е периферната скорост при 600 об/мин?', 'What is the rim speed at 600 rpm?'),
-        options: [text('0' + unit, '0' + unit), text(result + unit, result + unit)], correct: 1, explain: example },
+      question,
     ],
     camera: { target: [span / 2, 0, 0], views: { iso: [1, 0.8, 1.6], front: [0, 0, 1], top: [0, 1, 0.001], side: [1, 0, 0] } },
     section: { normal: [0, -1, 0], constant: 0 }, maxInputRpm: 1200,
