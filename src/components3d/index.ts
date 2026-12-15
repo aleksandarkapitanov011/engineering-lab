@@ -112,3 +112,5 @@ export { buildPulley, buildBelt, buildSprocket, buildChain, chainStations,
   type PulleySpec, type BeltSpec, type SprocketSpec, type ChainSpec } from './transmission';
 export { buildPiston, buildConnectingRod, buildCrankshaft, buildCamshaft, buildValve,
   type PistonSpec, type RodSpec, type CrankSpec, type ValveSpec, type CamSpec } from './engine';
+export { buildCylinderBarrel, buildCylinderPiston, buildHydraulicCylinder, buildPneumaticCylinder,
+  type CylinderSpec } from './fluid';

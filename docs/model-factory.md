@@ -150,3 +150,16 @@ of the flat follower on `buildValve` travels at Y = −(lobeD + lift cos t)/2 mi
 Subtract valve length to locate its combustion face. Keep tappet diameter above lift so
 the moving contact point stays on the follower. These are teaching profiles without dwell,
 combustion loads or manufacturing tolerances.
+
+### Double-acting cylinders
+
+Use `buildHydraulicCylinder` for round heads or `buildPneumaticCylinder` for square heads
+with four exposed tie rods. Both use CylinderSpec in mm and return a group containing
+`housing` and `piston`. For displacement x in [0, stroke], set the latter’s local z to
+endGap + x. The clear barrel starts at zero and ends at stroke + pistonWidth + 2 endGap.
+The rod projects by headWidth at rest. Each end has an axial port centred halfway
+between the rod guide and bore radii on +Y. Clearance is radial at the bands and guide.
+
+`buildCylinderBarrel` and `buildCylinderPiston` also work separately. The standalone
+piston starts at zero. The wear bands, rod and piston move together. The clear sleeve
+is a teaching aid. Pressure seals, hidden threads and fluid flow are omitted.
