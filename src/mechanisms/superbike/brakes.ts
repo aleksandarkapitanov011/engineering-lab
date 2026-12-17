@@ -202,9 +202,46 @@ export function frontBrakes(k: MaterialKit): THREE.Group {
     ...padGroups(k, [...l.pads, ...r.pads]),
     new THREE.Mesh(merge([...l.mount, ...r.mount]), aluminium(k)),
     new THREE.Mesh(merge([...l.bolts, ...r.bolts]), k.chrome()),
-    new THREE.Mesh(merge([l.hose, r.hose]), plastic(k)),
+    hoses(merge([l.hose, r.hose]), plastic(k)),
   );
   return g;
+}
+
+/**
+ * The hoses, ready to give with the fork: each point keeps its place and a share w of the way along them up
+ * the legs, 0 up to 300 mm (with the caliper) to 1 from 560 mm (at the master cylinder), smooth between.
+ */
+function hoses(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh {
+  const p = geo.attributes.position;
+  const inv = LEG.clone().invert();
+  const v = new THREE.Vector3();
+  const w = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) w[i] = THREE.MathUtils.smoothstep(v.fromBufferAttribute(p, i).applyMatrix4(inv).y, 300, 560);
+  const m = new THREE.Mesh(geo, mat);
+  m.name = 'brake-hoses';
+  m.userData.base = Float32Array.from(p.array as ArrayLike<number>);
+  m.userData.give = w;
+  return m;
+}
+
+/**
+ * The calipers ride up with the wheel as the fork is pushed in by `travel` mm, but the hoses' upper ends stay
+ * at the master cylinder: their points move back down the legs by travel × w (the run behind each leg takes
+ * up the travel), instead of the whole hose rising into the clip-ons.
+ */
+export function setHoseTravel(obj: THREE.Object3D, travel: number): void {
+  const m = obj.getObjectByName('brake-hoses') as THREE.Mesh | undefined;
+  if (!m) return;
+  const base = m.userData.base as Float32Array;
+  const w = m.userData.give as Float32Array;
+  const p = m.geometry.attributes.position;
+  const a = new THREE.Vector3().setFromMatrixColumn(LEG, 1); // up the legs
+  for (let i = 0; i < p.count; i++) {
+    const d = travel * w[i];
+    p.setXYZ(i, base[3 * i] - a.x * d, base[3 * i + 1] - a.y * d, base[3 * i + 2] - a.z * d);
+  }
+  p.needsUpdate = true;
+  m.geometry.computeBoundingSphere();
 }
 
 /** The front hub between the spokes and the disc flanges (wheel frame, on the axle). */

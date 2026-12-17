@@ -95,10 +95,13 @@ function lowerClamp(): THREE.BufferGeometry[] {
   s.quadraticCurveTo(x0, 28, x0, 20);
   s.lineTo(x0, -20);
   s.quadraticCurveTo(x0, -28, x0 + 8, -28);
-  const body = plate(s, CLAMP[0] + 8, CLAMP[1] - 8);
-  // The clamping rings stand a little taller than the bridge; the steering stem rises from the middle.
+  // The bridge and the stem's foot stop at 372 mm up the legs: the mudguard, riding on the sliders, comes up to
+  // 367 mm when the fork is pushed in all the way while braking (60 mm along the legs; its top is at 307).
+  const low = 372;
+  const body = plate(s, low, CLAMP[1] - 8);
+  // The clamping rings stand taller than the bridge; the steering stem rises from the middle.
   const rings = [-1, 1].map((e) => yCyl(ring, ring, CLAMP[0], CLAMP[1], LEG_X, e * LEG_Z));
-  const stem = yCyl(24, 24, CLAMP[0] - 6, CLAMP[1] + 30, -OFFSET, 0);
+  const stem = yCyl(24, 24, low, CLAMP[1] + 30, -OFFSET, 0);
   return [body, ...rings, stem];
 }
 

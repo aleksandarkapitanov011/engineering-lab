@@ -16,7 +16,7 @@ import { forkTravel, setForkTravel } from './fork';
 import { DRUM_GEARS, gearRate, gearRatio, setDogRings, setShifter } from './gearbox';
 import { shift } from './params';
 import { LEVER_TRAVEL, setGearLever } from './gearLever';
-import { setPads } from './brakes';
+import { setHoseTravel, setPads } from './brakes';
 import { setMasterRod, setPedal } from './rearBrake';
 import { wheelLoads } from './physics';
 
@@ -309,6 +309,8 @@ export const motions: MotionDef[] = [
       if (front) front.position.copy(STEER_DIR).multiplyScalar(f * S);
       const fk = part('fork');
       if (fk) setForkTravel(fk, f);
+      const hoses = part('brakeF');
+      if (hoses) setHoseTravel(hoses, f);
       // The bars ride on the rear wheel's body (for the dash): keep them with the frame.
       const bars = part('bars');
       if (bars && arm?.parent) holdInRoot(bars, arm.parent);
@@ -375,6 +377,8 @@ export const motions: MotionDef[] = [
       if (front) setMatrix(front, _mc.clone().multiply(new THREE.Matrix4().makeTranslation(STEER_DIR.x * f * S, STEER_DIR.y * f * S, 0)));
       const fk = part('fork');
       if (fk) setForkTravel(fk, f);
+      const hoses = part('brakeF');
+      if (hoses) setHoseTravel(hoses, f);
       // The bars ride on the rear wheel's body (for the dash): keep them with the chassis.
       const bars = part('bars');
       if (bars && chassis) holdInRoot(bars, chassis);
