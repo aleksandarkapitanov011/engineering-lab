@@ -22,10 +22,18 @@ Model millimetres from a world point: `p.clone().applyMatrix4(invert(scene.root.
 
 ## Collision check
 
-For every edge of every triangle of the new meshes, cast a ray (`Raycaster`, `far` = edge length) against all
-other top-level meshes (skip outline children). Group the hits by mesh pair and print a few hit points in mm.
-Any hit that is not an intended contact is a bug. It is slow: check one pose per call (browser tools time out
-after about 45 s). Check the rest pose and the extreme poses of every motion that moves the parts.
+`scripts/collision-audit.ts` does it in a second or two with three-mesh-bvh, in the current pose:
+
+```js
+const a = await import('/scripts/collision-audit.ts');
+a.setUnit(0.15);                       // scene units per mm (the superbike)
+const clashes = a.audit(scene);        // pairs of parts whose triangles cross (faces lying flat on each other are contact)
+a.visible(scene, clashes);             // those with a crossing point that can be seen from outside
+a.floating(scene, { minTris: 4 });     // pieces more than 0.6 mm from any other surface, with the move that seats them
+```
+
+A crossing is not always a bug: a shaft passing out through a case, a bolt in its hole, the panels of the source
+model tucked under each other at their seams. Check the rest pose and the extreme poses of every motion.
 
 ## Finding pieces of a mesh
 

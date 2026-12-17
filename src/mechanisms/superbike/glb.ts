@@ -421,6 +421,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
           }),
         );
   for (const [m, geos] of groups) if (!geos.length) groups.delete(m);
+  const placed = new Set<Nudge>();
   list = [...groups].map(([material, geos]) => {
     const geometry = geos.length === 1 ? geos[0] : mergeGeometries(geos)!;
     if (id === 'rearsets') widenRearsets(geometry);
@@ -429,13 +430,93 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'frame' && material.name === 'Material_black_plastic') dropOldMasterBoot(geometry);
     if (id === 'exhaust' && material.name === 'Material.031') dropRightTip(geometry); // see silencer.ts
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
+    for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);
     geometry.userData.smooth = true; // keep the model's own normals
     geometry.userData.keep = true; // shared: no scene disposes it
     return { geometry, material };
   });
   if (id === 'wheelF') spreadFrontDiscs(list);
+  // Several of the model's materials share a name: a piece is in one of them.
+  for (const n of NUDGES) if (n.part === id && !placed.has(n)) console.warn(`nudge: no piece of ${n.part}/${n.material} at ${n.at}`);
   merged.set(id, list);
   return list;
+}
+
+/**
+ * Small pieces of the model that hang in the air, a few millimetres off what holds them (found by
+ * scripts/collision-audit.ts, `floating`): each is found by its centre and size and moved by the gap onto its
+ * support. Centres and moves in mm in the bike frame; `tris` is the piece's triangle count, to be sure.
+ */
+interface Nudge {
+  part: string;
+  material: string;
+  at: [number, number, number];
+  tris: number;
+  move: [number, number, number];
+}
+const NUDGES: Nudge[] = [
+  // Engine: bolt heads and bosses on the left case and the cam covers.
+  { part: 'engine', material: 'Material.035', at: [792, 335, -83], tris: 38, move: [-4.6, -3.9, 0] },
+  { part: 'engine', material: 'Material.035', at: [692, 512, 98], tris: 90, move: [0.3, -3.3, -0.2] },
+  { part: 'engine', material: 'Material.035', at: [837, 333, -83], tris: 40, move: [1.5, -1.7, 0] },
+  { part: 'engine', material: 'Material.035', at: [816, 322, -83], tris: 64, move: [0.2, -1.6, 0.7] },
+  { part: 'engine', material: 'Material.035', at: [623, 675, -27], tris: 112, move: [0.7, -0.8, 0] },
+  { part: 'engine', material: 'Material_black_plastic', at: [821, 762, -4], tris: 98, move: [-1.3, -0.2, 2.4] },
+  // Rearsets: the left heel plate and a boss on the left hanger, left behind when the hangers moved out.
+  { part: 'rearsets', material: 'heavy_mattle', at: [395, 451, -194], tris: 571, move: [1.9, -5, 1.2] },
+  { part: 'rearsets', material: 'heavy_mattle', at: [477, 381, -143], tris: 136, move: [0.8, 1.7, -2.3] },
+  // Tail: the cap on top of the hump.
+  { part: 'tail', material: 'body_black_paint', at: [169, 976, 0], tris: 348, move: [-1.3, 2.3, -1.1] },
+];
+
+/** Moves the connected piece of `geo` described by `n` (vertices welded by position); false if it is not there. */
+function nudge(geo: THREE.BufferGeometry, n: Nudge): boolean {
+  const pos = geo.attributes.position;
+  const index = geo.index;
+  const count = index ? index.count : pos.count;
+  const vi = (i: number): number => (index ? index.getX(i) : i);
+  // Weld by position, then join the vertices of each triangle.
+  const weld = new Map<string, number>();
+  const parent: number[] = [];
+  const find = (x: number): number => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+  const node = new Int32Array(pos.count);
+  for (let v = 0; v < pos.count; v++) {
+    const key = `${Math.round(pos.getX(v) / S / 0.01)},${Math.round(pos.getY(v) / S / 0.01)},${Math.round(pos.getZ(v) / S / 0.01)}`;
+    let id = weld.get(key);
+    if (id === undefined) {
+      id = parent.length;
+      parent.push(id);
+      weld.set(key, id);
+    }
+    node[v] = id;
+  }
+  for (let t = 0; t < count; t += 3) {
+    const a = find(node[vi(t)]);
+    parent[find(node[vi(t + 1)])] = a;
+    parent[find(node[vi(t + 2)])] = a;
+  }
+  const pieces = new Map<number, { tris: number; box: THREE.Box3; verts: Set<number> }>();
+  const v = new THREE.Vector3();
+  for (let t = 0; t < count; t += 3) {
+    const r = find(node[vi(t)]);
+    let p = pieces.get(r);
+    if (!p) pieces.set(r, (p = { tris: 0, box: new THREE.Box3(), verts: new Set() }));
+    p.tris++;
+    for (let j = 0; j < 3; j++) {
+      p.verts.add(vi(t + j));
+      p.box.expandByPoint(v.fromBufferAttribute(pos, vi(t + j)));
+    }
+  }
+  const at = new THREE.Vector3(...n.at).multiplyScalar(S);
+  for (const p of pieces.values()) {
+    if (p.tris !== n.tris || p.box.getCenter(v).distanceTo(at) > 2 * S) continue;
+    for (const i of p.verts) pos.setXYZ(i, pos.getX(i) + n.move[0] * S, pos.getY(i) + n.move[1] * S, pos.getZ(i) + n.move[2] * S);
+    pos.needsUpdate = true;
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+    return true;
+  }
+  return false;
 }
 
 /**
