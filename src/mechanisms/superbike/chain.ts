@@ -92,14 +92,33 @@ function makePath() {
     s -= lens[2];
     return pr(phi + b + s / RR, RR);
   };
-  // A whole, even number of links; the rollers are at s = i · L / N.
+  // A whole, even number of links. The loop is not a whole number of pitches (1768.5 mm, 111.4 pitches), so
+  // a link's place along it is counted in links, λ: round the sprockets a link takes a full PITCH, as their
+  // teeth do, and along the two runs a little less, `run` (0.8 % short: the runs take up the odd fraction).
+  // (Spread evenly, the rollers drifted up to a millimetre off the seats across a wrap, into the teeth.)
   const links = 2 * Math.round(L / PITCH / 2);
   const pitch = L / links;
-  // Seat angles so that, at angle 0, the rollers on each sprocket sit in its seats.
-  const s3 = lens[0] + lens[1] + lens[2];
-  const phaseR = phi + b + (Math.ceil(s3 / pitch) * pitch - s3) / RR;
-  const phaseF = phi - b + (Math.ceil(lens[0] / pitch) * pitch - lens[0]) / RF;
-  return { at, lowAt, L, links, pitch, phaseR, phaseF, phi, b, front: [fx, fy] as [number, number], upF, upR };
+  const arcs = (lens[1] + lens[3]) / PITCH;
+  const run = (lens[0] + lens[2]) / (links - arcs);
+  const spans = [lens[0] / run, lens[1] / PITCH, lens[2] / run, lens[3] / PITCH];
+  const steps = [run, PITCH, run, PITCH];
+  /** Distance along the loop (mm) of the place λ links round it. */
+  const along = (l0: number): number => {
+    let l = ((l0 % links) + links) % links;
+    let s = 0;
+    for (let k = 0; k < 4; k++) {
+      if (l < spans[k] || k === 3) return s + Math.min(l, spans[k]) * steps[k];
+      l -= spans[k];
+      s += lens[k];
+    }
+    return s;
+  };
+  // Seat angles so that, at angle 0, the rollers round each sprocket sit in its seats (the first roller on
+  // each arc is at the next whole λ past the arc's start).
+  const l3 = spans[0] + spans[1] + spans[2];
+  const phaseR = phi + b + ((Math.ceil(l3) - l3) * PITCH) / RR;
+  const phaseF = phi - b + ((Math.ceil(spans[0]) - spans[0]) * PITCH) / RF;
+  return { at, along, lowAt, L, links, pitch, phaseR, phaseF, phi, b, front: [fx, fy] as [number, number], upF, upR };
 }
 export const PATH = makePath();
 export const LINKS = PATH.links;
@@ -120,21 +139,25 @@ function sprocketShape(z: number, r: number, phase: number): THREE.Shape {
     const a = phase + (k / z) * Math.PI * 2;
     const cx = r * Math.cos(a);
     const cy = r * Math.sin(a);
-    // Seat: the half of the roller towards the centre.
-    for (let j = 0; j <= 8; j++) {
-      const ps = a - Math.PI / 2 - 0.25 - (j / 8) * (Math.PI - 0.5);
+    // Seat: the half of the roller towards the centre, up to just under the pitch circle on either side.
+    for (let j = 0; j <= 10; j++) {
+      const ps = a - Math.PI / 2 - 0.1 - (j / 10) * (Math.PI - 0.2);
       pt(cx + seat * Math.cos(ps), cy + seat * Math.sin(ps));
     }
-    // Flank up to a narrow rounded tip halfway to the next seat.
+    // Flank opening out from the seat to a narrow tip halfway to the next seat (f in half tooth spaces): at
+    // least 6.3 mm from the roller's centre line at 0.2 PITCH over the pitch circle, and slim above it, so that
+    // the rollers coming onto the sprocket and leaving it, which ride up over their seats along the straight
+    // runs (up to 5 mm on the small front one), clear the teeth. (The flank used to start inside the roller.)
     const am = a + Math.PI / z;
     const half = Math.PI / z;
+    const f0 = Math.max(0.78, (6.3 / (r + 0.2 * PITCH)) * (z / Math.PI));
     for (const [f, rr] of [
-      [0.42, r + 0.2 * PITCH],
-      [0.72, tip - 1.2],
-      [0.88, tip],
-      [1.12, tip],
-      [1.28, tip - 1.2],
-      [1.58, r + 0.2 * PITCH],
+      [f0, r + 0.2 * PITCH],
+      [0.86, tip - 1.4],
+      [0.93, tip],
+      [1.07, tip],
+      [1.14, tip - 1.4],
+      [2 - f0, r + 0.2 * PITCH],
     ] as [number, number][]) {
       const aa = am + (f - 1) * half;
       pt(rr * Math.cos(aa), rr * Math.sin(aa));
@@ -231,7 +254,7 @@ function mergeAll(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 /** The chain (rear wheel frame): inner and outer links as instanced meshes, moved round the path. */
 export function chain(k: MaterialKit): THREE.Group {
-  const p = PATH.pitch;
+  const p = PITCH; // a link's own length: its rollers sit a PITCH apart round the sprockets (PATH.along)
   const plate = (zc: number, h: number, waist: number): THREE.BufferGeometry => {
     // Figure-of-eight side plate: round ends, a waist in the middle.
     const s = new THREE.Shape();
@@ -285,15 +308,17 @@ const one = V(1, 1, 1);
 const zAxis = V(0, 0, 1);
 /** Moves the chain links round their path by the rear wheel angle. */
 export function driveChain(obj: THREE.Object3D, angle: number): void {
-  const p = PATH.pitch;
-  const shift = angle * RR;
+  // The sprockets turn by a tooth for each PITCH the chain runs: the links move on by that, counted in links
+  // (PATH.along), so the rollers stay in the seats however far the wheel turns. (Carried round by the
+  // distance itself, they came back 0.4 of a pitch off the seats on every lap and ended up on the teeth.)
+  const shift = (angle * RR) / PITCH;
   const ins = obj.getObjectByName('links-inner') as THREE.InstancedMesh | undefined;
   const outs = obj.getObjectByName('links-outer') as THREE.InstancedMesh | undefined;
   const rings = obj.getObjectByName('links-rings') as THREE.InstancedMesh | undefined;
   if (!ins || !outs) return;
   for (let i = 0; i < LINKS; i++) {
-    const a = PATH.at(i * p + shift);
-    const b = PATH.at((i + 1) * p + shift);
+    const a = PATH.at(PATH.along(i + shift));
+    const b = PATH.at(PATH.along(i + 1 + shift));
     q.setFromAxisAngle(zAxis, Math.atan2(b[1] - a[1], b[0] - a[0]));
     mtx.compose(V(a[0], a[1], CHAIN_Z), q, one);
     if (i % 2 === 0) ins.setMatrixAt(i >> 1, mtx);
