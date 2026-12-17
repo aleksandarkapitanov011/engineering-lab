@@ -21,10 +21,15 @@ interface Pack {
   tank: number;
 }
 
-/** Main radiator: from just above the lower one up under the nose, leaning back as the model's. */
-const MAIN: Pack = { bottom: new THREE.Vector2(1088, 372), top: new THREE.Vector2(1160, 658), thick: 30, half: [125, 143], tank: 17 };
-/** Lower radiator, upright in front of the engine. */
-const LOWER: Pack = { bottom: new THREE.Vector2(1048, 192), top: new THREE.Vector2(1052, 340), thick: 34, half: [52, 60], tank: 11 };
+/**
+ * Main radiator: from just above the lower one up under the nose, leaning back as the model's. Its width is
+ * the air duct's: the fairing's black inner panels close in to ±118 mm at the bottom and ±112 mm half way up
+ * (they used to run through both tanks), the foot stays above the side panels' lower edges, which turn in
+ * under it, and the top under the nose's inner panel.
+ */
+const MAIN: Pack = { bottom: new THREE.Vector2(1091, 384), top: new THREE.Vector2(1156, 642), thick: 30, half: [89, 94], tank: 17 };
+/** Lower radiator, upright in front of the engine, between the duct's walls (±57 mm near its foot, closing in below). */
+const LOWER: Pack = { bottom: new THREE.Vector2(1049, 204), top: new THREE.Vector2(1052, 340), thick: 34, half: [40, 52], tank: 11 };
 
 /** The pack's frame: `up` along it, `fwd` out of its front face, and its height. */
 function frame(p: Pack): { up: THREE.Vector2; fwd: THREE.Vector2; h: number } {
@@ -358,9 +363,9 @@ export function radiatorPack(k: MaterialKit): THREE.Group {
       parts.push([rod(13.6, 5, at(p, -p.thick / 2 - 3, t, z).addScaledVector(back, 14), back), brass]); // hose clip
     }
     // The two fans behind the core.
-    for (const z of [-58, 58]) {
+    for (const z of [-50, 50]) {
       const c = at(p, -p.thick / 2 - 22, 0.3, z); // low down: the front cylinder heads sit behind the upper half
-      for (const g of fan(c, new THREE.Vector3(fwd.x, fwd.y, 0), 46)) parts.push([g, plastic]);
+      for (const g of fan(c, new THREE.Vector3(fwd.x, fwd.y, 0), 42)) parts.push([g, plastic]);
     }
   }
   // Lower radiator: banjo fittings on the back of each tank.
