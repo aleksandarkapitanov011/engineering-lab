@@ -220,10 +220,11 @@ export function rearSprocket(k: MaterialKit): THREE.Group {
   // Six M8 nuts on the arms between the windows (drawings/sprocket.ts: SPROCKET_R).
   for (let i = 0; i < SPROCKET_R.bolts; i++) {
     const a = boltAngle(i);
-    // Flange nut on the face of the sprocket, the stud's thread standing out of it.
+    // Flange nut on the face of the sprocket, the stud's thread standing out of it: all of it 1 mm short of
+    // the swingarm's inner face (z −150), which the nuts pass under as the wheel turns.
     const seat = new THREE.Vector3((SPROCKET_R.pcd / 2) * Math.cos(a), (SPROCKET_R.pcd / 2) * Math.sin(a), CHAIN_Z - SPROCKET_R.b / 2);
     const out = new THREE.Vector3(0, 0, -1);
-    bolts.push(place(flangeHex(12, 5.5), seat, out), place(threadEnd(8, 3, 1.25), seat.clone().addScaledVector(out, 5.5), out));
+    bolts.push(place(flangeHex(12, 5), seat, out), place(threadEnd(8, 1, 1.25), seat.clone().addScaledVector(out, 5), out));
   }
   // Carrier (cush drive) from the sprocket in to the hub.
   const carrier = zCyl(50, CHAIN_Z + 3, -86, 40); // into the wheel hub (its left face is at z -88)

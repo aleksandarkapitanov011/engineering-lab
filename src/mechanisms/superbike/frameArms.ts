@@ -231,16 +231,24 @@ export function frameArms(k: MaterialKit): THREE.Group {
   return g;
 }
 
-/** Takes the model's own arms (its 'heavy_mattle' frame faces above 600 mm) out of the merged frame geometry. */
+/**
+ * Takes the model's own arms (its 'heavy_mattle' frame faces above 600 mm) out of the merged frame geometry,
+ * and the housing of the model's own swingarm pivot on the right (round the spindle, 93 to 125 mm out), left
+ * there by itself: the front end of the swingarm (swingarm.ts) stands in the same place.
+ */
 export function dropModelArms(geo: THREE.BufferGeometry): void {
   const index = geo.index;
   if (!index) return;
-  const y = geo.attributes.position;
+  const p = geo.attributes.position;
   const keep: number[] = [];
   const a = index.array;
+  const avg = (get: (i: number) => number, i: number): number => (get(a[i]) + get(a[i + 1]) + get(a[i + 2])) / 3 / S;
   for (let i = 0; i < a.length; i += 3) {
-    const cy = (y.getY(a[i]) + y.getY(a[i + 1]) + y.getY(a[i + 2])) / 3;
-    if (cy < 600 * S) keep.push(a[i], a[i + 1], a[i + 2]);
+    const x = avg((v) => p.getX(v), i);
+    const y = avg((v) => p.getY(v), i);
+    const z = avg((v) => p.getZ(v), i);
+    const pivot = x > 550 && x < 630 && y > 395 && y < 490 && z > 85 && z < 130;
+    if (y < 600 && !pivot) keep.push(a[i], a[i + 1], a[i + 2]);
   }
   geo.setIndex(keep);
   geo.computeBoundingBox();

@@ -62,12 +62,72 @@ export function armStations(side: 1 | -1): Station[] {
 }
 
 /**
+ * One arm's top (edge 1) or underside (edge −1) where it is z deep across the bike, the section's rounded
+ * corners taken into account (sweep, below): a line along the arm, in mm in the bike frame.
+ */
+export function armEdge(side: 1 | -1, z: number, edge: 1 | -1): [number, number][] {
+  const st = armStations(side);
+  return st.map((s, i) => {
+    const a = st[Math.max(0, i - 1)];
+    const b = st[Math.min(st.length - 1, i + 1)];
+    const l = Math.hypot(b.x - a.x, b.y - a.y);
+    const ux = -(b.y - a.y) / l;
+    const uy = (b.x - a.x) / l;
+    const u = Math.min(1, Math.abs(z - s.z) / (s.w / 2));
+    const v = u <= 1 - CORNER ? 1 : 1 - CORNER + CORNER * Math.sqrt(1 - ((u - 1 + CORNER) / CORNER) ** 2);
+    const off = (edge * v * s.h) / 2;
+    return [s.x + ux * off, s.y + uy * off];
+  });
+}
+
+/** Height of a line along x (its points in order of x); NaN outside it. */
+export function heightAt(line: [number, number][], x: number): number {
+  for (let i = 1; i < line.length; i++) {
+    const [x0, y0] = line[i - 1];
+    const [x1, y1] = line[i];
+    if ((x - x0) * (x - x1) <= 0 && x1 !== x0) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  }
+  return NaN;
+}
+
+/**
+ * The model's right footrest hanger reached down into the top of the right arm with its front tip, and down
+ * beside it, its faces slanting across the arm's top corner: its vertices over the arm and up to 8 mm out
+ * from it (scene units, bike frame) are lifted to `gap` mm over the arm's top. Returns how many moved.
+ */
+export function clearArmTop(geo: THREE.BufferGeometry, gap: number): number {
+  const p = geo.attributes.position;
+  const top = armEdge(1, Z_FRONT, 1);
+  let moved = 0;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / S;
+    const y = p.getY(i) / S;
+    const z = p.getZ(i) / S;
+    if (z < Z_FRONT - WIDTH / 2 || z > Z_FRONT + WIDTH / 2 + 8 || x < 380 || x > PIVOT.x) continue;
+    const lim = heightAt(top, x) + gap;
+    if (y < lim && y > lim - 25) {
+      p.setY(i, lim * S);
+      moved++;
+    }
+  }
+  if (moved) {
+    p.needsUpdate = true;
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+  }
+  return moved;
+}
+
+/**
  * A box beam swept along the stations: a rounded rectangle (height across the centre line in the side
  * view, width across the bike) at each station, joined into a smooth tube and closed at both ends.
  */
+/** Share of the section's half height and half width taken by its rounded corners. */
+const CORNER = 0.32;
+
 function sweep(st: Station[]): THREE.BufferGeometry {
   const ring: [number, number][] = [];
-  const corner = 0.32;
+  const corner = CORNER;
   const seg = 5;
   const quads: [number, number, number][] = [
     [1, 1, 0],
@@ -193,10 +253,12 @@ export function swingarmArms(k: MaterialKit): THREE.Group {
   const arms = [armStations(-1), armStations(1)];
   const beams = arms.map(sweep);
   // Cross tube just in front of the tyre (behind the exhaust pipes that come down from the rear cylinders,
-  // which it would run through further forward), and the bosses round the pivot spindle.
+  // which it would run through further forward), and the bosses round the pivot spindle (r 28: in front of
+  // the spindle the engine case's own boss and the belly pan come to 30 mm from it; from 104 mm out, clear of
+  // the case's boss, which reaches 103 mm).
   const tube = arms[0][CROSS_AT];
   const cross = zCyl(21, -Z_FRONT, Z_FRONT, tube.x, tube.y);
-  const bosses = [-1, 1].map((s) => zCyl(31, s * (Z_FRONT - WIDTH / 2 - 1), s * (Z_FRONT + WIDTH / 2 + 1), PIVOT.x, PIVOT.y, 32));
+  const bosses = [-1, 1].map((s) => zCyl(28, s * 104, s * (Z_FRONT + WIDTH / 2 + 1), PIVOT.x, PIVOT.y, 32));
   const zo = Z_REAR + WIDTH / 2; // outer faces of the arm ends
   const axle = zCyl(17, -zo - 12, zo + 12, AX.x, AX.y);
   const nuts = [-1, 1].flatMap((s) => [

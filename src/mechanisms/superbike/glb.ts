@@ -17,6 +17,8 @@ import { dropRightTip } from './silencer';
 import { onTyreAxis } from './wheelAxle';
 import { CARBON_LOOK } from './look';
 import { clearSteeringSweep } from './fork';
+import { clearFinalDrive } from './guards';
+import { PIVOT, clearArmTop } from './swingarm';
 
 export const CREDIT = {
   author: 'ROY',
@@ -437,6 +439,14 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'frame' && material.name === 'Material.038') clearSteeringSweep(geometry, 'in');
     if (id === 'sideL' || id === 'sideR') clearSteeringSweep(geometry, 'out');
     if ((id === 'frame' || id === 'nose') && material.name === 'Material_black_plastic') clearSteeringSweep(geometry, 'back');
+    // Out of the way of the front sprocket's cover and the chain (guards.ts).
+    if (id === 'belly') clearFinalDrive(geometry, 'belly');
+    if (id === 'sideL') clearFinalDrive(geometry, 'side');
+    if (id === 'rearsets' && material.name === 'heavy_mattle') {
+      clearFinalDrive(geometry, 'under');
+      clearArmTop(geometry, 3);
+    }
+    if (id === 'swingarm' && material.name === 'heavy_mattle') slimPivotNut(geometry);
     if (id === 'exhaust' && material.name === 'Material.031') dropRightTip(geometry); // see silencer.ts
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);
@@ -449,6 +459,24 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
   for (const n of NUDGES) if (n.part === id && !placed.has(n)) console.warn(`nudge: no piece of ${n.part}/${n.material} at ${n.at}`);
   merged.set(id, list);
   return list;
+}
+
+/**
+ * The model's swingarm spindle ends in a flange nut on the left (r 24 mm, 141 to 151 mm out) that reached
+ * 0.7 mm into the front sprocket's teeth beside it: it is taken in to r 22.3 round the spindle.
+ */
+function slimPivotNut(geo: THREE.BufferGeometry): void {
+  const p = geo.attributes.position;
+  const k = 0.93;
+  for (let i = 0; i < p.count; i++) {
+    if (p.getZ(i) > -135 * S) continue;
+    const dx = p.getX(i) - PIVOT.x * S;
+    const dy = p.getY(i) - PIVOT.y * S;
+    p.setXY(i, PIVOT.x * S + dx * k, PIVOT.y * S + dy * k);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
 }
 
 /**
