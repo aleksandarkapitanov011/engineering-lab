@@ -279,12 +279,15 @@ export function swingarmArms(k: MaterialKit): THREE.Group {
   );
 }
 
+/** Middle of the rear disc across the bike (right side): the model's disc is moved here (glb.ts). */
+export const REAR_DISC_Z = 125;
+
 /**
  * Rear brake: a two-piston caliper astride the disc on the right, on a carrier plate that sits on the axle
  * and is held against turning by a stop on the arm. Built in mm in the bike's frame.
  */
 export function rearCaliper(k: MaterialKit): THREE.Group {
-  const zDisc = 125; // the model's disc, right side
+  const zDisc = REAR_DISC_Z;
   const ang = THREE.MathUtils.degToRad(-40);
   const rc = 86;
   const cx = AX.x + rc * Math.cos(ang);
@@ -292,7 +295,8 @@ export function rearCaliper(k: MaterialKit): THREE.Group {
   // Section of each caliper half, in its own frame (u along the disc's turning, v outwards), then turned.
   const half = new THREE.Shape();
   const hw = 31;
-  const v0 = -17;
+  // The halves reach in to r = 82 mm: inside that the disc's carrier on the hub (to r 79) turns between them.
+  const v0 = -4;
   const v1 = 22;
   half.moveTo(-hw + 8, v0);
   half.lineTo(hw - 8, v0);
@@ -307,10 +311,10 @@ export function rearCaliper(k: MaterialKit): THREE.Group {
     g.rotateZ(ang - Math.PI / 2).translate(cx, cy, 0);
   const inner = place(slab(half, zDisc - 17, zDisc - 3.5, 1.5));
   const outer = place(slab(half, zDisc + 3.5, zDisc + 18, 1.5));
-  // Bridge over the outer edge of the disc, joining the halves.
+  // Bridge over the outer edge of the disc (its petals reach r = 101 mm), joining the halves.
   const br = new THREE.Shape();
-  br.moveTo(-hw + 6, 14);
-  br.lineTo(hw - 6, 14);
+  br.moveTo(-hw + 6, 16.5);
+  br.lineTo(hw - 6, 16.5);
   br.lineTo(hw - 10, 22);
   br.lineTo(-hw + 10, 22);
   br.closePath();
@@ -340,20 +344,21 @@ export function rearCaliper(k: MaterialKit): THREE.Group {
   const nipple = new THREE.CylinderGeometry(2.4, 2.4, 9, 8)
     .rotateZ(ang)
     .translate(cx + 25 * Math.cos(ang), cy + 25 * Math.sin(ang), zDisc + 10);
-  // A pad on each face of the disc, one piston behind each (seen when the body is made see-through).
+  // A pad on each face of the disc, one piston behind each (seen when the body is made see-through): on the
+  // band of the disc outside its carrier, r 84…98 mm.
   const pad = new THREE.Shape();
-  pad.moveTo(-22, -12);
-  pad.lineTo(22, -12);
-  pad.quadraticCurveTo(25, 0, 21, 12);
+  pad.moveTo(-22, -2);
+  pad.lineTo(22, -2);
+  pad.quadraticCurveTo(25, 5, 21, 12);
   pad.lineTo(-21, 12);
-  pad.quadraticCurveTo(-25, 0, -22, -12);
+  pad.quadraticCurveTo(-25, 5, -22, -2);
   const pads: Pad[] = [-1, 1].map((f) => {
     const z0 = zDisc + f * (DISC_HALF + PAD_GAP);
     return {
       f,
       lining: [place(slab(pad, Math.min(z0, z0 + f * 4), Math.max(z0, z0 + f * 4), 0.4))],
       plate: [place(slab(pad, Math.min(z0 + f * 4, z0 + f * 6), Math.max(z0 + f * 4, z0 + f * 6), 0.3))],
-      pistons: [place(new THREE.CylinderGeometry(12, 12, 8, 24).rotateX(Math.PI / 2).translate(0, -1, z0 + f * 10))],
+      pistons: [place(new THREE.CylinderGeometry(8.5, 8.5, 8, 24).rotateX(Math.PI / 2).translate(0, 5, z0 + f * 10))],
     };
   });
   const shell = new THREE.Mesh(caliper, anodised(k, '#b8893a'));

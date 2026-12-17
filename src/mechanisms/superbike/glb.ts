@@ -18,7 +18,7 @@ import { onTyreAxis } from './wheelAxle';
 import { CARBON_LOOK } from './look';
 import { clearSteeringSweep } from './fork';
 import { clearFinalDrive } from './guards';
-import { PIVOT, clearArmTop } from './swingarm';
+import { PIVOT, REAR_DISC_Z, clearArmTop } from './swingarm';
 
 export const CREDIT = {
   author: 'ROY',
@@ -402,6 +402,22 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     const tyre = [...groups].find(([m]) => m.name === 'rubber_tyre')?.[1][0];
     if (tyre) onTyreAxis([...groups.values()].flat(), tyre);
   }
+  // The model's rear disc lies in the middle of the wheel, between the spokes, where no caliper can reach it:
+  // it goes out onto its carrier on the right of the hub, into the caliper (swingarm.ts, rearCaliper). Across
+  // the bike from the tyre's middle: the wheel is centred on its tyre later (bikePart).
+  const tyreZ = (): number => {
+    const t = [...groups].find(([m]) => m.name === 'rubber_tyre')?.[1][0];
+    t?.computeBoundingBox();
+    return t ? (t.boundingBox!.min.z + t.boundingBox!.max.z) / 2 : 0;
+  };
+  if (id === 'wheelR')
+    for (const [m, geos] of groups)
+      if (m.name === 'polish_matle.001')
+        for (const g of geos) {
+          g.computeBoundingBox();
+          const b = g.boundingBox!;
+          g.translate(0, 0, tyreZ() + REAR_DISC_Z * S - (b.min.z + b.max.z) / 2);
+        }
   // The black heat shield the model wraps round the header pipes under the seat runs through the pipes and the
   // shock: it is left out (it is the one of the frame's black plastics that lies wholly below the seat tray).
   if (id === 'frame')
