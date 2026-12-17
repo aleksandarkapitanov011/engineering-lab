@@ -15,6 +15,7 @@ import { S } from './params';
 import { dropModelArms } from './frameArms';
 import { dropRightTip } from './silencer';
 import { onTyreAxis } from './wheelAxle';
+import { CARBON_LOOK } from './look';
 
 export const CREDIT = {
   author: 'ROY',
@@ -316,6 +317,9 @@ function half(mesh: THREE.Mesh, left: boolean): THREE.BufferGeometry {
   return pair[left ? 0 : 1];
 }
 
+/** Parts in carbon fibre: their file colour gives way to a 2×2 twill under a clear coat (look.ts, FINISHES.carbon). */
+const CARBON_PARTS = new Set(['fender']);
+
 /** Parts seen from outside: what the card picture and the cover photo show. */
 const OUTSIDE = ['frame', 'engine', 'exhaust', 'radiator', 'swingarm', 'shock', 'wheelR', 'fork', 'wheelF', 'fender', 'bars', 'rearsets', 'tank', 'tail', 'seat', 'nose', 'screen', 'sideL', 'sideR', 'belly'];
 
@@ -333,6 +337,7 @@ export function bikePreview(): THREE.Group {
       const material = src.clone();
       const look = PART_LOOKS[id]?.[src.name];
       if (look) material.setValues(look);
+      if (CARBON_PARTS.has(id)) material.setValues(CARBON_LOOK);
       const mesh = new THREE.Mesh(geometry, material);
       mesh.name = `${id}:${src.name}`; // as in bikePart
       part.add(mesh);
@@ -541,8 +546,10 @@ export function bikePart(id: string, ctx: PartBuildContext, centre?: THREE.Vecto
       material = src.clone();
       const look = PART_LOOKS[id]?.[src.name];
       if (look) material.setValues(look);
+      const isCarbon = CARBON_PARTS.has(id);
+      if (isCarbon) material.setValues(CARBON_LOOK);
       // The surface finish is laid out in mm: the geometry is in scene units.
-      const f = surface(material as THREE.MeshPhysicalMaterial);
+      const f = isCarbon ? FINISHES.carbon : surface(material as THREE.MeshPhysicalMaterial);
       if (f) withFinish(material as THREE.MeshPhysicalMaterial, f, 1 / S);
     }
     const m = new THREE.Mesh(geometry, material);

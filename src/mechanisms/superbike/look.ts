@@ -21,6 +21,19 @@ export const aluminium = (k: MaterialKit): THREE.Material =>
 export const plastic = (k: MaterialKit): THREE.Material =>
   make(k, { color: '#17181b', metalness: 0, roughness: 0.46, clearcoat: 0.35, clearcoatRoughness: 0.35 }, FINISHES.plastic);
 
+/**
+ * Carbon fibre: a 2×2 twill of black fibre tows in epoxy under a thick, mirror-smooth clear coat. The weave is
+ * drawn by the finish (FINISHES.carbon); the fibre itself is a dark dielectric with a slight graphite sheen.
+ */
+export const CARBON_LOOK: THREE.MeshPhysicalMaterialParameters = {
+  color: '#1c1e22',
+  metalness: 0.25,
+  roughness: 0.3,
+  clearcoat: 1,
+  clearcoatRoughness: 0.03,
+};
+export const carbon = (k: MaterialKit): THREE.Material => make(k, CARBON_LOOK, FINISHES.carbon);
+
 /** Anodised metal in a colour (the brake caliper). */
 export const anodised = (k: MaterialKit, color: string): THREE.Material =>
   make(k, { color, metalness: 0.75, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.15 }, FINISHES.cast);

@@ -221,14 +221,14 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'sprocketCover',
-      meta: meta(['Капак на предното зъбно колело', 'Front sprocket cover'], ['Полиамид с въглеродни влакна', 'Carbon-fibre reinforced nylon'], ['Затваря предното зъбно колело и веригата там, където тя го обвива; отзад е отворен за двата клона. Пази обувката на ездача и не пуска мръсотия и пръски масло към двигателя.', 'Closes the front sprocket and the chain where it wraps round it; open at the back for the two runs. Guards the rider’s boot and keeps dirt and oil spray off the engine.'], [['Закрепване', 'Fixing', '3 × M6']], ['Капак', 'Cover']),
+      meta: meta(['Капак на предното зъбно колело', 'Front sprocket cover'], ['Въглеродни влакна (кепрова плетка 2×2) в епоксидна смола', 'Carbon fibre (2×2 twill) in epoxy'], ['Затваря предното зъбно колело и веригата там, където тя го обвива; отзад е отворен за двата клона. Пази обувката на ездача и не пуска мръсотия и пръски масло към двигателя.', 'Closes the front sprocket and the chain where it wraps round it; open at the back for the two runs. Guards the rider’s boot and keeps dirt and oil spray off the engine.'], [['Закрепване', 'Fixing', '3 × M6']], ['Капак', 'Cover']),
       build: (c) => sprocketCover(c.materials),
       position: sc(RW.x, RW.y, 0),
       explode: { offset: sc(-60, -40, -330), order: 1 },
     },
     {
       id: 'chainGuard',
-      meta: meta(['Предпазител на веригата', 'Chain guard'], ['Полиамид с въглеродни влакна', 'Carbon-fibre reinforced nylon'], ['Покрива горния (опънат) клон и върха на задното зъбно колело. Държи настрана обувката, опашката и гумата и спира маслото, което веригата хвърля.', 'Covers the upper (tight) run and the top of the rear sprocket. Keeps the boot, the tail and the tyre clear and stops the oil the chain throws off.'], [['Дължина', 'Length', '≈ 360 mm']], ['Предпазител', 'Guard']),
+      meta: meta(['Предпазител на веригата', 'Chain guard'], ['Въглеродни влакна (кепрова плетка 2×2) в епоксидна смола', 'Carbon fibre (2×2 twill) in epoxy'], ['Покрива горния (опънат) клон и върха на задното зъбно колело. Държи настрана обувката, опашката и гумата и спира маслото, което веригата хвърля.', 'Covers the upper (tight) run and the top of the rear sprocket. Keeps the boot, the tail and the tyre clear and stops the oil the chain throws off.'], [['Дължина', 'Length', '≈ 360 mm']], ['Предпазител', 'Guard']),
       build: (c) => chainGuard(c.materials),
       position: sc(RW.x, RW.y, 0),
       explode: { offset: sc(-60, 220, -260), order: 1 },
@@ -273,7 +273,7 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'fender',
-      meta: meta(['Преден калник', 'Front mudguard'], ['Пластмаса', 'Plastic'], ['Пази вилката и радиатора от камъчета и вода от гумата.', 'Keeps stones and water from the tyre off the fork and radiator.'], [['Маса', 'Mass', '0.4 kg']], ['Калник', 'Mudguard']),
+      meta: meta(['Преден калник', 'Front mudguard'], ['Въглеродни влакна (кепрова плетка 2×2) в епоксидна смола', 'Carbon fibre (2×2 twill) in epoxy'], ['Пази вилката и радиатора от камъчета и вода от гумата. Карбонът е около два пъти по-лек от пластмасата при същата коравина – по-малко маса, която подскача с колелото.', 'Keeps stones and water from the tyre off the fork and radiator. Carbon is about half the mass of plastic for the same stiffness – less mass bouncing with the wheel.'], [['Маса', 'Mass', '0.2 kg']], ['Калник', 'Mudguard']),
       build: fixedPart('fender'),
       position: [0, 0, 0],
       explode: { offset: sc(330, 80, -240), order: 1 },

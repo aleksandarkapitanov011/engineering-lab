@@ -9,7 +9,7 @@ import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
 import { CHAIN_Z, PATH } from './chain';
 import { S, Z_R } from './params';
-import { plastic } from './look';
+import { carbon, plastic } from './look';
 
 type P2 = [number, number];
 /** A point on a chain run with its outward normal (away from the inside of the chain loop). */
@@ -18,7 +18,6 @@ type Station = { p: P2; n: P2 };
 const PITCH = 15.875;
 const RR = (Z_R * PITCH) / (2 * Math.PI);
 
-const coverPaint = plastic;
 
 /** A flat piece between z0 and z1 (mm) with lightly rounded edges. */
 const slab = (shape: THREE.Shape, z0: number, z1: number, bevel = 0.6): THREE.BufferGeometry =>
@@ -111,7 +110,7 @@ export function chainGuard(k: MaterialKit): THREE.Group {
   const skirt = slab(band(st, taper, () => 15), CHAIN_Z - 16, CHAIN_Z - 13.5);
   const up = upperRun(0, 250, 120);
   const bolts = up.slice(0, 3).map(({ p, n }, i) => bolt(p[0] + n[0] * 7 + (i === 0 ? 40 : 0), p[1] + n[1] * 7, CHAIN_Z - 16, 3.2));
-  return scaled(new THREE.Mesh(merge([roof, skirt]), coverPaint(k)), new THREE.Mesh(merge(bolts), k.chrome()));
+  return scaled(new THREE.Mesh(merge([roof, skirt]), carbon(k)), new THREE.Mesh(merge(bolts), k.chrome()));
 }
 
 /**
@@ -134,7 +133,7 @@ export function chainFin(k: MaterialKit): THREE.Group {
   fin.closePath();
   const plate = slab(fin, CHAIN_Z - 14.5, CHAIN_Z - 12);
   const bolts = [bolt(...at(2, -30), CHAIN_Z - 14.5, 3), bolt(...at(6, -30), CHAIN_Z - 14.5, 3)];
-  return scaled(new THREE.Mesh(merge([bottom, lip, plate]), coverPaint(k)), new THREE.Mesh(merge(bolts), k.chrome()));
+  return scaled(new THREE.Mesh(merge([bottom, lip, plate]), plastic(k)), new THREE.Mesh(merge(bolts), k.chrome()));
 }
 
 /**
@@ -172,5 +171,5 @@ export function sprocketCover(k: MaterialKit): THREE.Group {
     const a = THREE.MathUtils.degToRad(deg);
     return bolt(fx + (R - 16) * Math.cos(a), fy + (R - 16) * Math.sin(a), CHAIN_Z - 24, 3.4);
   });
-  return scaled(new THREE.Mesh(merge([plate, wall, ridge]), coverPaint(k)), new THREE.Mesh(merge(bolts), k.chrome()));
+  return scaled(new THREE.Mesh(merge([plate, wall, ridge]), carbon(k)), new THREE.Mesh(merge(bolts), k.chrome()));
 }

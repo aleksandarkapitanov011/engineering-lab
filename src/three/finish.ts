@@ -18,6 +18,11 @@ export interface Finish {
   tint: number;
   /** Orange peel in the clear coat (enamel): strength in the clear coat normal. */
   peel?: number;
+  /**
+   * Woven carbon fibre under the clear coat: width of one tow (mm) of a 2×2 twill. The weave is projected from
+   * the three axes of the part and blended by its normal, so it needs no UVs and shows no seam on a curved shell.
+   */
+  weave?: number;
 }
 
 export const FINISHES = {
@@ -39,6 +44,8 @@ export const FINISHES = {
   plastic: { grain: 0.5, bump: 0.06, blotch: 45, rough: 0.08, tint: 0.035 },
   /** Rubber: grainy and dull. */
   rubber: { grain: 0.7, bump: 0.09, blotch: 30, rough: 0.06, tint: 0.04 },
+  /** 3K 2×2 twill carbon fibre in epoxy under a thick, smooth clear coat (mudguards, covers). */
+  carbon: { grain: 0.5, bump: 0.004, blotch: 70, rough: 0.03, tint: 0.02, peel: 0.012, weave: 4 },
 } satisfies Record<string, Finish>;
 
 const NOISE = /* glsl */ `
@@ -56,6 +63,27 @@ float finNoise(vec3 x) {
     mix(mix(finHash(i), finHash(i + vec3(1, 0, 0)), f.x), mix(finHash(i + vec3(0, 1, 0)), finHash(i + vec3(1, 1, 0)), f.x), f.y),
     mix(mix(finHash(i + vec3(0, 0, 1)), finHash(i + vec3(1, 0, 1)), f.x), mix(finHash(i + vec3(0, 1, 1)), finHash(i + vec3(1, 1, 1)), f.x), f.y),
     f.z);
+}
+// One 2x2 twill at p (mm), tows w wide. x: height of the tow surface (0..1), y: 1 on a warp tow (running along
+// p.y), 0 on a weft tow (along p.x), z: fibre streaks (0..1) that run along the tow.
+vec3 finTwill(vec2 p, float w) {
+  vec2 c = floor(p / w);
+  vec2 f = fract(p / w);
+  float k = mod(c.x + c.y, 4.0);
+  float warp = k < 2.0 ? 1.0 : 0.0;
+  // Each tow lies on top for two cells, then dives under the crossing tows: lower towards both ends of its run.
+  float run = warp > 0.5 ? (k + f.y) * 0.5 : (k - 2.0 + f.x) * 0.5;
+  float across = warp > 0.5 ? f.x : f.y;
+  float h = sqrt(sin(3.14159 * across)) * (0.72 + 0.28 * sin(3.14159 * run));
+  vec2 q = warp > 0.5 ? vec2(p.x, p.y) : vec2(p.y, p.x);
+  float streak = finNoise(vec3(q.x * 3.0 / w, q.y * 0.25 / w, k));
+  return vec3(h, warp, streak);
+}
+// The twill projected along the three axes and blended by the normal (mostly one projection at a time).
+vec3 finCarbon(vec3 p, vec3 n, float w) {
+  vec3 b = pow(abs(n), vec3(6.0));
+  b /= b.x + b.y + b.z;
+  return finTwill(p.yz, w) * b.x + finTwill(p.zx, w) * b.y + finTwill(p.xy, w) * b.z;
 }
 // Bump from a height field given in screen derivatives (no tangents needed).
 vec3 finBump(vec3 n, float h, float k) {
@@ -79,10 +107,10 @@ export function withFinish<M extends THREE.MeshStandardMaterial>(mat: M, f: Fini
   const num = (v: number): string => v.toFixed(4);
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFinishPos;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvFinishPos = position * ${num(scale)};`);
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFinishPos;\nvarying vec3 vFinishNormal;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvFinishPos = position * ${num(scale)};\nvFinishNormal = objectNormal;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vFinishNormal;\n${NOISE}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -108,18 +136,47 @@ export function withFinish<M extends THREE.MeshStandardMaterial>(mat: M, f: Fini
           }
         }`,
       );
+    if (f.weave) {
+      const w = num(f.weave);
+      sh.fragmentShader = sh.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          // The weave lies flat under the clear coat: what shows is warp and weft catching the light differently
+          // (the fibres run at right angles), a little darker where each tow dives under, and faint fibre streaks.
+          // Faded to its average where one tow would be finer than about a pixel, so it never shimmers.
+          vec3 finCF = finCarbon(vFinishPos, normalize(vFinishNormal), ${w});
+          float finCFade = 1.0 - smoothstep(0.15, 0.45, length(fwidth(vFinishPos / ${w})));
+          float finCLight = mix(0.62, 1.3, finCF.y) * (0.8 + 0.2 * finCF.x) * (0.94 + 0.12 * finCF.z);
+          diffuseColor.rgb *= mix(0.92, finCLight, finCFade);`,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+          roughnessFactor = clamp(roughnessFactor + finCFade * ((0.5 - finCF.y) * 0.16 + (0.5 - finCF.x) * 0.06), 0.05, 1.0);`,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+          if (finCFade > 0.0) normal = finBump(normal, finCF.x * ${w}, 0.006 * finCFade);`,
+        );
+    }
     if (f.peel) {
       sh.fragmentShader = sh.fragmentShader.replace(
         '#include <clearcoat_normal_fragment_maps>',
         `#include <clearcoat_normal_fragment_maps>
+        #ifdef USE_CLEARCOAT
         {
           vec3 cp = vFinishPos / ${num(f.grain * 1.6)};
           float cfade = 1.0 - smoothstep(0.25, 0.6, length(fwidth(cp)));
           if (cfade > 0.0) clearcoatNormal = finBump(clearcoatNormal, finNoise(cp) * ${num(f.grain * 1.6)}, ${num(f.peel)} * cfade);
-        }`,
+        }
+        #endif`,
       );
     }
   };
-  mat.customProgramCacheKey = () => `finish:${num(scale)}:${f.grain}:${f.bump}:${f.blotch}:${f.rough}:${f.tint}:${f.peel ?? 0}`;
+  // A woven surface keeps its pattern in the light view too (lite.ts): the weave is what the part is made of.
+  if (f.weave) mat.userData.finish = { finish: f, scale };
+  mat.customProgramCacheKey = () => `finish:${num(scale)}:${f.grain}:${f.bump}:${f.blotch}:${f.rough}:${f.tint}:${f.peel ?? 0}:${f.weave ?? 0}`;
   return mat;
 }
