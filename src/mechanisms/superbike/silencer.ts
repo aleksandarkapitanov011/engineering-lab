@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { S } from './params';
+import { flangeHex, place } from './fasteners';
 
 /** The canister's axis: the front (inlet) end and the rear (outlet) end. */
 const FRONT = new THREE.Vector3(296, 288, 250);
@@ -177,7 +178,7 @@ export function sideSilencer(k: MaterialKit): THREE.Group {
   strap.translate(mid.x, mid.y, mid.z);
   parts.push([strap, titanium]);
   const boltAt = strapTo;
-  parts.push([new THREE.CylinderGeometry(7, 7, 8, 6).rotateX(Math.PI / 2).translate(boltAt.x, boltAt.y, boltAt.z + 6), ghost ?? k.darkSteel()]);
+  parts.push([place(flangeHex(12, 8), boltAt.clone().add(new THREE.Vector3(0, 0, 2)), new THREE.Vector3(0, 0, 1)), ghost ?? k.darkSteel()]);
 
   const g = new THREE.Group();
   g.name = 'side-silencer';

@@ -10,6 +10,7 @@ import { extrudeCentered } from '../../three/geom';
 import { CHAIN_Z, PATH } from './chain';
 import { S, Z_R } from './params';
 import { carbon, plastic } from './look';
+import { buttonScrew, place } from './fasteners';
 
 type P2 = [number, number];
 /** A point on a chain run with its outward normal (away from the inside of the chain loop). */
@@ -40,9 +41,9 @@ function band(st: Station[], o0: (i: number) => number, o1: (i: number) => numbe
   return s;
 }
 
-/** A hex bolt head standing out of a face at z (towards −z, the outside of the bike). */
+/** A button-head socket screw on its washer, seated on a face at z (head towards −z, the outside of the bike). */
 const bolt = (x: number, y: number, z: number, r = 3.6): THREE.BufferGeometry =>
-  new THREE.CylinderGeometry(r, r, 2, 6).rotateX(Math.PI / 2).translate(x, y, z - 1);
+  merge(buttonScrew(1.5 * r).map((g) => place(g, new THREE.Vector3(x, y, z), new THREE.Vector3(0, 0, -1))));
 
 const merge = (list: THREE.BufferGeometry[]): THREE.BufferGeometry => {
   const flat = list.map((g) => {

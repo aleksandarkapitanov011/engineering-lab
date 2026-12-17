@@ -16,6 +16,7 @@ import type { MaterialKit } from '../../three/materials';
 import { anodised, rubber, smoke } from './look';
 import { PIVOT, armStations } from './swingarm';
 import { RW, S } from './params';
+import { hexNut } from './fasteners';
 
 /* ------------------------------------------------------------------ layout */
 
@@ -129,7 +130,7 @@ export function between(r: number, a: THREE.Vector3, b: THREE.Vector3, seg = 20)
 
 /** A hex (nut or bolt head) of radius r, thickness t, on the axis `dir` at `c`. */
 export function hexAt(r: number, t: number, c: THREE.Vector3, dir: THREE.Vector3): THREE.BufferGeometry {
-  return new THREE.CylinderGeometry(r, r, t, 6)
+  return hexNut(r, t)
     .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize()))
     .translate(c.x, c.y, c.z);
 }
@@ -205,7 +206,7 @@ export function rearMaster(k: MaterialKit): THREE.Group {
   ribs.push(new THREE.Vector2(3.6, 18));
   const boot = on(new THREE.LatheGeometry(ribs, 24).translate(0, -9, 0), bore - 18, bore);
   // The pushrod, lock nut and clevis: their own group, pushed up the bore when braking (setMasterRod).
-  const rodParts = [cyl(3.5, 8, bore, 16), on(new THREE.CylinderGeometry(6, 6, 5, 6), 14, 19), on(new THREE.BoxGeometry(11, 16, 14), -6, 10)];
+  const rodParts = [cyl(3.5, 8, bore, 16), on(hexNut(6, 5), 14, 19), on(new THREE.BoxGeometry(11, 16, 14), -6, 10)];
   // Banjo on top of the front end: bolt upright, the line leaving forwards.
   const top = MASTER_PIN.clone().addScaledVector(U, len - 7).add(new THREE.Vector3(0, 15, 0));
   const bj = banjo(top, new THREE.Vector3(0, 1, 0));

@@ -10,6 +10,7 @@ import { DISC_Z } from './glb';
 import { FW, S } from './params';
 import { aluminium, anodised, plastic } from './look';
 import { LEG_Z, LEG, legPoint } from './fork';
+import { flangeHex, place, washer } from './fasteners';
 
 /** The caliper's angle round the axle (from forward) and its radius. */
 const ANGLE = THREE.MathUtils.degToRad(155);
@@ -144,11 +145,14 @@ function side(sgn: 1 | -1): { body: THREE.BufferGeometry[]; mount: THREE.BufferG
     const turn = ANGLE - Math.PI / 2;
     return [
       new THREE.CylinderGeometry(4, 4, 22, 10).rotateZ(turn).translate(x - Math.cos(ANGLE) * 10, y - Math.sin(ANGLE) * 10, zd + sgn * 14),
-      new THREE.CylinderGeometry(6.5, 6.5, 5, 6).rotateZ(turn).translate(x + Math.cos(ANGLE) * 2, y + Math.sin(ANGLE) * 2, zd + sgn * 14),
+      // Flange head on the lug's outer face (the hex used to float as a plain prism).
+      place(flangeHex(11, 5), new THREE.Vector3(x - Math.cos(ANGLE) * 0.5, y - Math.sin(ANGLE) * 0.5, zd + sgn * 14), new THREE.Vector3(Math.cos(ANGLE), Math.sin(ANGLE), 0)),
     ];
   });
   const [bx, by] = P(half - 8, RC + 18);
-  bolts.push(new THREE.CylinderGeometry(6, 6, 10, 6).rotateX(Math.PI / 2).translate(bx, by, zd + sgn * 29));
+  // Banjo bolt: its flange head, then the end of the hollow bolt with its cross drilling hidden in the banjo.
+  bolts.push(place(flangeHex(10.4, 8), new THREE.Vector3(bx, by, zd + sgn * 26), new THREE.Vector3(0, 0, sgn)));
+  bolts.push(place(washer(10.5, 16, 1.5), new THREE.Vector3(bx, by, zd + sgn * 24.5), new THREE.Vector3(0, 0, sgn)));
   const [pinx, piny] = P(0, RC + 27);
   bolts.push(new THREE.CylinderGeometry(2.6, 2.6, 52, 10).rotateX(Math.PI / 2).translate(pinx, piny, zd));
   // Hose: from the banjo up behind the fork leg, through a clip on the lower clamp, and in under the

@@ -18,6 +18,7 @@ import { CHAIN_Z, PATH } from './chain';
 import { RW, S } from './params';
 import { aluminium, anodised, plastic } from './look';
 import { DISC_HALF, PAD_GAP, padGroups, type Pad } from './brakes';
+import { flangeHex, hexNut, place as seatOn, threadedRod } from './fasteners';
 
 /** Swingarm pivot (through the engine case, from the model) and the rear axle. */
 export const PIVOT = { x: 586, y: 442 };
@@ -158,8 +159,6 @@ function merge(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 const zCyl = (r: number, z0: number, z1: number, x: number, y: number, seg = 28): THREE.BufferGeometry =>
   new THREE.CylinderGeometry(r, r, Math.abs(z1 - z0), seg).rotateX(Math.PI / 2).translate(x, y, (z0 + z1) / 2);
-const xCyl = (r: number, x0: number, x1: number, y: number, z: number, seg = 12): THREE.BufferGeometry =>
-  new THREE.CylinderGeometry(r, r, Math.abs(x1 - x0), seg).rotateZ(Math.PI / 2).translate((x0 + x1) / 2, y, z);
 const slab = (shape: THREE.Shape, z0: number, z1: number, bevel = 0.8): THREE.BufferGeometry =>
   extrudeCentered(shape, Math.abs(z1 - z0), { bevel, curveSegments: 12 }).translate(0, 0, (z0 + z1) / 2);
 
@@ -202,13 +201,14 @@ export function swingarmArms(k: MaterialKit): THREE.Group {
   const axle = zCyl(17, -zo - 12, zo + 12, AX.x, AX.y);
   const nuts = [-1, 1].flatMap((s) => [
     zCyl(23, s * zo, s * (zo + 2.5), AX.x, AX.y, 32), // washer
-    new THREE.CylinderGeometry(17.5, 17.5, 11, 6).rotateX(Math.PI / 2).translate(AX.x, AX.y, s * (zo + 8)),
+    // Axle nut (36 mm across the flats, chamfered both sides): wider than the axle it holds.
+    hexNut(20.8, 11).rotateX(Math.PI / 2).translate(AX.x, AX.y, s * (zo + 8)),
   ]);
   // Chain adjusters: a bolt at the back of each arm end that pulls the axle block back, with its lock nut.
   const adjusters = [-1, 1].flatMap((s) => [
-    xCyl(4.5, -36, -66, AX.y, s * Z_REAR),
-    new THREE.CylinderGeometry(7.5, 7.5, 6, 6).rotateZ(Math.PI / 2).translate(-69, AX.y, s * Z_REAR),
-    new THREE.CylinderGeometry(7.5, 7.5, 5, 6).rotateZ(Math.PI / 2).translate(-41, AX.y, s * Z_REAR),
+    seatOn(threadedRod(8, 30, 1.25), new THREE.Vector3(-66, AX.y, s * Z_REAR), new THREE.Vector3(1, 0, 0)),
+    hexNut(7.5, 6).rotateZ(Math.PI / 2).translate(-69, AX.y, s * Z_REAR),
+    hexNut(7.5, 5).rotateZ(Math.PI / 2).translate(-41, AX.y, s * Z_REAR),
   ]);
   return scaled(
     new THREE.Mesh(merge([...beams, cross, ...bosses]), aluminium(k)),
@@ -273,7 +273,7 @@ export function rearCaliper(k: MaterialKit): THREE.Group {
   // Caliper bolts through the carrier, and the bleed nipple on top.
   const bolts = [-1, 1].map((sgn) => {
     const [x, y] = tip(sgn * 0.7);
-    return new THREE.CylinderGeometry(4.2, 4.2, 4, 6).rotateX(Math.PI / 2).translate(x, y, 151.5);
+    return seatOn(flangeHex(7.3, 4), new THREE.Vector3(x, y, 149.5), new THREE.Vector3(0, 0, 1));
   });
   const nipple = new THREE.CylinderGeometry(2.4, 2.4, 9, 8)
     .rotateZ(ang)

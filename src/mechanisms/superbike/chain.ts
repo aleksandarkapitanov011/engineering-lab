@@ -9,6 +9,7 @@ import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
 import { CS, RW, S, Z_F, Z_R } from './params';
 import { SPROCKET_R, boltAngle, windowAngle } from './sprocketData';
+import { flangeHex, hexNut, place, threadEnd, washer } from './fasteners';
 
 export const PITCH = 15.875; // chain 520 (5/8″)
 /** Across the bike, the plane of the chain (left side): just outside the tyre and the wheel hub, inside the
@@ -159,7 +160,13 @@ export function frontSprocket(k: MaterialKit): THREE.Group {
   s.holes.push(circle(13, 0, 0, 6)); // splined bore, drawn as a hexagon
   const teeth = extrudeCentered(s, 7.6, { bevel: 0.5, curveSegments: 4 }).translate(0, 0, CHAIN_Z);
   const hub = zCyl(19, CHAIN_Z - 9, CHAIN_Z + 9, 32);
-  const nut = new THREE.CylinderGeometry(12.5, 12.5, 8, 6).rotateX(Math.PI / 2).translate(0, 0, CHAIN_Z - 13);
+  // Lock washer, the nut (chamfered both sides) and the threaded end of the shaft standing out of it.
+  const out = new THREE.Vector3(0, 0, -1);
+  const nut = mergeAll([
+    place(washer(20.5, 34, 1), new THREE.Vector3(0, 0, CHAIN_Z - 9), out),
+    hexNut(12.5, 7).rotateX(Math.PI / 2).translate(0, 0, CHAIN_Z - 13.5),
+    place(threadEnd(20, 2.6, 1.5), new THREE.Vector3(0, 0, CHAIN_Z - 17), out),
+  ]);
   const shaft = zCyl(12, CHAIN_Z - 10, -70, 20); // out of the engine case (its face is at z -71 … -79)
   return scaledGroup(mesh(teeth, k.darkSteel()), mesh(hub, k.steel()), mesh(nut, k.chrome()), mesh(shaft, k.bearingSteel()));
 }
@@ -190,7 +197,10 @@ export function rearSprocket(k: MaterialKit): THREE.Group {
   // Six M8 nuts on the arms between the windows (drawings/sprocket.ts: SPROCKET_R).
   for (let i = 0; i < SPROCKET_R.bolts; i++) {
     const a = boltAngle(i);
-    bolts.push(new THREE.CylinderGeometry(6.5, 6.5, 5, 6).rotateX(Math.PI / 2).translate(SPROCKET_R.pcd / 2 * Math.cos(a), SPROCKET_R.pcd / 2 * Math.sin(a), CHAIN_Z - 5));
+    // Flange nut on the face of the sprocket, the stud's thread standing out of it.
+    const seat = new THREE.Vector3((SPROCKET_R.pcd / 2) * Math.cos(a), (SPROCKET_R.pcd / 2) * Math.sin(a), CHAIN_Z - SPROCKET_R.b / 2);
+    const out = new THREE.Vector3(0, 0, -1);
+    bolts.push(place(flangeHex(12, 5.5), seat, out), place(threadEnd(8, 3, 1.25), seat.clone().addScaledVector(out, 5.5), out));
   }
   // Carrier (cush drive) from the sprocket in to the hub.
   const carrier = zCyl(50, CHAIN_Z + 3, -86, 40); // into the wheel hub (its left face is at z -88)
