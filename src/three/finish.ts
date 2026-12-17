@@ -45,7 +45,7 @@ export const FINISHES = {
   /** Rubber: grainy and dull. */
   rubber: { grain: 0.7, bump: 0.09, blotch: 30, rough: 0.06, tint: 0.04 },
   /** 3K 2×2 twill carbon fibre in epoxy under a thick, smooth clear coat (mudguards, covers). */
-  carbon: { grain: 0.5, bump: 0.004, blotch: 70, rough: 0.03, tint: 0.02, peel: 0.012, weave: 4 },
+  carbon: { grain: 0.5, bump: 0.004, blotch: 70, rough: 0.03, tint: 0.02, peel: 0.012, weave: 8 },
 } satisfies Record<string, Finish>;
 
 const NOISE = /* glsl */ `
@@ -81,7 +81,7 @@ vec3 finTwill(vec2 p, float w) {
 }
 // The twill projected along the three axes and blended by the normal (mostly one projection at a time).
 vec3 finCarbon(vec3 p, vec3 n, float w) {
-  vec3 b = pow(abs(n), vec3(6.0));
+  vec3 b = pow(abs(n), vec3(16.0));
   b /= b.x + b.y + b.z;
   return finTwill(p.yz, w) * b.x + finTwill(p.zx, w) * b.y + finTwill(p.xy, w) * b.z;
 }
