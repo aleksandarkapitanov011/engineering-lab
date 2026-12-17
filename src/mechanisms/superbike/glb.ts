@@ -16,6 +16,7 @@ import { dropModelArms } from './frameArms';
 import { dropRightTip } from './silencer';
 import { onTyreAxis } from './wheelAxle';
 import { CARBON_LOOK } from './look';
+import { clearSteeringSweep } from './fork';
 
 export const CREDIT = {
   author: 'ROY',
@@ -92,14 +93,18 @@ function spreadFrontDiscs(list: { geometry: THREE.BufferGeometry; material: THRE
   if (!tyre) return;
   tyre.geometry.computeBoundingBox();
   const cz = (tyre.geometry.boundingBox!.min.z + tyre.geometry.boundingBox!.max.z) / 2;
+  const c = tyre.geometry.boundingBox!.getCenter(new THREE.Vector3());
   const moves: Record<string, number> = { 'polish_matle.001': DISC_Z - 30, hard_plastic_black: DISC_Z - 48, heavy_mattle: -(DISC_Z - 46) };
   for (const { geometry, material } of list) {
     const d = moves[material.name];
     if (d === undefined) continue;
     const pos = geometry.attributes.position;
+    // The carrier ring on the left disc reached out to r = 105 mm, where the caliper's lugs and radial bolts
+    // are: drawn in to 88 % (r ≈ 77…92 mm), still on the disc's inner edge, it turns clear of them.
+    const f = material.name === 'heavy_mattle' ? 0.88 : 1;
     for (let i = 0; i < pos.count; i++) {
       const z = pos.getZ(i) - cz;
-      pos.setZ(i, cz + z + (d > 0 ? Math.sign(z) * d : d) * S);
+      pos.setXYZ(i, c.x + (pos.getX(i) - c.x) * f, c.y + (pos.getY(i) - c.y) * f, cz + z + (d > 0 ? Math.sign(z) * d : d) * S);
     }
     pos.needsUpdate = true;
     geometry.computeBoundingBox();
@@ -428,6 +433,10 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'fender') narrowFender(geometry);
     if (id === 'frame' && material.name === 'heavy_mattle') dropModelArms(geometry); // see frameArms.ts
     if (id === 'frame' && material.name === 'Material_black_plastic') dropOldMasterBoot(geometry);
+    // Out of the legs' way as the bars turn (fork.ts): the air duct between them, and the edges beside them.
+    if (id === 'frame' && material.name === 'Material.038') clearSteeringSweep(geometry, 'in');
+    if (id === 'sideL' || id === 'sideR') clearSteeringSweep(geometry, 'out');
+    if ((id === 'frame' || id === 'nose') && material.name === 'Material_black_plastic') clearSteeringSweep(geometry, 'back');
     if (id === 'exhaust' && material.name === 'Material.031') dropRightTip(geometry); // see silencer.ts
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);

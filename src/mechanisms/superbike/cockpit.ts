@@ -12,7 +12,8 @@ import { extrudeCentered } from '../../three/geom';
 import { I_FINAL, I_PRIMARY, RW, S, kmh, shift } from './params';
 import { playback } from '../../three/playback';
 import { aluminium, anodised, plastic, rubber, smoke } from './look';
-import { LEG, LEG_X, LEG_Z, legPoint } from './fork';
+import { LEG, LEG_X, LEG_Z, R_OUTER, legPoint } from './fork';
+import { washer } from './fasteners';
 
 /** Along the leg: the clip-on's clamp ring (just under the top clamp) and where the bar leaves it. */
 const RING = [594, 632];
@@ -55,7 +56,8 @@ const kit = (): Kit => ({ bar: [], alu: [], black: [], rubber: [], smoke: [], ch
 function bar(brake: boolean): Kit {
   const o = kit();
   // Forged boss out of the clamp ring, the bar, and the weight on its end.
-  o.bar.push(zCyl(15, -24, 8), zCyl(11, 0, GRIP[1] + 2));
+  // (the boss stops in the ring's wall: it used to reach 17 mm on, into the fork tube)
+  o.bar.push(zCyl(15, -4, 8), zCyl(11, 0, GRIP[1] + 2));
   o.alu.push(zCyl(14, GRIP[1] + 1, GRIP[1] + 20, 0, 0, 32));
   o.black.push(zCyl(9.5, GRIP[1] + 20, GRIP[1] + 23));
   // Grip: ribbed rubber with a flange at the inner end (on the right it is the throttle twist grip).
@@ -111,7 +113,9 @@ function barFrame(): THREE.Matrix4 {
 /** The clip-on clamp ring round the right fork tube, with its slot and two pinch bolts (bike frame). */
 function ring(): { black: THREE.BufferGeometry[]; chrome: THREE.BufferGeometry[] } {
   const black = [
-    new THREE.CylinderGeometry(R_RING, R_RING, RING[1] - RING[0], 40).translate(LEG_X, (RING[0] + RING[1]) / 2, LEG_Z),
+    // A ring, not a solid: its bore is the fork tube's (the tube used to run through its top and bottom).
+    // (0.4 mm over the tube, so the facets of the bore clear the facets of the tube).
+    washer(2 * (R_OUTER + 0.4), 2 * R_RING, RING[1] - RING[0]).translate(LEG_X, RING[0], LEG_Z),
     box(14, RING[1] - RING[0] - 4, 22, LEG_X - R_RING - 4, (RING[0] + RING[1]) / 2, LEG_Z),
   ];
   const chrome = [RING[0] + 9, RING[1] - 9].map((y) => zCyl(4.5, LEG_Z - 14, LEG_Z + 14, LEG_X - R_RING - 5, y, 6));
@@ -158,7 +162,7 @@ function merge(list: THREE.BufferGeometry[], m?: THREE.Matrix4): THREE.BufferGeo
 /* ------------------------------------------------------------------ the dash */
 
 /** Centre of the dash (bike frame, mm), how far its face leans back, and its size. */
-const DASH = { x: 1300, y: 958, tilt: THREE.MathUtils.degToRad(38), w: 168, h: 100, d: 38 };
+const DASH = { x: 1290, y: 950, tilt: THREE.MathUtils.degToRad(38), w: 168, h: 100, d: 38 };
 const SCREEN = { w: 136, h: 78 };
 const RED_LINE = 13000;
 const MAX_RPM = 15000;

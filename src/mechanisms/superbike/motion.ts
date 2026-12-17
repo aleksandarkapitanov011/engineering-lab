@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import type { MotionDef } from '../../core/types';
-import { FORK_OFFSET, FW, F_ROLL, RAKE_DEG, RW, R_ROLL, S, TRAIL } from './params';
+import { FORK_OFFSET, FW, F_ROLL, RAKE_DEG, RW, R_ROLL, S, STEER_LOCK_DEG, TRAIL } from './params';
 import { PIVOT } from './swingarm';
 import { linkRatio } from './physics';
 import { setShockTravel } from './shock';
@@ -112,7 +112,7 @@ const RAKE = THREE.MathUtils.degToRad(RAKE_DEG);
 const STEER_DIR = new THREE.Vector3(-Math.sin(RAKE), Math.cos(RAKE), 0);
 const STEER_AT = new THREE.Vector3(FW.x, FW.y, 0).addScaledVector(new THREE.Vector3(Math.cos(RAKE), Math.sin(RAKE), 0), -FORK_OFFSET);
 /** Lock to lock, and one full swing (s). */
-const LOCK = THREE.MathUtils.degToRad(22);
+const LOCK = THREE.MathUtils.degToRad(STEER_LOCK_DEG);
 const STEER_T = 5;
 export const steerAngle = (t: number): number => LOCK * Math.sin((2 * Math.PI * t) / STEER_T) * Math.min(1, t / 0.6);
 

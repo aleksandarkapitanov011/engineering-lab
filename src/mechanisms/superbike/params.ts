@@ -40,6 +40,8 @@ export const WHEELBASE = FW.x - RW.x;
 export const RAKE_DEG = 24.5;
 /** Fork offset: the legs (and the axle) ahead of the steering axis, as fork.ts builds them. */
 export const FORK_OFFSET = 30;
+/** Steering lock each way (degrees): the fork turns this far in the steering motion, and nothing may stand in its way. */
+export const STEER_LOCK_DEG = 22;
 /** Trail: from the tyre contact point forward to where the steering axis meets the ground (≈ 110 mm). */
 export const TRAIL = (F_ROLL * Math.sin((RAKE_DEG * Math.PI) / 180) - FORK_OFFSET) / Math.cos((RAKE_DEG * Math.PI) / 180);
 

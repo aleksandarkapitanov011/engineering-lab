@@ -9,7 +9,7 @@ import { extrudeCentered } from '../../three/geom';
 import { DISC_Z } from './glb';
 import { FW, S } from './params';
 import { aluminium, anodised, plastic } from './look';
-import { LEG_Z, LEG, legPoint } from './fork';
+import { HOSE, LEG_Z, LEG, legPoint } from './fork';
 import { flangeHex, place, washer } from './fasteners';
 
 /** The caliper's angle round the axle (from forward) and its radius. */
@@ -112,8 +112,9 @@ function side(sgn: 1 | -1): { body: THREE.BufferGeometry[]; mount: THREE.BufferG
   const outline = (r0: number, r1: number): THREE.Shape =>
     rounded([P(-half, r0 + 4), P(-half + 10, r1), P(half - 10, r1), P(half, r0 + 4), P(half - 16, r0), P(-half + 16, r0)], 9);
   const zs = (a: number, b: number): [number, number] => [zd + sgn * a, zd + sgn * b];
-  const inner = slab(outline(RC - 34, RC + 30), ...zs(-24, -4));
-  const outer = slab(outline(RC - 34, RC + 30), ...zs(4, 24));
+  // The halves' inner edge stays clear of the disc's carrier ring (r ≤ 105 mm) as the wheel turns.
+  const inner = slab(outline(RC - 30, RC + 30), ...zs(-24, -4));
+  const outer = slab(outline(RC - 30, RC + 30), ...zs(4, 24));
   // Bridge over the outer edge of the disc, with a window to the pads, and the pad pin across it.
   const bridge = slab(rounded([P(-half + 14, RC + 22), P(half - 14, RC + 22), P(half - 20, RC + 32), P(-half + 20, RC + 32)], 4), ...zs(-24, 24));
   // Mounting lugs at both ends, on the side towards the axle.
@@ -125,18 +126,19 @@ function side(sgn: 1 | -1): { body: THREE.BufferGeometry[]; mount: THREE.BufferG
       return new THREE.CylinderGeometry(15, 16.5, 4, 28).rotateX(Math.PI / 2).translate(x, y, zd + f * sgn * 25.5);
     }),
   );
-  // The fork foot's radial lugs: two ears from the axle clamp back to the caliper's lugs.
+  // The fork foot's radial lugs: two ears from the axle clamp back to the caliper's lugs. They start in the
+  // foot clear of the axle and its spacer (r 19 mm), and stand outboard of the disc's carrier ring.
   const ear = (e: number): THREE.BufferGeometry => {
     const [lx, ly] = P(e * 46, RC - 40);
-    const fx = FW.x + 16 * Math.cos(ANGLE + e * 0.9);
-    const fy = FW.y + 16 * Math.sin(ANGLE + e * 0.9);
+    const fx = FW.x + 33 * Math.cos(ANGLE + e * 0.9);
+    const fy = FW.y + 33 * Math.sin(ANGLE + e * 0.9);
     const dx = lx - fx;
     const dy = ly - fy;
     const l = Math.hypot(dx, dy);
     const nx = (-dy / l) * 9;
     const ny = (dx / l) * 9;
     const sh = rounded([[fx + nx * 1.4, fy + ny * 1.4], [lx + nx, ly + ny], [lx - nx, ly - ny], [fx - nx * 1.4, fy - ny * 1.4]], 6);
-    return slab(sh, ...zs(14, LEG_Z - DISC_Z + 4), 1.5);
+    return slab(sh, ...zs(22, LEG_Z - DISC_Z + 4), 1.5);
   };
   const plate = merge([ear(-1), ear(1)]);
   // Radial bolts through the lugs (hex heads on the caliper side), the banjo and the pad pin.
@@ -155,18 +157,21 @@ function side(sgn: 1 | -1): { body: THREE.BufferGeometry[]; mount: THREE.BufferG
   bolts.push(place(washer(10.5, 16, 1.5), new THREE.Vector3(bx, by, zd + sgn * 24.5), new THREE.Vector3(0, 0, sgn)));
   const [pinx, piny] = P(0, RC + 27);
   bolts.push(new THREE.CylinderGeometry(2.6, 2.6, 52, 10).rotateX(Math.PI / 2).translate(pinx, piny, zd));
-  // Hose: from the banjo up behind the fork leg, through a clip on the lower clamp, and in under the
-  // fairing towards the master cylinder on the bar.
+  // Hose: from the banjo straight up behind the fork leg, past the back of the lower clamp's ring (it used to
+  // bend in through the clamp's bridge and on into the frame), close enough to the leg to clear the fairing and
+  // the radiator guard at full lock, and up to the master cylinder on the clip-on.
   const back = new THREE.Vector3(bx, by, zd + sgn * 34).applyMatrix4(LEG.clone().invert());
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(bx, by, zd + sgn * 34),
     legPoint(back.x - 4, back.y + 60, sgn * (LEG_Z + 6)),
     legPoint(-44, 300, sgn * (LEG_Z + 4)),
-    legPoint(-46, 420, sgn * (LEG_Z - 34)),
-    legPoint(-60, 520, sgn * (LEG_Z - 44)),
-    legPoint(-110, 600, sgn * (LEG_Z - 30)),
+    legPoint(HOSE.x, 360, sgn * (LEG_Z + HOSE.z)),
+    legPoint(HOSE.x, 420, sgn * (LEG_Z + HOSE.z)),
+    legPoint(-41, 480, sgn * (LEG_Z + 10)),
+    legPoint(-34, 540, sgn * (LEG_Z + 14)),
+    legPoint(-30, 585, sgn * (LEG_Z + 16)),
   ]);
-  const hose = new THREE.TubeGeometry(curve, 48, 4, 8, false);
+  const hose = new THREE.TubeGeometry(curve, 48, HOSE.r, 8, false);
   // Inside the body: a pad on each face of the disc, two pistons behind each (hidden until the body is see-through).
   const padShape = rounded([P(-42, RC - 24), P(42, RC - 24), P(37, RC + 16), P(-37, RC + 16)], 6);
   const pads: Pad[] = [-1, 1].map((f) => {

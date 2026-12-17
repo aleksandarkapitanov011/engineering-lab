@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
-import { FORK_OFFSET, FW, RAKE_DEG, S } from './params';
+import { FORK_OFFSET, FW, RAKE_DEG, S, STEER_LOCK_DEG } from './params';
 import { aluminium, anodised } from './look';
 
 /**
@@ -21,12 +21,12 @@ import { aluminium, anodised } from './look';
 export const LEG_Z = 112;
 export const LEG_X = 5;
 const OFFSET = FORK_OFFSET;
-const R_OUTER = 27.5;
+export const R_OUTER = 27.5;
 const R_INNER = 21.5;
 /** Along the leg from the axle (mm): top of the foot, bottom of the outer tube, lower clamp, top. */
 const FOOT_TOP = 62;
 const OUTER_BOTTOM = 178;
-const CLAMP = [392, 448];
+const CLAMP = [350, 406];
 const TOP = 662; // just under the top face of the top clamp: the cap sits in its hole
 
 const rake = THREE.MathUtils.degToRad(RAKE_DEG);
@@ -77,21 +77,24 @@ function merge(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
 /** Lower triple clamp: rings round both legs joined to the steering stem boss by a bridge. */
 function lowerClamp(): THREE.BufferGeometry[] {
   const ring = R_OUTER + 9;
-  // The bridge, drawn in the X–Z plane: from behind the stem to just ahead of the legs, leg to leg.
+  // The bridge, drawn in the X–Z plane: from the stem's back, tapering out to the rings, to just ahead of the
+  // legs. (Square, its back corners swung out behind the rings at full lock, into the covers there.)
   const x0 = -OFFSET - 24;
   const x1 = LEG_X + 10;
   const r = 16;
   const s = new THREE.Shape();
-  s.moveTo(x0 + r, -LEG_Z);
+  s.moveTo(x0 + 8, -28);
+  s.lineTo(LEG_X - 22, -LEG_Z);
   s.lineTo(x1 - r, -LEG_Z);
   s.quadraticCurveTo(x1, -LEG_Z, x1, -LEG_Z + r);
   s.lineTo(x1 - 8, 0); // a shallow vee at the front, between the legs
   s.lineTo(x1, LEG_Z - r);
   s.quadraticCurveTo(x1, LEG_Z, x1 - r, LEG_Z);
-  s.lineTo(x0 + r, LEG_Z);
-  s.quadraticCurveTo(x0, LEG_Z, x0, LEG_Z - r);
-  s.lineTo(x0, -LEG_Z + r);
-  s.quadraticCurveTo(x0, -LEG_Z, x0 + r, -LEG_Z);
+  s.lineTo(LEG_X - 22, LEG_Z);
+  s.lineTo(x0 + 8, 28);
+  s.quadraticCurveTo(x0, 28, x0, 20);
+  s.lineTo(x0, -20);
+  s.quadraticCurveTo(x0, -28, x0 + 8, -28);
   const body = plate(s, CLAMP[0] + 8, CLAMP[1] - 8);
   // The clamping rings stand a little taller than the bridge; the steering stem rises from the middle.
   const rings = [-1, 1].map((e) => yCyl(ring, ring, CLAMP[0], CLAMP[1], LEG_X, e * LEG_Z));
@@ -180,3 +183,74 @@ export function setForkTravel(obj: THREE.Object3D, travel: number): void {
 
 /** Fork travel (mm, along the legs) for a rise of the front axle (mm, upright). */
 export const forkTravel = (w: number): number => w / Math.cos(rake);
+
+/**
+ * Moves the points of a piece of the model (in the scene's units, bike frame) out of the space the legs sweep as
+ * the fork turns from lock to lock: the outer tubes, and the lower clamp's rings at their height, 2.5 mm clear.
+ * The model was drawn with the fork straight, and the front of the frame casting (the air duct between the
+ * legs), the inner edges of the side panels and two small covers behind the clamp were cut by the legs as soon
+ * as the bars turned. Seen along the steering axis the sweep of a leg is a fan of circles; its pieces are moved
+ * to a straight line past it, so that the faces between moved points (which can be long here) clear it too:
+ * 'in' – towards the middle, under the whole fan; 'out' – outwards, past it; 'back' – rearwards, behind it.
+ */
+export function clearSteeringSweep(geo: THREE.BufferGeometry, to: 'in' | 'out' | 'back'): number {
+  const lock = THREE.MathUtils.degToRad(STEER_LOCK_DEG);
+  // What turns with the right leg, as circles seen along the axis (u forward of the axis, z out, radius with
+  // 2.5 mm clearance) over a range of heights: the outer tube, the clamp's ring (its band taken 12 mm wider:
+  // faces from points just above or below it reach into its sweep), and the brake hose behind them (brakes.ts).
+  // Each one's fan from lock to lock, as a box [u0, u1, z0, z1]; the left leg's is its mirror image.
+  const fan = (u: number, z: number, r: number): number[] => {
+    const us: number[] = [];
+    const zs: number[] = [];
+    for (let i = 0; i <= 88; i++) {
+      const d = -lock + (2 * lock * i) / 88;
+      us.push(u * Math.cos(d) - z * Math.sin(d));
+      zs.push(u * Math.sin(d) + z * Math.cos(d));
+    }
+    return [Math.min(...us) - r, Math.max(...us) + r, Math.min(...zs) - r, Math.max(...zs) + r];
+  };
+  const legU = LEG_X + OFFSET;
+  const sweeps: { from: number; to: number; box: number[] }[] = [
+    { from: OUTER_BOTTOM, to: TOP, box: fan(legU, LEG_Z, R_OUTER + 2.5) },
+    { from: CLAMP[0] - 12, to: CLAMP[1] + 12, box: fan(legU, LEG_Z, R_OUTER + 9 + 2.5) },
+    { from: HOSE.from, to: HOSE.to, box: fan(HOSE.x + OFFSET, LEG_Z + HOSE.z, HOSE.r + 2.5) },
+  ];
+  const ux = Math.cos(rake);
+  const uy = Math.sin(rake);
+  const pos = geo.attributes.position;
+  let moved = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const dx = pos.getX(i) / S - FW.x;
+    const dy = pos.getY(i) / S - FW.y;
+    const along = -dx * uy + dy * ux;
+    const here = sweeps.filter((w) => along > w.from && along < w.to).map((w) => w.box);
+    if (!here.length) continue;
+    const [u0, u1, z0, z1] = [0, 1, 2, 3].map((j) => (j % 2 ? Math.max : Math.min)(...here.map((b) => b[j])));
+    // (the middle of the fan, between its inner and outer edges, for 'out')
+    const zMid = (z0 + z1) / 2;
+    const u = dx * ux + dy * uy + OFFSET;
+    const z = Math.abs(pos.getZ(i) / S);
+    const sign = Math.sign(pos.getZ(i));
+    if (to === 'in' && u > u0 && u < u1 && z > z0 && z < z1) pos.setZ(i, sign * z0 * S);
+    else if (to === 'out' && u > u0 - 12 && u < u1 && z > zMid && z < z1) pos.setZ(i, sign * z1 * S);
+    // ('back' takes points 40 mm past the fan's outer edge too: faces from them to the moved ones cut across it)
+    else if (to === 'back' && u > u0 && u < 0 && z > z0 && z < z1 + 40) {
+      const back = u - u0;
+      pos.setXY(i, pos.getX(i) - ux * back * S, pos.getY(i) - uy * back * S);
+    } else continue;
+    moved++;
+  }
+  if (moved) {
+    pos.needsUpdate = true;
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+  }
+  return moved;
+}
+
+/**
+ * The front brake hose's straight run behind each leg (brakes.ts draws it; clearSteeringSweep keeps the model
+ * out of its way): along the leg from `from` to `to` (mm from the axle), at `x` in the leg frame (from the axle,
+ * forward +: 50 mm behind the leg's centre line), `z` out from the leg's centre line, radius `r`.
+ */
+export const HOSE = { from: 330, to: 600, x: -45, z: 8, r: 4 };
