@@ -55,13 +55,23 @@ function surfaces(scene: SceneLike, skip: (m: THREE.Mesh) => boolean = () => fal
       if (!pos) return;
       const idx = src.index;
       const n = idx ? idx.count : pos.count;
-      const arr = new Float32Array(n * 3);
-      const m = new THREE.Matrix4().multiplyMatrices(toMm, mesh.matrixWorld);
-      for (let i = 0; i < n; i++) {
-        v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m);
-        arr[i * 3] = v.x;
-        arr[i * 3 + 1] = v.y;
-        arr[i * 3 + 2] = v.z;
+      // An instanced mesh (the chain's links) is every copy of its geometry, each where its own matrix puts it.
+      const inst = (mesh as THREE.InstancedMesh).isInstancedMesh ? (mesh as THREE.InstancedMesh) : null;
+      const copies = inst ? inst.count : 1;
+      const arr = new Float32Array(n * 3 * copies);
+      const base = new THREE.Matrix4().multiplyMatrices(toMm, mesh.matrixWorld);
+      const one = new THREE.Matrix4();
+      const m = new THREE.Matrix4();
+      for (let c = 0; c < copies; c++) {
+        if (inst) inst.getMatrixAt(c, one);
+        m.multiplyMatrices(base, one);
+        for (let i = 0; i < n; i++) {
+          v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m);
+          const k = (c * n + i) * 3;
+          arr[k] = v.x;
+          arr[k + 1] = v.y;
+          arr[k + 2] = v.z;
+        }
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
