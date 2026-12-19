@@ -24,6 +24,7 @@ import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pis
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
 import { CRANK, PRIMARY, RAKE_DEG, RW, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
 import { headlights } from './headlights';
+import { withLivery } from './livery';
 
 const L = (bg: string, en: string) => ({ bg, en });
 const sc = (x: number, y: number, z: number): Vec3 => [x * S, y * S, z * S];
@@ -307,7 +308,7 @@ export function makeParts(): PartDef[] {
     {
       id: 'tank',
       meta: meta(['Резервоар', 'Fuel tank'], ['Алуминий', 'Aluminium'], ['16 литра гориво над центъра на тежестта; ездачът се притиска с колене в него.', '16 litres of fuel above the centre of mass; the rider grips it with the knees.'], [['Обем', 'Capacity', '16 l']]),
-      build: fixedPart('tank'),
+      build: (c) => withLivery('tank', fixedPart('tank')(c), c.materials),
       position: [0, 0, 0],
       explode: { offset: sc(50, 390, 0), order: 1 },
     },
@@ -321,14 +322,14 @@ export function makeParts(): PartDef[] {
     {
       id: 'tail',
       meta: meta(['Опашка', 'Tail'], ['Пластмаса, LED стоп', 'Plastic, LED tail light'], ['Покрива задната подрамка и носи стопа и номера; формата ѝ отделя чисто въздуха зад мотора.', 'Covers the rear subframe and carries the tail light and plate; its shape lets the air leave cleanly.'], [['Стоп', 'Tail light', 'LED']]),
-      build: fixedPart('tail'),
+      build: (c) => withLivery('tail', fixedPart('tail')(c), c.materials),
       position: [0, 0, 0],
       explode: { offset: sc(-280, 320, 0), order: 1 },
     },
     {
       id: 'nose',
       meta: meta(['Преден обтекател', 'Front fairing'], ['Пластмаса, LED фарове', 'Plastic, LED headlights'], ['Разцепва въздуха пред ездача и носи фаровете; отпред влиза въздухът за въздушната кутия (ram air).', 'Parts the air in front of the rider and carries the headlights; the air for the airbox enters at the front (ram air).'], [['Фарове', 'Headlights', 'LED']], ['Нос', 'Nose']),
-      build: (c) => fixedPart('nose')(c).add(headlights(c.materials)),
+      build: (c) => withLivery('nose', fixedPart('nose')(c), c.materials).add(headlights(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(360, 150, -140), order: 0 },
     },
@@ -342,14 +343,14 @@ export function makeParts(): PartDef[] {
     {
       id: 'sideL',
       meta: meta(['Ляв страничен обтекател', 'Left side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача.', 'Covers the engine and guides the air through the radiator and past the rider.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Л', 'Fairing L']),
-      build: fixedPart('sideL'),
+      build: (c) => withLivery('sideL', fixedPart('sideL')(c), c.materials),
       position: [0, 0, 0],
       explode: { offset: sc(-320, 130, -460), order: 0 },
     },
     {
       id: 'sideR',
       meta: meta(['Десен страничен обтекател', 'Right side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача.', 'Covers the engine and guides the air through the radiator and past the rider.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Д', 'Fairing R']),
-      build: fixedPart('sideR'),
+      build: (c) => withLivery('sideR', fixedPart('sideR')(c), c.materials),
       position: [0, 0, 0],
       explode: { offset: sc(-320, 130, 460), order: 0 },
     },
