@@ -35,20 +35,64 @@ const PIPE = 21; // the rear headers' radius on their way to the silencers
 const RISER = 19; // the riser's radius
 
 /**
- * The rear headers on from where the model's are cut (x 500 mm, behind the rear heads – see dropRearHeaders):
- * the upper one, crossing over to the left, feeds the left silencer and the lower one the right. Each starts a
- * little inside the model's pipe, so the cut never shows. Gold (the model's heat-tinted steel) up to a V-band
- * clamp, titanium from there into the silencer's inlet cone.
+ * The rear headers on from where the model's are cut (x 580 mm, behind the rear heads – see dropRearHeaders):
+ * the upper one, crossing over to the left, feeds the left silencer and the lower one the right. Each starts
+ * 12 mm inside the model's pipe, on its centre line (measured), a touch wider, so the cut never shows; a V-band
+ * clamp sits over the start. Gold (the model's heat-tinted steel) up to a second clamp, titanium from there
+ * into the silencer's inlet cone.
  */
 const HEADER_ON: Record<-1 | 1, THREE.Vector3[]> = {
-  [-1]: [new THREE.Vector3(518, 591, 32), new THREE.Vector3(500, 602, 18), new THREE.Vector3(470, 616, -5), new THREE.Vector3(440, 634, -13), new THREE.Vector3(390, 652, -24), new THREE.Vector3(330, 672, -36), new THREE.Vector3(272, 700, -46)],
-  [1]: [new THREE.Vector3(518, 549, 16), new THREE.Vector3(500, 548, 19), new THREE.Vector3(470, 552, 21), new THREE.Vector3(440, 568, 27), new THREE.Vector3(390, 600, 35), new THREE.Vector3(330, 645, 43), new THREE.Vector3(272, 700, 50)],
+  [-1]: [
+    new THREE.Vector3(592, 559, 61.8),
+    new THREE.Vector3(580, 557.8, 59),
+    new THREE.Vector3(570, 557.9, 56.5),
+    new THREE.Vector3(560, 561.2, 53.1),
+    new THREE.Vector3(530, 584, 41),
+    new THREE.Vector3(500, 602, 18),
+    new THREE.Vector3(470, 616, -5),
+    new THREE.Vector3(440, 634, -13),
+    new THREE.Vector3(390, 652, -24),
+    new THREE.Vector3(330, 672, -36),
+    new THREE.Vector3(272, 700, -46),
+  ],
+  [1]: [
+    new THREE.Vector3(592, 561.5, 2.6),
+    new THREE.Vector3(580, 558.7, 3.8),
+    new THREE.Vector3(570, 556.5, 4.9),
+    new THREE.Vector3(560, 554.5, 6.6),
+    new THREE.Vector3(530, 550, 14),
+    new THREE.Vector3(500, 548, 19),
+    new THREE.Vector3(470, 552, 21),
+    new THREE.Vector3(440, 568, 27),
+    new THREE.Vector3(390, 600, 35),
+    new THREE.Vector3(330, 645, 43),
+    new THREE.Vector3(272, 700, 50),
+  ],
 };
 /**
- * The riser from the front cylinders' collector box (the model's, cut at 470 mm) on into the lower header,
- * joining it from below at a shallow angle.
+ * The riser from the front cylinders' collector box under the engine (it starts inside the box, where the
+ * model's pipe left it) into the lower header, joining it from below at a
+ * shallow angle. It runs 5 mm right of the model's pipe, clear of the shock linkage's pins.
  */
-const RISER_ON = [new THREE.Vector3(437, 440, 15), new THREE.Vector3(435, 458, 25), new THREE.Vector3(433, 490, 44), new THREE.Vector3(424, 530, 50), new THREE.Vector3(410, 568, 44), new THREE.Vector3(393, 598, 36)];
+const RISER_ON = [
+  new THREE.Vector3(444, 350, -9.5),
+  new THREE.Vector3(443.8, 380, -5),
+  new THREE.Vector3(441.2, 400, -1.5),
+  new THREE.Vector3(438.4, 420, 9),
+  new THREE.Vector3(436.1, 440, 24),
+  new THREE.Vector3(435, 458, 31),
+  new THREE.Vector3(433, 490, 44),
+  new THREE.Vector3(424, 530, 50),
+  new THREE.Vector3(410, 568, 44),
+  new THREE.Vector3(393, 598, 36),
+];
+
+/** Where along `curve` (0 … 1 by length) it first passes `value` on axis `axis`, going from start to end. */
+function along(curve: THREE.Curve<THREE.Vector3>, axis: 'x' | 'y', value: number): number {
+  const start = curve.getPointAt(0)[axis];
+  for (let u = 0; u <= 1; u += 0.002) if ((curve.getPointAt(u)[axis] - value) * (start - value) <= 0) return u;
+  return 1;
+}
 
 /** A rear header from the cut into the silencer on side `side` (−1 left, 1 right), ending along its axis. */
 function header(side: -1 | 1): THREE.CatmullRomCurve3 {
@@ -363,10 +407,38 @@ function tigWeld(curve: THREE.Curve<THREE.Vector3>, u: number, r: number, base: 
   return { bead, tint };
 }
 
+/** A closed band of quads from rows of points (each row round the band, the rows across it), with colours. */
+function band(rows: THREE.Vector3[][], colors: THREE.Color[][]): THREE.BufferGeometry {
+  const n = rows[0].length;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  rows.forEach((row, i) =>
+    row.forEach((p, j) => {
+      pos.push(p.x, p.y, p.z);
+      const c = colors[i][j];
+      col.push(c.r, c.g, c.b);
+    }),
+  );
+  for (let i = 0; i < rows.length - 1; i++)
+    for (let j = 0; j < n; j++) {
+      const a = i * n + j;
+      const b = i * n + ((j + 1) % n);
+      idx.push(a, b, a + n, b, b + n, a + n);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 /**
  * The fillet weld where a branch pipe (radius rb along `branchCurve`) runs into a main pipe (radius rm along
- * `main`): a bead round the line where the two surfaces meet, set into the corner between them, and the
- * heat tint back along the branch.
+ * `main`), as it is laid round a saddle joint: the bead follows the line where the two surfaces meet and sits
+ * in the corner between them, its ripples all along it; the heat tint spreads from it over both pipes – back
+ * along the branch and out over the main pipe round the saddle – fading into the metal (`base`).
  */
 function filletWeld(
   branchCurve: THREE.Curve<THREE.Vector3>,
@@ -375,44 +447,117 @@ function filletWeld(
   rm: number,
   base: THREE.Color,
 ): { bead: THREE.BufferGeometry; tint: THREE.BufferGeometry[] } {
-  const along = main.getSpacedPoints(400);
-  const inside = (p: THREE.Vector3) => along.some((q) => q.distanceToSquared(p) < rm * rm);
+  const centres = main.getSpacedPoints(600);
+  const nearest = (p: THREE.Vector3) => centres.reduce((best, c) => (c.distanceToSquared(p) < best.distanceToSquared(p) ? c : best));
   const L = branchCurve.getLength();
-  const N = 64;
-  const ring: THREE.Vector3[] = [];
-  let first = 1;
+  // The branch's surface: point at (u, θ) and its outward direction (the frame carried from "up").
+  const frame = (u: number, th: number) => {
+    const t = branchCurve.getTangentAt(u);
+    const n = new THREE.Vector3(0, 1, 0).addScaledVector(t, -t.y).normalize();
+    const b = new THREE.Vector3().crossVectors(t, n);
+    const d = n.multiplyScalar(Math.cos(th)).addScaledVector(b, Math.sin(th));
+    return { c: branchCurve.getPointAt(u), d, t };
+  };
+  const N = 120;
+  const seam: { p: THREE.Vector3; u: number; d: THREE.Vector3; th: number }[] = [];
   for (let j = 0; j < N; j++) {
     const th = (2 * Math.PI * j) / N;
-    for (let u = 0.5; u <= 1; u += 0.5 / L) {
-      const t = branchCurve.getTangentAt(u);
-      const n = new THREE.Vector3(0, 1, 0).addScaledVector(t, -t.y).normalize();
-      const b = new THREE.Vector3().crossVectors(t, n);
-      const dir = n.multiplyScalar(Math.cos(th)).addScaledVector(b, Math.sin(th));
-      const p = branchCurve.getPointAt(u).addScaledVector(dir, rb);
-      if (inside(p)) {
-        first = Math.min(first, u);
-        ring.push(p.addScaledVector(dir, 1.1).addScaledVector(t, -1.1)); // into the corner
+    // March up the branch until its surface enters the main pipe, then refine.
+    let lo = 0.5;
+    let hi = 1;
+    for (let u = 0.5; u <= 1; u += 1 / L) {
+      const f = frame(u, th);
+      const p = f.c.clone().addScaledVector(f.d, rb);
+      if (p.distanceTo(nearest(p)) < rm) {
+        hi = u;
         break;
       }
+      lo = u;
     }
+    for (let k = 0; k < 12; k++) {
+      const m = (lo + hi) / 2;
+      const f = frame(m, th);
+      const p = f.c.clone().addScaledVector(f.d, rb);
+      if (p.distanceTo(nearest(p)) < rm) hi = m;
+      else lo = m;
+    }
+    const f = frame(hi, th);
+    seam.push({ p: f.c.clone().addScaledVector(f.d, rb), u: hi, d: f.d, th });
   }
-  const seam = new THREE.CatmullRomCurve3(ring, true, 'centripetal');
-  const bead = new THREE.TubeGeometry(seam, 160, 2.4, 10, true);
-  bead.deleteAttribute('uv');
-  const col: number[] = [];
-  const pos = bead.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const c = new THREE.Color('#cbc6b8').lerp(new THREE.Color('#9a8f74'), 0.5 + 0.5 * Math.sin(i * 0.9));
-    col.push(c.r, c.g, c.b);
+  // The bead: a rippled round in the corner, along the seam.
+  const ACROSS = 9;
+  const RIPPLE = 1.1;
+  let seamLen = 0;
+  for (let j = 0; j < N; j++) seamLen += seam[j].p.distanceTo(seam[(j + 1) % N].p);
+  const ripples = Math.round(seamLen / RIPPLE);
+  const beadRows: THREE.Vector3[][] = [];
+  const beadCols: THREE.Color[][] = [];
+  const SUB = 4; // points per seam step, for the ripples
+  const pts: { p: THREE.Vector3; nb: THREE.Vector3; nm: THREE.Vector3 }[] = [];
+  for (let j = 0; j < N; j++)
+    for (let q = 0; q < SUB; q++) {
+      const a = seam[j];
+      const b = seam[(j + 1) % N];
+      const f = q / SUB;
+      const p = a.p.clone().lerp(b.p, f);
+      const nb = a.d.clone().lerp(b.d, f).normalize();
+      const nm = p.clone().sub(nearest(p)).normalize();
+      pts.push({ p, nb, nm });
+    }
+  for (let i = 0; i <= ACROSS; i++) {
+    const s = -1 + (2 * i) / ACROSS; // −1 on the branch, 1 on the main pipe
+    const row: THREE.Vector3[] = [];
+    const cols: THREE.Color[] = [];
+    pts.forEach(({ p, nb, nm }, k) => {
+      const crest = 0.5 + 0.5 * Math.cos((2 * Math.PI * ripples * k) / pts.length - 2.6 * s * s);
+      const h = (1 - s * s) ** 0.8 * (1.05 + 0.25 * crest); // proud of the corner
+      // Across the bead: from the branch's surface (s = −1, back along the branch) to the main pipe's.
+      const foot = s < 0 ? nm.clone().negate() : nb.clone().negate();
+      const w = 2.9 * Math.abs(s);
+      const bis = nb.clone().add(nm).normalize();
+      row.push(p.clone().addScaledVector(foot, -w).addScaledVector(bis, h + 0.1));
+      const c = new THREE.Color('#d3d0c8').lerp(new THREE.Color('#8f8a7c'), 0.5 * (1 - crest));
+      cols.push(c.lerp(new THREE.Color('#cdb478'), 0.25 + 0.3 * s * s));
+    });
+    beadRows.push(row);
+    beadCols.push(cols);
   }
-  bead.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  bead.setIndex(Array.from(bead.index!.array)); // same index type as the other welds
-  const reachMm = 11;
-  const tint = ringAlong(branchCurve, first - (reachMm * 1.4) / L, first, rb, 14, 72, (s) => 0.3 - 0.22 * Math.max(0, -s) ** 3, (s) => {
-    const away = ((1 - s) / 2) * reachMm * 1.4;
-    return tintAt(Math.min(1, away / reachMm), base);
-  });
-  return { bead, tint: [tint] };
+  const bead = band(beadRows, beadCols);
+  // The tint back along the branch, row by row away from the seam.
+  const REACH = 11;
+  const K = 10;
+  const noise = ringNoise(rb * 1.7);
+  const branchRows: THREE.Vector3[][] = [];
+  const branchCols: THREE.Color[][] = [];
+  const mainRows: THREE.Vector3[][] = [];
+  const mainCols: THREE.Color[][] = [];
+  for (let k = 0; k <= K; k++) {
+    const d = 2.4 + (REACH * 1.45 * k) / K;
+    const bRow: THREE.Vector3[] = [];
+    const bCol: THREE.Color[] = [];
+    const mRow: THREE.Vector3[] = [];
+    const mCol: THREE.Color[] = [];
+    for (const sp of seam) {
+      const reach = REACH * (1 + 0.22 * noise(sp.th));
+      const tint = tintAt(Math.min(1, (d - 2.4) / reach), base);
+      const lift = k === K ? 0.1 : 0.3;
+      const f = frame(Math.max(0, sp.u - d / L), sp.th);
+      bRow.push(f.c.clone().addScaledVector(f.d, rb + lift));
+      bCol.push(tint);
+      // On the main pipe: out from the seam, away from the branch, kept on the pipe's surface.
+      const nm = sp.p.clone().sub(nearest(sp.p)).normalize();
+      const out = sp.d.clone().addScaledVector(nm, -sp.d.dot(nm)).normalize();
+      const q = sp.p.clone().addScaledVector(out, d);
+      const c = nearest(q);
+      mRow.push(c.clone().add(q.sub(c).normalize().multiplyScalar(rm + lift)));
+      mCol.push(tint);
+    }
+    branchRows.push(bRow);
+    branchCols.push(bCol);
+    mainRows.push(mRow);
+    mainCols.push(mCol);
+  }
+  return { bead, tint: [band(branchRows, branchCols), band(mainRows, mainCols)] };
 }
 
 export function undertailExhaust(k: MaterialKit): THREE.Group {
@@ -433,8 +578,8 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
     ghost ??
     new THREE.MeshStandardMaterial({ name: 'exhaust_mesh', color: '#ffffff', map: wireMesh(), metalness: 1, roughness: 0.35, alphaTest: 0.5, side: THREE.DoubleSide });
   // The bead is rougher than the pipe; the oxide film of the tint is as smooth as the metal under it.
-  const weldBead = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_weld', vertexColors: true, metalness: 1, roughness: 0.42 });
-  const weldTint = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_weld_tint', vertexColors: true, metalness: 1, roughness: 0.3 });
+  const weldBead = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_weld', vertexColors: true, metalness: 1, roughness: 0.42, side: THREE.DoubleSide });
+  const weldTint = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_weld_tint', vertexColors: true, metalness: 1, roughness: 0.3, side: THREE.DoubleSide });
   const beads: THREE.BufferGeometry[] = [];
   const tints: THREE.BufferGeometry[] = [];
   const weld = (w: { bead: THREE.BufferGeometry; tint: THREE.BufferGeometry[] }) => {
@@ -453,24 +598,23 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
   // The riser from the collector box into the lower header.
   const riser = new THREE.CatmullRomCurve3(RISER_ON, false, 'centripetal');
   parts.push([new THREE.TubeGeometry(riser, 48, RISER, 24, false), gold]);
-  // The clamp over the cut at 470 mm.
-  let cut = 0;
-  while (riser.getPointAt(cut).y < 470) cut += 0.005;
-  clamp(riser, cut, RISER);
-  for (const u of [0.36, 0.56]) weld(tigWeld(riser, u, RISER, GOLD));
+  // Welded onto the box, and once on the way up.
+  weld(tigWeld(riser, along(riser, 'y', 366), RISER, GOLD));
+  weld(tigWeld(riser, along(riser, 'y', 505), RISER, GOLD));
 
   for (const side of [-1, 1] as const) {
-    // The header: gold from the cut, a clamp at the cut and one where the titanium begins.
+    // The header: gold from the cut, a clamp over its start and one where the titanium begins.
     const h = header(side);
-    const SPLIT = 0.5;
-    parts.push([new THREE.TubeGeometry(piece(h, 0, SPLIT), 64, PIPE, 28, false), gold]);
+    const SPLIT = along(h, 'x', 335);
+    parts.push([new THREE.TubeGeometry(piece(h, 0, SPLIT), 96, PIPE, 28, false), gold]);
     parts.push([new THREE.TubeGeometry(piece(h, SPLIT, 1), 64, PIPE, 28, false), titanium]);
-    clamp(h, 0.035, PIPE);
+    clamp(h, along(h, 'x', 587), PIPE);
     clamp(h, SPLIT, PIPE);
     // The welds between the bent sections, and the one onto the inlet cone.
     const hl = h.getLength();
-    for (const u of [0.2, 0.36]) weld(tigWeld(h, u, PIPE, GOLD));
-    for (const u of [0.68, 0.84]) weld(tigWeld(h, u, PIPE, TITANIUM));
+    // (clear of the spring beside the lower header, of the riser's joint and of the clamps)
+    for (const x of [468, 366]) weld(tigWeld(h, along(h, 'x', x), PIPE, GOLD));
+    for (const f of [0.35, 0.7]) weld(tigWeld(h, SPLIT + (1 - SPLIT) * f, PIPE, TITANIUM));
     weld(tigWeld(h, 1 - 19 / hl, PIPE, TITANIUM, true));
     if (side === 1) weld(filletWeld(riser, RISER, h, PIPE, GOLD)); // where the riser joins the lower header
     const L = LEN;
@@ -558,9 +702,9 @@ export function dropStockTips(geo: THREE.BufferGeometry): void {
 
 /**
  * Takes the back of the model's rear headers (its 'Material.030' behind the engine) out of the merged exhaust
- * geometry: behind x 500 mm, where the two pipes loop back down to the collector box, all but the box's riser
- * below 470 mm. The headers and the riser go on from the cuts to the silencers under the tail (HEADER_ON,
- * RISER_ON).
+ * geometry: behind x 580 mm, where the two pipes go on to loop back down to the collector box, with the riser
+ * out of the box. The headers and the riser are built on from there to the silencers under the tail
+ * (HEADER_ON, RISER_ON).
  */
 export function dropRearHeaders(geo: THREE.BufferGeometry): void {
   const index = geo.index;
@@ -577,9 +721,8 @@ export function dropRearHeaders(geo: THREE.BufferGeometry): void {
       y += p.getY(a[i + j]) / 3 / S;
       z += p.getZ(a[i + j]) / 3 / S;
     }
-    const back = x < 500 && x > 290 && y > 340;
-    const riser = y < 470 && x > 395 && x < 482 && z > -45 && z < 65;
-    if (!back || riser) keep.push(a[i], a[i + 1], a[i + 2]);
+    const back = x < 580 && x > 290 && y > 340 && z > -80 && z < 110;
+    if (!back) keep.push(a[i], a[i + 1], a[i + 2]);
   }
   geo.setIndex(keep);
   geo.computeBoundingBox();
