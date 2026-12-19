@@ -1,8 +1,14 @@
 /**
- * Race livery: stickers laid on the painted bodywork. An original design, no maker's names or logos: a white
- * sweep with black and silver pinstripes rising along each side fairing towards the tank, a fading
- * chequered flag low at the front, the lab's team name, twin stripes over the tank and the tail, and the
- * race number on the nose and both sides of the tail.
+ * Race livery: stickers laid on the painted bodywork, in colours that go with the red metallic: gloss black,
+ * white, a dark anthracite and thin gold pinstripes (the gold of the fork tubes and the shock). An original
+ * design with no names, makers' marks or logos, only the race number 7:
+ * - each side fairing is "dipped" in black below a line that rises towards the nose, edged with a white and a
+ *   gold pinstripe; over it a white blade runs back from the nose to a point, with black slashes over its
+ *   front end; low at the back, an anthracite chequer fades into the black. The graphics keep clear of the
+ *   opening behind the tank, through which the frame shows;
+ * - the belly pan is black, with the pinstripes along its top and the chequer fading towards the back;
+ * - a black stripe with gold edges runs over the tank and the tail, where it ends in a point;
+ * - a 7 on an angled black board on the nose, and on both sides of the tail.
  *
  * Each sticker is drawn on a canvas and projected onto the part's paint (DecalGeometry): it follows the
  * curves of the panel like a real decal and moves, fades and comes off with its part. It is printed under
@@ -14,11 +20,11 @@ import type { MaterialKit } from '../../three/materials';
 import { canvasTexture } from '../../three/decals';
 import { S } from './params';
 
-const NUMBER = '27';
-const TEAM = 'ENGINEERING LAB';
+const NUMBER = '7';
 const WHITE = '#f4f4f1';
-const BLACK = '#0d0e10';
-const SILVER = '#a9afb7';
+const BLACK = '#0b0c0e';
+const ANTHRACITE = '#2c2f34';
+const GOLD = '#c9a03e';
 const FONT = '"Arial Black", "Helvetica Neue", Arial, sans-serif';
 
 /** px per mm of the canvases: sharp up close, small enough for phones. */
@@ -62,94 +68,159 @@ function lettering(ctx: CanvasRenderingContext2D, text: string, x: number, y: nu
   ctx.restore();
 }
 
-// ---- Side fairings --------------------------------------------------------------------------------------
+// ---- Side fairings and belly ---------------------------------------------------------------------------
 
-/** The side sticker covers x 620…1420 mm, y 390…910 mm of the fairing. */
-const SIDE = { x0: 1420, x1: 620, y0: 910, y1: 390, z: 175, depth: 210 };
+/** The side sticker covers x 620…1420 mm, y 370…910 mm of the fairing. */
+const SIDE = { x0: 1420, x1: 620, y0: 910, y1: 370, z: 175, depth: 210 };
 const SW = SIDE.x0 - SIDE.x1;
 const SH = SIDE.y0 - SIDE.y1;
 
-/** The sweep's upper edge, front to back, in bike mm (x, y). */
-const SWEEP_TOP: [number, number][] = [
-  [1405, 642],
-  [1250, 700],
-  [1100, 762],
-  [960, 830],
-  [820, 892],
-  [650, 912],
+/** The top of the black, front to back (bike mm): it rises towards the nose. */
+const DIP: [number, number][] = [
+  [1440, 700],
+  [1330, 668],
+  [1200, 640],
+  [1080, 620],
+  [960, 610],
+  [840, 614],
+  [700, 619],
+  [560, 618],
 ];
-const SWEEP_LOW: [number, number][] = [
-  [1385, 566],
-  [1250, 622],
-  [1100, 690],
-  [960, 762],
-  [820, 826],
-  [650, 852],
-];
+/** The dip line at x (linear between its points). */
+function dipAt(x: number): number {
+  for (let i = 1; i < DIP.length; i++) {
+    const [x0, y0] = DIP[i - 1];
+    const [x1, y1] = DIP[i];
+    if (x <= x0 && x >= x1) return y0 + ((y1 - y0) * (x0 - x)) / (x0 - x1);
+  }
+  return x > DIP[0][0] ? DIP[0][1] : DIP[DIP.length - 1][1];
+}
+
+type At = (p: [number, number]) => [number, number];
+
+/** A band following the dip line, from `d0` to `d1` mm above it. */
+function dipBand(ctx: CanvasRenderingContext2D, at: At, d0: number, d1: number, colour: string): void {
+  poly(ctx, [...DIP.map(([x, y]) => at([x, y + d1])), ...DIP.map(([x, y]) => at([x, y + d0])).reverse()]);
+  ctx.fillStyle = colour;
+  ctx.fill();
+}
+
+/** A chequer of `q` mm squares, anthracite on black, fading out from x0 towards x1 (bike mm). */
+function chequer(ctx: CanvasRenderingContext2D, at: At, mirror: boolean, x0: number, x1: number, y0: number, rows: number, q: number): void {
+  const cols = Math.floor(Math.abs(x0 - x1) / q);
+  const dir = Math.sign(x1 - x0);
+  for (let i = 0; i < cols; i++) {
+    ctx.globalAlpha = Math.max(0, 1 - i / (cols - 1)) ** 1.2;
+    for (let j = 0; j < rows; j++) {
+      if ((i + j) % 2) continue;
+      const [cx, cy] = at([x0 + dir * i * q, y0 + (j + 1) * q]);
+      ctx.fillStyle = ANTHRACITE;
+      // The square runs from its corner towards x1: right on the canvas when that is the canvas's way.
+      ctx.fillRect((dir > 0) === mirror ? cx : cx - q, cy, q, q);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
 
 function sideSticker(mirror: boolean): THREE.Texture | null {
   return sheet(
     SW,
     SH,
     (ctx, X) => {
-      const at = ([x, y]: [number, number], dy = 0): [number, number] => [X(SIDE.x0 - x), SIDE.y0 - (y + dy)];
-      // Silver and black pinstripes under the sweep, then the white sweep itself.
-      poly(ctx, [...SWEEP_LOW.map((p) => at(p, -14)), ...SWEEP_LOW.map((p) => at(p, -18)).reverse()]);
-      ctx.fillStyle = SILVER;
-      ctx.fill();
-      poly(ctx, [...SWEEP_LOW.map((p) => at(p, 0)), ...SWEEP_LOW.map((p) => at(p, -10)).reverse()]);
+      const at: At = ([x, y]) => [X(SIDE.x0 - x), SIDE.y0 - y];
+      // Black below the dip line, the chequer fading into it at the back.
+      poly(ctx, [...DIP.map(([x, y]) => at([x, y])), at([560, 300]), at([1440, 300])]);
       ctx.fillStyle = BLACK;
       ctx.fill();
-      poly(ctx, [...SWEEP_TOP.map((p) => at(p)), ...SWEEP_LOW.map((p) => at(p)).reverse()]);
+      chequer(ctx, at, mirror, 640, 900, 470, 5, 20);
+      // White and gold pinstripes along it.
+      dipBand(ctx, at, 5, 11, WHITE);
+      dipBand(ctx, at, 16, 19, GOLD);
+      // The white blade: deep at the nose, running back to a point.
+      const blade: [number, number][] = [];
+      for (let x = 1440; x >= 1030; x -= 10) {
+        const f = (1440 - x) / 410;
+        blade.push([x, dipAt(x) + 30 + 78 * (1 - f) ** 1.25]);
+      }
+      const under: [number, number][] = [];
+      for (let x = 1030; x <= 1440; x += 10) under.push([x, dipAt(x) + 28]);
+      poly(ctx, [...blade, ...under].map(at));
       ctx.fillStyle = WHITE;
       ctx.fill();
-      // A black flash cutting into the sweep's front end.
-      poly(ctx, [at([1405, 642]), at([1330, 670]), at([1290, 596]), at([1385, 566])]);
-      ctx.fillStyle = BLACK;
-      ctx.fill();
-      // The team name along the sweep, rising with it towards the tank.
-      const a = Math.atan2(830 - 700, 1250 - 960);
-      const [tx, ty] = at([1105, 726]);
-      lettering(ctx, TEAM, tx, ty, 30, BLACK, null, mirror ? a : -a, 1.5);
-      // Chequered flag low at the front, fading towards the back.
-      const q = 21;
-      for (let i = 0; i < 13; i++) {
-        for (let j = 0; j < 4; j++) {
-          ctx.globalAlpha = Math.max(0, 1 - i / 12) ** 0.9;
-          ctx.fillStyle = (i + j) % 2 ? BLACK : WHITE;
-          const [cx, cy] = at([1345 - i * q, 556 - j * q]);
-          ctx.fillRect(mirror ? cx - q : cx, cy, q, q);
-        }
-      }
-      ctx.globalAlpha = 1;
-      // Small team stickers low at the back of the panel.
-      const [sx, sy] = at([880, 470]);
-      lettering(ctx, 'LAB RACING TEAM', sx, sy, 15, WHITE, null, 0, 1);
-      const [nx, ny] = at([880, 446]);
-      lettering(ctx, `V4 · 1103 cc · #${NUMBER}`, nx, ny, 10, SILVER, null, 0, 1);
+      // A gold line along the blade's top edge.
+      ctx.beginPath();
+      blade.forEach((p, i) => {
+        const [cx, cy] = at([p[0], p[1] + 4]);
+        if (i) ctx.lineTo(cx, cy);
+        else ctx.moveTo(cx, cy);
+      });
+      ctx.strokeStyle = GOLD;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Three black slashes over the blade's front, leaning back, each shorter and thinner.
+      [
+        [1410, 20, 130],
+        [1362, 15, 112],
+        [1322, 10, 94],
+      ].forEach(([x, w, h]) => {
+        const y = dipAt(x) + 22;
+        const lean = h * 0.45;
+        poly(ctx, [at([x, y]), at([x - w, y]), at([x - w - lean, y + h]), at([x - lean, y + h])]);
+        ctx.fillStyle = BLACK;
+        ctx.fill();
+      });
     },
     mirror,
   );
 }
 
-// ---- Tank and tail stripes ----------------------------------------------------------------------------
+/** The belly pan's side: x 440…1200 mm, y 100…460 mm. */
+const BELLY = { x0: 1200, x1: 440, y0: 460, y1: 100, z: 100, depth: 230 };
 
-/** Twin stripes either side of the middle: white, keylined in black, `len` mm long. */
-function stripes(len: number, across: number, fade: 'none' | 'back'): THREE.Texture | null {
+function bellySticker(mirror: boolean): THREE.Texture | null {
+  const w = BELLY.x0 - BELLY.x1;
+  const h = BELLY.y0 - BELLY.y1;
+  return sheet(
+    w,
+    h,
+    (ctx, X) => {
+      const at: At = ([x, y]) => [X(BELLY.x0 - x), BELLY.y0 - y];
+      ctx.fillStyle = BLACK;
+      ctx.fillRect(0, 0, w, h);
+      // The pinstripes go on round the bottom of the side fairing (its lower edge is at 380…440 mm).
+      const line = (y: number, t: number, colour: string): void => {
+        poly(ctx, [at([1200, y + t]), at([440, y + t]), at([440, y]), at([1200, y])]);
+        ctx.fillStyle = colour;
+        ctx.fill();
+      };
+      line(392, 5, WHITE);
+      line(380, 3, GOLD);
+      chequer(ctx, at, mirror, 560, 860, 200, 6, 20);
+    },
+    mirror,
+  );
+}
+
+// ---- Tank and tail stripe -----------------------------------------------------------------------------
+
+/** A black stripe down the middle, edged in gold with a thin white line outside: `len` mm long. */
+function stripe(len: number, across: number, point: boolean): THREE.Texture | null {
   return sheet(len, across, (ctx, _X, w, h) => {
     const mid = h / 2;
     const band = (z0: number, z1: number, colour: string): void => {
       ctx.fillStyle = colour;
-      ctx.fillRect(0, mid + z0, w, z1 - z0);
       ctx.fillRect(0, mid - z1, w, z1 - z0);
+      if (z0 > 0) ctx.fillRect(0, mid + z0, w, z1 - z0);
+      else ctx.fillRect(0, mid, w, z1);
     };
-    band(3, 45, BLACK);
-    band(5, 40, WHITE);
-    band(19, 22, BLACK);
-    if (fade === 'back') {
-      // The stripes end in a slant at the back of the tail.
+    band(0, 40, WHITE);
+    band(0, 37, BLACK);
+    band(31, 34, GOLD);
+    band(0, 28, BLACK);
+    if (point) {
+      // The stripe ends in a point at the back of the tail.
       ctx.globalCompositeOperation = 'destination-out';
-      poly(ctx, [[w - 40, 0], [w, 0], [w, h], [w - 70, h]]);
+      poly(ctx, [[w - 110, 0], [w, 0], [w, h], [w - 110, h], [w - 20, mid]]);
       ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
     }
@@ -158,19 +229,22 @@ function stripes(len: number, across: number, fade: 'none' | 'back'): THREE.Text
 
 // ---- Race number --------------------------------------------------------------------------------------
 
-/** The number on a white plate with rounded corners (nose) or alone, white with a black keyline (tail). */
-function numberPlate(w: number, h: number, plate: boolean): THREE.Texture | null {
+/** The 7 on an angled black board, gold-edged (nose), or alone: white, black keyline, gold shadow (tail). */
+function numberBoard(w: number, h: number, board: boolean): THREE.Texture | null {
   return sheet(w, h, (ctx) => {
-    if (plate) {
-      ctx.fillStyle = WHITE;
-      ctx.beginPath();
-      ctx.roundRect(2, 2, w - 4, h - 4, h * 0.28);
+    if (board) {
+      const k = h * 0.32;
+      poly(ctx, [[k + 2, 2], [w - 2, 2], [w - k - 2, h - 2], [2, h - 2]]);
+      ctx.fillStyle = BLACK;
       ctx.fill();
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = BLACK;
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = GOLD;
       ctx.stroke();
-      lettering(ctx, NUMBER, w / 2, h / 2 + 1, h * 0.78, BLACK, null);
-    } else lettering(ctx, NUMBER, w / 2, h / 2, h * 0.8, WHITE, BLACK);
+      lettering(ctx, NUMBER, w / 2, h / 2 + 1, h * 0.86, WHITE, null);
+    } else {
+      lettering(ctx, NUMBER, w / 2 + h * 0.05, h / 2 + h * 0.04, h * 0.9, GOLD, GOLD);
+      lettering(ctx, NUMBER, w / 2, h / 2, h * 0.9, WHITE, BLACK);
+    }
   });
 }
 
@@ -192,33 +266,34 @@ const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 const neg = (v: THREE.Vector3): THREE.Vector3 => v.clone().negate();
 
-function sideStickers(side: -1 | 1): Sticker[] {
+/** A sticker on one side of the bike (−1 left, 1 right), drawn front to back (mirrored on the right). */
+function onSide(side: -1 | 1, tex: (mirror: boolean) => THREE.Texture | null, box: { x0: number; x1: number; y0: number; y1: number; z: number; depth: number }): Sticker {
   const left = side < 0;
-  return [
-    {
-      tex: () => sideSticker(!left),
-      at: [(SIDE.x0 + SIDE.x1) / 2, (SIDE.y0 + SIDE.y1) / 2, side * SIDE.z],
-      size: [SW, SH, SIDE.depth],
-      dir: left ? neg(Z) : Z,
-      u: left ? neg(X) : X,
-      minFacing: 0.3,
-    },
-  ];
+  return {
+    tex: () => tex(!left),
+    at: [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, side * box.z],
+    size: [box.x0 - box.x1, box.y0 - box.y1, box.depth],
+    dir: left ? neg(Z) : Z,
+    u: left ? neg(X) : X,
+    // Low: the black and the blade are plain colour, so even steep faces (round the vents) take them cleanly.
+    minFacing: 0.1,
+  };
 }
 
 const STICKERS: Record<string, Sticker[]> = {
-  sideL: sideStickers(-1),
-  sideR: sideStickers(1),
-  tank: [{ tex: () => stripes(640, 96, 'none'), at: [800, 960, 0], size: [640, 96, 200], dir: Y, u: neg(X), minFacing: 0.45 }],
+  sideL: [onSide(-1, sideSticker, SIDE)],
+  sideR: [onSide(1, sideSticker, SIDE)],
+  belly: [onSide(-1, bellySticker, BELLY), onSide(1, bellySticker, BELLY)],
+  tank: [{ tex: () => stripe(640, 84, false), at: [800, 960, 0], size: [640, 84, 200], dir: Y, u: neg(X), minFacing: 0.45 }],
   tail: [
-    { tex: () => stripes(400, 96, 'back'), at: [120, 1000, 0], size: [400, 96, 220], dir: Y, u: neg(X), minFacing: 0.45 },
-    ...([-1, 1] as const).map((s) => ({ tex: () => numberPlate(130, 82, false), at: [222, 912, s * 130] as [number, number, number], size: [130, 82, 120] as [number, number, number], dir: s < 0 ? neg(Z) : Z, u: s < 0 ? neg(X) : X, minFacing: 0.35 })),
+    { tex: () => stripe(400, 84, true), at: [120, 1000, 0], size: [400, 84, 220], dir: Y, u: neg(X), minFacing: 0.45 },
+    ...([-1, 1] as const).map((s) => ({ tex: () => numberBoard(110, 92, false), at: [222, 912, s * 130] as [number, number, number], size: [110, 92, 120] as [number, number, number], dir: s < 0 ? neg(Z) : Z, u: s < 0 ? neg(X) : X, minFacing: 0.35 })),
   ],
-  nose: [{ tex: () => numberPlate(118, 62, true), at: [1500, 812, 0], size: [118, 62, 220], dir: X, u: neg(Z), minFacing: 0.4 }],
+  nose: [{ tex: () => numberBoard(110, 64, true), at: [1500, 812, 0], size: [110, 64, 220], dir: X, u: neg(Z), minFacing: 0.4 }],
 };
 
 /** The painted shell of each part the stickers go on. */
-const PAINTED: Record<string, string> = { sideL: 'body_red_paint', sideR: 'body_red_paint', tank: 'body_red_paint.005', tail: 'body_red_paint', nose: 'body_red_paint' };
+const PAINTED: Record<string, string> = { sideL: 'body_red_paint', sideR: 'body_red_paint', belly: 'body_red_paint', tank: 'body_red_paint.005', tail: 'body_red_paint', nose: 'body_red_paint' };
 
 function stickerMaterial(tex: THREE.Texture): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({
@@ -233,12 +308,17 @@ function stickerMaterial(tex: THREE.Texture): THREE.MeshPhysicalMaterial {
     polygonOffsetFactor: -4,
     polygonOffsetUnits: -4,
     depthWrite: false,
+    // Both faces: some of the model's shells are wound inside out in places.
+    side: THREE.DoubleSide,
   });
   m.userData.noCap = true;
   return m;
 }
 
-/** Leaves out the triangles of a decal that face away from the projector by more than `min` (cosine). */
+/**
+ * Leaves out the triangles of a decal turned further than `min` (cosine) from the projector's line, either way
+ * round: some of the model's shells (the belly pan) have their normals turned in.
+ */
 function facing(geo: THREE.BufferGeometry, dir: THREE.Vector3, min: number): THREE.BufferGeometry {
   const pos = geo.attributes.position;
   const nor = geo.attributes.normal;
@@ -248,7 +328,7 @@ function facing(geo: THREE.BufferGeometry, dir: THREE.Vector3, min: number): THR
   for (let t = 0; t < pos.count; t += 3) {
     n.set(0, 0, 0);
     for (let j = 0; j < 3; j++) n.add(new THREE.Vector3().fromBufferAttribute(nor, t + j));
-    if (n.normalize().dot(dir) >= min) keep.push(t, t + 1, t + 2);
+    if (Math.abs(n.normalize().dot(dir)) >= min) keep.push(t, t + 1, t + 2);
   }
   const out = new THREE.BufferGeometry();
   const pick = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number): THREE.BufferAttribute => {

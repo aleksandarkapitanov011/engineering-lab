@@ -357,7 +357,7 @@ export function makeParts(): PartDef[] {
     {
       id: 'belly',
       meta: meta(['Долен обтекател', 'Belly pan'], ['Пластмаса', 'Plastic'], ['Затваря долу двигателя и ауспуха и насочва въздуха под мотора.', 'Closes off the engine and exhaust from below and guides the air under the bike.'], [['Маса', 'Mass', '≈ 0.8 kg']], ['Корито', 'Belly pan']),
-      build: fixedPart('belly'),
+      build: (c) => withLivery('belly', fixedPart('belly')(c), c.materials),
       position: [0, 0, 0],
       explode: { offset: sc(50, -300, -330), order: 0 },
     },
