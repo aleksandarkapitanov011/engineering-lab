@@ -20,12 +20,10 @@ import type { MaterialKit } from '../../three/materials';
 import { canvasTexture } from '../../three/decals';
 import { S } from './params';
 
-const NUMBER = '7';
 const WHITE = '#f4f4f1';
 const BLACK = '#0b0c0e';
 const ANTHRACITE = '#2c2f34';
 const GOLD = '#c9a03e';
-const FONT = '"Arial Black", "Helvetica Neue", Arial, sans-serif';
 
 /** px per mm of the canvases: sharp up close, small enough for phones. */
 const PX = 2.4;
@@ -45,27 +43,6 @@ function poly(ctx: CanvasRenderingContext2D, pts: [number, number][]): void {
   ctx.beginPath();
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.closePath();
-}
-
-/** Bold italic lettering with a thin keyline, `size` mm tall, centred on (x, y) and turned by `angle`. */
-function lettering(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string, line: string | null, angle = 0, spacing = 0): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.transform(1, 0, -0.18, 1, 0, 0); // italic slant
-  ctx.font = `italic 900 ${size}px ${FONT}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${spacing}px`;
-  if (line) {
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = size * 0.14;
-    ctx.strokeStyle = line;
-    ctx.strokeText(text, 0, 0);
-  }
-  ctx.fillStyle = fill;
-  ctx.fillText(text, 0, 0);
-  ctx.restore();
 }
 
 // ---- Side fairings and belly ---------------------------------------------------------------------------
@@ -229,21 +206,119 @@ function stripe(len: number, across: number, point: boolean): THREE.Texture | nu
 
 // ---- Race number --------------------------------------------------------------------------------------
 
-/** The 7 on an angled black board, gold-edged (nose), or alone: white, black keyline, gold shadow (tail). */
+/**
+ * The race 7, drawn (not set in a font, so it looks the same everywhere): a sharp italic 7 with a chamfered
+ * top bar, its stem split by a slanted cut. `h` mm tall, its middle at (cx, cy). The outline in a box 0.74 × 1
+ * of the height, before the slant.
+ */
+const SEVEN: [number, number][] = [
+  [0.08, 0],
+  [0.74, 0],
+  [0.74, 0.15],
+  [0.42, 1],
+  [0.13, 1],
+  [0.44, 0.215],
+  [0, 0.215],
+];
+function seven(ctx: CanvasRenderingContext2D, cx: number, cy: number, h: number, fill: string, line: string | null, lineW = 0.06): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.transform(1, 0, -0.26, 1, 0, 0); // a racing slant
+  const pts = SEVEN.map(([x, y]): [number, number] => [(x - 0.37) * h, (y - 0.5) * h]);
+  poly(ctx, pts);
+  if (line) {
+    ctx.lineJoin = 'miter';
+    ctx.lineWidth = h * lineW;
+    ctx.strokeStyle = line;
+    ctx.stroke();
+  }
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The cut through the 7's stem (and its shadow): what is under the sticker shows through it. */
+function splitSeven(ctx: CanvasRenderingContext2D, cx: number, cy: number, h: number): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.transform(1, 0, -0.26, 1, 0, 0);
+  ctx.globalCompositeOperation = 'destination-out';
+  poly(ctx, [
+    [-0.36 * h, 0.13 * h],
+    [0.36 * h, -0.02 * h],
+    [0.36 * h, 0.03 * h],
+    [-0.36 * h, 0.18 * h],
+  ]);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Three speed stripes raking back from the leading edge: red, white, red, tapering. */
+function speedStripes(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, h: number): void {
+  [['#c8102e', 0], [WHITE, 1], ['#c8102e', 2]].forEach(([c, i]) => {
+    const t = (i as number) * h * 0.42;
+    const l = len * (1 - (i as number) * 0.22);
+    poly(ctx, [
+      [x + t * 0.55, y + t],
+      [x + t * 0.55 + l, y + t],
+      [x + t * 0.55 + l - h * 0.55, y + t + h * 0.3],
+      [x + t * 0.55 - h * 0.18, y + t + h * 0.3],
+    ]);
+    ctx.fillStyle = c as string;
+    ctx.fill();
+  });
+}
+
+/**
+ * The 7 on a raked black board (nose): a gold edge and a thin red line inside it, speed stripes behind the
+ * number, the 7 white with a red keyline over a gold drop shadow, its stem split. On the tail, alone: white with
+ * a black keyline over the gold shadow, split the same way.
+ */
 function numberBoard(w: number, h: number, board: boolean): THREE.Texture | null {
   return sheet(w, h, (ctx) => {
     if (board) {
-      const k = h * 0.32;
-      poly(ctx, [[k + 2, 2], [w - 2, 2], [w - k - 2, h - 2], [2, h - 2]]);
+      const k = h * 0.42;
+      const edge: [number, number][] = [[k + 2, 2], [w - 2, 2], [w - k - 2, h - 2], [2, h - 2]];
+      poly(ctx, edge);
       ctx.fillStyle = BLACK;
       ctx.fill();
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.2;
       ctx.strokeStyle = GOLD;
       ctx.stroke();
-      lettering(ctx, NUMBER, w / 2, h / 2 + 1, h * 0.86, WHITE, null);
+      // The red line inside the gold one.
+      const i = 4.2;
+      poly(ctx, [[k + i + 1.4, i], [w - i, i], [w - k - i - 1.4, h - i], [i, h - i]]);
+      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = '#c8102e';
+      ctx.stroke();
+      ctx.save();
+      poly(ctx, edge);
+      ctx.clip();
+      speedStripes(ctx, w * 0.1, h * 0.58, w * 0.42, h * 0.2);
+      ctx.restore();
+      const n = h * 0.8;
+      seven(ctx, w / 2 + 2.6 + n * 0.04, h / 2 + n * 0.04, n, GOLD, GOLD, 0.05);
+      seven(ctx, w / 2 + 2.6, h / 2, n, WHITE, '#c8102e', 0.05);
+      // The cut, filled with the board's black.
+      ctx.save();
+      ctx.translate(w / 2 + 2.6, h / 2);
+      ctx.transform(1, 0, -0.26, 1, 0, 0);
+      poly(ctx, [
+        [-0.36 * n, 0.13 * n],
+        [0.36 * n, -0.02 * n],
+        [0.36 * n, 0.03 * n],
+        [-0.36 * n, 0.18 * n],
+      ]);
+      ctx.clip();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = BLACK;
+      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.restore();
     } else {
-      lettering(ctx, NUMBER, w / 2 + h * 0.05, h / 2 + h * 0.04, h * 0.9, GOLD, GOLD);
-      lettering(ctx, NUMBER, w / 2, h / 2, h * 0.9, WHITE, BLACK);
+      const n = h * 0.9;
+      seven(ctx, w / 2 + n * 0.05, h / 2 + n * 0.04, n, GOLD, GOLD, 0.07);
+      seven(ctx, w / 2, h / 2, n, WHITE, BLACK, 0.07);
+      splitSeven(ctx, w / 2, h / 2, n);
     }
   });
 }
