@@ -463,7 +463,10 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'frame' && material.name === 'heavy_mattle') dropModelArms(geometry); // see frameArms.ts
     if (id === 'frame' && material.name === 'Material_black_plastic') dropOldMasterBoot(geometry);
     // Out of the legs' way as the bars turn (fork.ts): the air duct between them, and the edges beside them.
-    if (id === 'frame' && material.name === 'Material.038') clearSteeringSweep(geometry, 'in');
+    if (id === 'frame' && material.name === 'Material.038') {
+      clearSteeringSweep(geometry, 'in');
+      tuckUnderPanels(geometry);
+    }
     if (id === 'sideL' || id === 'sideR') clearSteeringSweep(geometry, 'out');
     if ((id === 'frame' || id === 'nose') && material.name === 'Material_black_plastic') clearSteeringSweep(geometry, 'back');
     // Out of the way of the front sprocket's cover and the chain (guards.ts).
@@ -486,6 +489,74 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
   for (const n of NUDGES) if (n.part === id && !placed.has(n)) console.warn(`nudge: no piece of ${n.part}/${n.material} at ${n.at}`);
   merged.set(id, list);
   return list;
+}
+
+/**
+ * The opening in each side panel behind the tank, through which the frame casting's rear arm shows on its way
+ * down to the engine's rear mount: its upper and lower edges (x, y, |z| in mm, front to back). The panel
+ * leans out towards the bottom: the lower edge stands 20…30 mm further out than the upper one.
+ */
+const OPENING_TOP: [number, number, number][] = [
+  [778, 727, 121],
+  [798, 724, 127],
+  [813, 728, 132],
+  [828, 737, 136],
+  [852, 750, 138],
+  [886, 764, 140],
+  [925, 776, 142],
+  [956, 782, 144],
+  [970, 782, 145],
+  [980, 773, 153],
+  [992, 764, 160],
+  [1011, 747, 167],
+];
+const OPENING_LOW: [number, number, number][] = [
+  [778, 660, 132],
+  [812, 671, 138],
+  [846, 684, 144],
+  [915, 710, 167],
+  [948, 719, 169],
+  [979, 725, 167],
+  [1011, 727, 169],
+];
+
+/** y and |z| of an edge at x (linear between its points), or null off its ends. */
+function along(edge: [number, number, number][], x: number): [number, number] | null {
+  if (x < edge[0][0] || x > edge[edge.length - 1][0]) return null;
+  let i = 1;
+  while (edge[i][0] < x) i++;
+  const [x0, y0, z0] = edge[i - 1];
+  const [x1, y1, z1] = edge[i];
+  const f = (x - x0) / (x1 - x0 || 1);
+  return [y0 + (y1 - y0) * f, z0 + (z1 - z0) * f];
+}
+
+/**
+ * The arm stood 15…20 mm out of the opening, over the panel round its upper edge and the stickers there: it
+ * looked laid on the panel. It is drawn in to `GAP` under the face the opening's edges span (and under the
+ * panel above the upper edge, which only rises further out from there), on both sides: now it shows through
+ * the opening, set into it.
+ */
+function tuckUnderPanels(geo: THREE.BufferGeometry): void {
+  const GAP = 3;
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / S;
+    const top = along(OPENING_TOP, x);
+    const low = along(OPENING_LOW, x);
+    if (!top || !low) continue;
+    const y = p.getY(i) / S;
+    const z = p.getZ(i) / S;
+    if (y < low[0] || y > top[0] + 60) continue;
+    // The opening's face: from the lower edge up to the upper one, then the panel's own level above it.
+    const f = Math.min(1, (y - low[0]) / (top[0] - low[0]));
+    const face = low[1] + (top[1] - low[1]) * f;
+    if (Math.abs(z) <= face - GAP || Math.abs(z) > face + 40) continue;
+    p.setZ(i, Math.sign(z) * (face - GAP) * S);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
 }
 
 /**
