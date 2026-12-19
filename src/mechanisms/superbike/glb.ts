@@ -493,6 +493,10 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'sideL' || id === 'sideR') clearSteeringSweep(geometry, 'out');
     if ((id === 'frame' || id === 'nose') && material.name === 'Material_black_plastic') clearSteeringSweep(geometry, 'back');
     if (id === 'nose' && material.name === 'Material_black_plastic') clearRadiatorSeam(geometry);
+    if (id === 'frame' && material.name === 'Material_black_plastic') breakEdgeStrip(geometry);
+    if ((id === 'sideL' || id === 'sideR') && material.name === 'body_red_paint') clearEdgeStrip(geometry);
+    if (id === 'frame' && material.name === 'body_black_paint') shortenTrayFront(geometry);
+    if (id === 'frame' && (material.name === 'body_black_paint' || material.name === 'hard_plastic_black')) underSeat(geometry);
     if (id === 'tank' && material.name === 'body_red_paint.005') liftTankEdge(geometry);
     // Out of the way of the front sprocket's cover and the chain (guards.ts).
     if (id === 'belly') clearFinalDrive(geometry, 'belly');
@@ -629,6 +633,81 @@ function clearRadiatorSeam(geo: THREE.BufferGeometry): void {
     const y = p.getY(i) / S;
     const z = Math.abs(p.getZ(i) / S);
     if (x > 1183 && x < 1195 && y > 640 && y < 660 && z > 118 && z < 140) p.setXY(i, p.getX(i) + move.x, p.getY(i) + move.y);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+/** Drops the triangles of `geo` whose middle (mm) passes `test`. */
+function dropWhere(geo: THREE.BufferGeometry, test: (c: THREE.Vector3) => boolean): void {
+  const index = geo.index;
+  if (!index) return;
+  const p = geo.attributes.position;
+  const a = index.array;
+  const keep: number[] = [];
+  const c = new THREE.Vector3();
+  for (let i = 0; i < a.length; i += 3) {
+    c.set(0, 0, 0);
+    for (let j = 0; j < 3; j++) c.add(new THREE.Vector3(p.getX(a[i + j]), p.getY(a[i + j]), p.getZ(a[i + j])));
+    if (!test(c.divideScalar(3 * S))) keep.push(a[i], a[i + 1], a[i + 2]);
+  }
+  geo.setIndex(keep);
+}
+
+/**
+ * The black strip along the fairing's front edge (a piece of the frame's black plastic) runs down from the side
+ * panel past the seam with the belly, through the two panels' inward lips there (1075…1140 mm forward, 340…378
+ * mm up). It is broken at the lips: the panels' seam covers the gap.
+ */
+function breakEdgeStrip(geo: THREE.BufferGeometry): void {
+  dropWhere(geo, (c) => c.x > 1075 && c.x < 1140 && c.y > 340 && c.y < 378 && Math.abs(c.z) > 80);
+}
+
+/**
+ * Behind that strip, the inner corner of each side panel's lip at the seam (1127…1141 mm forward, 79 mm out)
+ * reached through the cross panel behind the radiator: it is taken out to 94…95 mm, beside it.
+ */
+function clearEdgeStrip(geo: THREE.BufferGeometry): void {
+  const p = geo.attributes.position;
+  const v = new THREE.Vector3();
+  const corners: [THREE.Vector3, number][] = [
+    [new THREE.Vector3(1141.3, 372.5, 78.6), 95],
+    [new THREE.Vector3(1127, 369.2, 79.6), 94],
+  ];
+  for (let i = 0; i < p.count; i++) {
+    v.set(p.getX(i), p.getY(i), Math.abs(p.getZ(i))).divideScalar(S);
+    for (const [at, z] of corners) if (v.distanceTo(at) < 1.5) p.setZ(i, Math.sign(p.getZ(i)) * z * S);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+/**
+ * The side plates of the tray under the seat (the frame's black paint) ran forward into the side panels beside
+ * the tank (to 762 mm): they now end at 716 mm, just behind the panels' edge.
+ */
+function shortenTrayFront(geo: THREE.BufferGeometry): void {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++)
+    if (p.getX(i) > 716 * S && p.getY(i) > 700 * S && Math.abs(p.getZ(i)) > 95 * S) p.setX(i, 716 * S);
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+/**
+ * The seat's base sits 2…8 mm down into the tray's upper edges (400…540 mm forward). Its lower edge falls from
+ * 754 mm up at 410 mm forward to 734 mm at 510 mm; the tray's edges are brought down to 4 mm under that line.
+ */
+function underSeat(geo: THREE.BufferGeometry): void {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / S;
+    if (x < 400 || x > 540 || Math.abs(p.getZ(i)) < 60 * S) continue;
+    const limit = 734.4 + (510 - x) * 0.2 - 4;
+    if (p.getY(i) > limit * S) p.setY(i, limit * S);
   }
   p.needsUpdate = true;
   geo.computeBoundingBox();
