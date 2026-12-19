@@ -25,12 +25,8 @@ const LINE: [number, number, number, number, number][] = [
   [790, 692, -114, 46, 22],
   [736, 665, -147, 44, 22], // over the boss, clear of the head's raised pad on the right (131 mm out)
 ];
-/**
- * The bolt's axis: through the arm's boss and the footrest hanger's spacer sleeve (the model's, widened out to
- * 197.4 mm on the left and 202.4 mm on the right, where the washer seats).
- */
+/** The bolt's axis, through the arm's boss into the cylinder head. */
 const BOLT = new THREE.Vector3(736, 665, -134);
-const SLEEVE_END = { left: -197.4, right: -202.4 };
 
 /**
  * The arm's section, half sizes a (across, along W, +a = the outer face) × b (up, along U): a box with small
@@ -211,8 +207,8 @@ export function frameArms(k: MaterialKit): THREE.Group {
   const zOut = -150;
   left.push([along(23, zOut + 2, -133, BOLT), cast]);
   left.push([along(21, zOut, zOut + 2, BOLT), machined]);
-  // Out past the spacer sleeve, on each side its own (the hangers are not symmetric): the washer, seated on the
-  // sleeve's end, the cap screw and its hex socket.
+  // On the boss's machined face (the model's hanger sleeves that stood out past it are gone, see glb.ts): the
+  // washer, the cap screw and its hex socket.
   const end = (zEnd: number): [THREE.BufferGeometry, THREE.Material][] => [
     [along(17, zEnd - 2.4, zEnd - 0.1, BOLT), machined],
     [along(10.5, zEnd - 12.4, zEnd - 2.4, BOLT, 32), bolt],
@@ -225,8 +221,8 @@ export function frameArms(k: MaterialKit): THREE.Group {
     geo.userData.smooth = true;
     g.add(new THREE.Mesh(geo, mat));
   };
-  for (const [geo, mat] of [...left, ...end(SLEEVE_END.right)]) add(mirrored(geo), mat);
-  for (const [geo, mat] of [...left, ...end(SLEEVE_END.left), [along(23, -133.5, -112, BOLT), cast] as const]) add(geo, mat);
+  for (const [geo, mat] of [...left, ...end(zOut)]) add(mirrored(geo), mat);
+  for (const [geo, mat] of [...left, ...end(zOut), [along(23, -133.5, -112, BOLT), cast] as const]) add(geo, mat);
   g.scale.setScalar(S);
   return g;
 }

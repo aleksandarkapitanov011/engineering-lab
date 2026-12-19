@@ -135,6 +135,34 @@ function widenRearsets(geo: THREE.BufferGeometry): void {
 }
 
 /**
+ * The model's footrest hangers have a spacer sleeve at their top mount, on the frame arms' bolt (722…749 mm
+ * back, 651…678 mm up). Pushed out with the hangers (see above) to 166…202 mm from the middle, they stood
+ * alone beside the side panels with nothing under them: the hangers' plates do not reach up there. They go;
+ * the arms' bolts end on their bosses (frameArms.ts).
+ */
+function dropHangerSleeves(geo: THREE.BufferGeometry): void {
+  const index = geo.index;
+  if (!index) return;
+  const p = geo.attributes.position;
+  const a = index.array;
+  const keep: number[] = [];
+  for (let i = 0; i < a.length; i += 3) {
+    let out = true;
+    for (let j = 0; j < 3 && out; j++) {
+      const v = a[i + j];
+      const x = p.getX(v) / S;
+      const y = p.getY(v) / S;
+      const z = Math.abs(p.getZ(v) / S);
+      out = x > 718 && x < 753 && y > 647 && y < 682 && z > 160 && z < 206;
+    }
+    if (!out) keep.push(a[i], a[i + 1], a[i + 2]);
+  }
+  geo.setIndex(keep);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+/**
  * The front mudguard's side stays run down 100…130 mm out, where the fork feet and the caliper mounts now
  * are. They come in to just outside the discs (≈ 80 mm), where the real ones bolt to the inside of the feet.
  */
@@ -473,6 +501,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'belly') clearFinalDrive(geometry, 'belly');
     if (id === 'sideL') clearFinalDrive(geometry, 'side');
     if (id === 'rearsets' && material.name === 'heavy_mattle') {
+      dropHangerSleeves(geometry);
       clearFinalDrive(geometry, 'under');
       clearArmTop(geometry, 3);
     }
