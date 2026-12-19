@@ -13,7 +13,7 @@ import type { PartBuildContext } from '../../core/types';
 import { FINISHES, withFinish, type Finish } from '../../three/finish';
 import { S } from './params';
 import { dropModelArms } from './frameArms';
-import { dropRightTip } from './silencer';
+import { dropRearHeaders, dropStockTips } from './silencer';
 import { onTyreAxis } from './wheelAxle';
 import { CARBON_LOOK } from './look';
 import { clearSteeringSweep } from './fork';
@@ -506,7 +506,8 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
       clearArmTop(geometry, 3);
     }
     if (id === 'swingarm' && material.name === 'heavy_mattle') slimPivotNut(geometry);
-    if (id === 'exhaust' && material.name === 'Material.031') dropRightTip(geometry); // see silencer.ts
+    if (id === 'exhaust' && material.name === 'Material.031') dropStockTips(geometry); // see silencer.ts
+    if (id === 'exhaust' && material.name === 'Material.030') dropRearHeaders(geometry); // see silencer.ts
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
     if (id === 'tail' && material.name !== 'body_red_paint' && material.name !== 'Material.034') dropPlateHanger(geometry);
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);

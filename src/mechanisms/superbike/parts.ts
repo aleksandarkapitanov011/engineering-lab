@@ -16,7 +16,7 @@ import { fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
 import { frameArms } from './frameArms';
-import { sideSilencer } from './silencer';
+import { undertailExhaust } from './silencer';
 import { tailLights } from './taillights';
 import { SHOCK_LEN, SHOCK_STROKE, isStockShock, rearShock } from './shock';
 import { radiatorPack } from './radiator';
@@ -159,8 +159,8 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'exhaust',
-      meta: meta(['Ауспух', 'Exhaust'], ['Стомана и титан', 'Steel and titanium'], ['Колекторите на предните и задните цилиндри се събират в съд под двигателя: така тежестта е ниско и в средата, а свързваща тръба отвежда газовете до заглушителя отдясно на задното колело.', 'The headers of the front and rear cylinders meet in a box under the engine: the weight sits low and in the middle, and a link pipe takes the gases to the silencer on the right of the rear wheel.'], [['Колектори', 'Headers', '4 → 1'], ['Заглушител', 'Silencer', 'Ø 112 mm']]),
-      build: (c) => fixedPart('exhaust')(c).add(sideSilencer(c.materials), rearMaster(c.materials)),
+      meta: meta(['Ауспух', 'Exhaust'], ['Стомана и титан, карбонови капачки', 'Steel and titanium, carbon end caps'], ['Предните колектори се събират в съд под двигателя, откъдето тръба се качва зад двигателя; там се срещат и двата задни колектора. Една тръба продължава нагоре пред задната гума и се разклонява към два шестостенни заглушителя под опашката – нищо не стърчи отстрани.', 'The front headers meet in a box under the engine, and a pipe rises from it behind the engine, where the two rear headers join it. One pipe climbs on in front of the rear tyre and splits for two hexagonal silencers under the tail – nothing stands out at the side.'], [['Колектори', 'Headers', '4 → 1 → 2'], ['Заглушители', 'Silencers', '2 × 90 mm']]),
+      build: (c) => fixedPart('exhaust')(c).add(undertailExhaust(c.materials), rearMaster(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(0, -300, 400), order: 3 },
     },
