@@ -293,7 +293,7 @@ export const motions: MotionDef[] = [
     ),
     duration: DURATION,
     rigs: [
-      { id: 'arm', parts: ['swingarm', 'brakeR', 'sprocketCover', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
+      { id: 'arm', parts: ['swingarm', 'brakeR', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
       { id: 'front', parts: ['brakeF', 'fender'], bodies: ['wheelF'] },
       { id: 'road', parts: [] },
     ],
@@ -353,7 +353,7 @@ export const motions: MotionDef[] = [
     duration: BRAKE_T,
     rigs: [
       { id: 'chassis', parts: CHASSIS, bodies: ['crank', 'idler', 'main', 'cs'] },
-      { id: 'arm', parts: ['swingarm', 'brakeR', 'sprocketCover', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
+      { id: 'arm', parts: ['swingarm', 'brakeR', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
       { id: 'front', parts: ['brakeF', 'fender'], bodies: ['wheelF'] },
     ],
     pose(t, rig, part) {

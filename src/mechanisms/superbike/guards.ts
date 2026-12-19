@@ -210,7 +210,7 @@ export function sprocketCover(k: MaterialKit): THREE.Group {
  * belly pan's rear corner ran through the cover and the chain's lower run, and the left side panel's lower edge
  * through the top of the cover. Moves a panel's vertices (scene units, bike frame) that lie in the cover's way
  * (from its outside face in to the engine, 4 mm round it) out of it: the belly pan's down under the cover's
- * lower edge and, behind it, under the lower run (its plates and 4 mm); the side panel's out of the circle of
+ * lower edge and, behind it, under the lower run (its plates and 7 mm, for the run's drop under braking); the side panel's out of the circle of
  * the cover's arc; the rearsets' bracket (`under`) down under the cover's lower edge. The side panel's flat lower flange, its corners now round the arc, still spans the cover
  * between them: those of its faces are dropped (the cover's plate hides where they were). Returns how many
  * vertices moved.
@@ -222,10 +222,11 @@ export function clearFinalDrive(geo: THREE.BufferGeometry, panel: 'belly' | 'und
   const fy = PATH.front[1] + RW.y;
   const back = fx - COVER.back;
   const z0 = CHAIN_Z + 28 + m; // the cover's rim runs in to here; the chain's inner plates to CHAIN_Z + 9
-  // The lower run's bottom edge (plates 6 mm either side of its line), sampled along x.
+  // The lower run's bottom edge (plates 6 mm either side of its line), sampled along x; the run drops up to
+  // 3 mm more as the rear extends under braking.
   const run: P2[] = Array.from({ length: 65 }, (_, i) => {
     const [x, y] = PATH.lowAt(i / 64);
-    return [x + RW.x, y + RW.y - 6 - m] as P2;
+    return [x + RW.x, y + RW.y - 6 - m - 3] as P2;
   }).sort((p, q) => p[0] - q[0]);
   const runBelow = (x: number): number => {
     for (let i = 1; i < run.length; i++)

@@ -90,10 +90,14 @@ export function heightAt(line: [number, number][], x: number): number {
   return NaN;
 }
 
+/** The most the arm turns up about its spindle (rad): at the top of the bump motion's hump (motion.ts). */
+const ARM_SWING = THREE.MathUtils.degToRad(4.7);
+
 /**
  * The model's right footrest hanger reached down into the top of the right arm with its front tip, and down
  * beside it, its faces slanting across the arm's top corner: its vertices over the arm and up to 8 mm out
- * from it (scene units, bike frame) are lifted to `gap` mm over the arm's top. Returns how many moved.
+ * from it (scene units, bike frame) are lifted to `gap` mm over the arm's top, where the arm's top comes up to
+ * when it swings up over a bump (more the further back from the spindle). Returns how many moved.
  */
 export function clearArmTop(geo: THREE.BufferGeometry, gap: number): number {
   const p = geo.attributes.position;
@@ -104,7 +108,7 @@ export function clearArmTop(geo: THREE.BufferGeometry, gap: number): number {
     const y = p.getY(i) / S;
     const z = p.getZ(i) / S;
     if (z < Z_FRONT - WIDTH / 2 || z > Z_FRONT + WIDTH / 2 + 8 || x < 380 || x > PIVOT.x) continue;
-    const lim = heightAt(top, x) + gap;
+    const lim = heightAt(top, x) + (PIVOT.x - x) * Math.tan(ARM_SWING) + gap;
     if (y < lim && y > lim - 25) {
       p.setY(i, lim * S);
       moved++;
