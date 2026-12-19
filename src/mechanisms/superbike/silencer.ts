@@ -1,9 +1,10 @@
 /**
  * Under-tail exhaust: in place of the stock silencer, the rear cylinders' headers run straight back to two
  * hexagonal silencers side by side under the tail, as on a race system – nothing along the side of the bike.
- * The two rear headers leave the heads backwards and meet the riser from the front cylinders' collector box
- * (the model's pipe rising behind the engine) in a 3-into-1 collector behind the engine; one pipe climbs from
- * there in front of the rear tyre to a Y under the seat, and each branch enters the inlet cone of its
+ * The two rear headers keep the model's sweep back from the rear heads; behind the engine they go on, side by
+ * side, up in front of the rear tyre, the upper one to the left silencer and the lower one to the right, gold
+ * up to a V-band clamp and titanium from there into each silencer's inlet cone. The riser from the front
+ * cylinders' collector box under the engine joins the lower one from below. Each header feeds its own
  * silencer. The silencers rise towards the back, above the tyre (clear of it at full bump): a hexagonal
  * gunmetal titanium sleeve between two brushed titanium bands, a carbon end cap cut at a slant – longer on
  * top, a hood over the outlet – and a hexagonal outlet with a titanium lip, sooty inside. A short bridge
@@ -28,33 +29,37 @@ const FLAT = 45;
 const ROUND = 8;
 /** The end cap's slant: the top reaches this much further back than the middle, the bottom as much less. */
 const SLANT = 24;
-const PIPE = 26; // collector-to-Y pipe radius
-const BRANCH = 22; // branch radius
-const HEADER = 18; // rear header radius
+const PIPE = 21; // the rear headers' radius on their way to the silencers
+const RISER = 19; // the riser's radius
 
-/** The 3-into-1 collector behind the engine, on top of the model's riser from the collector box below. */
-const MERGE = new THREE.Vector3(436, 562, 36);
 /**
- * The rear headers: from the rear heads' exhaust ports (the model's headers start there; they leave the heads
- * low, under the heads' overhang) back to MERGE.
+ * The rear headers on from where the model's are cut (x 500 mm, behind the rear heads – see dropRearHeaders):
+ * the upper one, crossing over to the left, feeds the left silencer and the lower one the right. Each starts a
+ * little inside the model's pipe, so the cut never shows. Gold (the model's heat-tinted steel) up to a V-band
+ * clamp, titanium from there into the silencer's inlet cone.
  */
-const HEADERS = [
-  [new THREE.Vector3(649, 556, 3), new THREE.Vector3(626, 546, 6), new THREE.Vector3(600, 539, 9), new THREE.Vector3(565, 541, 14), new THREE.Vector3(522, 551, 22), new THREE.Vector3(482, 560, 32), MERGE.clone().add(new THREE.Vector3(18, 0, -2))],
-  [new THREE.Vector3(649, 556, 70), new THREE.Vector3(626, 548, 68), new THREE.Vector3(600, 541, 62), new THREE.Vector3(565, 543, 56), new THREE.Vector3(522, 552, 49), new THREE.Vector3(482, 561, 42), MERGE.clone().add(new THREE.Vector3(18, 0, 4))],
-];
-/** From the collector up in front of the tyre to the Y under the seat. */
-const LINK = [MERGE.clone(), new THREE.Vector3(396, 588, 32), new THREE.Vector3(346, 621, 26), new THREE.Vector3(298, 650, 20), new THREE.Vector3(262, 668, 18)];
-const Y_AT = LINK[LINK.length - 1];
+const HEADER_ON: Record<-1 | 1, THREE.Vector3[]> = {
+  [-1]: [new THREE.Vector3(518, 591, 32), new THREE.Vector3(500, 602, 18), new THREE.Vector3(470, 616, -5), new THREE.Vector3(440, 634, -13), new THREE.Vector3(390, 652, -24), new THREE.Vector3(330, 672, -36), new THREE.Vector3(272, 700, -46)],
+  [1]: [new THREE.Vector3(518, 549, 16), new THREE.Vector3(500, 548, 19), new THREE.Vector3(470, 552, 21), new THREE.Vector3(440, 568, 27), new THREE.Vector3(390, 600, 35), new THREE.Vector3(330, 645, 43), new THREE.Vector3(272, 700, 50)],
+};
+/**
+ * The riser from the front cylinders' collector box (the model's, cut at 470 mm) on into the lower header,
+ * joining it from below at a shallow angle.
+ */
+const RISER_ON = [new THREE.Vector3(435, 458, 25), new THREE.Vector3(433, 490, 44), new THREE.Vector3(424, 530, 50), new THREE.Vector3(410, 568, 44), new THREE.Vector3(393, 598, 36)];
 
-/** A branch from the Y into the silencer on side `side` (−1 left, 1 right), ending along its axis. */
-function branch(side: -1 | 1): THREE.Vector3[] {
+/** A rear header from the cut into the silencer on side `side` (−1 left, 1 right), ending along its axis. */
+function header(side: -1 | 1): THREE.CatmullRomCurve3 {
   const front = FRONT.clone().setZ(side * SIDE);
-  return [
-    Y_AT.clone().add(new THREE.Vector3(0, 0, side * 6)),
-    new THREE.Vector3(244, 708, side * 36),
-    front.clone().addScaledVector(DIR, -42),
-    front.clone().addScaledVector(DIR, 8),
-  ];
+  const pts = [...HEADER_ON[side], front.clone().addScaledVector(DIR, -42), front.clone().addScaledVector(DIR, 8)];
+  return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+}
+
+/** The part of `curve` between u0 and u1 (by length), as a curve of its own. */
+function piece(curve: THREE.Curve<THREE.Vector3>, u0: number, u1: number): THREE.CatmullRomCurve3 {
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 40; i++) pts.push(curve.getPointAt(u0 + ((u1 - u0) * i) / 40));
+  return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
 }
 
 /**
@@ -169,25 +174,26 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
   const dark = ghost ?? k.darkSteel();
 
   const parts: [THREE.BufferGeometry, THREE.Material][] = [];
-  // The rear headers, the collector (a long bulb over the riser's end) and the pipe on to the Y.
-  for (const h of HEADERS) parts.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3(h, false, 'centripetal'), 48, HEADER, 24, false), gold]);
-  const line = new THREE.CatmullRomCurve3(LINK, false, 'centripetal');
-  const out = line.getTangentAt(0);
-  const bulb = new THREE.SphereGeometry(34, 32, 20).scale(1, 1.35, 1);
-  parts.push([place(bulb, MERGE.clone().addScaledVector(out, 6), out), gold]);
-  parts.push([new THREE.TubeGeometry(line, 64, PIPE, 32, false), titanium]);
-  parts.push([new THREE.SphereGeometry(PIPE + 1, 32, 16).translate(Y_AT.x, Y_AT.y, Y_AT.z), titanium]);
-  // A slip joint on the way up.
-  const joint = line.getPointAt(0.45);
-  const ring = new THREE.CylinderGeometry(PIPE + 0.4, PIPE + 0.4, 24, 32, 1, true);
-  parts.push([place(ring, joint, line.getTangentAt(0.45)), brushed]);
+  // A V-band clamp round a pipe of radius r at u along `curve`.
+  const clamp = (curve: THREE.Curve<THREE.Vector3>, u: number, r: number) => {
+    parts.push([place(new THREE.CylinderGeometry(r + 2.2, r + 2.2, 12, 32, 1, false), curve.getPointAt(u), curve.getTangentAt(u)), brushed]);
+  };
+  // The riser from the collector box into the lower header.
+  const riser = new THREE.CatmullRomCurve3(RISER_ON, false, 'centripetal');
+  parts.push([new THREE.TubeGeometry(riser, 48, RISER, 24, false), gold]);
+  clamp(riser, 0.06, RISER);
 
   for (const side of [-1, 1] as const) {
-    const b = new THREE.CatmullRomCurve3(branch(side), false, 'centripetal');
-    parts.push([new THREE.TubeGeometry(b, 48, BRANCH, 28, false), titanium]);
+    // The header: gold from the cut, a clamp at the cut and one where the titanium begins.
+    const h = header(side);
+    const SPLIT = 0.5;
+    parts.push([new THREE.TubeGeometry(piece(h, 0, SPLIT), 64, PIPE, 28, false), gold]);
+    parts.push([new THREE.TubeGeometry(piece(h, SPLIT, 1), 64, PIPE, 28, false), titanium]);
+    clamp(h, 0.035, PIPE);
+    clamp(h, SPLIT, PIPE);
     const L = LEN;
     // Inlet cone: from the branch out to the sleeve.
-    parts.push([hexTube([[-6, (BRANCH + 1.5) / FLAT], [8, 0.66], [26, 0.86], [40, 0.97], [50, 1]], side), brushed]);
+    parts.push([hexTube([[-6, (PIPE + 1.5) / FLAT], [8, 0.66], [26, 0.86], [40, 0.97], [50, 1]], side), brushed]);
     // The sleeve, and a brushed band at each end.
     parts.push([hexTube([[49, 1], [L - 54, 1]], side), sleeve]);
     parts.push([hexTube([[46, 1.0], [48, 1.035], [62, 1.035], [64, 1.0]], side), brushed]);
@@ -211,7 +217,7 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
     parts.push([hexTube([[L - 2, 0.6, SLANT], [L - 70, 0.6, 0]], side), soot]);
   }
 
-  // A short bridge between the silencers' inner flats ties them together; the pipes carry them.
+  // A short bridge between the silencers' inner flats ties them together; the headers carry them.
   const at = FRONT.clone().addScaledVector(DIR, 68);
   parts.push([new THREE.BoxGeometry(30, 18, 2 * (SIDE - FLAT) + 4).translate(at.x, at.y + 18, 0), dark]);
 
@@ -228,7 +234,7 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
 
 /**
  * Takes the stock tips (the model's 'Material.031' outlets on both sides of the collector box) out of the
- * merged exhaust geometry: the link pipe to the under-tail silencers starts at the right one instead.
+ * merged exhaust geometry: the gases leave through the silencers under the tail instead.
  */
 export function dropStockTips(geo: THREE.BufferGeometry): void {
   const index = geo.index;
@@ -254,9 +260,10 @@ export function dropStockTips(geo: THREE.BufferGeometry): void {
 }
 
 /**
- * Takes the model's rear headers (its 'Material.030' behind the engine) out of the merged exhaust geometry, all
- * but the riser from the collector box below (the pipe rising behind the engine, up to 548 mm): the new rear
- * headers and the collector on top of the riser take their place.
+ * Takes the back of the model's rear headers (its 'Material.030' behind the engine) out of the merged exhaust
+ * geometry: behind x 500 mm, where the two pipes loop back down to the collector box, all but the box's riser
+ * below 470 mm. The headers and the riser go on from the cuts to the silencers under the tail (HEADER_ON,
+ * RISER_ON).
  */
 export function dropRearHeaders(geo: THREE.BufferGeometry): void {
   const index = geo.index;
@@ -273,9 +280,9 @@ export function dropRearHeaders(geo: THREE.BufferGeometry): void {
       y += p.getY(a[i + j]) / 3 / S;
       z += p.getZ(a[i + j]) / 3 / S;
     }
-    const rear = x < 690 && y > 340;
-    const riser = y < 548 && x > 395 && x < 482 && z > -45 && z < 65;
-    if (!rear || riser) keep.push(a[i], a[i + 1], a[i + 2]);
+    const back = x < 500 && x > 290 && y > 340;
+    const riser = y < 470 && x > 395 && x < 482 && z > -45 && z < 65;
+    if (!back || riser) keep.push(a[i], a[i + 1], a[i + 2]);
   }
   geo.setIndex(keep);
   geo.computeBoundingBox();
