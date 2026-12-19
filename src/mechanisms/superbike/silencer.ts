@@ -6,9 +6,10 @@
  * up to a V-band clamp and titanium from there into each silencer's inlet cone. The riser from the front
  * cylinders' collector box under the engine joins the lower one from below. Each header feeds its own
  * silencer. The silencers rise towards the back, above the tyre (clear of it at full bump): a hexagonal
- * gunmetal titanium sleeve between two brushed titanium bands, a carbon end cap cut at a slant – longer on
- * top, a hood over the outlet – and a hexagonal outlet with a titanium lip, sooty inside. A short bridge
- * between them ties them together. No maker's name or badge on them.
+ * carbon sleeve between two brushed titanium bands, a carbon end cap cut at a slant – longer on top, a
+ * hood over the outlet – and a hexagonal outlet with a titanium lip, sooty inside, behind a woven stainless
+ * mesh; stainless rivets hold the bands and the cap. A short bridge between them ties them together. No
+ * maker's name or badge on them.
  * Built in mm (the model's frame: x forward, y up, z to the right), shown at the scale S.
  */
 import * as THREE from 'three';
@@ -422,8 +423,6 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
   const gold = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_header', color: '#8d7c63', metalness: 1, roughness: 0.32 });
   const brushed =
     ghost ?? new THREE.MeshPhysicalMaterial({ name: 'exhaust_band', color: '#c4c1b9', metalness: 1, roughness: 0.22, anisotropy: 0.8, side: THREE.DoubleSide });
-  const sleeve =
-    ghost ?? new THREE.MeshPhysicalMaterial({ name: 'exhaust_sleeve', color: '#55575c', metalness: 1, roughness: 0.36, clearcoat: 0.3, clearcoatRoughness: 0.4 });
   const carbon =
     ghost ??
     new THREE.MeshPhysicalMaterial({ name: 'exhaust_carbon', color: '#ffffff', map: carbonWeave(), metalness: 0.2, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
@@ -477,8 +476,8 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
     const L = LEN;
     // Inlet cone: from the branch out to the sleeve.
     parts.push([hexTube([[-6, (PIPE + 1.5) / FLAT], [8, 0.66], [26, 0.86], [40, 0.97], [50, 1]], side), brushed]);
-    // The sleeve, and a brushed band at each end.
-    parts.push([hexTube([[49, 1], [L - 54, 1]], side), sleeve]);
+    // The carbon sleeve, and a brushed band at each end.
+    parts.push([hexTube([[49, 1], [L - 54, 1]], side), carbon]);
     parts.push([hexTube([[46, 1.0], [48, 1.035], [62, 1.035], [64, 1.0]], side), brushed]);
     parts.push([hexTube([[L - 72, 1.0], [L - 70, 1.035], [L - 57, 1.035], [L - 55, 1.0]], side), brushed]);
     // Carbon end cap, slanted at the back: a hood over the outlet on top.
