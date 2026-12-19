@@ -9,7 +9,8 @@
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
-import { I_FINAL, I_PRIMARY, RW, S, kmh, shift } from './params';
+import { RW, S } from './params';
+import { riding } from './riding';
 import { playback } from '../../three/playback';
 import { aluminium, anodised, plastic, rubber, smoke } from './look';
 import { LEG, LEG_X, LEG_Z, R_OUTER, legPoint } from './fork';
@@ -332,14 +333,14 @@ export function driveDash(obj: THREE.Object3D, angle: number): void {
   st.w = (st.w ?? 0) + (w - (st.w ?? 0)) * 0.5;
   // The Model tab may run the drive slowed down: the dash reads true speeds.
   const wheelRpm = ((Math.abs(st.w) * 60) / (2 * Math.PI)) * playback.slowed;
-  // The engine speed through the gear in use (the gear-change motion changes it).
-  const rpm = wheelRpm * I_PRIMARY * shift.ratio * I_FINAL;
-  const speed = kmh(wheelRpm);
-  const gear = rpm < 300 ? 'N' : shift.gear;
-  const shown = `${Math.round(rpm / 50)}|${Math.round(speed)}|${gear}`;
+  // The gear a quick rider is in at this speed and the engine speed in it (riding.ts; the gear-change motion
+  // sets the gear itself).
+  const r = riding(wheelRpm);
+  const gear = r.rpm < 300 ? 'N' : r.gear;
+  const shown = `${Math.round(r.rpm / 50)}|${Math.round(r.kmh)}|${gear}`;
   if (shown === st.shown) return;
   st.shown = shown;
-  drawDash(canvas, rpm < 300 ? 0 : rpm, rpm < 300 ? 0 : speed, gear);
+  drawDash(canvas, r.rpm < 300 ? 0 : r.rpm, r.rpm < 300 ? 0 : r.kmh, gear);
   const map = (screen.material as THREE.MeshBasicMaterial).map;
   if (map) map.needsUpdate = true;
 }

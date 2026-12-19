@@ -412,6 +412,7 @@ export const motions: MotionDef[] = [
       const g = t === 0 ? { gear: '6', gearNo: 6 } : gearAt(t);
       shift.gear = g.gear;
       shift.ratio = gearRatio(g.gearNo);
+      shift.auto = t === 0;
       const cs = part('countershaft');
       if (cs) setDogRings(cs, p);
       const sel = part('shifter');

@@ -6,7 +6,8 @@
 import type { Mechanism } from '../../core/types';
 import { fmt } from '../../i18n';
 import { CHAIN_COVERS, FAIRINGS, makeParts } from './parts';
-import { CRANK, CS, FW, I_FINAL, I_PRIMARY, PRIMARY, RW, R_ROLL, F_ROLL, S, SIXTH, Z_F, Z_R, kmh, shift } from './params';
+import { CRANK, CS, FW, I_FINAL, I_PRIMARY, PRIMARY, RW, R_ROLL, F_ROLL, S, SIXTH, Z_F, Z_R } from './params';
+import { riding, wheelFromCrank } from './riding';
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { CREDIT, FACTORY_RED, PAINT, bikePreview, loadBike } from './glb';
@@ -118,10 +119,16 @@ export const superbike: Mechanism = {
     ],
   },
   readouts: [
-    { label: L('Двигател', 'Engine'), value: (s) => `${fmt(Math.abs(s.get('crank') ?? 0) * shift.pace)}` },
-    // Through the gear in use (6th, unless the gear-change motion runs).
-    { label: L('Скорост', 'Speed'), value: (s) => `${fmt(kmh((Math.abs(s.get('crank') ?? 0) * shift.pace) / (I_PRIMARY * shift.ratio * I_FINAL)))} km/h` },
-    { label: L('Предавка · i общо', 'Gear · i total'), value: () => `${shift.gear} · ${fmt(I_PRIMARY * shift.ratio * I_FINAL, 2)}` },
+    // The road speed of the drive, ridden in the gear a quick rider would use there (riding.ts).
+    { label: L('Двигател', 'Engine'), value: (s) => `${fmt(riding(wheelFromCrank(s.get('crank') ?? 0)).rpm)}` },
+    { label: L('Скорост', 'Speed'), value: (s) => `${fmt(riding(wheelFromCrank(s.get('crank') ?? 0)).kmh)} km/h` },
+    {
+      label: L('Предавка · i общо', 'Gear · i total'),
+      value: (s) => {
+        const r = riding(wheelFromCrank(s.get('crank') ?? 0));
+        return r.gear === 'N' ? 'N' : `${r.gear} · ${fmt(I_PRIMARY * r.ratio * I_FINAL, 2)}`;
+      },
+    },
   ],
   assembly,
   drawings,
