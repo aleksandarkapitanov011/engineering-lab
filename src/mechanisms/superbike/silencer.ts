@@ -134,11 +134,12 @@ function hexSection(n = 4): [number, number][] {
 /**
  * A hexagonal tube along a silencer's axis: rings at the stations [t, scale] (t along the axis from the
  * front, scale × FLAT the apothem); `slant` moves each ring's points along the axis by slant × their height
- * (for the end cap's slanted cut). Placed on side `side`. Its faces look outwards along stations of growing
- * t, inwards along stations that step back (the outlet's lip and the pipe inside it). `colour`, if given,
- * colours each point (t along, j round the section).
+ * (for the end cap's slanted cut); `round` (0 … 1) turns the hexagon into a circle of radius scale × FLAT
+ * (for the inlet cone, round where it meets the pipe). Placed on side `side`. Its faces look outwards along
+ * stations of growing t, inwards along stations that step back (the outlet's lip and the pipe inside it).
+ * `colour`, if given, colours each point (t along, j round the section).
  */
-function hexTube(stations: [number, number, number?][], side: -1 | 1, colour?: (t: number, j: number) => THREE.Color): THREE.BufferGeometry {
+function hexTube(stations: [number, number, number?, number?][], side: -1 | 1, colour?: (t: number, j: number) => THREE.Color): THREE.BufferGeometry {
   const sec = hexSection();
   const n = sec.length;
   const pos: number[] = [];
@@ -147,9 +148,13 @@ function hexTube(stations: [number, number, number?][], side: -1 | 1, colour?: (
   const idx: number[] = [];
   const front = FRONT.clone().setZ(side * SIDE);
   const W = new THREE.Vector3(0, 0, 1);
-  for (const [t, sc, slant = 0] of stations) {
+  for (const [t, sc, slant = 0, round = 0] of stations) {
     for (let j = 0; j < n; j++) {
-      const [u, w] = sec[j];
+      // `round` morphs the hexagon into the circle on its flats (0 hexagonal … 1 round).
+      const [hu, hw] = sec[j];
+      const k = round / Math.hypot(hu, hw) + 1 - round;
+      const u = hu * k;
+      const w = hw * k;
       uv.push((2 * j) / (n - 1), (t + slant * u) / 30); // round, and along (the carbon weave's tiles)
       const p = front
         .clone()
@@ -721,9 +726,27 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
     const L = LEN;
     // Inlet cone: from the branch out to the sleeve.
     const heat = ringNoise(side * 3.3);
-    const coneTint = (t: number, j: number) => tintAt(Math.min(1, ((t + 6) / 40) * (1 + 0.18 * heat((2 * Math.PI * j) / 30))), CONE);
+    // Heat colour only just behind the weld at its mouth (a few mm, as on a real cone), then bare titanium.
+    const coneTint = (t: number, j: number) => tintAt(Math.min(1, ((t + 6) / 11) * (1 + 0.18 * heat((2 * Math.PI * j) / 30))), CONE);
     parts.push([
-      hexTube([[-6, (PIPE + 1.5) / FLAT], [0, 0.56], [8, 0.66], [17, 0.77], [26, 0.86], [33, 0.93], [40, 0.97], [45, 0.99], [50, 1]], side, coneTint),
+      // Round on the pipe, flaring smoothly into the hexagon of the body.
+      hexTube(
+        [
+          [-6, (PIPE + 1.5) / FLAT, 0, 1],
+          [-2, (PIPE + 1.6) / FLAT, 0, 1],
+          [2, 0.53, 0, 1],
+          [8, 0.6, 0, 0.92],
+          [14, 0.68, 0, 0.78],
+          [20, 0.76, 0, 0.6],
+          [26, 0.84, 0, 0.42],
+          [32, 0.91, 0, 0.25],
+          [38, 0.96, 0, 0.11],
+          [44, 0.99, 0, 0.03],
+          [50, 1, 0, 0],
+        ],
+        side,
+        coneTint,
+      ),
       cone,
     ]);
     // The carbon sleeve, and a brushed band at each end.
