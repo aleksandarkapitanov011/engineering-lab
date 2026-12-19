@@ -6,7 +6,7 @@
 import type { Mechanism } from '../../core/types';
 import { fmt } from '../../i18n';
 import { CHAIN_COVERS, FAIRINGS, makeParts } from './parts';
-import { CRANK, CS, FW, I_FINAL, I_PRIMARY, PRIMARY, RW, R_ROLL, F_ROLL, S, SIXTH, Z_F, Z_R } from './params';
+import { CRANK, CS, FW, I_FINAL, I_PRIMARY, PRIMARY, RW, R_ROLL, F_ROLL, S, SIXTH, Z_F, Z_R, kmh } from './params';
 import { riding, wheelFromCrank } from './riding';
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
@@ -147,6 +147,8 @@ export const superbike: Mechanism = {
   // camera (left, −z) is taken away.
   section: { normal: [0, 0, 1], constant: -50 * S },
   maxInputRpm: 14000,
+  // The slider sets the crank's speed; the rider reads the road speed it gives.
+  inputDisplay: { label: L('Скорост', 'Speed'), unit: L('km/h', 'km/h'), value: (rpm) => kmh(wheelFromCrank(rpm)) },
   motions,
   // Made on first use: its data imports the gearbox, which must not load before this module is done.
   get forces() {

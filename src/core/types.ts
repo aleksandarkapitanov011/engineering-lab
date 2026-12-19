@@ -522,6 +522,11 @@ export interface Mechanism {
   section: { normal: Vec3; constant: number };
   /** Max input speed for the slider, rpm. */
   maxInputRpm: number;
+  /**
+   * The slider's value shown in a quantity of the machine's own instead of the input's rpm (a vehicle's road
+   * speed): its name, unit and value at an input speed of `rpm`. The slider still sets the input in rpm.
+   */
+  inputDisplay?: { label: LText; unit: LText; value(rpm: number): number };
   /** Picture for the catalogue card; by default the whole model from the iso view. */
   preview?: Preview3D;
   /** Photo for the notebook cover; by default the moving parts without the housing. */
