@@ -27,12 +27,17 @@ export const SHOCK_STROKE = 60;
 const SPRING_TOP = 46;
 const SPRING_BOTTOM = SHOCK_LEN - 26;
 const SPRING_LEN = SPRING_BOTTOM - SPRING_TOP;
-const COIL_R = 26.5; // coil centre radius (an inside diameter of 45 mm, as on a sports bike)
-const WIRE_R = 4;
+// A racing spring: 8.4 mm wire on a 44.8 mm inside diameter, 7.5 close turns (clear of coil bind at full
+// stroke). Its outside (r 30.8 mm) stays clear of the exhaust header that passes 31.4 mm from the axis beside
+// it, also when the turns close up there at full stroke; its inside clears the damper body.
+const COIL_R = 26.6;
+const WIRE_R = 4.2;
 const TURNS = 7.5;
+/** The preload collar and the spring seat, just proud of the spring: the engine casting is 33.3 mm out there. */
+const COLLAR_R = COIL_R + WIRE_R + 0.3;
 
 /** A lathe on the local axis (local −y, t down): profile [radius, t]. */
-function turned(profile: [number, number][], seg = 40): THREE.BufferGeometry {
+function turned(profile: [number, number][], seg = 56): THREE.BufferGeometry {
   return new THREE.LatheGeometry(
     profile.map(([r, t]) => new THREE.Vector2(r, -t)),
     seg,
@@ -40,7 +45,7 @@ function turned(profile: [number, number][], seg = 40): THREE.BufferGeometry {
 }
 
 /** A plain cylinder on the axis from t0 to t1, with small chamfers. */
-function band(r: number, t0: number, t1: number, seg = 40): THREE.BufferGeometry {
+function band(r: number, t0: number, t1: number, seg = 56): THREE.BufferGeometry {
   const c = Math.min(0.8, (t1 - t0) / 4);
   return turned(
     [
@@ -80,7 +85,7 @@ function coil(): THREE.BufferGeometry {
     const a = turnsAt * Math.PI * 2;
     pts.push(new THREE.Vector3(COIL_R * Math.cos(a), -(h + WIRE_R), COIL_R * Math.sin(a)));
   }
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, WIRE_R, 8, false);
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 2, WIRE_R, 16, false);
 }
 
 /** Knurled knob: a short cylinder with flutes, on the local axis at t (or along x if `across`). */
@@ -124,10 +129,10 @@ const merge = (list: THREE.BufferGeometry[]): THREE.BufferGeometry => {
 
 export function rearShock(k: MaterialKit): THREE.Group {
   const black = k.paint('#1d1f23', 0.55, 0.38);
-  const body = k.paint('#d6a933', 0.9, 0.24); // gold anodised
-  const red = k.paint('#c81e2a', 0.7, 0.3);
-  const blue = k.paint('#1f5ccc', 0.7, 0.3);
-  const yellow = k.paint('#f5c518', 0.2, 0.35);
+  const body = k.paint('#d2a13a', 0.95, 0.2); // gold anodised, machined
+  const red = k.paint('#c81e2a', 0.75, 0.26);
+  const blue = k.paint('#1f5ccc', 0.75, 0.26);
+  const yellow = k.paint('#f2c01a', 0.12, 0.22); // powder-coated, glossy
   const steel = k.steel();
   const chrome = k.chrome();
   const dark = k.darkSteel();
@@ -153,33 +158,37 @@ export function rearShock(k: MaterialKit): THREE.Group {
     merge([
       turned([
         [0, 8],
-        [11, 8],
-        [15, 12],
-        [22.5, 14],
-        [23.5, 15],
-        [23.5, 30],
-        [22, 31],
+        [12, 8],
+        [17, 12],
+        [26, 14],
+        [27, 15],
+        [27, 30],
+        [25.5, 31],
         [0, 31],
       ]),
     ]),
     black,
   );
-  add(g, 'body', band(20.5, 31, 116), body);
+  add(g, 'body', band(22.0, 31, 116), body);
   // A black band near the top of the body, and the thread for the preload collar.
-  add(g, 'body_band', band(21, 62, 70), black);
-  add(g, 'thread', band(21.5, 34, 58, 48), steel);
+  add(g, 'body_band', band(22.3, 62, 70), black);
+  // Machined grooves round the body below the collar.
+  for (const t of [78, 84, 90]) add(g, 'groove', band(22.2, t, t + 1.6), black);
+  add(g, 'thread', band(22.3, 34, 58, 64), steel);
   // The preload collar (red) and its lock ring (black), with the slots for the C-spanner.
-  add(g, 'collar', band(30, SPRING_TOP - 8, SPRING_TOP - 1), red);
-  add(g, 'lock_ring', band(29, SPRING_TOP - 13, SPRING_TOP - 9.5), black);
+  add(g, 'collar', band(COLLAR_R, SPRING_TOP - 8, SPRING_TOP - 1), red);
+  add(g, 'lock_ring', band(COLLAR_R - 0.8, SPRING_TOP - 13, SPRING_TOP - 9.5), black);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    add(g, 'slot', new THREE.BoxGeometry(3, 5, 4).translate(30 * Math.cos(a), -(SPRING_TOP - 4.5), 30 * Math.sin(a)), dark);
+    // The C-spanner slots: dark notches let into the collar's rim.
+    const r = COLLAR_R - 2.2;
+    add(g, 'slot', new THREE.BoxGeometry(3, 5, 3).rotateY(-a).translate(r * Math.cos(a), -(SPRING_TOP - 4.5), r * Math.sin(a)), dark);
   }
-  add(g, 'body_end', band(22, 114, 120), dark);
+  add(g, 'body_end', band(22.3, 114, 120), dark);
 
   // Piggyback reservoir on the head, beside the spring towards the rear wheel (local −x after placing) and a
   // little to the left, where it clears the spring, the exhaust pipes and the tail.
-  const RES_D = 50;
+  const RES_D = 54; // clear of the spring (outer radius 34 mm)
   const RES_A = THREE.MathUtils.degToRad(190);
   const res = new THREE.Group();
   res.name = 'reservoir';
@@ -200,21 +209,21 @@ export function rearShock(k: MaterialKit): THREE.Group {
   const lower = new THREE.Group();
   lower.name = 'shock-lower';
   add(lower, 'shaft', band(8, 110, SPRING_BOTTOM + 2, 24), chrome);
-  add(lower, 'bump_stop', band(13, 118, 128, 24), rubber);
+  add(lower, 'bump_stop', band(14, 118, 130, 32), rubber);
   add(
     lower,
     'seat',
     turned([
       [0, SPRING_BOTTOM],
-      [31, SPRING_BOTTOM],
-      [31, SPRING_BOTTOM + 3],
-      [20, SPRING_BOTTOM + 7],
+      [COLLAR_R, SPRING_BOTTOM],
+      [COLLAR_R, SPRING_BOTTOM + 3.5],
+      [22, SPRING_BOTTOM + 8],
       [0, SPRING_BOTTOM + 7],
     ]),
     black,
   );
-  add(lower, 'circlip', band(19, SPRING_BOTTOM + 7, SPRING_BOTTOM + 9, 24), steel);
-  add(lower, 'clevis', merge([band(15, SPRING_BOTTOM + 6, SHOCK_LEN - 8), new THREE.BoxGeometry(26, 18, 26).translate(0, -(SHOCK_LEN - 6), 0)]), dark);
+  add(lower, 'circlip', band(21, SPRING_BOTTOM + 8, SPRING_BOTTOM + 10, 32), steel);
+  add(lower, 'clevis', merge([band(17, SPRING_BOTTOM + 6, SHOCK_LEN - 8), new THREE.BoxGeometry(26, 18, 26).translate(0, -(SHOCK_LEN - 6), 0)]), dark);
   add(lower, 'eye_bottom', merge([...eye(SHOCK_LEN, 12, 26), band(5.5, -13, 13).rotateX(Math.PI / 2).translate(0, -SHOCK_LEN, 0)]), steel);
   add(lower, 'rebound_knob', knob(7, 7).rotateZ(Math.PI / 2).translate(-14, -(SHOCK_LEN - 12), 0), red);
   add(lower, 'bearing_bottom', new THREE.SphereGeometry(7.5, 20, 14).scale(1, 1, 0.9).translate(0, -SHOCK_LEN, 0), chrome);
