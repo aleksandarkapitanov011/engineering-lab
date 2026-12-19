@@ -8,7 +8,8 @@ import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
 import { DISC_Z } from './glb';
 import { FW, S } from './params';
-import { aluminium, anodised, rubber } from './look';
+import { aluminium, rubber } from './look';
+import { FINISHES, withFinish } from '../../three/finish';
 import { HOSE, LEG_Z, LEG, legPoint } from './fork';
 import { flangeHex, place, washer } from './fasteners';
 
@@ -404,7 +405,7 @@ export function frontBrakes(k: MaterialKit): THREE.Group {
   g.scale.setScalar(S);
   const body = merge([...l.body, ...r.body]);
   body.userData.smooth = true;
-  const shell = new THREE.Mesh(body, anodised(k, '#b8893a'));
+  const shell = new THREE.Mesh(body, machined(k, '#c08f3c', 0.24));
   shell.name = 'caliper-body';
   const ghost = k.steel() === k.steel();
   const hoseMat = ghost
@@ -426,6 +427,81 @@ export function frontBrakes(k: MaterialKit): THREE.Group {
     giving(new THREE.Mesh(merge([...l.tops, ...r.tops]), k.steel())),
   );
   return g;
+}
+
+/**
+ * Machined, anodised aluminium (the calipers, the disc carriers): bright metal under the dye, a fine milled
+ * grain and a hard clear sheen.
+ */
+function machined(k: MaterialKit, color: string, roughness: number): THREE.Material {
+  if (k.steel() === k.steel()) return k.steel(); // the ghost kit
+  return withFinish(new THREE.MeshPhysicalMaterial({ color, metalness: 0.95, roughness, clearcoat: 0.9, clearcoatRoughness: 0.1 }), FINISHES.ground);
+}
+
+/**
+ * The discs' steel, drawn round the axle on their faces (their uv are mm from it): ground with fine circular
+ * marks, the track the pads wipe a little darker and glossier with a faint straw-and-blue heat tint, the
+ * highlights stretched round the disc as on a real ground rotor.
+ */
+let discMaps: { color: THREE.Texture; rough: THREE.Texture; aniso: THREE.Texture } | null = null;
+function discSteel(k: MaterialKit): THREE.Material {
+  if (k.steel() === k.steel()) return k.steel();
+  if (!discMaps && typeof document !== 'undefined') {
+    const N = 1024;
+    const D = 2 * R_OUT + 4;
+    const canvas = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = N;
+      const g = c.getContext('2d')!;
+      return { c, g, img: g.createImageData(N, N) };
+    };
+    const col = canvas();
+    const rough = canvas();
+    const an = canvas();
+    // Seeded ring noise: one value per 0.25 mm of radius (the grinding marks).
+    let seed = 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const rings = Float32Array.from({ length: Math.ceil(R_OUT * 4) + 8 }, rand);
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        const x = ((i + 0.5) / N - 0.5) * D;
+        const y = (0.5 - (j + 0.5) / N) * D;
+        const r = Math.hypot(x, y);
+        const o = 4 * (j * N + i);
+        const n = rings[Math.min(rings.length - 1, Math.floor(r * 4))] - 0.5;
+        const track = THREE.MathUtils.smoothstep(r, R_ROTOR + 5, R_ROTOR + 9) * (1 - THREE.MathUtils.smoothstep(r, R_OUT - 4, R_OUT - 1.5));
+        // Heat: straw at the track's middle fading to a faint blue towards its edges.
+        const heat = track * Math.exp(-(((r - 146) / 9) ** 2));
+        const blue = track * Math.exp(-(((r - 131) / 5) ** 2)) * 0.6;
+        const v = 178 - 20 * track + 14 * n;
+        col.img.data.set([v + 10 * heat - 6 * blue, v + 4 * heat - 2 * blue, v - 14 * heat + 10 * blue, 255], o);
+        const ro = 0.44 - 0.24 * track + 0.07 * n;
+        rough.img.data.set([0, Math.round(255 * ro), 0, 255], o);
+        // Anisotropy along the circle: (−y, x)/r in the faces' tangent space, stronger on the ground track.
+        const dx = r > 0 ? -y / r : 1;
+        const dy = r > 0 ? x / r : 0;
+        an.img.data.set([Math.round(127.5 + 127.5 * dx), Math.round(127.5 + 127.5 * dy), Math.round(255 * (0.45 + 0.55 * track)), 255], o);
+      }
+    const tex = (c: ReturnType<typeof canvas>, srgb: boolean) => {
+      c.g.putImageData(c.img, 0, 0);
+      const t = new THREE.CanvasTexture(c.c);
+      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.repeat.set(1 / D, 1 / D);
+      t.offset.set(0.5, 0.5);
+      t.anisotropy = 8;
+      return t;
+    };
+    discMaps = { color: tex(col, true), rough: tex(rough, false), aniso: tex(an, false) };
+  }
+  const m = new THREE.MeshPhysicalMaterial({
+    name: 'brake_disc',
+    color: '#ffffff',
+    metalness: 1,
+    roughness: 1,
+    anisotropy: 0.75,
+    ...(discMaps ? { map: discMaps.color, roughnessMap: discMaps.rough, anisotropyMap: discMaps.aniso } : { color: '#b4b8bd', roughness: 0.3 }),
+  });
+  return withFinish(m, FINISHES.ground);
 }
 
 /** Merges geometries keeping their uv (the hoses' braid). */
@@ -571,14 +647,12 @@ function frontDiscs(k: MaterialKit): THREE.Group {
       bolts.push(place(flangeHex(8, 4.5), new THREE.Vector3(50 * Math.cos(a), 50 * Math.sin(a), z - e * 1), new THREE.Vector3(0, 0, e)));
     }
   }
-  const ghost = k.steel() === k.steel();
-  const disc = ghost ? k.steel() : new THREE.MeshPhysicalMaterial({ name: 'brake_disc', color: '#9a9ea4', metalness: 1, roughness: 0.34 });
   const g = new THREE.Group();
   g.name = 'front-discs';
   g.add(
-    new THREE.Mesh(merge(rotors), disc),
-    new THREE.Mesh(merge(carriers), anodised(k, '#1f2024')),
-    new THREE.Mesh(merge(bobbins), anodised(k, '#c9961e')),
+    new THREE.Mesh(mergeUv(rotors), discSteel(k)),
+    new THREE.Mesh(merge(carriers), machined(k, '#1d1e22', 0.32)),
+    new THREE.Mesh(merge(bobbins), machined(k, '#c9961e', 0.22)),
     new THREE.Mesh(merge(bolts), k.darkSteel()),
   );
   return g;
