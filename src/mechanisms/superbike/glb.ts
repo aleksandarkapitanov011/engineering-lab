@@ -521,6 +521,8 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'tail' && material.name !== 'body_red_paint' && material.name !== 'Material.034') dropPlateHanger(geometry);
     if (id === 'tail' && material.name === 'body_black_paint') underTail(geometry);
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);
+    // Last, once the pieces are in place: what still runs into the engine (see dropIntoEngine).
+    if (id === 'belly' || id === 'exhaust') dropIntoEngine(geometry, id === 'exhaust' ? 'below-ports' : 'all');
     geometry.userData.smooth = true; // keep the model's own normals
     geometry.userData.keep = true; // shared: no scene disposes it
     return { geometry, material };
@@ -645,6 +647,145 @@ function clearRadiatorSeam(geo: THREE.BufferGeometry): void {
   p.needsUpdate = true;
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
+}
+
+/** A triangle's corners, in the scene's units. */
+type Tri = [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+
+/** The triangles of `geo` (indexed or not). */
+function trianglesOf(geo: THREE.BufferGeometry): Tri[] {
+  const p = geo.attributes.position;
+  const index = geo.index?.array;
+  const n = index ? index.length / 3 : p.count / 3;
+  const out: Tri[] = [];
+  for (let t = 0; t < n; t++) {
+    const at = (j: number) => new THREE.Vector3().fromBufferAttribute(p, index ? index[t * 3 + j] : t * 3 + j);
+    out.push([at(0), at(1), at(2)]);
+  }
+  return out;
+}
+
+const segRay = new THREE.Ray();
+const segHit = new THREE.Vector3();
+/** Whether the segment a…b passes through the triangle t. */
+function segmentCrosses(a: THREE.Vector3, b: THREE.Vector3, t: Tri): boolean {
+  const length = a.distanceTo(b);
+  if (length < 1e-9) return false;
+  segRay.origin.copy(a);
+  segRay.direction.subVectors(b, a).divideScalar(length);
+  const hit = segRay.intersectTriangle(t[0], t[1], t[2], false, segHit);
+  return !!hit && a.distanceTo(hit) <= length;
+}
+
+/** Whether two triangles pass through each other (an edge of one goes through the other). */
+function trianglesCross(p: Tri, q: Tri): boolean {
+  for (let i = 0; i < 3; i++) {
+    if (segmentCrosses(p[i], p[(i + 1) % 3], q)) return true;
+    if (segmentCrosses(q[i], q[(i + 1) % 3], p)) return true;
+  }
+  return false;
+}
+
+/** The engine's triangles in a grid of 20 mm cells, for finding what runs into it; built once. */
+let engineCells: Map<string, { tri: Tri; box: THREE.Box3 }[]> | null = null;
+const CELL = 20 * S;
+function cellsOf(box: THREE.Box3, visit: (key: string) => void): void {
+  for (let x = Math.floor(box.min.x / CELL); x <= Math.floor(box.max.x / CELL); x++)
+    for (let y = Math.floor(box.min.y / CELL); y <= Math.floor(box.max.y / CELL); y++)
+      for (let z = Math.floor(box.min.z / CELL); z <= Math.floor(box.max.z / CELL); z++) visit(`${x},${y},${z}`);
+}
+
+/**
+ * The belly pan and the exhaust came with the model wrapped close round its engine, and in places they run
+ * into it: the belly's upper edge through the clutch cover and the back of the crankcase on the right and the
+ * generator cover on the left, its floor's edge up into the sump, the collector box and the pipes under the engine
+ * into the sump and the bottom of the crankcase. Each triangle of theirs that passes through one of the
+ * engine's is left out: they all lie in the engine's shadow (behind its covers, inside the sump or the box),
+ * and no other triangle meets the engine, so nothing passes through it any more. The header pipes stay seated
+ * in their ports (`below-ports`), the way they are bolted on: cut there, they would stand off the head.
+ */
+function dropIntoEngine(geo: THREE.BufferGeometry, where: 'all' | 'below-ports'): void {
+  if (!engineCells) {
+    engineCells = new Map();
+    for (const { geometry } of mergedPart('engine'))
+      for (const tri of trianglesOf(geometry)) {
+        const entry = { tri, box: new THREE.Box3().setFromPoints(tri) };
+        cellsOf(entry.box, (key) => {
+          const list = engineCells!.get(key);
+          if (list) list.push(entry);
+          else engineCells!.set(key, [entry]);
+        });
+      }
+  }
+  const cells = engineCells;
+  const keep: number[] = [];
+  const index = geo.index?.array;
+  trianglesOf(geo).forEach((tri, t) => {
+    const box = new THREE.Box3().setFromPoints(tri);
+    const seated = where === 'below-ports' && inPort(box); // kept: a header in its port
+    let crosses = false;
+    cellsOf(box, (key) => {
+      if (crosses || seated) return;
+      for (const e of cells.get(key) ?? [])
+        if (e.box.intersectsBox(box) && trianglesCross(tri, e.tri)) {
+          crosses = true;
+          return;
+        }
+    });
+    if (!crosses) for (let j = 0; j < 3; j++) keep.push(index ? index[t * 3 + j] : t * 3 + j);
+  });
+  const before = pieceSizes(geo, geo.index ? [...geo.index.array] : [...Array(geo.attributes.position.count).keys()]);
+  const after = pieceSizes(geo, keep);
+  // Crumbs: the odd triangle cut off from its piece, inside the engine with nothing to hold it.
+  const crumb = (t: number) => after.size[t] <= 2 && before.sizeOf(keep, t) > 2;
+  const kept: number[] = [];
+  for (let t = 0; t < keep.length / 3; t++) if (!crumb(t)) kept.push(keep[t * 3], keep[t * 3 + 1], keep[t * 3 + 2]);
+  geo.setIndex(kept);
+}
+
+/**
+ * The size of each triangle's piece (the triangles joined to it through shared corners) for the triangles
+ * `tris` (corner indices, three a triangle) of `geo`; `sizeOf` gives the piece size, in this set, of a
+ * triangle of another set over the same corners.
+ */
+function pieceSizes(geo: THREE.BufferGeometry, tris: number[]): { size: number[]; sizeOf: (other: number[], t: number) => number } {
+  const p = geo.attributes.position;
+  const ids = new Map<string, number>();
+  const parent: number[] = [];
+  const corner = (i: number) => {
+    const key = `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)}`;
+    let id = ids.get(key);
+    if (id === undefined) {
+      id = parent.length;
+      ids.set(key, id);
+      parent.push(id);
+    }
+    return id;
+  };
+  const root = (x: number): number => {
+    while (parent[x] !== x) x = parent[x] = parent[parent[x]];
+    return x;
+  };
+  for (let t = 0; t < tris.length / 3; t++) {
+    const a = root(corner(tris[t * 3]));
+    parent[root(corner(tris[t * 3 + 1]))] = a;
+    parent[root(corner(tris[t * 3 + 2]))] = a;
+  }
+  const count = new Map<number, number>();
+  for (let t = 0; t < tris.length / 3; t++) {
+    const r = root(corner(tris[t * 3]));
+    count.set(r, (count.get(r) ?? 0) + 1);
+  }
+  const size: number[] = [];
+  for (let t = 0; t < tris.length / 3; t++) size.push(count.get(root(corner(tris[t * 3])))!);
+  return { size, sizeOf: (other, t) => count.get(root(corner(other[t * 3]))) ?? 0 };
+}
+
+/** The exhaust ports, front (ahead of 900 mm) and rear (above 520 mm), where the headers are seated in the head. */
+function inPort(box: THREE.Box3): boolean {
+  const x = (box.min.x + box.max.x) / 2 / S;
+  const y = (box.min.y + box.max.y) / 2 / S;
+  return (x > 900 && y > 480) || (y > 520 && x < 900);
 }
 
 /** Drops the triangles of `geo` whose middle (mm) passes `test`. */

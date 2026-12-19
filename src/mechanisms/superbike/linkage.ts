@@ -37,9 +37,16 @@ const TOP_GAP = 13.4;
 const ROD_GAP = ROCKER_GAP + PLATE + 0.6;
 const ROD_PLATE = 4.5;
 const LUG_HALF = ROD_GAP - 0.6;
-/** The back of the engine where the brackets are bolted (just into the casting). */
-const ENGINE_TOP_X = 592;
-const ENGINE_LOW_X = 650;
+/**
+ * Where the brackets meet the back of the engine (x of their back corners, mm): each plate's outline is taken
+ * back until it bears on the casting's surface there without going into it. The top bracket's left cheek sits
+ * over a hollow in the rear cylinders' casting, so it ends further back than the right one; the crankcase
+ * leans back towards the bottom, so the lug's lower corner stands further back than its upper one.
+ */
+const TOP_BACK = { left: [566, 578.5], right: [580.6, 589.5] } as const;
+const LUG_BACK = [635.3, 624.5] as const;
+/** The lug's boss round the tie rod's pin: just clear of the crankcase, which leans in close above the pin. */
+const LUG_R = 10;
 
 const AXIS = new THREE.Vector2(SHOCK_TOP.x - SHOCK_BOTTOM.x, SHOCK_TOP.y - SHOCK_BOTTOM.y).normalize();
 
@@ -107,20 +114,28 @@ export function shockLinkage(k: MaterialKit): THREE.Group {
   const top = new THREE.Group();
   top.name = 'shock-mount-top';
   const tz = SHOCK_TOP.z;
-  const topCircles: [number, number, number][] = [
+  const topCircles = ([low, high]: readonly [number, number]): [number, number, number][] => [
     [SHOCK_TOP.x, SHOCK_TOP.y, 13.5], // round the eye, clear of the head below it
-    [ENGINE_TOP_X, SHOCK_TOP.y - 22, 4],
-    [ENGINE_TOP_X, SHOCK_TOP.y + 20, 4],
+    [low, SHOCK_TOP.y - 22, 4],
+    [high, SHOCK_TOP.y + 20, 4],
   ];
-  add(top, 'bracket', [plate(topCircles, tz - TOP_GAP - PLATE, tz - TOP_GAP), plate(topCircles, tz + TOP_GAP, tz + TOP_GAP + PLATE)], forged);
+  add(
+    top,
+    'bracket',
+    [
+      plate(topCircles(TOP_BACK.left), tz - TOP_GAP - PLATE, tz - TOP_GAP),
+      plate(topCircles(TOP_BACK.right), tz + TOP_GAP, tz + TOP_GAP + PLATE),
+    ],
+    forged,
+  );
   add(top, 'bolt', pin(SHOCK_TOP.x, SHOCK_TOP.y, 6, tz - TOP_GAP - PLATE, tz + TOP_GAP + PLATE), steel);
   g.add(top);
 
   // The tie rod's lug on the crankcase.
   const lugCircles: [number, number, number][] = [
-    [F.x, F.y, 14],
-    [ENGINE_LOW_X, F.y - 22, 4],
-    [ENGINE_LOW_X, F.y + 22, 4],
+    [F.x, F.y, LUG_R],
+    [LUG_BACK[0], F.y - 22, 4],
+    [LUG_BACK[1], F.y + 22, 4],
   ];
   add(g, 'lug', [plate(lugCircles, Z - LUG_HALF, Z + LUG_HALF)], casting);
   add(g, 'lug_bolt', pin(F.x, F.y, 6, Z - ROD_GAP - ROD_PLATE, Z + ROD_GAP + ROD_PLATE), steel);
