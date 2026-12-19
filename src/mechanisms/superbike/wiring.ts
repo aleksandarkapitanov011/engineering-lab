@@ -12,8 +12,18 @@ import { between, hexAt, hoseAlong, mergeAll } from './rearBrake';
 /** The two wires' ends: where each stops (inside its rounded tip), the way it heads, its radius. */
 const WIRE_A = { end: new THREE.Vector3(556.6, 476.3, 41.5), dir: new THREE.Vector3(-0.49, -0.28, -0.82), r: 2.6 };
 const WIRE_B = { end: new THREE.Vector3(556.4, 479.5, 34.5), dir: new THREE.Vector3(-0.23, -0.34, -0.91), r: 3.6 };
-/** The sensor: on the back of the crankcase, its plug pointing back. */
-export const GEAR_SENSOR = new THREE.Vector3(606, 462, -18);
+/**
+ * The sensor: on the back of the crankcase, its plug pointing back. Its flange sits on the case's face, which
+ * here leans back a little as it rises (a plane fitted to the model's face round the sensor: x = 611.98 −
+ * 0.14 (y − 462) − 0.0195 (z + 15.5)); the flange's back stands 0.97 mm off that plane, which clears the
+ * face's facets by 0.1 mm. Its shank goes into the vertical channel in the face, short of the channel's floor.
+ */
+const FACE = new THREE.Vector3(1, 0.14, 0.0195).normalize();
+const SEAT = new THREE.Vector3(611.98 - 0.97, 462, -15.5);
+/** Out of the case, along the sensor's axis. */
+const OUT = FACE.clone().negate();
+/** The middle of the sensor's flange (mm). */
+export const GEAR_SENSOR = SEAT.clone().addScaledVector(OUT, 2);
 
 /** A box w × h × l centred at c, its length along `dir` and its height as near `up` as that allows. */
 function boxAlong(w: number, h: number, l: number, c: THREE.Vector3, dir: THREE.Vector3, up = new THREE.Vector3(0, 1, 0)): THREE.BufferGeometry {
@@ -30,8 +40,10 @@ export function gearSensorHarness(k: MaterialKit): THREE.Group {
   const housing = [boxAlong(13, 11, 16, H, d), boxAlong(14.5, 12.5, 3, H.clone().addScaledVector(d, 5), d)];
   const latch = [boxAlong(4, 2, 9, H.clone().addScaledVector(d, -1).add(new THREE.Vector3(0, 6.2, 0)), d)];
   const F = H.clone().addScaledVector(d, 8);
-  const X = new THREE.Vector3(-1, 0, 0);
+  const X = OUT;
   const at = (dx: number): THREE.Vector3 => GEAR_SENSOR.clone().addScaledVector(X, dx);
+  // Across the flange (nearly along the bike's z).
+  const W = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), X).normalize();
   const cable = hoseAlong(
     [
       F.clone().addScaledVector(d, -2),
@@ -45,12 +57,12 @@ export function gearSensorHarness(k: MaterialKit): THREE.Group {
     [false, false],
   );
   const boot = [between(4.6, F.clone().addScaledVector(d, -1), F.clone().addScaledVector(d, 6), 16)];
-  // The sensor: a shank into the case, a flange bolted to it, the body and its plug.
-  const shank = [between(6, at(-20), at(0), 20)];
-  const flange = [new THREE.BoxGeometry(4, 14, 34).translate(GEAR_SENSOR.x + 2, GEAR_SENSOR.y, GEAR_SENSOR.z)];
-  const bolts = [-12, 12].map((dz) => hexAt(3.5, 3, at(1.5).add(new THREE.Vector3(0, 0, dz)), X));
+  // The sensor: a shank into the channel in the case, a flange bolted to the face, the body and its plug.
+  const shank = [between(4, at(-6.5), at(0), 20)];
+  const flange = [boxAlong(32, 12, 4, at(0), X)];
+  const bolts = [-12, 12].map((dz) => hexAt(3.5, 3, at(1.5).addScaledVector(W, dz), X));
   const body = [between(7, at(0), at(10), 24)];
-  const plug = [between(6.2, at(10), at(18), 20), new THREE.BoxGeometry(6, 3, 7).translate(GEAR_SENSOR.x - 14, GEAR_SENSOR.y + 6.5, GEAR_SENSOR.z)];
+  const plug = [between(6.2, at(10), at(18), 20), boxAlong(7, 3, 6, at(14).add(new THREE.Vector3(0, 6.5, 0)), X)];
 
   const g = new THREE.Group();
   g.name = 'gear-sensor';
