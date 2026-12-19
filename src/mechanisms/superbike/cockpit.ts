@@ -162,8 +162,11 @@ function merge(list: THREE.BufferGeometry[], m?: THREE.Matrix4): THREE.BufferGeo
 
 /* ------------------------------------------------------------------ the dash */
 
-/** Centre of the dash (bike frame, mm), how far its face leans back, and its size. */
-const DASH = { x: 1290, y: 950, tilt: THREE.MathUtils.degToRad(38), w: 168, h: 100, d: 38 };
+/**
+ * Centre of the dash (bike frame, mm), how far its face leans back, and its size. Far enough forward that the
+ * top clamp's corners pass behind its face at full lock.
+ */
+const DASH = { x: 1295.5, y: 945.7, tilt: THREE.MathUtils.degToRad(38), w: 168, h: 100, d: 38 };
 const SCREEN = { w: 136, h: 78 };
 const RED_LINE = 13000;
 const MAX_RPM = 15000;
