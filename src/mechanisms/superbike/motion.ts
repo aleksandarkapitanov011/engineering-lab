@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import type { MotionDef } from '../../core/types';
 import { FORK_OFFSET, FW, F_ROLL, RAKE_DEG, RW, R_ROLL, S, STEER_LOCK_DEG, TRAIL } from './params';
-import { PIVOT } from './swingarm';
+import { AXLE_TRAVEL, PIVOT, armTurn } from './swingarm';
 import { linkRatio } from './physics';
 import { setShockTravel } from './shock';
 import { poseLinkage } from './linkage';
@@ -19,6 +19,7 @@ import { shift } from './params';
 import { LEVER_TRAVEL, setGearLever } from './gearLever';
 import { setHoseTravel, setPads } from './brakes';
 import { setMasterRod, setPedal } from './rearBrake';
+import { setChainArm } from './chain';
 import { wheelLoads } from './physics';
 
 const L = (bg: string, en: string) => ({ bg, en });
@@ -52,7 +53,7 @@ export function holdInRoot(obj: THREE.Object3D, root: THREE.Object3D, angle = 0,
 }
 
 /** The hump: height and length (mm). */
-const HUMP = { h: 48, len: 520, width: 380 };
+const HUMP = { h: AXLE_TRAVEL.up, len: 520, width: 380 };
 /** The hump's middle runs from ahead of the front wheel to behind the rear one (mm, along x). */
 const START = FW.x + 600;
 const END = RW.x - 600;
@@ -60,13 +61,8 @@ const END = RW.x - 600;
 const CROSS = 5;
 const DURATION = 7.4;
 
-const ARM_LEN = Math.hypot(RW.x - PIVOT.x, RW.y - PIVOT.y);
-const ARM0 = Math.atan2(RW.y - PIVOT.y, RW.x - PIVOT.x);
 /** How far the swingarm turns (rad, about its spindle) when the axle rises by w mm. */
-const armAngle = (w: number): number => {
-  const dy = (RW.y + w - PIVOT.y) / ARM_LEN;
-  return Math.atan2(dy, -Math.sqrt(Math.max(0, 1 - dy * dy))) - ARM0;
-};
+const armAngle = armTurn;
 
 /** Height of the hump (mm) at distance u from its middle. */
 const humpAt = (u: number): number => (Math.abs(u) < HUMP.len / 2 ? (HUMP.h * (1 + Math.cos((2 * Math.PI * u) / HUMP.len))) / 2 : 0);
@@ -171,7 +167,7 @@ const BRAKE_LOW = 0.15;
  * mudguard over the tyre then stays clear of the nose's air duct above it (≈ 49 mm at rest).
  */
 export const DIVE = 43;
-export const LIFT = 22;
+export const LIFT = AXLE_TRAVEL.down;
 /** Wheel loads at rest and braking at 1 g (shares of the weight, %). */
 const STILL = wheelLoads(0);
 const STOP = wheelLoads(-1);
@@ -302,13 +298,13 @@ export const motions: MotionDef[] = [
       // Swingarm: about the spindle, so the axle rises by w.
       const arm = rig('arm');
       if (arm) {
-        const dy = (RW.y + w - PIVOT.y) / ARM_LEN;
-        const ang = Math.atan2(dy, -Math.sqrt(Math.max(0, 1 - dy * dy)));
-        const d = ang - ARM0;
+        const d = armTurn(w);
         const px = PIVOT.x * S;
         const py = PIVOT.y * S;
         arm.rotation.z = d;
         arm.position.set(px - (px * Math.cos(d) - py * Math.sin(d)), py - (px * Math.sin(d) + py * Math.cos(d)), 0);
+        const ch = part('chain');
+        if (ch) setChainArm(ch, d, PIVOT); // round the front sprocket, which stays on the engine
       }
       const shock = part('shock');
       if (shock) {
@@ -374,12 +370,13 @@ export const motions: MotionDef[] = [
       // The swingarm drops by e about its spindle (in the chassis), the shock extends.
       const arm = rig('arm');
       if (arm) {
-        const dy = (RW.y - e - PIVOT.y) / ARM_LEN;
-        const ang = Math.atan2(dy, -Math.sqrt(Math.max(0, 1 - dy * dy))) - ARM0;
+        const ang = armTurn(-e);
         const px = PIVOT.x * S;
         const py = PIVOT.y * S;
         _ma.makeTranslation(px, py, 0).multiply(new THREE.Matrix4().makeRotationZ(ang)).multiply(new THREE.Matrix4().makeTranslation(-px, -py, 0));
         setMatrix(arm, _mc.clone().multiply(_ma));
+        const ch = part('chain');
+        if (ch) setChainArm(ch, ang, PIVOT);
       }
       const shock = part('shock');
       if (shock) {

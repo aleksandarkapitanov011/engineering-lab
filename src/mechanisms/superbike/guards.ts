@@ -7,12 +7,12 @@
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
-import { CHAIN_Z, PATH } from './chain';
+import { CHAIN_Z, PATH, lowerRun } from './chain';
 import { RW, S, Z_R } from './params';
 import { carbon, plastic } from './look';
 import { buttonScrew, place } from './fasteners';
 import { SHIFT_SHAFT } from './gearLever';
-import { armEdge } from './swingarm';
+import { AXLE_TRAVEL, PIVOT, armEdge, armTurn } from './swingarm';
 
 type P2 = [number, number];
 /** A point on a chain run with its outward normal (away from the inside of the chain loop). */
@@ -185,8 +185,9 @@ export function sprocketCover(k: MaterialKit): THREE.Group {
   outline.holes.push(hole);
   const plate = slab(outline, CHAIN_Z - 24, CHAIN_Z - 20.5, 1.2);
   // Rim along the front, from the plate in towards the engine case. It starts past the lower run, which leaves
-  // the sprocket under the arc's first 15° (the plate itself is outside the chain).
-  const r0 = a0 + THREE.MathUtils.degToRad(17);
+  // the sprocket under the arc's first 15°, and swings up to 4° further round as the arm drops under braking
+  // (the plate itself is outside the chain).
+  const r0 = a0 + THREE.MathUtils.degToRad(22);
   const rim = new THREE.Shape();
   rim.absarc(fx, fy, R, r0, a1, false);
   rim.absarc(fx, fy, R - 3, a1, r0, true);
@@ -206,12 +207,35 @@ export function sprocketCover(k: MaterialKit): THREE.Group {
 }
 
 /**
+ * The bolt through the lower end of the left footrest hanger reaches in over the chain's lower run, from its head
+ * on the hanger's inside (z −162 … −152, mm) to its end at z −123, and droops: its end hangs 5 mm under its
+ * head's axis. As the run rises over the bump its plates ran into it. The part of it inside the head (scene
+ * units, bike frame) is lifted, all of it together, until its lowest point is over the run as high as the run
+ * goes (`above`, mm): straight out of its head. Returns how many vertices moved.
+ */
+function straightenHangerBolt(p: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, above: (x: number) => number): number {
+  const shaft: number[] = [];
+  let lift = 0;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / S;
+    const y = p.getY(i) / S;
+    const z = p.getZ(i) / S;
+    if (x < 460 || x > 492 || y < 368 || y > 395 || z < -163 || z > -118) continue;
+    shaft.push(i);
+    lift = Math.max(lift, above(x) - y);
+  }
+  for (const i of shaft) p.setY(i, p.getY(i) + lift * S);
+  return lift > 0 ? shaft.length : 0;
+}
+
+/**
  * The model's fairings round the front sprocket were shaped for a smaller cover and a chain further in: the
  * belly pan's rear corner ran through the cover and the chain's lower run, and the left side panel's lower edge
  * through the top of the cover. Moves a panel's vertices (scene units, bike frame) that lie in the cover's way
  * (from its outside face in to the engine, 4 mm round it) out of it: the belly pan's down under the cover's
- * lower edge and, behind it, under the lower run (its plates and 7 mm, for the run's drop under braking); the side panel's out of the circle of
- * the cover's arc; the rearsets' bracket (`under`) down under the cover's lower edge. The side panel's flat lower flange, its corners now round the arc, still spans the cover
+ * lower edge and, behind it, under the lower run (its plates and 4 mm, as low as the run goes under braking); the
+ * side panel's out of the circle of the cover's arc; the rearsets' bracket (`under`) down under the cover's lower
+ * edge, and its bolt over the lower run up out of the run's way (straightenHangerBolt). The side panel's flat lower flange, its corners now round the arc, still spans the cover
  * between them: those of its faces are dropped (the cover's plate hides where they were). Returns how many
  * vertices moved.
  */
@@ -222,20 +246,25 @@ export function clearFinalDrive(geo: THREE.BufferGeometry, panel: 'belly' | 'und
   const fy = PATH.front[1] + RW.y;
   const back = fx - COVER.back;
   const z0 = CHAIN_Z + 28 + m; // the cover's rim runs in to here; the chain's inner plates to CHAIN_Z + 9
-  // The lower run's bottom edge (plates 6 mm either side of its line), sampled along x; the run drops up to
-  // 3 mm more as the rear extends under braking.
-  const run: P2[] = Array.from({ length: 65 }, (_, i) => {
-    const [x, y] = PATH.lowAt(i / 64);
-    return [x + RW.x, y + RW.y - 6 - m - 3] as P2;
-  }).sort((p, q) => p[0] - q[0]);
-  const runBelow = (x: number): number => {
-    for (let i = 1; i < run.length; i++)
-      if (x <= run[i][0]) {
-        const t = (x - run[i - 1][0]) / (run[i][0] - run[i - 1][0]);
-        return run[i - 1][1] + (run[i][1] - run[i - 1][1]) * t;
-      }
-    return Infinity;
+  // The lower run's line, sampled along x, as low as it goes (the arm dropped under braking: its rear end
+  // goes down with the arm, its front stays on the sprocket) and as high (the arm up over the bump), and the
+  // run's plates, 6 mm either side of the line.
+  const along = (pts: [number, number][]) => {
+    const run = [...pts].sort((p, q) => p[0] - q[0]);
+    return (x: number): number => {
+      for (let i = 1; i < run.length; i++)
+        if (x <= run[i][0]) {
+          const t = (x - run[i - 1][0]) / (run[i][0] - run[i - 1][0]);
+          return run[i - 1][1] + (run[i][1] - run[i - 1][1]) * t;
+        }
+      return NaN;
+    };
   };
+  const rest = along(lowerRun(0, PIVOT));
+  const low = along(lowerRun(armTurn(-AXLE_TRAVEL.down), PIVOT));
+  const high = along(lowerRun(armTurn(AXLE_TRAVEL.up), PIVOT));
+  const runBelow = (x: number): number => Math.min(rest(x), low(x)) - 6 - m || Infinity;
+  const runAbove = (x: number): number => Math.max(rest(x), high(x)) + 6 + 2;
   // The cover's lower edge: the straight from its back corner to the start of its arc, then the arc.
   const ax = fx + R * Math.cos(a0);
   const ay = fy + R * Math.sin(a0);
@@ -267,6 +296,7 @@ export function clearFinalDrive(geo: THREE.BufferGeometry, panel: 'belly' | 'und
       }
     }
   }
+  if (panel === 'under') moved += straightenHangerBolt(p, runAbove);
   const index = geo.index;
   if (panel === 'side' && index) {
     // Faces still over the cover: any of 15 points spread over the face inside it.

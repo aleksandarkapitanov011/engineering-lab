@@ -511,7 +511,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'rearsets' && material.name === 'heavy_mattle') {
       dropHangerSleeves(geometry);
       clearFinalDrive(geometry, 'under');
-      clearArmTop(geometry, 3);
+      clearArmTop(geometry, 5);
     }
     if (id === 'swingarm' && material.name === 'heavy_mattle') slimPivotNut(geometry);
     if (id === 'bars' && material.name === 'hard_plastic_black') seatUnderTopClamp(geometry);

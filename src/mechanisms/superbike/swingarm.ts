@@ -90,8 +90,18 @@ export function heightAt(line: [number, number][], x: number): number {
   return NaN;
 }
 
-/** The most the arm turns up about its spindle (rad): at the top of the bump motion's hump (motion.ts). */
-const ARM_SWING = THREE.MathUtils.degToRad(4.7);
+/** How far the rear axle moves in the motions (mm, motion.ts): up over the bump's hump, down as the rear
+ *  of the bike rises off it under full braking. */
+export const AXLE_TRAVEL = { up: 48, down: 22 };
+const ARM_LEN = Math.hypot(RW.x - PIVOT.x, RW.y - PIVOT.y);
+const ARM0 = Math.atan2(RW.y - PIVOT.y, RW.x - PIVOT.x);
+/** How far the swingarm turns (rad, about its spindle, from rest) when the axle rises by w mm (falls for w < 0). */
+export function armTurn(w: number): number {
+  const dy = (RW.y + w - PIVOT.y) / ARM_LEN;
+  return Math.atan2(dy, -Math.sqrt(Math.max(0, 1 - dy * dy))) - ARM0;
+}
+/** The most the arm turns up about its spindle (rad): at the top of the bump motion's hump. */
+const ARM_SWING = -armTurn(AXLE_TRAVEL.up);
 
 /**
  * The model's right footrest hanger reached down into the top of the right arm with its front tip, and down
@@ -233,7 +243,11 @@ const scaled = (...children: THREE.Object3D[]): THREE.Group => {
   return g;
 };
 
-/** Chain slider: a plastic strip on top of the left arm where the upper run would otherwise rub on it. */
+/**
+ * Chain slider: a plastic strip on top of the left arm where the upper run would otherwise rub on it. Its top
+ * is 3 mm under the run's plates: the run comes down towards the arm as the arm drops under braking (the front
+ * sprocket stays on the engine).
+ */
 function slider(): THREE.BufferGeometry {
   const { upR, upF, phi, b } = PATH;
   const len = Math.hypot(upF[0] - upR[0], upF[1] - upR[1]);
@@ -245,8 +259,8 @@ function slider(): THREE.BufferGeometry {
   const at = (s: number, o: number): [number, number] => [AX.x + upR[0] + d[0] * s + n[0] * o, AX.y + upR[1] + d[1] * s + n[1] * o];
   const sh = new THREE.Shape();
   sh.moveTo(...at(s0, -15));
-  sh.lineTo(...at(s0 + 12, -7));
-  sh.lineTo(...at(s1, -7));
+  sh.lineTo(...at(s0 + 12, -9));
+  sh.lineTo(...at(s1, -9));
   sh.lineTo(...at(s1, -15));
   sh.closePath();
   return slab(sh, CHAIN_Z - 12, -Z_FRONT + WIDTH / 2 - 4, 0.6);
