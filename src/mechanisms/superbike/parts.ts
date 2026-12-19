@@ -23,6 +23,7 @@ import { FRONT_TYRE, REAR_TYRE, fitTyre } from './tyres';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
 import { CRANK, PRIMARY, RAKE_DEG, RW, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
+import { headlights } from './headlights';
 
 const L = (bg: string, en: string) => ({ bg, en });
 const sc = (x: number, y: number, z: number): Vec3 => [x * S, y * S, z * S];
@@ -327,7 +328,7 @@ export function makeParts(): PartDef[] {
     {
       id: 'nose',
       meta: meta(['Преден обтекател', 'Front fairing'], ['Пластмаса, LED фарове', 'Plastic, LED headlights'], ['Разцепва въздуха пред ездача и носи фаровете; отпред влиза въздухът за въздушната кутия (ram air).', 'Parts the air in front of the rider and carries the headlights; the air for the airbox enters at the front (ram air).'], [['Фарове', 'Headlights', 'LED']], ['Нос', 'Nose']),
-      build: fixedPart('nose'),
+      build: (c) => fixedPart('nose')(c).add(headlights(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(360, 150, -140), order: 0 },
     },
