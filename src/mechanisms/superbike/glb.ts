@@ -496,7 +496,14 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'frame' && material.name === 'Material_black_plastic') breakEdgeStrip(geometry);
     if ((id === 'sideL' || id === 'sideR') && material.name === 'body_red_paint') clearEdgeStrip(geometry);
     if (id === 'frame' && material.name === 'body_black_paint') shortenTrayFront(geometry);
-    if (id === 'frame' && (material.name === 'body_black_paint' || material.name === 'hard_plastic_black')) underSeat(geometry);
+    if (id === 'frame' && material.name === 'body_black_paint') underSeat(geometry, 4);
+    if (id === 'frame' && material.name === 'hard_plastic_black') {
+      underSeat(geometry, 4.4); // just under the tray's side plates, which rest on it there
+      dropWhere(geometry, (c) => c.x > 480); // see underTail
+    }
+    if (id === 'frame' && material.name === 'Material_black_plastic') clearCrankcase(geometry);
+    if ((id === 'sideL' || id === 'sideR') && (material.name === 'body_red_paint' || material.name === 'livery'))
+      openPanelFloor(geometry);
     if (id === 'tank' && material.name === 'body_red_paint.005') liftTankEdge(geometry);
     // Out of the way of the front sprocket's cover and the chain (guards.ts).
     if (id === 'belly') clearFinalDrive(geometry, 'belly');
@@ -512,6 +519,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'exhaust' && material.name === 'Material.030') dropRearHeaders(geometry); // see silencer.ts
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
     if (id === 'tail' && material.name !== 'body_red_paint' && material.name !== 'Material.034') dropPlateHanger(geometry);
+    if (id === 'tail' && material.name === 'body_black_paint') underTail(geometry);
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);
     geometry.userData.smooth = true; // keep the model's own normals
     geometry.userData.keep = true; // shared: no scene disposes it
@@ -699,15 +707,74 @@ function shortenTrayFront(geo: THREE.BufferGeometry): void {
 
 /**
  * The seat's base sits 2…8 mm down into the tray's upper edges (400…540 mm forward). Its lower edge falls from
- * 754 mm up at 410 mm forward to 734 mm at 510 mm; the tray's edges are brought down to 4 mm under that line.
+ * 754 mm up at 410 mm forward to 734 mm at 510 mm; the tray's edges are brought down to `gap` mm under that line.
  */
-function underSeat(geo: THREE.BufferGeometry): void {
+function underSeat(geo: THREE.BufferGeometry, gap: number): void {
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) / S;
     if (x < 400 || x > 540 || Math.abs(p.getZ(i)) < 60 * S) continue;
-    const limit = 734.4 + (510 - x) * 0.2 - 4;
+    const limit = 734.4 + (510 - x) * 0.2 - gap;
     if (p.getY(i) > limit * S) p.setY(i, limit * S);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+/**
+ * The tail's black inner tray and the frame's black plastic cover under the seat lie in one another from 480 mm
+ * forward, and both run on down into the engine's black box behind the cylinders. The cover is left out there
+ * (wholly inside the tray: see mergedPart); the tray keeps 90 mm out from the middle beside the seat's side
+ * plates (415…600 mm forward), stops at 555 mm forward below 720 mm up (the box hides the rest), and its top
+ * edge under the seat's back stays 3 mm under the seat (250…430 mm forward).
+ */
+function underTail(geo: THREE.BufferGeometry): void {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / S;
+    const y = p.getY(i) / S;
+    const z = p.getZ(i) / S;
+    if (x > 415 && x < 600 && y > 685 && y < 755 && Math.abs(z) > 90) p.setZ(i, Math.sign(z) * 90 * S);
+    if (x > 250 && x < 430 && Math.abs(z) > 95) p.setY(i, Math.min(y, 792 - (x - 267) * 0.27 - 3) * S);
+  }
+  p.needsUpdate = true;
+  dropWhere(geo, (c) => c.x > 555 && c.y < 720);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+/**
+ * The hose the frame's black plastics run along the right of the crankcase (684…775 mm forward, 522…542 mm up)
+ * lay 93…99 mm out, through the case's bosses at 99 mm: it is taken 8 mm out. Its upper end, which met the
+ * underside of the box above at 560 mm up, stops just under it.
+ */
+function clearCrankcase(geo: THREE.BufferGeometry): void {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / S;
+    const y = p.getY(i) / S;
+    const z = p.getZ(i) / S;
+    if (x > 684 && x < 775 && y > 522 && y < 542 && z > 86 && z < 104) p.setZ(i, (z + 8) * S);
+    if (x > 688 && x < 700 && z > 100 && y > 559.6) p.setY(i, 559.6 * S);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+/**
+ * Each side panel's floor, the inward flange along its lower edge beside the crankcase (893…970 mm forward,
+ * 385…405 mm up), reached 70…95 mm in from the middle, over the case's bolt heads: its inner edge goes out to
+ * the panel's skin at 104 mm, out of sight below the belly.
+ */
+function openPanelFloor(geo: THREE.BufferGeometry): void {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / S;
+    const y = p.getY(i) / S;
+    const z = Math.abs(p.getZ(i) / S);
+    if (x > 893 && x < 970 && y > 385 && y < 405 && z > 70 && z < 95) p.setZ(i, Math.sign(p.getZ(i)) * 104 * S);
   }
   p.needsUpdate = true;
   geo.computeBoundingBox();
