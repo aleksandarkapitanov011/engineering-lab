@@ -166,8 +166,11 @@ const BRAKE_OFF = 3.6;
 const BRAKE_T = 7;
 /** Lowest share of the speed reached (1 g for 2.7 s from about 100 km/h). */
 const BRAKE_LOW = 0.15;
-/** At full braking: the front axle rises this much towards the chassis, the rear drops away from it (mm). */
-export const DIVE = 55;
+/**
+ * At full braking: the front axle rises this much towards the chassis, the rear drops away from it (mm). The
+ * mudguard over the tyre then stays clear of the nose's air duct above it (≈ 49 mm at rest).
+ */
+export const DIVE = 43;
 export const LIFT = 22;
 /** Wheel loads at rest and braking at 1 g (shares of the weight, %). */
 const STILL = wheelLoads(0);
