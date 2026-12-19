@@ -17,6 +17,7 @@ import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
 import { frameArms } from './frameArms';
 import { sideSilencer } from './silencer';
+import { tailLights } from './taillights';
 import { SHOCK_LEN, SHOCK_STROKE, isStockShock, rearShock } from './shock';
 import { radiatorPack } from './radiator';
 import { FRONT_TYRE, REAR_TYRE, fitTyre } from './tyres';
@@ -321,8 +322,8 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'tail',
-      meta: meta(['Опашка', 'Tail'], ['Пластмаса, LED стоп', 'Plastic, LED tail light'], ['Покрива задната подрамка и носи стопа; формата ѝ отделя чисто въздуха зад мотора. Без стойка за номер – като на писта.', 'Covers the rear subframe and carries the tail light; its shape lets the air leave cleanly. No plate hanger – as on the track.'], [['Стоп', 'Tail light', 'LED']]),
-      build: (c) => withLivery('tail', fixedPart('tail')(c), c.materials),
+      meta: meta(['Опашка', 'Tail'], ['Пластмаса, LED стоп', 'Plastic, LED tail light'], ['Покрива задната подрамка; двата С-образни LED стопа светят около отворите, през които излиза въздухът. Без стойка за номер – като на писта; отдолу висят заглушителите.', 'Covers the rear subframe; the two C-shaped LED tail lights glow round the outlets the air leaves through. No plate hanger – as on the track; the silencers hang underneath.'], [['Стоп', 'Tail light', 'LED']]),
+      build: (c) => tailLights(withLivery('tail', fixedPart('tail')(c), c.materials), c.materials),
       position: [0, 0, 0],
       explode: { offset: sc(-280, 320, 0), order: 1 },
     },
