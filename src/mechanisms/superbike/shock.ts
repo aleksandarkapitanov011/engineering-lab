@@ -25,11 +25,13 @@ export const SHOCK_STROKE = 60;
 
 /** Along the axis, from the top eye (t = 0) down. */
 const SPRING_TOP = 46;
-const SPRING_BOTTOM = SHOCK_LEN - 26;
+// The spring seat sits 30 mm above the bottom eye, clear of the rocker's plates round it.
+const SPRING_BOTTOM = SHOCK_LEN - 30;
 const SPRING_LEN = SPRING_BOTTOM - SPRING_TOP;
 // A racing spring: 8.4 mm wire on a 44.8 mm inside diameter, 7.5 close turns (clear of coil bind at full
 // stroke). Its outside (r 30.8 mm) stays clear of the exhaust header that passes 31.4 mm from the axis beside
-// it, also when the turns close up there at full stroke; its inside clears the damper body.
+// it, also when the turns close up there at full stroke; its inside clears the damper body and its bands
+// (all within 22.15 mm).
 const COIL_R = 26.6;
 const WIRE_R = 4.2;
 const TURNS = 7.5;
@@ -38,8 +40,9 @@ const COLLAR_R = COIL_R + WIRE_R + 0.3;
 
 /** A lathe on the local axis (local −y, t down): profile [radius, t]. */
 function turned(profile: [number, number][], seg = 56): THREE.BufferGeometry {
+  // The lathe faces outwards when its profile runs up (+y): t runs down, so the profile is taken in reverse.
   return new THREE.LatheGeometry(
-    profile.map(([r, t]) => new THREE.Vector2(r, -t)),
+    profile.map(([r, t]) => new THREE.Vector2(r, -t)).reverse(),
     seg,
   );
 }
@@ -65,7 +68,13 @@ function eye(t: number, r: number, width: number): THREE.BufferGeometry[] {
   const ring = new THREE.CylinderGeometry(r, r, width, 28, 1, true).rotateX(Math.PI / 2).translate(0, -t, 0);
   const front = new THREE.RingGeometry(r * 0.52, r, 28).translate(0, -t, width / 2);
   const back = new THREE.RingGeometry(r * 0.52, r, 28).rotateY(Math.PI).translate(0, -t, -width / 2);
-  return [ring, front, back];
+  // The bore, facing in: the eye is solid metal round its bearing.
+  const bore = new THREE.CylinderGeometry(r * 0.52, r * 0.52, width, 28, 1, true).rotateX(Math.PI / 2).translate(0, -t, 0);
+  const idx = bore.index!.array as Uint16Array | Uint32Array;
+  for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+  const nor = bore.attributes.normal;
+  for (let i = 0; i < nor.count; i++) nor.setXYZ(i, -nor.getX(i), -nor.getY(i), -nor.getZ(i));
+  return [ring, front, back, bore];
 }
 
 /** The coil spring from local y = 0 down to −SPRING_LEN, closed and ground flat at both ends. */
@@ -99,6 +108,19 @@ function knob(r: number, len: number): THREE.BufferGeometry {
     else s.lineTo(rr * Math.cos(a), rr * Math.sin(a));
   }
   return new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false }).rotateX(Math.PI / 2);
+}
+
+/** Mills a part flat at ±half across the bike (local z): the faces beyond are pressed onto the flats. */
+function flats(geo: THREE.BufferGeometry, half: number): THREE.BufferGeometry {
+  const p = geo.attributes.position;
+  const n = geo.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const z = p.getZ(i);
+    if (Math.abs(z) < half) continue;
+    p.setZ(i, Math.sign(z) * half);
+    n.setXYZ(i, 0, 0, Math.sign(z));
+  }
+  return geo;
 }
 
 const merge = (list: THREE.BufferGeometry[]): THREE.BufferGeometry => {
@@ -156,12 +178,14 @@ export function rearShock(k: MaterialKit): THREE.Group {
     g,
     'head',
     merge([
+      // Narrow under the eye, where the bracket's cheeks hold it, then out to the full head.
       turned([
-        [0, 8],
-        [12, 8],
-        [17, 12],
-        [26, 14],
-        [27, 15],
+        [0, 10],
+        [11, 10],
+        [13, 15],
+        [17, 19],
+        [26, 21],
+        [27, 22],
         [27, 30],
         [25.5, 31],
         [0, 31],
@@ -171,10 +195,10 @@ export function rearShock(k: MaterialKit): THREE.Group {
   );
   add(g, 'body', band(22.0, 31, 116), body);
   // A black band near the top of the body, and the thread for the preload collar.
-  add(g, 'body_band', band(22.3, 62, 70), black);
+  add(g, 'body_band', band(22.15, 62, 70), black);
   // Machined grooves round the body below the collar.
-  for (const t of [78, 84, 90]) add(g, 'groove', band(22.2, t, t + 1.6), black);
-  add(g, 'thread', band(22.3, 34, 58, 64), steel);
+  for (const t of [78, 84, 90]) add(g, 'groove', band(22.1, t, t + 1.6), black);
+  add(g, 'thread', band(22.15, 34, 58, 64), steel);
   // The preload collar (red) and its lock ring (black), with the slots for the C-spanner.
   add(g, 'collar', band(COLLAR_R, SPRING_TOP - 8, SPRING_TOP - 1), red);
   add(g, 'lock_ring', band(COLLAR_R - 0.8, SPRING_TOP - 13, SPRING_TOP - 9.5), black);
@@ -184,7 +208,7 @@ export function rearShock(k: MaterialKit): THREE.Group {
     const r = COLLAR_R - 2.2;
     add(g, 'slot', new THREE.BoxGeometry(3, 5, 3).rotateY(-a).translate(r * Math.cos(a), -(SPRING_TOP - 4.5), r * Math.sin(a)), dark);
   }
-  add(g, 'body_end', band(22.3, 114, 120), dark);
+  add(g, 'body_end', band(22.15, 114, 120), dark);
 
   // Piggyback reservoir on the head, beside the spring towards the rear wheel (local −x after placing) and a
   // little to the left, where it clears the spring, the exhaust pipes and the tail.
@@ -200,7 +224,8 @@ export function rearShock(k: MaterialKit): THREE.Group {
   const neckLen = RES_D - 20;
   const toAxis = new THREE.Vector3(-Math.cos(RES_A), 0, -Math.sin(RES_A));
   const neck = new THREE.CylinderGeometry(9, 9, neckLen, 20).translate(0, neckLen / 2, 0);
-  neck.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), toAxis)).translate(0, -12, 0);
+  // Into the head (t 22, above the thread and the lock ring).
+  neck.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), toAxis)).translate(0, -6, 0);
   add(res, 'neck', neck, black);
   res.position.set(RES_D * Math.cos(RES_A), -16, RES_D * Math.sin(RES_A));
   g.add(res);
@@ -223,9 +248,10 @@ export function rearShock(k: MaterialKit): THREE.Group {
     black,
   );
   add(lower, 'circlip', band(21, SPRING_BOTTOM + 8, SPRING_BOTTOM + 10, 32), steel);
-  add(lower, 'clevis', merge([band(17, SPRING_BOTTOM + 6, SHOCK_LEN - 8), new THREE.BoxGeometry(26, 18, 26).translate(0, -(SHOCK_LEN - 6), 0)]), dark);
+  // The clevis is milled flat either side (12.4 mm from the middle), to pass between the rocker's plates.
+  add(lower, 'clevis', flats(merge([band(17, SPRING_BOTTOM + 6, SHOCK_LEN - 8), new THREE.BoxGeometry(26, 18, 26).translate(0, -(SHOCK_LEN - 6), 0)]), 12.4), dark);
   add(lower, 'eye_bottom', merge([...eye(SHOCK_LEN, 12, 26), band(5.5, -13, 13).rotateX(Math.PI / 2).translate(0, -SHOCK_LEN, 0)]), steel);
-  add(lower, 'rebound_knob', knob(7, 7).rotateZ(Math.PI / 2).translate(-14, -(SHOCK_LEN - 12), 0), red);
+  add(lower, 'rebound_knob', knob(7, 7).rotateZ(Math.PI / 2).translate(-14, -(SHOCK_LEN - 8.5), 0), red);
   add(lower, 'bearing_bottom', new THREE.SphereGeometry(7.5, 20, 14).scale(1, 1, 0.9).translate(0, -SHOCK_LEN, 0), chrome);
   g.add(lower);
 
@@ -257,11 +283,11 @@ export function setShockTravel(obj: THREE.Object3D, travel: number): void {
 }
 
 /**
- * The model's own shock meshes this one replaces: body, spring ring and its seat, and the arm of its old top
- * mount (it would run through the preload collar of this one).
+ * The model's own shock meshes this one replaces: body, spring ring and its seat, the arm of its old top
+ * mount (it would run through the preload collar of this one) and its old preload ring (through the body).
  */
 export function isStockShock(mesh: THREE.Mesh): boolean {
   const name = mesh.name;
   if (name.endsWith(':hard_plastic_black') || name.endsWith(':Material.029') || name.endsWith(':Material.038')) return true;
-  return name.endsWith(':heavy_mattle') && mesh.geometry.attributes.position.count > 450;
+  return name.endsWith(':heavy_mattle');
 }

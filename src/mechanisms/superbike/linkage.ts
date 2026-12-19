@@ -30,9 +30,9 @@ const Z = SHOCK_BOTTOM.z;
 /** Inside the left swingarm arm, where the rocker's boss is welded. */
 const ARM_INNER = -92;
 /** The shock's eyes are 26 mm (bottom) and 24 mm (top) wide; the cheeks sit just outside them. */
-const ROCKER_GAP = 13.6;
+const ROCKER_GAP = 14.4;
 const PLATE = 5;
-const TOP_GAP = 12.6;
+const TOP_GAP = 13.4;
 /** The tie rod's plates, just outside the rocker's; the lug on the crankcase fills the gap between them. */
 const ROD_GAP = ROCKER_GAP + PLATE + 0.6;
 const ROD_PLATE = 4.5;
@@ -108,7 +108,7 @@ export function shockLinkage(k: MaterialKit): THREE.Group {
   top.name = 'shock-mount-top';
   const tz = SHOCK_TOP.z;
   const topCircles: [number, number, number][] = [
-    [SHOCK_TOP.x, SHOCK_TOP.y, 15],
+    [SHOCK_TOP.x, SHOCK_TOP.y, 13.5], // round the eye, clear of the head below it
     [ENGINE_TOP_X, SHOCK_TOP.y - 22, 4],
     [ENGINE_TOP_X, SHOCK_TOP.y + 20, 4],
   ];
