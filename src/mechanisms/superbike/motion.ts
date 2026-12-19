@@ -12,6 +12,7 @@ import { FORK_OFFSET, FW, F_ROLL, RAKE_DEG, RW, R_ROLL, S, STEER_LOCK_DEG, TRAIL
 import { PIVOT } from './swingarm';
 import { linkRatio } from './physics';
 import { setShockTravel } from './shock';
+import { poseLinkage } from './linkage';
 import { forkTravel, setForkTravel } from './fork';
 import { DRUM_GEARS, gearRate, gearRatio, setDogRings, setShifter } from './gearbox';
 import { shift } from './params';
@@ -61,6 +62,11 @@ const DURATION = 7.4;
 
 const ARM_LEN = Math.hypot(RW.x - PIVOT.x, RW.y - PIVOT.y);
 const ARM0 = Math.atan2(RW.y - PIVOT.y, RW.x - PIVOT.x);
+/** How far the swingarm turns (rad, about its spindle) when the axle rises by w mm. */
+const armAngle = (w: number): number => {
+  const dy = (RW.y + w - PIVOT.y) / ARM_LEN;
+  return Math.atan2(dy, -Math.sqrt(Math.max(0, 1 - dy * dy))) - ARM0;
+};
 
 /** Height of the hump (mm) at distance u from its middle. */
 const humpAt = (u: number): number => (Math.abs(u) < HUMP.len / 2 ? (HUMP.h * (1 + Math.cos((2 * Math.PI * u) / HUMP.len))) / 2 : 0);
@@ -302,7 +308,10 @@ export const motions: MotionDef[] = [
         arm.position.set(px - (px * Math.cos(d) - py * Math.sin(d)), py - (px * Math.sin(d) + py * Math.cos(d)), 0);
       }
       const shock = part('shock');
-      if (shock) setShockTravel(shock, shockTravel(w));
+      if (shock) {
+        setShockTravel(shock, shockTravel(w));
+        poseLinkage(shock, armAngle(w), shockTravel(w));
+      }
       // Front: the wheel, the calipers and the mudguard ride on the fork's feet, up along the legs.
       const f = t === 0 ? 0 : forkTravel(frontTravel(t));
       const front = rig('front');
@@ -370,7 +379,10 @@ export const motions: MotionDef[] = [
         setMatrix(arm, _mc.clone().multiply(_ma));
       }
       const shock = part('shock');
-      if (shock) setShockTravel(shock, shockTravel(-e));
+      if (shock) {
+        setShockTravel(shock, shockTravel(-e));
+        poseLinkage(shock, armAngle(-e), shockTravel(-e));
+      }
       // The fork is pushed in by d (upright): the wheel, the calipers and the mudguard rise along the legs.
       const f = forkTravel(d);
       const front = rig('front');

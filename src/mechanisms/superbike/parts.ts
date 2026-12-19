@@ -19,6 +19,7 @@ import { frameArms } from './frameArms';
 import { undertailExhaust } from './silencer';
 import { tailLights } from './taillights';
 import { SHOCK_LEN, SHOCK_STROKE, isStockShock, rearShock } from './shock';
+import { shockLinkage } from './linkage';
 import { radiatorPack } from './radiator';
 import { FRONT_TYRE, REAR_TYRE, fitTyre } from './tyres';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
@@ -177,11 +178,11 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'shock',
-      meta: meta(['Заден амортисьор', 'Rear shock'], ['Стомана, алуминий, газ азот', 'Steel, aluminium, nitrogen gas'], ['Пружината носи тежестта, а хидравликата гаси люлеенето. Отгоре е черната глава и позлатеното тяло с резбата, по която червената гайка с черната контрагайка задава предварителното натягане на жълтата пружина; до пружината е златният резервоар с азот и синьото копче за компресията. Отдолу хромираният прът влиза в тялото, гумен ограничител спира удара в края на хода, а червеното копче до долното око регулира отскока. Лостовият механизъм прави окачването прогресивно.', 'The spring carries the weight and the damper stops the bouncing. At the top are the black head and the gold anodised body with the thread on which the red collar and its black lock ring set the preload of the yellow spring; beside the spring sits the gold nitrogen reservoir with the blue compression knob. Below, the chrome shaft slides into the body, a rubber bump stop takes the end of the stroke, and the red knob by the bottom eye sets the rebound. The linkage makes the suspension progressive.'], [['Ход на колелото', 'Wheel travel', '130 mm'], ['Дължина между очите', 'Eye to eye', `${Math.round(SHOCK_LEN)} mm`], ['Ход на амортисьора', 'Shock stroke', `${SHOCK_STROKE} mm`]], ['Амортисьор', 'Shock']),
+      meta: meta(['Заден амортисьор', 'Rear shock'], ['Стомана, алуминий, газ азот', 'Steel, aluminium, nitrogen gas'], ['Пружината носи тежестта, а хидравликата гаси люлеенето. Отгоре е черната глава и позлатеното тяло с резбата, по която червената гайка с черната контрагайка задава предварителното натягане на жълтата пружина; до пружината е златният резервоар с азот и синьото копче за компресията. Отдолу хромираният прът влиза в тялото, гумен ограничител спира удара в края на хода, а червеното копче до долното око регулира отскока. Горе амортисьорът е закрепен със скоба за гърба на двигателя, долу – за коромисло на махалото; тяга от коромислото до картера го завърта и прави окачването прогресивно.', 'The spring carries the weight and the damper stops the bouncing. At the top are the black head and the gold anodised body with the thread on which the red collar and its black lock ring set the preload of the yellow spring; beside the spring sits the gold nitrogen reservoir with the blue compression knob. Below, the chrome shaft slides into the body, a rubber bump stop takes the end of the stroke, and the red knob by the bottom eye sets the rebound. At the top a bracket holds the shock to the back of the engine, at the bottom a rocker on the swingarm; a tie rod from the rocker to the crankcase turns it and makes the suspension progressive.'], [['Ход на колелото', 'Wheel travel', '130 mm'], ['Дължина между очите', 'Eye to eye', `${Math.round(SHOCK_LEN)} mm`], ['Ход на амортисьора', 'Shock stroke', `${SHOCK_STROKE} mm`]], ['Амортисьор', 'Shock']),
       build: (c) => {
         const g = fixedPart('shock')(c);
         g.children.filter((m) => isStockShock(m as THREE.Mesh)).forEach((m) => m.removeFromParent());
-        return g.add(rearShock(c.materials));
+        return g.add(rearShock(c.materials), shockLinkage(c.materials));
       },
       position: [0, 0, 0],
       explode: { offset: sc(-60, 470, 0), order: 3 },
