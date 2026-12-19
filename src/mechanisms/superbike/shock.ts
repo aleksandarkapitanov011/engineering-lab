@@ -188,7 +188,7 @@ export function rearShock(k: MaterialKit): THREE.Group {
 
   // Piggyback reservoir on the head, beside the spring towards the rear wheel (local −x after placing) and a
   // little to the left, where it clears the spring, the exhaust pipes and the tail.
-  const RES_D = 54; // clear of the spring (outer radius 34 mm)
+  const RES_D = 54; // 6.6 mm clear of the spring (outer radius 30.8 mm)
   const RES_A = THREE.MathUtils.degToRad(190);
   const res = new THREE.Group();
   res.name = 'reservoir';
