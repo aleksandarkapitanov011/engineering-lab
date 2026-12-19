@@ -344,6 +344,39 @@ function spring(len: number): THREE.BufferGeometry {
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), turns * 16, 1.7, 6, false);
 }
 
+/** A round room something turns or slides in: along `dir` from `at`, from t0 to t1, out to radius r (mm). */
+export interface Room {
+  at: THREE.Vector3;
+  dir: THREE.Vector3;
+  t0: number;
+  t1: number;
+  r: number;
+}
+
+/**
+ * The room the moving parts of the top end take (mm, crank frame): each bore, where the piston slides and the
+ * rod swings, with its liner round it; each valve with its spring and tappet, from its head (down by its lift)
+ * to the tappet's top; each camshaft with its lobes as they turn, and its drive gear.
+ */
+export function topEndRooms(): Room[] {
+  const rooms: Room[] = [];
+  for (const c of CYLS) {
+    const u = axis(c.bank);
+    const at = V(0, 0, c.z);
+    rooms.push({ at, dir: u, t0: 30, t1: DECK - 6, r: BORE_R + 5 }, { at, dir: u, t0: DECK - 6, t1: DECK + 1, r: BORE_R + 10 });
+    for (const kind of ['I', 'E'] as Kind[])
+      for (const dz of [-VALVE_DZ, VALVE_DZ])
+        rooms.push({ at: valveFace(c.bank, kind).setZ(c.z + dz), dir: valveAxis(c.bank, kind), t0: -CAM_LIFT - 1, t1: VALVE_L + 5, r: 16 });
+  }
+  for (const { bank, kind } of CAMS) {
+    const [z0, z1, g0, g1] = bank === 'F' ? [-84, 70, 65.5, 69.5] : [-73, 84, -72.5, -69];
+    const centre = camCentre(bank, kind);
+    rooms.push({ at: centre.clone().setZ(z0 + 1), dir: V(0, 0, 1), t0: 0, t1: z1 - z0 - 2, r: CAM_RB + CAM_LIFT + 1 });
+    rooms.push({ at: centre.clone().setZ(g0), dir: V(0, 0, 1), t0: 0, t1: g1 - g0, r: 27 });
+  }
+  return rooms;
+}
+
 export function valvetrain(k: MaterialKit): THREE.Group {
   const camMat = k.bearingSteel();
   const valveMat = k.steel();

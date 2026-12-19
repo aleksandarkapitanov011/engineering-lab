@@ -20,6 +20,7 @@ import { clearSteeringSweep } from './fork';
 import { clearFinalDrive } from './guards';
 import { PIVOT, REAR_DISC_Z, clearArmTop } from './swingarm';
 import { IDLER, MAIN } from './gearbox';
+import { topEndRooms } from './engine';
 
 export const CREDIT = {
   author: 'ROY',
@@ -519,7 +520,6 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'exhaust' && material.name === 'Material.031') dropStockTips(geometry); // see silencer.ts
     if (id === 'exhaust' && material.name === 'Material.030') dropRearHeaders(geometry); // see silencer.ts
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
-    if (id === 'engine' && material.name !== 'Material.030') clearGearbox(geometry);
     if (id === 'tail' && material.name !== 'body_red_paint' && material.name !== 'Material.034') dropPlateHanger(geometry);
     if (id === 'tail' && material.name === 'body_black_paint') underTail(geometry);
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);
@@ -529,6 +529,9 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     geometry.userData.keep = true; // shared: no scene disposes it
     return { geometry, material };
   });
+  // The engine's shell out of the room its moving parts take, all its meshes at once (clearMovingRoom).
+  // The gold covers (Material.030, dropCoverBacks) keep their own shape, but what stands on them is held.
+  if (id === 'engine') clearMovingRoom(list.map((l) => l.geometry), list.map((l) => l.material.name !== 'Material.030'));
   list = list.filter((l) => !l.geometry.index || l.geometry.index.count > 0); // a material whose pieces all went
   // Several of the model's materials share a name: a piece is in one of them.
   for (const n of NUDGES) if (n.part === id && !placed.has(n)) console.warn(`nudge: no piece of ${n.part}/${n.material} at ${n.at}`);
@@ -1209,37 +1212,169 @@ const GEAR_TRAIN: { c: { x: number; y: number }; r: number; z0: number; z1: numb
 ];
 
 /**
- * The model's crankcase has walls and ribs inside, made for its own gearbox: in a section they ran through the
- * gears of this one, the output shaft's largest straight through a wall behind it. Its faces that reach into
- * the room the gear train turns in (GEAR_TRAIN: any of 15 points spread over the face) are left out; the outer
- * shell, all of it outside that room, is kept.
+ * The room the engine's moving parts take (mm, bike frame): the gear train's (GEAR_TRAIN), round the shafts,
+ * and the top end's (engine.ts), the bores, valves and camshafts, moved out from the crank axis.
  */
-function clearGearbox(geo: THREE.BufferGeometry): void {
-  const index = geo.index;
-  if (!index) return;
-  const p = geo.attributes.position;
-  const a = index.array;
-  const keep: number[] = [];
+const MOVING_ROOM = (() => {
+  const z = new THREE.Vector3(0, 0, 1);
+  const train = GEAR_TRAIN.map((g) => ({ at: new THREE.Vector3(g.c.x, g.c.y, g.z0), dir: z, t0: 0, t1: g.z1 - g.z0, r: g.r }));
+  const top = topEndRooms().map((r) => ({ ...r, at: r.at.clone().add(new THREE.Vector3(CRANK.x, CRANK.y, 0)) }));
+  return [...train, ...top];
+})();
+
+/**
+ * The model's crankcase and heads have walls and ribs inside, made for its own engine: in a section they ran
+ * through the gears of this one (the output shaft's largest straight through a wall behind it), through its
+ * cylinder liners, pistons, valves and camshafts. Their faces that reach into the room the moving parts take
+ * (MOVING_ROOM: any of the points spread over the face, at most 4 mm apart) are left out of the engine's meshes
+ * `geos`; the outer shell, all of it outside that room, is kept. (Where this engine's cylinders are wider than
+ * the model's block, the block is open round them and their liners show.) So are what was left of a rib cut off its wall, and the bolts,
+ * bits and slivers that stood on a face now gone and are left standing on nothing (orphans): no corner of
+ * theirs within 0.6 mm of a face of another piece, in any of the meshes. All of them at once: a piece of one
+ * mesh may stand on a piece of another. Only the meshes marked in `cut` are cut; the rest hold.
+ */
+function clearMovingRoom(geos: THREE.BufferGeometry[], cut: boolean[]): void {
+  const d = new THREE.Vector3();
   const inside = (x: number, y: number, z: number): boolean =>
-    GEAR_TRAIN.some((g) => z > g.z0 && z < g.z1 && Math.hypot(x - g.c.x, y - g.c.y) < g.r);
-  for (let t = 0; t < a.length; t += 3) {
-    let hit = false;
-    for (let u = 0; u <= 4 && !hit; u++)
-      for (let v = 0; u + v <= 4 && !hit; v++) {
-        const w = 4 - u - v;
-        const q = (get: (i: number) => number): number => (get(a[t]) * u + get(a[t + 1]) * v + get(a[t + 2]) * w) / 4 / S;
-        hit = inside(q((i) => p.getX(i)), q((i) => p.getY(i)), q((i) => p.getZ(i)));
+    MOVING_ROOM.some((r) => {
+      d.set(x, y, z).sub(r.at);
+      const t = d.dot(r.dir);
+      return t > r.t0 && t < r.t1 && d.addScaledVector(r.dir, -t).length() < r.r;
+    });
+  const cell = 2 * S;
+  const key = (x: number, y: number, z: number) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
+  const near = new Set<string>(); // round the corners of the faces dropped
+  const markNear = (p: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number) => {
+    for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) for (const dz of [-1, 0, 1])
+      near.add(key(p.getX(i) + dx * cell, p.getY(i) + dy * cell, p.getZ(i) + dz * cell));
+  };
+  const kept = geos.map((geo, g) => {
+    const index = geo.index;
+    if (!index) return [];
+    if (!cut[g]) return [...index.array];
+    const p = geo.attributes.position;
+    const a = index.array;
+    const keep: number[] = [];
+    const edge = (i: number, j: number) => Math.hypot(p.getX(i) - p.getX(j), p.getY(i) - p.getY(j), p.getZ(i) - p.getZ(j)) / S;
+    for (let t = 0; t < a.length; t += 3) {
+      // Points spread over the face, at most 4 mm apart (15 on a small face).
+      const n = Math.min(40, Math.max(4, Math.ceil(Math.max(edge(a[t], a[t + 1]), edge(a[t + 1], a[t + 2]), edge(a[t + 2], a[t])) / 4)));
+      const reaches = (): boolean => {
+        for (let u = 0; u <= n; u++)
+          for (let v = 0; u + v <= n; v++) {
+            const w = n - u - v;
+            const q = (get: (i: number) => number): number => (get(a[t]) * u + get(a[t + 1]) * v + get(a[t + 2]) * w) / n / S;
+            if (inside(q((i) => p.getX(i)), q((i) => p.getY(i)), q((i) => p.getZ(i)))) return true;
+          }
+        return false;
+      };
+      const hit = reaches();
+      if (!hit) keep.push(a[t], a[t + 1], a[t + 2]);
+      else for (let j = 0; j < 3; j++) markNear(p, a[t + j]);
+    }
+    // What is left of a rib cut off from its wall hangs in the case on its own.
+    const before = pieceSizes(geo, [...a]);
+    const after = pieceSizes(geo, keep);
+    const out: number[] = [];
+    for (let t = 0; t < keep.length / 3; t++) {
+      if (after.size[t] > 60 || after.size[t] >= before.sizeOf(keep, t)) out.push(keep[t * 3], keep[t * 3 + 1], keep[t * 3 + 2]);
+      else for (let j = 0; j < 3; j++) markNear(p, keep[t * 3 + j]);
+    }
+    return out;
+  });
+  // Orphans, a few rounds: a piece held only by an orphan is one too.
+  const tri = new THREE.Triangle();
+  const closest = new THREE.Vector3();
+  const corner = new THREE.Vector3();
+  for (let round = 0; round < 5; round++) {
+    // The faces kept, on a 10 mm grid, for the "held" test.
+    const grid = new Map<string, [number, number][]>();
+    const big = 10 * S;
+    const gkey = (x: number, y: number, z: number) => `${Math.floor(x / big)},${Math.floor(y / big)},${Math.floor(z / big)}`;
+    const box = new THREE.Box3();
+    geos.forEach((geo, g) => {
+      const p = geo.attributes.position;
+      const k = kept[g];
+      for (let t = 0; t < k.length / 3; t++) {
+        box.makeEmpty();
+        for (let j = 0; j < 3; j++) box.expandByPoint(corner.fromBufferAttribute(p, k[t * 3 + j]));
+        box.expandByScalar(0.6 * S);
+        for (let x = Math.floor(box.min.x / big); x <= Math.floor(box.max.x / big); x++)
+          for (let y = Math.floor(box.min.y / big); y <= Math.floor(box.max.y / big); y++)
+            for (let z = Math.floor(box.min.z / big); z <= Math.floor(box.max.z / big); z++) {
+              const c = `${x},${y},${z}`;
+              (grid.get(c) ?? grid.set(c, []).get(c)!).push([g, t]);
+            }
       }
-    if (!hit) keep.push(a[t], a[t + 1], a[t + 2]);
+    });
+    let changed = false;
+    geos.forEach((geo, g) => {
+      if (!cut[g]) return;
+      const p = geo.attributes.position;
+      const k = kept[g];
+      const sizes = pieceSizes(geo, k);
+      const ids = pieceIds(geo, k);
+      const byPiece = new Map<number, number[]>();
+      for (let t = 0; t < k.length / 3; t++) if (sizes.size[t] <= 400) (byPiece.get(ids[t]) ?? byPiece.set(ids[t], []).get(ids[t])!).push(t);
+      const gone = new Set<number>();
+      for (const [id, tris] of byPiece) {
+        const corners = tris.flatMap((t) => [k[t * 3], k[t * 3 + 1], k[t * 3 + 2]]);
+        const area = tris.reduce((sum, t) => sum + tri.set(corner.fromBufferAttribute(p, k[t * 3]).clone(), corner.fromBufferAttribute(p, k[t * 3 + 1]).clone(), corner.fromBufferAttribute(p, k[t * 3 + 2]).clone()).getArea(), 0) / (S * S);
+        const sliver = tris.length <= 3 && area < 1;
+        if (!sliver && !corners.some((i) => near.has(key(p.getX(i), p.getY(i), p.getZ(i))))) continue;
+        const held = corners.some((i) => {
+          const at = new THREE.Vector3().fromBufferAttribute(p, i);
+          for (const [h, t] of grid.get(gkey(at.x, at.y, at.z)) ?? []) {
+            if (h === g && ids[t] === id) continue;
+            const q = geos[h].attributes.position;
+            const kk = kept[h];
+            tri.set(new THREE.Vector3().fromBufferAttribute(q, kk[t * 3]), new THREE.Vector3().fromBufferAttribute(q, kk[t * 3 + 1]), new THREE.Vector3().fromBufferAttribute(q, kk[t * 3 + 2]));
+            if (tri.closestPointToPoint(at, closest).distanceTo(at) < 0.6 * S) return true;
+          }
+          return false;
+        });
+        if (held) continue;
+        for (const t of tris) gone.add(t);
+        for (const i of corners) markNear(p, i);
+      }
+      if (!gone.size) return;
+      changed = true;
+      const out: number[] = [];
+      for (let t = 0; t < k.length / 3; t++) if (!gone.has(t)) out.push(k[t * 3], k[t * 3 + 1], k[t * 3 + 2]);
+      kept[g] = out;
+    });
+    if (!changed) break;
   }
-  if (keep.length === a.length) return;
-  // What is left of a rib cut off from its wall hangs in the case on its own: it goes too.
-  const before = pieceSizes(geo, [...a]);
-  const after = pieceSizes(geo, keep);
-  const kept: number[] = [];
-  for (let t = 0; t < keep.length / 3; t++)
-    if (after.size[t] >= before.sizeOf(keep, t) || after.size[t] > 60) kept.push(keep[t * 3], keep[t * 3 + 1], keep[t * 3 + 2]);
-  geo.setIndex(kept);
+  geos.forEach((geo, g) => {
+    if (geo.index && kept[g].length < geo.index.count) geo.setIndex(kept[g]);
+  });
+}
+
+/** Which piece each triangle of `tris` (corner indices of `geo`) belongs to (see pieceSizes). */
+function pieceIds(geo: THREE.BufferGeometry, tris: number[]): number[] {
+  const p = geo.attributes.position;
+  const ids = new Map<string, number>();
+  const parent: number[] = [];
+  const corner = (i: number) => {
+    const k = `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)}`;
+    let id = ids.get(k);
+    if (id === undefined) {
+      id = parent.length;
+      ids.set(k, id);
+      parent.push(id);
+    }
+    return id;
+  };
+  const root = (x: number): number => {
+    while (parent[x] !== x) x = parent[x] = parent[parent[x]];
+    return x;
+  };
+  for (let t = 0; t < tris.length / 3; t++) {
+    const a = root(corner(tris[t * 3]));
+    parent[root(corner(tris[t * 3 + 1]))] = a;
+    parent[root(corner(tris[t * 3 + 2]))] = a;
+  }
+  return Array.from({ length: tris.length / 3 }, (_, t) => root(corner(tris[t * 3])));
 }
 
 /**
