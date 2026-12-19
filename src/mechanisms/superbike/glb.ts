@@ -508,11 +508,13 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'swingarm' && material.name === 'heavy_mattle') slimPivotNut(geometry);
     if (id === 'exhaust' && material.name === 'Material.031') dropRightTip(geometry); // see silencer.ts
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
+    if (id === 'tail' && material.name !== 'body_red_paint' && material.name !== 'Material.034') dropPlateHanger(geometry);
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);
     geometry.userData.smooth = true; // keep the model's own normals
     geometry.userData.keep = true; // shared: no scene disposes it
     return { geometry, material };
   });
+  list = list.filter((l) => !l.geometry.index || l.geometry.index.count > 0); // a material whose pieces all went
   if (id === 'wheelF') spreadFrontDiscs(list);
   // Several of the model's materials share a name: a piece is in one of them.
   for (const n of NUDGES) if (n.part === id && !placed.has(n)) console.warn(`nudge: no piece of ${n.part}/${n.material} at ${n.at}`);
@@ -755,6 +757,46 @@ function dropSlivers(geo: THREE.BufferGeometry, tris: number[], b: number[]): nu
 
 /** Paint of the bodywork (fairings, tank, tail): what the Model tab's colour panel repaints. */
 export const PAINT = ['body_red_paint', 'body_red_paint.002', 'body_red_paint.004', 'body_red_paint.005'];
+
+/**
+ * The tail's number-plate hanger: the arm from under the tail, the plate holder, the bar with the indicators
+ * and the reflector. Race-style, the tail ends bare (the under-tail silencers sit there, silencer.ts). Every
+ * piece (joined by shared corners) reaching more than 100 mm behind the rear axle goes; the tail's shell ends
+ * 54 mm behind it.
+ */
+function dropPlateHanger(geo: THREE.BufferGeometry): void {
+  const index = geo.index;
+  if (!index) return;
+  const p = geo.attributes.position;
+  const n = p.count;
+  const root = new Int32Array(n).map((_, i) => i);
+  const find = (i: number): number => {
+    while (root[i] !== i) i = root[i] = root[root[i]];
+    return i;
+  };
+  const join = (a: number, b: number): void => {
+    root[find(a)] = find(b);
+  };
+  const at = new Map<string, number>();
+  for (let i = 0; i < n; i++) {
+    const key = `${Math.round(p.getX(i) / S * 10)},${Math.round(p.getY(i) / S * 10)},${Math.round(p.getZ(i) / S * 10)}`;
+    const j = at.get(key);
+    if (j === undefined) at.set(key, i);
+    else join(i, j);
+  }
+  const a = index.array;
+  for (let i = 0; i < a.length; i += 3) {
+    join(a[i], a[i + 1]);
+    join(a[i], a[i + 2]);
+  }
+  const back = new Map<number, number>();
+  for (let i = 0; i < n; i++) back.set(find(i), Math.min(back.get(find(i)) ?? Infinity, p.getX(i) / S));
+  const keep: number[] = [];
+  for (let i = 0; i < a.length; i += 3) if ((back.get(find(a[i])) ?? 0) >= -100) keep.push(a[i], a[i + 1], a[i + 2]);
+  geo.setIndex(keep);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
 
 /**
  * The engine's two gold side covers are closed cups: their flat backs, well inside the crankcase, would stand in

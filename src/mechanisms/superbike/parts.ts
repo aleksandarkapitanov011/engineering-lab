@@ -321,7 +321,7 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'tail',
-      meta: meta(['Опашка', 'Tail'], ['Пластмаса, LED стоп', 'Plastic, LED tail light'], ['Покрива задната подрамка и носи стопа и номера; формата ѝ отделя чисто въздуха зад мотора.', 'Covers the rear subframe and carries the tail light and plate; its shape lets the air leave cleanly.'], [['Стоп', 'Tail light', 'LED']]),
+      meta: meta(['Опашка', 'Tail'], ['Пластмаса, LED стоп', 'Plastic, LED tail light'], ['Покрива задната подрамка и носи стопа; формата ѝ отделя чисто въздуха зад мотора. Без стойка за номер – като на писта.', 'Covers the rear subframe and carries the tail light; its shape lets the air leave cleanly. No plate hanger – as on the track.'], [['Стоп', 'Tail light', 'LED']]),
       build: (c) => withLivery('tail', fixedPart('tail')(c), c.materials),
       position: [0, 0, 0],
       explode: { offset: sc(-280, 320, 0), order: 1 },
