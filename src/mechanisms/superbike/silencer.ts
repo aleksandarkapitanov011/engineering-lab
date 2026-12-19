@@ -83,7 +83,8 @@ function hexSection(n = 4): [number, number][] {
 /**
  * A hexagonal tube along a silencer's axis: rings at the stations [t, scale] (t along the axis from the
  * front, scale × FLAT the apothem); `slant` moves each ring's points along the axis by slant × their height
- * (for the end cap's slanted cut). Placed on side `side`.
+ * (for the end cap's slanted cut). Placed on side `side`. Its faces look outwards along stations of growing
+ * t, inwards along stations that step back (the outlet's lip and the pipe inside it).
  */
 function hexTube(stations: [number, number, number?][], side: -1 | 1): THREE.BufferGeometry {
   const sec = hexSection();
@@ -109,7 +110,7 @@ function hexTube(stations: [number, number, number?][], side: -1 | 1): THREE.Buf
     for (let j = 0; j < n - 1; j++) {
       const a = i * n + j;
       const b = a + n;
-      idx.push(a, b, a + 1, a + 1, b, b + 1);
+      idx.push(a, a + 1, b, a + 1, b + 1, b); // faces outwards where t grows (inwards where it falls back)
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -158,7 +159,7 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
   // The headers' heat-tinted gold, as the model's.
   const gold = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_header', color: '#8d7c63', metalness: 1, roughness: 0.32 });
   const brushed =
-    ghost ?? new THREE.MeshPhysicalMaterial({ name: 'exhaust_band', color: '#c4c1b9', metalness: 1, roughness: 0.22, anisotropy: 0.8 });
+    ghost ?? new THREE.MeshPhysicalMaterial({ name: 'exhaust_band', color: '#c4c1b9', metalness: 1, roughness: 0.22, anisotropy: 0.8, side: THREE.DoubleSide });
   const sleeve =
     ghost ?? new THREE.MeshPhysicalMaterial({ name: 'exhaust_sleeve', color: '#55575c', metalness: 1, roughness: 0.36, clearcoat: 0.3, clearcoatRoughness: 0.4 });
   const carbon =
