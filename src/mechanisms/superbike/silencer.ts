@@ -135,13 +135,15 @@ function hexSection(n = 4): [number, number][] {
  * A hexagonal tube along a silencer's axis: rings at the stations [t, scale] (t along the axis from the
  * front, scale × FLAT the apothem); `slant` moves each ring's points along the axis by slant × their height
  * (for the end cap's slanted cut). Placed on side `side`. Its faces look outwards along stations of growing
- * t, inwards along stations that step back (the outlet's lip and the pipe inside it).
+ * t, inwards along stations that step back (the outlet's lip and the pipe inside it). `colour`, if given,
+ * colours each point (t along, j round the section).
  */
-function hexTube(stations: [number, number, number?][], side: -1 | 1): THREE.BufferGeometry {
+function hexTube(stations: [number, number, number?][], side: -1 | 1, colour?: (t: number, j: number) => THREE.Color): THREE.BufferGeometry {
   const sec = hexSection();
   const n = sec.length;
   const pos: number[] = [];
   const uv: number[] = [];
+  const col: number[] = [];
   const idx: number[] = [];
   const front = FRONT.clone().setZ(side * SIDE);
   const W = new THREE.Vector3(0, 0, 1);
@@ -155,6 +157,10 @@ function hexTube(stations: [number, number, number?][], side: -1 | 1): THREE.Buf
         .addScaledVector(UP, u * sc * FLAT)
         .addScaledVector(W, w * sc * FLAT);
       pos.push(p.x, p.y, p.z);
+      if (colour) {
+        const c = colour(t, j);
+        col.push(c.r, c.g, c.b);
+      }
     }
   }
   for (let i = 0; i < stations.length - 1; i++)
@@ -166,6 +172,7 @@ function hexTube(stations: [number, number, number?][], side: -1 | 1): THREE.Buf
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (colour) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
@@ -203,31 +210,59 @@ function carbonWeave(): THREE.Texture | null {
   return weave;
 }
 
-/** Woven stainless wire mesh for the outlets: wires over and under, open between them (alpha). */
+/** A small seeded random generator, so the textures come out the same on every build. */
+function seeded(seed: number): () => number {
+  let x = seed;
+  return () => {
+    x = (x * 16807) % 2147483647;
+    return x / 2147483647;
+  };
+}
+
+/**
+ * Woven stainless wire mesh for the outlets (2 mm between the wires): each wire rounded in the light, over
+ * one and under the next, open between them (alpha), with the soot and the straw-to-blue heat colour that
+ * exhaust gas leaves on it in patches.
+ */
 let grille: THREE.Texture | null = null;
 function wireMesh(): THREE.Texture | null {
   if (typeof document === 'undefined') return null;
   if (!grille) {
-    const n = 8; // cells per tile side
+    const n = 16; // cells per tile side
     const px = 16;
-    const wire = 5;
+    const wire = 6;
     const c = document.createElement('canvas');
     c.width = c.height = n * px;
     const g = c.getContext('2d')!;
-    const strand = (x: number, y: number, w: number, h: number, across: boolean) => {
+    const strand = (x: number, y: number, w: number, h: number, across: boolean, dip: boolean) => {
       const grad = across ? g.createLinearGradient(x, y, x, y + h) : g.createLinearGradient(x, y, x + w, y);
-      grad.addColorStop(0, '#5d6066');
-      grad.addColorStop(0.5, '#f2f3f5');
-      grad.addColorStop(1, '#5d6066');
+      grad.addColorStop(0, '#2c2d30');
+      grad.addColorStop(0.42, dip ? '#9a9b9e' : '#d8d9dc');
+      grad.addColorStop(0.55, dip ? '#b4b5b8' : '#f4f5f7');
+      grad.addColorStop(1, '#2c2d30');
       g.fillStyle = grad;
       g.fillRect(x, y, w, h);
     };
-    // Warp first, then the weft over it where it goes over (and under where it goes under: warp drawn again).
-    for (let i = 0; i < n; i++) strand(i * px + (px - wire) / 2, 0, wire, n * px, false);
-    for (let j = 0; j < n; j++) strand(0, j * px + (px - wire) / 2, n * px, wire, true);
+    const o = (px - wire) / 2;
+    for (let i = 0; i < n; i++) strand(i * px + o, 0, wire, n * px, false, false);
+    for (let j = 0; j < n; j++) strand(0, j * px + o, n * px, wire, true, false);
+    // Where the warp goes over the weft, drawn again on top (a little darker where it dips under next).
     for (let i = 0; i < n; i++)
-      for (let j = 0; j < n; j++)
-        if ((i + j) % 2) strand(i * px + (px - wire) / 2, j * px + (px - wire) / 2 - 1, wire, wire + 2, false);
+      for (let j = 0; j < n; j++) if ((i + j) % 2) strand(i * px + o, j * px + o - 2, wire, wire + 4, false, false);
+    // Heat colour and soot in patches, on the wires only.
+    g.globalCompositeOperation = 'source-atop';
+    const rnd = seeded(7);
+    for (let k = 0; k < 26; k++) {
+      const x = rnd() * c.width;
+      const y = rnd() * c.height;
+      const r = 20 + rnd() * 60;
+      const hue = ['rgba(196,150,60,0.35)', 'rgba(90,70,130,0.3)', 'rgba(60,90,160,0.3)', 'rgba(10,10,10,0.45)'][k % 4];
+      const rg = g.createRadialGradient(x, y, 0, x, y, r);
+      rg.addColorStop(0, hue);
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = rg;
+      g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    }
     grille = new THREE.CanvasTexture(c);
     grille.colorSpace = THREE.SRGBColorSpace;
     grille.wrapS = grille.wrapT = THREE.RepeatWrapping;
@@ -236,25 +271,87 @@ function wireMesh(): THREE.Texture | null {
   return grille;
 }
 
-/** The outlet's wire mesh: a flat hexagon across the silencer's axis at t, of apothem sc × FLAT. */
-function outletMesh(t: number, sc: number, side: -1 | 1): THREE.BufferGeometry {
+/**
+ * Brushed stainless and titanium: fine streaks round the part (the polishing belt's), as a colour map (a
+ * little lighter and darker streaks) and as a roughness map, so the highlights break up along the grain.
+ */
+let brush: { color: THREE.Texture; rough: THREE.Texture } | null = null;
+function brushedMaps(): { color: THREE.Texture; rough: THREE.Texture } | null {
+  if (typeof document === 'undefined') return null;
+  if (!brush) {
+    const w = 16;
+    const h = 1024;
+    const make = (lo: number, hi: number, seed: number) => {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const g = c.getContext('2d')!;
+      const rnd = seeded(seed);
+      let v = 0.5;
+      for (let y = 0; y < h; y++) {
+        // Streaks of all widths: a slow wander plus fine scratches.
+        v = 0.85 * v + 0.15 * rnd();
+        const f = Math.min(1, Math.max(0, 0.65 * v + 0.35 * rnd()));
+        const l = Math.round(255 * (lo + (hi - lo) * f));
+        g.fillStyle = `rgb(${l},${l},${l})`;
+        g.fillRect(0, y, w, 1);
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 8;
+      return t;
+    };
+    const color = make(0.82, 1, 11);
+    color.colorSpace = THREE.SRGBColorSpace;
+    brush = { color, rough: make(0.14, 0.4, 23) };
+  }
+  return brush;
+}
+
+/**
+ * The outlet's wire mesh: a hexagon of apothem sc × FLAT across the silencer at t, slanted as the outlet is
+ * (`slant`: its top further back) so that it lies parallel to the cut, a little way in. Sootier towards its
+ * edge, where the gas is slowest.
+ */
+function outletMesh(t: number, sc: number, slant: number, side: -1 | 1): THREE.BufferGeometry {
   const sec = hexSection();
   const front = FRONT.clone().setZ(side * SIDE);
   const W = new THREE.Vector3(0, 0, 1);
-  const centre = front.clone().addScaledVector(DIR, t);
-  const pos = [centre.x, centre.y, centre.z];
-  const uv = [0, 0];
-  const PITCH = 24; // mm per tile of 8 cells: wires 3 mm apart
-  for (const [u, w] of sec) {
-    const p = centre.clone().addScaledVector(UP, u * sc * FLAT).addScaledVector(W, w * sc * FLAT);
-    pos.push(p.x, p.y, p.z);
-    uv.push((w * sc * FLAT) / PITCH, (u * sc * FLAT) / PITCH);
+  const at = (u: number, w: number, k: number) =>
+    front
+      .clone()
+      .addScaledVector(DIR, t + slant * u * k)
+      .addScaledVector(UP, u * k * sc * FLAT)
+      .addScaledVector(W, w * k * sc * FLAT);
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const col: number[] = [];
+  const PITCH = 32; // mm per tile of 16 cells: wires 2 mm apart
+  const RINGS = 12;
+  const clean = new THREE.Color('#d6d6d6');
+  const sooty = new THREE.Color('#5a5650');
+  for (let r = 0; r <= RINGS; r++) {
+    const k = r / RINGS;
+    for (const [u, w] of sec) {
+      const p = at(u, w, k);
+      pos.push(p.x, p.y, p.z);
+      // The weave runs along the slanted plane: its own (w, height on the plane) coordinates.
+      uv.push((w * k * sc * FLAT) / PITCH, (u * k * Math.hypot(sc * FLAT, slant)) / PITCH);
+      const c = clean.clone().lerp(sooty, k ** 2.2);
+      col.push(c.r, c.g, c.b);
+    }
   }
+  const n = sec.length;
   const idx: number[] = [];
-  for (let j = 1; j < sec.length; j++) idx.push(0, j, j + 1); // a fan from the centre (sec closes on itself)
+  for (let r = 0; r < RINGS; r++)
+    for (let j = 0; j < n - 1; j++) {
+      const a = r * n + j;
+      idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n);
+    }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
@@ -566,8 +663,12 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
     ghost ?? new THREE.MeshPhysicalMaterial({ name: 'exhaust_titanium', color: '#9c978c', metalness: 1, roughness: 0.3, anisotropy: 0.6 });
   // The headers' heat-tinted gold, as the model's.
   const gold = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_header', color: '#8d7c63', metalness: 1, roughness: 0.32 });
-  const brushed =
-    ghost ?? new THREE.MeshPhysicalMaterial({ name: 'exhaust_band', color: '#c4c1b9', metalness: 1, roughness: 0.22, anisotropy: 0.8, side: THREE.DoubleSide });
+  const maps = brushedMaps();
+  const brushedLook = { metalness: 1, roughness: 1, map: maps?.color ?? null, roughnessMap: maps?.rough ?? null, bumpMap: maps?.rough ?? null, bumpScale: 0.25, anisotropy: 0.85, side: THREE.DoubleSide };
+  const brushed = ghost ?? new THREE.MeshPhysicalMaterial({ name: 'exhaust_band', color: '#c9c6be', ...brushedLook });
+  // The inlet cones: brushed titanium with the heat colour from the weld at their mouth (vertex colours).
+  const cone = ghost ?? new THREE.MeshPhysicalMaterial({ name: 'exhaust_cone', color: '#ffffff', vertexColors: true, ...brushedLook });
+  const CONE = new THREE.Color('#c9c6be');
   const carbon =
     ghost ??
     new THREE.MeshPhysicalMaterial({ name: 'exhaust_carbon', color: '#ffffff', map: carbonWeave(), metalness: 0.2, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
@@ -576,7 +677,7 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
   const stainless = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_rivet', color: '#d4d5d8', metalness: 1, roughness: 0.22 });
   const mesh =
     ghost ??
-    new THREE.MeshStandardMaterial({ name: 'exhaust_mesh', color: '#ffffff', map: wireMesh(), metalness: 1, roughness: 0.35, alphaTest: 0.5, side: THREE.DoubleSide });
+    new THREE.MeshStandardMaterial({ name: 'exhaust_mesh', color: '#ffffff', map: wireMesh(), vertexColors: true, metalness: 1, roughness: 0.42, alphaTest: 0.5, side: THREE.DoubleSide });
   // The bead is rougher than the pipe; the oxide film of the tint is as smooth as the metal under it.
   const weldBead = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_weld', vertexColors: true, metalness: 1, roughness: 0.42, side: THREE.DoubleSide });
   const weldTint = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_weld_tint', vertexColors: true, metalness: 1, roughness: 0.3, side: THREE.DoubleSide });
@@ -619,11 +720,27 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
     if (side === 1) weld(filletWeld(riser, RISER, h, PIPE, GOLD)); // where the riser joins the lower header
     const L = LEN;
     // Inlet cone: from the branch out to the sleeve.
-    parts.push([hexTube([[-6, (PIPE + 1.5) / FLAT], [8, 0.66], [26, 0.86], [40, 0.97], [50, 1]], side), brushed]);
+    const heat = ringNoise(side * 3.3);
+    const coneTint = (t: number, j: number) => tintAt(Math.min(1, ((t + 6) / 40) * (1 + 0.18 * heat((2 * Math.PI * j) / 30))), CONE);
+    parts.push([
+      hexTube([[-6, (PIPE + 1.5) / FLAT], [0, 0.56], [8, 0.66], [17, 0.77], [26, 0.86], [33, 0.93], [40, 0.97], [45, 0.99], [50, 1]], side, coneTint),
+      cone,
+    ]);
     // The carbon sleeve, and a brushed band at each end.
     parts.push([hexTube([[49, 1], [L - 54, 1]], side), carbon]);
-    parts.push([hexTube([[46, 1.0], [48, 1.035], [62, 1.035], [64, 1.0]], side), brushed]);
-    parts.push([hexTube([[L - 72, 1.0], [L - 70, 1.035], [L - 57, 1.035], [L - 55, 1.0]], side), brushed]);
+    // Bands with rolled edges.
+    const rolled = (t0: number, t1: number): [number, number][] => [
+      [t0, 1.0],
+      [t0 + 0.6, 1.022],
+      [t0 + 1.6, 1.033],
+      [t0 + 2.6, 1.036],
+      [t1 - 2.6, 1.036],
+      [t1 - 1.6, 1.033],
+      [t1 - 0.6, 1.022],
+      [t1, 1.0],
+    ];
+    parts.push([hexTube(rolled(46, 64), side), brushed]);
+    parts.push([hexTube(rolled(L - 72, L - 55), side), brushed]);
     // Carbon end cap, slanted at the back: a hood over the outlet on top.
     parts.push([
       hexTube(
@@ -639,10 +756,24 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
       carbon,
     ]);
     // The outlet: a titanium lip in from the cap's edge, then the sooty pipe inside.
-    parts.push([hexTube([[L, 0.84, SLANT], [L + 1.5, 0.78, SLANT], [L + 1, 0.62, SLANT], [L - 2, 0.6, SLANT]], side), brushed]);
+    // The outlet's end ring: rolled over the cap's edge and in to the pipe inside.
+    const lip: [number, number, number][] = [
+      [0, 0.84],
+      [1.0, 0.838],
+      [1.8, 0.826],
+      [2.3, 0.81],
+      [2.5, 0.79],
+      [2.4, 0.7],
+      [2.2, 0.645],
+      [1.6, 0.617],
+      [0.6, 0.604],
+      [-2, 0.6],
+    ].map(([d, sc]) => [L + d, sc, SLANT]);
+    parts.push([hexTube(lip, side), brushed]);
     parts.push([hexTube([[L - 2, 0.6, SLANT], [L - 70, 0.6, 0]], side), soot]);
-    // A woven stainless mesh across the outlet, a little way in.
-    parts.push([outletMesh(L - 16, 0.598, side), mesh]);
+    // A woven stainless mesh across the outlet, parallel to its slanted cut, 12 mm in, in a retaining ring.
+    parts.push([outletMesh(L - 12, 0.598, SLANT, side), mesh]);
+    parts.push([hexTube([[L - 14, 0.599, SLANT], [L - 10, 0.599, SLANT], [L - 10, 0.565, SLANT], [L - 14, 0.565, SLANT], [L - 14, 0.599, SLANT]], side), brushed]);
     // Stainless rivets, one on each flat: through both bands and the carbon cap's front.
     for (const [t, sc] of [[55, 1.035], [L - 63.5, 1.035], [L - 46, 1.006]] as const)
       for (let f = 0; f < 6; f++) {
