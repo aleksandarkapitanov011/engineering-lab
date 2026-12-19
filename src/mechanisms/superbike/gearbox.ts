@@ -314,8 +314,8 @@ export function clutch(k: MaterialKit): THREE.Group {
 
 /** Shift drum (turned by the gear pedal), the fork rod and the three selector forks, in mm. */
 const ROD = { x: 690, y: 375 };
-const DRUM = { x: 700, y: 338 };
-const R_DRUM = 18;
+export const DRUM = { x: 700, y: 338 };
+export const R_DRUM = 18;
 /** Where the forks' pins meet the drum (angle about the drum axis). */
 const PIN_A = dir(DRUM, ROD);
 export function shifter(k: MaterialKit): THREE.Group {

@@ -19,7 +19,7 @@ import { CARBON_LOOK } from './look';
 import { clearSteeringSweep } from './fork';
 import { clearFinalDrive } from './guards';
 import { PIVOT, REAR_DISC_Z, clearArmTop } from './swingarm';
-import { IDLER, MAIN } from './gearbox';
+import { DRUM, IDLER, MAIN, R_DRUM } from './gearbox';
 import { topEndRooms } from './engine';
 
 export const CREDIT = {
@@ -702,7 +702,7 @@ function cellsOf(box: THREE.Box3, visit: (key: string) => void): void {
 
 /**
  * The belly pan and the exhaust came with the model wrapped close round its engine, and in places they run
- * into it: the belly's upper edge through the clutch cover and the back of the crankcase on the right and the
+ * into it (or into the room the engine's moving parts take): the belly's upper edge through the clutch cover and the back of the crankcase on the right and the
  * generator cover on the left, its floor's edge up into the sump, the collector box and the pipes under the engine
  * into the sump and the bottom of the crankcase. Each triangle of theirs that passes through one of the
  * engine's is left out: they all lie in the engine's shadow (behind its covers, inside the sump or the box),
@@ -728,7 +728,9 @@ function dropIntoEngine(geo: THREE.BufferGeometry, where: 'all' | 'below-ports')
   trianglesOf(geo).forEach((tri, t) => {
     const box = new THREE.Box3().setFromPoints(tri);
     const seated = where === 'below-ports' && inPort(box); // kept: a header in its port
-    let crosses = false;
+    // Also what reaches into the room of the engine's moving parts: the belly's upper edge lay in the inner
+    // walls of the crankcase, now left out (clearMovingRoom), by the primary drive and the gear drum.
+    let crosses = !seated && reachesMovingRoom(tri);
     cellsOf(box, (key) => {
       if (crosses || seated) return;
       for (const e of cells.get(key) ?? [])
@@ -1209,6 +1211,9 @@ const GEAR_TRAIN: { c: { x: number; y: number }; r: number; z0: number; z1: numb
   { c: IDLER, r: 47, z0: 81, z1: 96 },
   { c: CRANK, r: 64, z0: -84, z1: 92 },
   { c: CRANK, r: 23, z0: -121, z1: -84 },
+  // The gear drum, as it turns with its grooves, and the star of its detent (gearbox.ts, shifter).
+  { c: DRUM, r: R_DRUM + 1, z0: -46, z1: 73 },
+  { c: DRUM, r: 25, z0: 71, z1: 78 },
 ];
 
 /**
@@ -1222,25 +1227,40 @@ const MOVING_ROOM = (() => {
   return [...train, ...top];
 })();
 
+const roomD = new THREE.Vector3();
+/** Whether a point (mm) lies in the room the engine's moving parts take (MOVING_ROOM). */
+function inMovingRoom(x: number, y: number, z: number): boolean {
+  return MOVING_ROOM.some((r) => {
+    roomD.set(x, y, z).sub(r.at);
+    const t = roomD.dot(r.dir);
+    return t > r.t0 && t < r.t1 && roomD.addScaledVector(r.dir, -t).length() < r.r;
+  });
+}
+/** Whether a triangle (scene units) reaches into that room: any of its corners or of 12 points over it. */
+function reachesMovingRoom(tri: Tri): boolean {
+  const n = 4;
+  for (let u = 0; u <= n; u++)
+    for (let v = 0; u + v <= n; v++) {
+      const w = n - u - v;
+      const q = (k: 'x' | 'y' | 'z') => (tri[0][k] * u + tri[1][k] * v + tri[2][k] * w) / n / S;
+      if (inMovingRoom(q('x'), q('y'), q('z'))) return true;
+    }
+  return false;
+}
+
 /**
  * The model's crankcase and heads have walls and ribs inside, made for its own engine: in a section they ran
  * through the gears of this one (the output shaft's largest straight through a wall behind it), through its
  * cylinder liners, pistons, valves and camshafts. Their faces that reach into the room the moving parts take
  * (MOVING_ROOM: any of the points spread over the face, at most 4 mm apart) are left out of the engine's meshes
- * `geos`; the outer shell, all of it outside that room, is kept. (Where this engine's cylinders are wider than
- * the model's block, the block is open round them and their liners show.) So are what was left of a rib cut off its wall, and the bolts,
- * bits and slivers that stood on a face now gone and are left standing on nothing (orphans): no corner of
- * theirs within 0.6 mm of a face of another piece, in any of the meshes. All of them at once: a piece of one
+ * `geos`; the outer shell, all of it outside that room, is kept. (Where this engine's bores are wider than the
+ * model's block, the block is open round them and their skins show.) So are what was left of a rib cut off its
+ * wall, and the bolts, bits and slivers that stood on a face now gone and are left standing on nothing
+ * (orphans): no corner of theirs within 0.6 mm of a face of another piece, in any of the meshes. All of them at once: a piece of one
  * mesh may stand on a piece of another. Only the meshes marked in `cut` are cut; the rest hold.
  */
 function clearMovingRoom(geos: THREE.BufferGeometry[], cut: boolean[]): void {
-  const d = new THREE.Vector3();
-  const inside = (x: number, y: number, z: number): boolean =>
-    MOVING_ROOM.some((r) => {
-      d.set(x, y, z).sub(r.at);
-      const t = d.dot(r.dir);
-      return t > r.t0 && t < r.t1 && d.addScaledVector(r.dir, -t).length() < r.r;
-    });
+  const inside = inMovingRoom;
   const cell = 2 * S;
   const key = (x: number, y: number, z: number) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
   const near = new Set<string>(); // round the corners of the faces dropped
