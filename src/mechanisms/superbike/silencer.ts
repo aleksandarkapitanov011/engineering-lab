@@ -595,29 +595,52 @@ function filletWeld(
   const beadRows: THREE.Vector3[][] = [];
   const beadCols: THREE.Color[][] = [];
   const SUB = 4; // points per seam step, for the ripples
-  const pts: { p: THREE.Vector3; nb: THREE.Vector3; nm: THREE.Vector3 }[] = [];
+  const branchCentres = branchCurve.getSpacedPoints(400);
+  const offBranch = (q: THREE.Vector3) => q.distanceTo(branchCentres.reduce((best, c) => (c.distanceToSquared(q) < best.distanceToSquared(q) ? c : best))) > rb;
+  const offMain = (q: THREE.Vector3) => q.distanceTo(nearest(q)) > rm;
+  // At each seam point: the directions that lead away from the seam on each pipe's surface, across the seam
+  // (each tangent to its pipe, pointing to where that pipe's surface is outside the other pipe).
+  const across = seam.map((sp, j) => {
+    const T = seam[(j + 1) % N].p.clone().sub(seam[(j + N - 1) % N].p).normalize();
+    const nm = sp.p.clone().sub(nearest(sp.p)).normalize();
+    const nb = sp.d.clone();
+    let onB = new THREE.Vector3().crossVectors(nb, T).normalize();
+    if (!offMain(sp.p.clone().addScaledVector(onB, 1.5))) onB.negate();
+    let onM = new THREE.Vector3().crossVectors(nm, T).normalize();
+    if (!offBranch(sp.p.clone().addScaledVector(onM, 1.5))) onM.negate();
+    return { nb, nm, onB, onM };
+  });
+  const pts: { p: THREE.Vector3; nb: THREE.Vector3; nm: THREE.Vector3; onB: THREE.Vector3; onM: THREE.Vector3 }[] = [];
   for (let j = 0; j < N; j++)
     for (let q = 0; q < SUB; q++) {
       const a = seam[j];
       const b = seam[(j + 1) % N];
+      const A = across[j];
+      const B = across[(j + 1) % N];
       const f = q / SUB;
-      const p = a.p.clone().lerp(b.p, f);
-      const nb = a.d.clone().lerp(b.d, f).normalize();
-      const nm = p.clone().sub(nearest(p)).normalize();
-      pts.push({ p, nb, nm });
+      pts.push({
+        p: a.p.clone().lerp(b.p, f),
+        nb: A.nb.clone().lerp(B.nb, f).normalize(),
+        nm: A.nm.clone().lerp(B.nm, f).normalize(),
+        onB: A.onB.clone().lerp(B.onB, f).normalize(),
+        onM: A.onM.clone().lerp(B.onM, f).normalize(),
+      });
     }
   for (let i = 0; i <= ACROSS; i++) {
     const s = -1 + (2 * i) / ACROSS; // −1 on the branch, 1 on the main pipe
     const row: THREE.Vector3[] = [];
     const cols: THREE.Color[] = [];
-    pts.forEach(({ p, nb, nm }, k) => {
+    pts.forEach(({ p, nb, nm, onB, onM }, k) => {
       const crest = 0.5 + 0.5 * Math.cos((2 * Math.PI * ripples * k) / pts.length - 2.6 * s * s);
-      const h = (1 - s * s) ** 0.8 * (1.05 + 0.25 * crest); // proud of the corner
-      // Across the bead: from the branch's surface (s = −1, back along the branch) to the main pipe's.
-      const foot = s < 0 ? nm.clone().negate() : nb.clone().negate();
+      // Proud of the corner in the middle, its toes sunk just into the metal either side (wetted in).
+      const h = (1 - s * s) ** 0.8 * (1.05 + 0.25 * crest) - 0.18;
       const w = 2.9 * Math.abs(s);
-      const bis = nb.clone().add(nm).normalize();
-      row.push(p.clone().addScaledVector(foot, -w).addScaledVector(bis, h + 0.1));
+      const n = s < 0 ? nb : nm;
+      const up = nb.clone().add(nm).normalize();
+      // Across the bead along the pipe it lies on; raised along the corner's bisector in the middle and along
+      // the pipe's own normal at the toe.
+      const lift = up.lerp(n, Math.abs(s)).normalize();
+      row.push(p.clone().addScaledVector(s < 0 ? onB : onM, w).addScaledVector(lift, h));
       const c = new THREE.Color('#d3d0c8').lerp(new THREE.Color('#8f8a7c'), 0.5 * (1 - crest));
       cols.push(c.lerp(new THREE.Color('#cdb478'), 0.25 + 0.3 * s * s));
     });
@@ -647,9 +670,7 @@ function filletWeld(
       bRow.push(f.c.clone().addScaledVector(f.d, rb + lift));
       bCol.push(tint);
       // On the main pipe: out from the seam, away from the branch, kept on the pipe's surface.
-      const nm = sp.p.clone().sub(nearest(sp.p)).normalize();
-      const out = sp.d.clone().addScaledVector(nm, -sp.d.dot(nm)).normalize();
-      const q = sp.p.clone().addScaledVector(out, d);
+      const q = sp.p.clone().addScaledVector(across[seam.indexOf(sp)].onM, d);
       const c = nearest(q);
       mRow.push(c.clone().add(q.sub(c).normalize().multiplyScalar(rm + lift)));
       mCol.push(tint);
