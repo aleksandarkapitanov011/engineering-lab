@@ -462,6 +462,20 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
             return !(b.min.x > 480 * S && b.max.x < 600 * S && b.max.y < 540 * S);
           }),
         );
+  // The nose's inner duct walls beside the steering head (a black piece of their own, 1108…1268 mm forward):
+  // the frame's head runs through them on both sides and through their roof. They are left out; the frame's
+  // head shows behind the fork legs in their place.
+  if (id === 'nose')
+    for (const [m, geos] of groups)
+      if (m.name === 'hard_plastic_black')
+        groups.set(
+          m,
+          geos.filter((g) => {
+            g.computeBoundingBox();
+            const b = g.boundingBox!;
+            return !(b.min.x > 1100 * S && b.max.x < 1275 * S && b.min.y > 680 * S && b.max.y < 885 * S);
+          }),
+        );
   for (const [m, geos] of groups) if (!geos.length) groups.delete(m);
   const placed = new Set<Nudge>();
   list = [...groups].map(([material, geos]) => {
@@ -472,11 +486,14 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'frame' && material.name === 'Material_black_plastic') dropOldMasterBoot(geometry);
     // Out of the legs' way as the bars turn (fork.ts): the air duct between them, and the edges beside them.
     if (id === 'frame' && material.name === 'Material.038') {
+      squashFairingStay(geometry); // first: its new end is then taken in out of the legs' sweep too
       clearSteeringSweep(geometry, 'in');
       tuckUnderPanels(geometry);
     }
     if (id === 'sideL' || id === 'sideR') clearSteeringSweep(geometry, 'out');
     if ((id === 'frame' || id === 'nose') && material.name === 'Material_black_plastic') clearSteeringSweep(geometry, 'back');
+    if (id === 'nose' && material.name === 'Material_black_plastic') clearRadiatorSeam(geometry);
+    if (id === 'tank' && material.name === 'body_red_paint.005') liftTankEdge(geometry);
     // Out of the way of the front sprocket's cover and the chain (guards.ts).
     if (id === 'belly') clearFinalDrive(geometry, 'belly');
     if (id === 'sideL') clearFinalDrive(geometry, 'side');
@@ -551,20 +568,84 @@ function along(edge: [number, number, number][], x: number): [number, number] | 
  */
 function tuckUnderPanels(geo: THREE.BufferGeometry): void {
   const GAP = 3;
+  // The arm's triangles are large: one spanning a corner of the opening (its upper edge turns down sharply at
+  // the back) bulged through the panel between its tucked corners. Each corner goes under the lowest face
+  // within WINDOW mm either way, and those up to MARGIN mm past the opening's ends are taken in as at its ends.
+  const WINDOW = 20;
+  const MARGIN = 12;
+  const first = OPENING_TOP[0][0];
+  const last = OPENING_TOP[OPENING_TOP.length - 1][0];
+  const clamp = (x: number): number => Math.min(last, Math.max(first, x));
+  // The opening's face at (x, y): from the lower edge up to the upper one, then the panel's own level above it.
+  const faceAt = (x: number, y: number): number | null => {
+    const top = along(OPENING_TOP, clamp(x))!;
+    const low = along(OPENING_LOW, clamp(x))!;
+    if (y < low[0]) return null;
+    const f = Math.min(1, (y - low[0]) / (top[0] - low[0]));
+    return low[1] + (top[1] - low[1]) * f;
+  };
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) / S;
-    const top = along(OPENING_TOP, x);
-    const low = along(OPENING_LOW, x);
-    if (!top || !low) continue;
+    if (x < first - MARGIN || x > last + MARGIN) continue;
     const y = p.getY(i) / S;
     const z = p.getZ(i) / S;
-    if (y < low[0] || y > top[0] + 60) continue;
-    // The opening's face: from the lower edge up to the upper one, then the panel's own level above it.
-    const f = Math.min(1, (y - low[0]) / (top[0] - low[0]));
-    const face = low[1] + (top[1] - low[1]) * f;
+    if (y > along(OPENING_TOP, clamp(x))![0] + 60) continue;
+    const faces = [x - WINDOW, x, x + WINDOW].map((xx) => faceAt(xx, y));
+    if (faces.some((f) => f === null)) continue;
+    const face = Math.min(...(faces as number[]));
     if (Math.abs(z) <= face - GAP || Math.abs(z) > face + 40) continue;
     p.setZ(i, Math.sign(z) * (face - GAP) * S);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+/**
+ * The frame casting reaches forward past the steering head into the nose (to 1423 mm), a stay under the
+ * nose's inner panels that it ran through. Everything ahead of 1300 mm is brought back to there: the stay ends
+ * flat under the panels, ahead of the steering head and clear of the fork legs' sweep.
+ */
+const STAY_END = 1300;
+function squashFairingStay(geo: THREE.BufferGeometry): void {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getX(i) > STAY_END * S) p.setX(i, STAY_END * S);
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+/**
+ * Low on each side of the nose, where its black inner panel meets the frame's black panel round the radiator
+ * (1183…1195 mm forward, 640…660 mm up, 118…140 mm out), a fold of the nose's panel lay on the frame panel's
+ * edge strip and crossed it. The fold comes 4 mm forward, square to that strip, onto its face.
+ */
+function clearRadiatorSeam(geo: THREE.BufferGeometry): void {
+  const p = geo.attributes.position;
+  const move = new THREE.Vector3(0.91, 0.42, 0).normalize().multiplyScalar(4 * S);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / S;
+    const y = p.getY(i) / S;
+    const z = Math.abs(p.getZ(i) / S);
+    if (x > 1183 && x < 1195 && y > 640 && y < 660 && z > 118 && z < 140) p.setXY(i, p.getX(i) + move.x, p.getY(i) + move.y);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+/**
+ * The tank's lower edge at the back (490…690 mm forward, below 776 mm, 50…105 mm out) sat into the frame's
+ * black tray under it: it is lifted 6 mm, onto the tray. The side panels still cover it.
+ */
+function liftTankEdge(geo: THREE.BufferGeometry): void {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / S;
+    const y = p.getY(i) / S;
+    const z = Math.abs(p.getZ(i) / S);
+    if (x > 490 && x < 690 && y < 776 && z > 50 && z < 105) p.setY(i, p.getY(i) + 6 * S);
   }
   p.needsUpdate = true;
   geo.computeBoundingBox();
