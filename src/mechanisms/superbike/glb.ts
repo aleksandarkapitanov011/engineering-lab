@@ -658,7 +658,7 @@ export const PAINT = ['body_red_paint', 'body_red_paint.002', 'body_red_paint.00
 
 /**
  * The engine's two gold side covers are closed cups: their flat backs, well inside the crankcase, would stand in
- * front of the clutch and the gearbox in a section. Only their outer shells are kept.
+ * front of the clutch and the gearbox in a section. Their outer shells and side walls are kept.
  */
 function dropCoverBacks(geo: THREE.BufferGeometry): void {
   const index = geo.index;
@@ -666,10 +666,19 @@ function dropCoverBacks(geo: THREE.BufferGeometry): void {
   const p = geo.attributes.position;
   const a = index.array;
   const keep: number[] = [];
+  // Only the flat back goes (every corner in). The side wall runs from the rim in to z = 72 mm in long
+  // triangles: chosen by their middle, half of them went and the rest stood out as a fan of gold spikes, with
+  // the clutch basket showing between them. It is kept whole, but ends at |z| = 100 mm, just under the
+  // crankcase face it is bolted to (102…114 mm): no gap to see in through, and clear of the gears inside.
+  const out = (v: number): boolean => Math.abs(p.getZ(v)) > 110 * S;
+  const seated = new Set<number>();
   for (let i = 0; i < a.length; i += 3) {
-    const z = (p.getZ(a[i]) + p.getZ(a[i + 1]) + p.getZ(a[i + 2])) / 3;
-    if (Math.abs(z) > 110 * S) keep.push(a[i], a[i + 1], a[i + 2]);
+    if (!(out(a[i]) || out(a[i + 1]) || out(a[i + 2]))) continue;
+    keep.push(a[i], a[i + 1], a[i + 2]);
+    for (let j = 0; j < 3; j++) if (!out(a[i + j])) seated.add(a[i + j]);
   }
+  for (const v of seated) p.setZ(v, Math.sign(p.getZ(v)) * 100 * S);
+  p.needsUpdate = true;
   geo.setIndex(keep);
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
