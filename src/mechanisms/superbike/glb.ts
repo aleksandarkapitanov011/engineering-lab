@@ -11,7 +11,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PartBuildContext } from '../../core/types';
 import { FINISHES, withFinish, type Finish } from '../../three/finish';
-import { FORK_OFFSET, FW, RAKE_DEG, S } from './params';
+import { CRANK, CS, FORK_OFFSET, FW, RAKE_DEG, S } from './params';
 import { dropModelArms } from './frameArms';
 import { dropRearHeaders, dropStockTips } from './silencer';
 import { onTyreAxis } from './wheelAxle';
@@ -19,6 +19,7 @@ import { CARBON_LOOK } from './look';
 import { clearSteeringSweep } from './fork';
 import { clearFinalDrive } from './guards';
 import { PIVOT, REAR_DISC_Z, clearArmTop } from './swingarm';
+import { IDLER, MAIN } from './gearbox';
 
 export const CREDIT = {
   author: 'ROY',
@@ -518,6 +519,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'exhaust' && material.name === 'Material.031') dropStockTips(geometry); // see silencer.ts
     if (id === 'exhaust' && material.name === 'Material.030') dropRearHeaders(geometry); // see silencer.ts
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
+    if (id === 'engine' && material.name !== 'Material.030') clearGearbox(geometry);
     if (id === 'tail' && material.name !== 'body_red_paint' && material.name !== 'Material.034') dropPlateHanger(geometry);
     if (id === 'tail' && material.name === 'body_black_paint') underTail(geometry);
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);
@@ -1186,6 +1188,58 @@ function dropPlateHanger(geo: THREE.BufferGeometry): void {
   geo.setIndex(keep);
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
+}
+
+/**
+ * Where the gear train turns inside the crankcase (mm, bike frame): round each shaft, the cylinder its gears,
+ * dog rings and webs sweep, over the length of the shaft they take. The output shaft's gears (up to 44 mm
+ * round, the 1st…5th; the 6th and its dog ring less), the input shaft's, the clutch basket on its right end,
+ * the primary drive's idler and the crank's webs and counterweights, and its left journal.
+ */
+const GEAR_TRAIN: { c: { x: number; y: number }; r: number; z0: number; z1: number }[] = [
+  { c: CS, r: 46, z0: -25, z1: 78 },
+  { c: CS, r: 30, z0: -70, z1: 82 },
+  { c: CS, r: 15, z0: -78, z1: 82 },
+  { c: MAIN, r: 31, z0: -25, z1: 78 },
+  { c: MAIN, r: 24, z0: -36, z1: 82 },
+  { c: MAIN, r: 70, z0: 81, z1: 134 },
+  { c: IDLER, r: 47, z0: 81, z1: 96 },
+  { c: CRANK, r: 64, z0: -84, z1: 92 },
+  { c: CRANK, r: 23, z0: -121, z1: -84 },
+];
+
+/**
+ * The model's crankcase has walls and ribs inside, made for its own gearbox: in a section they ran through the
+ * gears of this one, the output shaft's largest straight through a wall behind it. Its faces that reach into
+ * the room the gear train turns in (GEAR_TRAIN: any of 15 points spread over the face) are left out; the outer
+ * shell, all of it outside that room, is kept.
+ */
+function clearGearbox(geo: THREE.BufferGeometry): void {
+  const index = geo.index;
+  if (!index) return;
+  const p = geo.attributes.position;
+  const a = index.array;
+  const keep: number[] = [];
+  const inside = (x: number, y: number, z: number): boolean =>
+    GEAR_TRAIN.some((g) => z > g.z0 && z < g.z1 && Math.hypot(x - g.c.x, y - g.c.y) < g.r);
+  for (let t = 0; t < a.length; t += 3) {
+    let hit = false;
+    for (let u = 0; u <= 4 && !hit; u++)
+      for (let v = 0; u + v <= 4 && !hit; v++) {
+        const w = 4 - u - v;
+        const q = (get: (i: number) => number): number => (get(a[t]) * u + get(a[t + 1]) * v + get(a[t + 2]) * w) / 4 / S;
+        hit = inside(q((i) => p.getX(i)), q((i) => p.getY(i)), q((i) => p.getZ(i)));
+      }
+    if (!hit) keep.push(a[t], a[t + 1], a[t + 2]);
+  }
+  if (keep.length === a.length) return;
+  // What is left of a rib cut off from its wall hangs in the case on its own: it goes too.
+  const before = pieceSizes(geo, [...a]);
+  const after = pieceSizes(geo, keep);
+  const kept: number[] = [];
+  for (let t = 0; t < keep.length / 3; t++)
+    if (after.size[t] >= before.sizeOf(keep, t) || after.size[t] > 60) kept.push(keep[t * 3], keep[t * 3 + 1], keep[t * 3 + 2]);
+  geo.setIndex(kept);
 }
 
 /**

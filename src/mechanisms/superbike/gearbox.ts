@@ -170,8 +170,16 @@ function dogRing(steel: THREE.Material, dark: THREE.Material, name: string): THR
       dogs.push(new THREE.BoxGeometry(3, 5, DOG.len).translate(DOG.r, 0, e * (h + DOG.len / 2)).rotateZ(((i + 0.5) / DOG.n) * 2 * Math.PI));
   return named(name, mesh(body, steel), mesh(mergeList(dogs), dark));
 }
-/** The dog windows on a gear's face (drawn as a dark band just proud of the face), towards a ring. */
-const windows = (face: number, dir: number): THREE.BufferGeometry => ring(GROOVE + 0.3, RING_R + 0.4, Math.min(face, face + dir * 0.08), Math.max(face, face + dir * 0.08), 36);
+/**
+ * The dog windows on a gear's face, towards a ring: a dark band just proud of the face, one-sided (looking
+ * out). A closed band had its inner side on the gear's face, and in a section the two flickered through the
+ * gear's cut face.
+ */
+const windows = (face: number, dir: number): THREE.BufferGeometry => {
+  const band = new THREE.RingGeometry(GROOVE + 0.3, RING_R + 0.4, 36);
+  if (dir < 0) band.rotateY(Math.PI);
+  return band.translate(0, 0, face + dir * 0.08);
+};
 
 /** The primary drive runs just outside the crank webs, the clutch basket outboard of its gear, under the cover. */
 const PRIMARY_Z0 = 82;
@@ -206,6 +214,8 @@ export function mainShaft(k: MaterialKit): THREE.Group {
 export function countershaft(k: MaterialKit): THREE.Group {
   const steel = k.darkSteel();
   const dark = k.paint('#2a2c30', 0.6, 0.5);
+  const bands = k.paint('#2a2c30', 0.6, 0.5);
+  bands.userData.noCap = true; // a surface, with no inside to show in a section
   const gears = GEARS.map((g, i) => {
     const faces: THREE.BufferGeometry[] = [];
     for (const r of RINGS) {
@@ -215,7 +225,7 @@ export function countershaft(k: MaterialKit): THREE.Group {
     return named(
       `cs-gear-${i + 1}`,
       mesh(spur(g.z2, moduleOf(g.z1, g.z2), g.at - WIDTH / 2, g.at + WIDTH / 2, R_CS, meshPhase(g.z1, 0, g.z2, PSI_SHAFTS)), steel),
-      mesh(mergeList(faces), dark),
+      mesh(mergeList(faces), bands),
     );
   });
   const rings = RINGS.map((r, i) => {
