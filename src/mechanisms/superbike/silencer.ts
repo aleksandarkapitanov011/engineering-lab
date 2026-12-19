@@ -215,6 +215,205 @@ function outletMesh(t: number, sc: number, side: -1 | 1): THREE.BufferGeometry {
   return g;
 }
 
+/**
+ * A ring around a pipe of radius `r` along `curve`, from u0 to u1 (by length): `lift(s, θ)` lifts it off the
+ * pipe at s (−1 … 1 from u0 to u1) and θ round it, `tint(s, θ)` colours it. It follows the pipe's bends.
+ */
+function ringAlong(
+  curve: THREE.Curve<THREE.Vector3>,
+  u0: number,
+  u1: number,
+  r: number,
+  along: number,
+  round: number,
+  lift: (s: number, th: number) => number,
+  tint: (s: number, th: number) => THREE.Color,
+): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  let n = new THREE.Vector3();
+  for (let i = 0; i <= along; i++) {
+    const u = THREE.MathUtils.clamp(u0 + ((u1 - u0) * i) / along, 0, 1);
+    const p = curve.getPointAt(u);
+    const t = curve.getTangentAt(u);
+    if (i === 0) n = Math.abs(t.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    n.addScaledVector(t, -n.dot(t)).normalize(); // carried along the pipe, so the ring never twists
+    const b = new THREE.Vector3().crossVectors(t, n);
+    const s = -1 + (2 * i) / along;
+    for (let j = 0; j <= round; j++) {
+      const th = (2 * Math.PI * j) / round;
+      const rr = r + lift(s, th);
+      pos.push(p.x + (n.x * Math.cos(th) + b.x * Math.sin(th)) * rr, p.y + (n.y * Math.cos(th) + b.y * Math.sin(th)) * rr, p.z + (n.z * Math.cos(th) + b.z * Math.sin(th)) * rr);
+      const c = tint(s, th);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  for (let i = 0; i < along; i++)
+    for (let j = 0; j < round; j++) {
+      const a = i * (round + 1) + j;
+      const c = a + round + 1;
+      idx.push(a, a + 1, c, a + 1, c + 1, c); // facing out
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Heat tint next to a TIG weld on stainless or titanium, from the bead outwards (the oxide's colours as it
+ * thins with the temperature the metal reached): silver, straw, gold, brown, purple, blue, then grey-blue
+ * fading into the bare metal.
+ */
+const TINT: [number, string][] = [
+  [0, '#c9c4b6'], // silver, just off the bead
+  [0.1, '#d6c487'], // light straw
+  [0.22, '#b88a3c'], // dark straw, gold
+  [0.34, '#8a5a3c'], // brown
+  [0.46, '#6a4170'], // purple
+  [0.58, '#3f5c9c'], // blue
+  [0.74, '#7088ac'], // grey-blue
+];
+function tintAt(d: number, base: THREE.Color): THREE.Color {
+  if (d >= 1) return base.clone();
+  const stops: [number, THREE.Color][] = [...TINT.map(([x, h]) => [x, new THREE.Color(h)] as [number, THREE.Color]), [1, base]];
+  let i = 0;
+  while (d > stops[i + 1][0]) i++;
+  const [x0, c0] = stops[i];
+  const [x1, c1] = stops[i + 1];
+  const f = (d - x0) / (x1 - x0);
+  // Some of the bare metal shows through the oxide everywhere: the colours stay a little muted.
+  return c0.clone().lerp(c1, f * f * (3 - 2 * f)).lerp(base, 0.18);
+}
+
+/** Smooth, seeded noise round a ring (−1 … 1), for the uneven edges of a weld's heat tint. */
+function ringNoise(seed: number): (th: number) => number {
+  const ph = [1, 2, 3, 4].map((i) => (Math.sin(seed * 12.9898 * i) * 43758.5453) % (2 * Math.PI));
+  return (th) => 0.5 * Math.sin(2 * th + ph[0]) + 0.28 * Math.sin(3 * th + ph[1]) + 0.14 * Math.sin(7 * th + ph[2]) + 0.08 * Math.sin(13 * th + ph[3]);
+}
+
+/**
+ * A TIG weld round a pipe of radius r at u along `curve`, as a welder leaves it on thin-wall tube:
+ * - the bead: 5–6 mm wide and under a millimetre proud, its edges wetted into the pipe; overlapping ripples
+ *   curved like a stack of dimes, silver with a faint straw film, and the crater where the weld started
+ *   and the overlap where it ended;
+ * - the heat tint either side – silver, straw, gold, brown, purple, blue – fading into the pipe's own colour
+ *   `base`; its reach wanders round the pipe (wider on top, where the heat rose, and on the side the torch
+ *   lingered), and differs a little between the two sides. With `onlyBefore`, only before the weld (a cone
+ *   takes over after it).
+ * Returns the bead and the tint, for their own materials.
+ */
+function tigWeld(curve: THREE.Curve<THREE.Vector3>, u: number, r: number, base: THREE.Color, onlyBefore = false): { bead: THREE.BufferGeometry; tint: THREE.BufferGeometry[] } {
+  const L = curve.getLength();
+  const BEAD = 2.9; // half width
+  const RIPPLE = 1.1; // mm between ripples
+  const RIPPLES = Math.round((2 * Math.PI * r) / RIPPLE);
+  const width = ringNoise(u * 7.31 + r);
+  const reach = ringNoise(u * 3.17 + 1);
+  const START = 0.7; // where the welder started and stopped, round the pipe
+  const crater = (th: number) => {
+    const d = Math.atan2(Math.sin(th - START), Math.cos(th - START));
+    return Math.exp(-((d / 0.09) ** 2));
+  };
+  const bead = ringAlong(
+    curve,
+    u - (BEAD * 1.15) / L,
+    u + (BEAD * 1.15) / L,
+    r,
+    12,
+    RIPPLES * 3,
+    (s, th) => {
+      const half = 1 + 0.08 * width(th); // the bead's width wanders a little
+      const x = Math.min(1, Math.abs(s * 1.15) / half);
+      const body = Math.cos((x * Math.PI) / 2) ** 1.6; // rounded, wetting in at the toes
+      const crest = 0.5 + 0.5 * Math.cos(th * RIPPLES - 3.2 * (s * 1.15) ** 2); // ripples curved back at the edges
+      return Math.max(0.02, 0.75 * body * (0.86 + 0.14 * crest) * (1 - 0.45 * crater(th)) + 0.12 * body * crater(th + 0.12));
+    },
+    (s, th) => {
+      const x = Math.min(1, Math.abs(s * 1.15));
+      const crest = 0.5 + 0.5 * Math.cos(th * RIPPLES - 3.2 * (s * 1.15) ** 2);
+      const c = new THREE.Color('#d3d0c8').lerp(new THREE.Color('#8f8a7c'), 0.5 * (1 - crest));
+      c.lerp(new THREE.Color('#cdb478'), 0.25 + 0.3 * x * x); // a straw film, warmer at the toes
+      return c.lerp(new THREE.Color('#5a5049'), 0.5 * crater(th)); // the crater's dark oxide
+    },
+  );
+  const haze = (from: number, to: number, sign: 1 | -1, reachMm: number) =>
+    ringAlong(
+      curve,
+      from,
+      to,
+      r,
+      14,
+      72,
+      (s) => 0.3 - 0.22 * Math.max(0, sign * s) ** 3,
+      (s, th) => {
+        const away = ((sign * s + 1) / 2) * (to - from) * L; // mm from the bead
+        const here = reachMm * (1 + 0.22 * reach(th + (sign > 0 ? 0 : 1.7)) + 0.14 * Math.cos(th));
+        return tintAt(Math.min(1, away / here), base);
+      },
+    );
+  const before = 9.5 + 1.5 * reach(2);
+  const after = 9.5 + 1.5 * reach(4);
+  const tint = [haze(u - (BEAD + before * 1.45) / L, u - (BEAD - 0.6) / L, -1, before)];
+  if (!onlyBefore) tint.push(haze(u + (BEAD - 0.6) / L, u + (BEAD + after * 1.45) / L, 1, after));
+  return { bead, tint };
+}
+
+/**
+ * The fillet weld where a branch pipe (radius rb along `branchCurve`) runs into a main pipe (radius rm along
+ * `main`): a bead round the line where the two surfaces meet, set into the corner between them, and the
+ * heat tint back along the branch.
+ */
+function filletWeld(
+  branchCurve: THREE.Curve<THREE.Vector3>,
+  rb: number,
+  main: THREE.Curve<THREE.Vector3>,
+  rm: number,
+  base: THREE.Color,
+): { bead: THREE.BufferGeometry; tint: THREE.BufferGeometry[] } {
+  const along = main.getSpacedPoints(400);
+  const inside = (p: THREE.Vector3) => along.some((q) => q.distanceToSquared(p) < rm * rm);
+  const L = branchCurve.getLength();
+  const N = 64;
+  const ring: THREE.Vector3[] = [];
+  let first = 1;
+  for (let j = 0; j < N; j++) {
+    const th = (2 * Math.PI * j) / N;
+    for (let u = 0.5; u <= 1; u += 0.5 / L) {
+      const t = branchCurve.getTangentAt(u);
+      const n = new THREE.Vector3(0, 1, 0).addScaledVector(t, -t.y).normalize();
+      const b = new THREE.Vector3().crossVectors(t, n);
+      const dir = n.multiplyScalar(Math.cos(th)).addScaledVector(b, Math.sin(th));
+      const p = branchCurve.getPointAt(u).addScaledVector(dir, rb);
+      if (inside(p)) {
+        first = Math.min(first, u);
+        ring.push(p.addScaledVector(dir, 1.1).addScaledVector(t, -1.1)); // into the corner
+        break;
+      }
+    }
+  }
+  const seam = new THREE.CatmullRomCurve3(ring, true, 'centripetal');
+  const bead = new THREE.TubeGeometry(seam, 160, 2.4, 10, true);
+  bead.deleteAttribute('uv');
+  const col: number[] = [];
+  const pos = bead.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const c = new THREE.Color('#cbc6b8').lerp(new THREE.Color('#9a8f74'), 0.5 + 0.5 * Math.sin(i * 0.9));
+    col.push(c.r, c.g, c.b);
+  }
+  bead.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  bead.setIndex(Array.from(bead.index!.array)); // same index type as the other welds
+  const reachMm = 11;
+  const tint = ringAlong(branchCurve, first - (reachMm * 1.4) / L, first, rb, 14, 72, (s) => 0.3 - 0.22 * Math.max(0, -s) ** 3, (s) => {
+    const away = ((1 - s) / 2) * reachMm * 1.4;
+    return tintAt(Math.min(1, away / reachMm), base);
+  });
+  return { bead, tint: [tint] };
+}
+
 export function undertailExhaust(k: MaterialKit): THREE.Group {
   const ghost = k.steel() === k.steel() ? k.steel() : null;
   const titanium =
@@ -234,8 +433,19 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
   const mesh =
     ghost ??
     new THREE.MeshStandardMaterial({ name: 'exhaust_mesh', color: '#ffffff', map: wireMesh(), metalness: 1, roughness: 0.35, alphaTest: 0.5, side: THREE.DoubleSide });
-
+  // The bead is rougher than the pipe; the oxide film of the tint is as smooth as the metal under it.
+  const weldBead = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_weld', vertexColors: true, metalness: 1, roughness: 0.42 });
+  const weldTint = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_weld_tint', vertexColors: true, metalness: 1, roughness: 0.3 });
+  const beads: THREE.BufferGeometry[] = [];
+  const tints: THREE.BufferGeometry[] = [];
+  const weld = (w: { bead: THREE.BufferGeometry; tint: THREE.BufferGeometry[] }) => {
+    beads.push(w.bead);
+    tints.push(...w.tint);
+  };
   const rivets: THREE.BufferGeometry[] = [];
+  const GOLD = new THREE.Color('#8d7c63');
+  const TITANIUM = new THREE.Color('#9c978c');
+
   const parts: [THREE.BufferGeometry, THREE.Material][] = [];
   // A V-band clamp round a pipe of radius r at u along `curve`.
   const clamp = (curve: THREE.Curve<THREE.Vector3>, u: number, r: number) => {
@@ -248,6 +458,7 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
   let cut = 0;
   while (riser.getPointAt(cut).y < 470) cut += 0.005;
   clamp(riser, cut, RISER);
+  for (const u of [0.36, 0.56]) weld(tigWeld(riser, u, RISER, GOLD));
 
   for (const side of [-1, 1] as const) {
     // The header: gold from the cut, a clamp at the cut and one where the titanium begins.
@@ -257,6 +468,12 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
     parts.push([new THREE.TubeGeometry(piece(h, SPLIT, 1), 64, PIPE, 28, false), titanium]);
     clamp(h, 0.035, PIPE);
     clamp(h, SPLIT, PIPE);
+    // The welds between the bent sections, and the one onto the inlet cone.
+    const hl = h.getLength();
+    for (const u of [0.2, 0.36]) weld(tigWeld(h, u, PIPE, GOLD));
+    for (const u of [0.68, 0.84]) weld(tigWeld(h, u, PIPE, TITANIUM));
+    weld(tigWeld(h, 1 - 19 / hl, PIPE, TITANIUM, true));
+    if (side === 1) weld(filletWeld(riser, RISER, h, PIPE, GOLD)); // where the riser joins the lower header
     const L = LEN;
     // Inlet cone: from the branch out to the sleeve.
     parts.push([hexTube([[-6, (PIPE + 1.5) / FLAT], [8, 0.66], [26, 0.86], [40, 0.97], [50, 1]], side), brushed]);
@@ -297,7 +514,9 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
   const at = FRONT.clone().addScaledVector(DIR, 68);
   parts.push([new THREE.BoxGeometry(30, 18, 2 * (SIDE - FLAT) + 4).translate(at.x, at.y + 18, 0), dark]);
 
-  // The rivets as one mesh.
+  // The welds' beads, their tint and the rivets as one mesh each.
+  parts.push([mergeGeometries(beads)!, weldBead]);
+  parts.push([mergeGeometries(tints)!, weldTint]);
   parts.push([mergeGeometries(rivets.map((r) => r.toNonIndexed()))!, stainless]);
 
   const g = new THREE.Group();
