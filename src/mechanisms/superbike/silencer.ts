@@ -6,14 +6,14 @@
  * there in front of the rear tyre to a Y under the seat, and each branch enters the inlet cone of its
  * silencer. The silencers rise towards the back, above the tyre (clear of it at full bump): a hexagonal
  * gunmetal titanium sleeve between two brushed titanium bands, a carbon end cap cut at a slant – longer on
- * top, a hood over the outlet – and a hexagonal outlet with a titanium lip, sooty inside. A bridge between
- * them and a hanger plate hold them under the tail's subframe. No maker's name or badge on them.
+ * top, a hood over the outlet – and a hexagonal outlet with a titanium lip, sooty inside. A short bridge
+ * between them ties them together. No maker's name or badge on them.
  * Built in mm (the model's frame: x forward, y up, z to the right), shown at the scale S.
  */
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { S } from './params';
-import { flangeHex, place } from './fasteners';
+import { place } from './fasteners';
 
 /** Each silencer's axis: front (inlet) and rear (outlet) at the middle of the outlet's slant, on z = ±SIDE. */
 const FRONT = new THREE.Vector3(175, 770, 0);
@@ -211,13 +211,9 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
     parts.push([hexTube([[L - 2, 0.6, SLANT], [L - 70, 0.6, 0]], side), soot]);
   }
 
-  // The bridge between the silencers' inner flats and the hanger plate up to the subframe.
+  // A short bridge between the silencers' inner flats ties them together; the pipes carry them.
   const at = FRONT.clone().addScaledVector(DIR, 68);
   parts.push([new THREE.BoxGeometry(30, 18, 2 * (SIDE - FLAT) + 4).translate(at.x, at.y + 18, 0), dark]);
-  const plateTop = 866; // just under the tail's middle bracket
-  const plate = new THREE.BoxGeometry(34, plateTop - (at.y + 10), 5).translate(at.x, (plateTop + at.y + 10) / 2, 0);
-  parts.push([plate, dark]);
-  for (const z of [-1, 1]) parts.push([place(flangeHex(8, 6), new THREE.Vector3(at.x, at.y + 18, z * (SIDE - FLAT + 2)), new THREE.Vector3(0, 0, z)), dark]);
 
   const g = new THREE.Group();
   g.name = 'undertail-exhaust';
