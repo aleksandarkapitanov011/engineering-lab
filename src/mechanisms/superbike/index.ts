@@ -9,7 +9,7 @@ import { CHAIN_COVERS, FAIRINGS, makeParts } from './parts';
 import { CRANK, CS, FW, I_FINAL, I_PRIMARY, PRIMARY, RW, R_ROLL, F_ROLL, S, SIXTH, Z_F, Z_R, kmh, shift } from './params';
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
-import { CREDIT, PAINT, bikePreview, loadBike } from './glb';
+import { CREDIT, FACTORY_RED, PAINT, bikePreview, loadBike } from './glb';
 import { createForces } from './forces';
 import { motions } from './motion';
 import type { ForcesDef } from '../../core/types';
@@ -148,8 +148,8 @@ export const superbike: Mechanism = {
   paint: {
     materials: PAINT,
     colors: [
+      { name: L('Червен металик', 'Red metallic'), hex: FACTORY_RED },
       { name: L('Бял', 'White'), hex: '#f5f5f5' },
-      { name: L('Червен', 'Red'), hex: '#9a0911' },
       { name: L('Черен', 'Black'), hex: '#121316' },
       { name: L('Графит', 'Graphite'), hex: '#4a4e55' },
       { name: L('Сребрист', 'Silver'), hex: '#b4b9c0' },

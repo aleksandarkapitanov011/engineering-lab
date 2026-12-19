@@ -195,19 +195,24 @@ export function loadBike(onProgress?: (loaded: number, total: number) => void): 
 export const bikeLoaded = (): boolean => meshes !== null;
 
 type Look = THREE.MeshPhysicalMaterialParameters & { glow?: string };
-/** Metallic base (fine flake) under a deep, glossy clear coat: long sharp highlights of the studio lights. */
-const paint = (color: string): Look => ({ color, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.15 });
+/**
+ * The factory paint: red metallic. A base full of fine aluminium flake (metal, a little rough: the flake
+ * scatters the light into a soft glow round each highlight) under a deep, mirror-smooth clear coat that
+ * draws the studio lights as long sharp streaks. The colour panel repaints it.
+ */
+export const FACTORY_RED = '#9a0911';
+const paint = (color: string): Look => ({ color, metalness: 0.72, roughness: 0.27, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.2 });
 const lens = (color: string, glow: string): Look => ({ color, metalness: 0, roughness: 0.12, emissive: glow, emissiveIntensity: 1, glow });
 
 /**
  * The finish of every material of the model, by name: the file only has rough colours (tyres as shiny as
- * metal, white "metals"). The bodywork is white (the colour panel repaints it). Paint gets a clear coat, metals their own colour and gloss, lights glow.
+ * metal, white "metals"). The bodywork is red metallic (the colour panel repaints it). Paint gets a clear coat, metals their own colour and gloss, lights glow.
  */
 const LOOKS: Record<string, Look> = {
-  body_red_paint: paint('#f5f5f5'),
-  'body_red_paint.005': paint('#f5f5f5'),
-  'body_red_paint.002': { color: '#f5f5f5', metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.035 },
-  'body_red_paint.004': { color: '#f5f5f5', metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.035 },
+  body_red_paint: paint(FACTORY_RED),
+  'body_red_paint.005': paint(FACTORY_RED),
+  'body_red_paint.002': paint(FACTORY_RED),
+  'body_red_paint.004': paint(FACTORY_RED),
   'body_red_paint.001': { color: '#0b1a3a', metalness: 0.3, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 },
   body_black_paint: { color: '#0e0f11', metalness: 0.3, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06 },
   Material_black_plastic: { color: '#121314', metalness: 0, roughness: 0.62 },
