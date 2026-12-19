@@ -13,6 +13,7 @@ import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
 import { FORK_OFFSET, FW, RAKE_DEG, S, STEER_LOCK_DEG } from './params';
 import { aluminium, anodised } from './look';
+import { caliperEars } from './brakes';
 
 /**
  * Legs either side of the middle (on the holes of the model's top clamp: 112 mm out, 5 mm ahead of the
@@ -40,8 +41,6 @@ export const legPoint = (x: number, y: number, z: number): THREE.Vector3 => new 
 /** A round section along Y from y0 to y1 at (x, z), radius r0 at the bottom and r1 at the top. */
 const yCyl = (r0: number, r1: number, y0: number, y1: number, x: number, z: number, seg = 40): THREE.BufferGeometry =>
   new THREE.CylinderGeometry(r1, r0, y1 - y0, seg).translate(x, (y0 + y1) / 2, z);
-const zCyl = (r: number, z0: number, z1: number, x: number, y: number, seg = 32): THREE.BufferGeometry =>
-  new THREE.CylinderGeometry(r, r, Math.abs(z1 - z0), seg).rotateX(Math.PI / 2).translate(x, y, (z0 + z1) / 2);
 const xCyl = (r: number, x0: number, x1: number, y: number, z: number, seg = 6): THREE.BufferGeometry =>
   new THREE.CylinderGeometry(r, r, Math.abs(x1 - x0), seg).rotateZ(Math.PI / 2).translate((x0 + x1) / 2, y, z);
 /** A flat outline drawn in the X–Z plane (shape x → X, shape y → Z), thick along Y from y0 to y1. */
@@ -72,6 +71,31 @@ function merge(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   out.applyMatrix4(LEG);
   out.userData.smooth = true;
   return out;
+}
+
+/** Bike frame → leg frame. */
+const TO_LEG = LEG.clone().invert();
+
+/**
+ * The foot's axle clamp, drawn in the leg's side view (round the axle, up to the collar) and 50 mm across the
+ * bike, bored for the axle (22.3 mm: the axle is 21.5). Centred on the axle; the leg stands LEG_X off it.
+ */
+function footBody(): THREE.BufferGeometry {
+  const R = 32;
+  const W = 29; // wide enough for the collar round the inner tube (LEG_X off the axle)
+  const y0 = Math.sqrt(R * R - W * W);
+  const s = new THREE.Shape();
+  s.moveTo(W, 46);
+  s.lineTo(W, y0);
+  s.absarc(0, 0, R, Math.atan2(y0, W), Math.PI - Math.atan2(y0, W) - 2 * Math.PI, true);
+  s.lineTo(-W, 46);
+  s.quadraticCurveTo(-W, 52, -W + 6, 52);
+  s.lineTo(W - 6, 52);
+  s.quadraticCurveTo(W, 52, W, 46);
+  const bore = new THREE.Path();
+  bore.absarc(0, 0, 22.3, 0, Math.PI * 2, true);
+  s.holes.push(bore);
+  return extrudeCentered(s, 50, { bevel: 3, curveSegments: 40 });
 }
 
 /** Lower triple clamp: rings round both legs joined to the steering stem boss by a bridge. */
@@ -112,8 +136,8 @@ function hardware(): THREE.BufferGeometry[] {
     const z = e * LEG_Z;
     // Two pinch bolts across the split of each lower clamp ring.
     for (const y of [CLAMP[0] + 14, CLAMP[1] - 14]) out.push(xCyl(5.5, LEG_X + R_OUTER + 6, LEG_X + R_OUTER + 14, y, z + e * 14));
-    // Axle pinch bolts on the outside of the foot.
-    for (const y of [-12, 12]) out.push(xCyl(5, 18, 30, y, z + e * 14));
+    // Axle pinch bolts across the foot's slit, their heads standing out of its front.
+    for (const y of [-11, 11]) out.push(xCyl(5, 22, 37, y, z + e * 13));
   }
   return out;
 }
@@ -153,19 +177,22 @@ export function fork(k: MaterialKit): THREE.Group {
     inner.push(yCyl(R_INNER, R_INNER, FOOT_TOP - 4, OUTER_BOTTOM + 30, x, z));
     // Dust wiper at the mouth of the outer tube.
     black.push(yCyl(R_INNER + 2.5, R_OUTER + 1.5, OUTER_BOTTOM - 7, OUTER_BOTTOM + 1, x, z));
-    // Foot: a boss round the inner tube, the axle clamp across it.
-    feet.push(yCyl(29, R_INNER + 4, -24, FOOT_TOP, x, z));
-    feet.push(zCyl(25, z - e * 22, z + e * 22, 0, 0));
-    feet.push(yCyl(27, 29, -36, -24, x, z));
+    // Foot: the axle clamp, bored through for the axle, rising into the collar round the inner tube.
+    feet.push(footBody().translate(0, 0, z));
+    feet.push(yCyl(R_INNER + 5, R_INNER + 5, 34, FOOT_TOP + 4, x, z, 48));
+    feet.push(yCyl(R_INNER + 5, R_INNER + 1.5, FOOT_TOP + 4, FOOT_TOP + 7, x, z, 48));
+    // The radial caliper mounts, cast with the foot (their shape follows the caliper: brakes.ts).
+    for (const ear of caliperEars(e as 1 | -1)) feet.push(ear.applyMatrix4(TO_LEG));
   }
   const g = new THREE.Group();
   g.scale.setScalar(S);
   const c = caps();
-  // Gold anodised outer tubes, darker titanium-nitride inner tubes, black feet and clamp, dark bolts.
+  // Gold anodised outer tubes, black diamond-like-carbon (DLC) inner tubes, black feet and clamp, dark bolts.
   const dark = anodised(k, '#1c1d20');
   const lower = new THREE.Group();
   lower.name = 'fork-lower';
-  lower.add(new THREE.Mesh(merge(inner), anodised(k, '#7d6236')), new THREE.Mesh(merge(feet), dark));
+  const dlc = k.steel() === k.steel() ? k.steel() : new THREE.MeshPhysicalMaterial({ name: 'fork_dlc', color: '#2b2c30', metalness: 0.9, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.04 });
+  lower.add(new THREE.Mesh(merge(inner), dlc), new THREE.Mesh(merge(feet), dark));
   g.add(
     new THREE.Mesh(merge(outer), anodised(k, '#c08d1c')),
     lower,

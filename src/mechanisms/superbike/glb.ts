@@ -82,37 +82,17 @@ const DROP: Record<string, string[]> = {
   swingarm: ['hard_plastic_black', 'body_black_paint'],
   // The radiators' two plain blocks: rebuilt with cores, tanks and fans (radiator.ts).
   radiator: ['heavy_mattle'],
+  // The discs, their carriers and bolts and the hub's flanges: rebuilt as floating discs (brakes.ts, frontHub).
+  wheelF: ['polish_matle.001', 'hard_plastic_black', 'heavy_mattle'],
 };
 
 /**
- * The model's front discs sit 30 mm either side of the middle, inside the width of the tyre, where no caliper
- * on the fork legs (≈ 104 mm out) could reach them. Here they move out to ±70 mm, just inside the legs, as on
- * the real bike, with their carriers, hub flanges and the ABS tone ring.
+ * The front discs' middle planes, 70 mm either side of the middle, just inside the fork legs as on the real
+ * bike (the model's discs sat 30 mm out, inside the tyre's width, where no caliper on the legs could reach
+ * them). The model's discs, carriers and hub flanges are left out of the wheel: the floating discs of brakes.ts
+ * take their place.
  */
 export const DISC_Z = 70;
-function spreadFrontDiscs(list: { geometry: THREE.BufferGeometry; material: THREE.Material }[]): void {
-  const tyre = list.find((e) => e.material.name === 'rubber_tyre');
-  if (!tyre) return;
-  tyre.geometry.computeBoundingBox();
-  const cz = (tyre.geometry.boundingBox!.min.z + tyre.geometry.boundingBox!.max.z) / 2;
-  const c = tyre.geometry.boundingBox!.getCenter(new THREE.Vector3());
-  const moves: Record<string, number> = { 'polish_matle.001': DISC_Z - 30, hard_plastic_black: DISC_Z - 48, heavy_mattle: -(DISC_Z - 46) };
-  for (const { geometry, material } of list) {
-    const d = moves[material.name];
-    if (d === undefined) continue;
-    const pos = geometry.attributes.position;
-    // The carrier ring on the left disc reached out to r = 105 mm, where the caliper's lugs and radial bolts
-    // are: drawn in to 88 % (r ≈ 77…92 mm), still on the disc's inner edge, it turns clear of them.
-    const f = material.name === 'heavy_mattle' ? 0.88 : 1;
-    for (let i = 0; i < pos.count; i++) {
-      const z = pos.getZ(i) - cz;
-      pos.setXYZ(i, c.x + (pos.getX(i) - c.x) * f, c.y + (pos.getY(i) - c.y) * f, cz + z + (d > 0 ? Math.sign(z) * d : d) * S);
-    }
-    pos.needsUpdate = true;
-    geometry.computeBoundingBox();
-    geometry.computeBoundingSphere();
-  }
-}
 
 /**
  * The footrest hangers move out by 45 mm each side (pieces nearer the middle by less, down to nothing), so
@@ -516,7 +496,6 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     return { geometry, material };
   });
   list = list.filter((l) => !l.geometry.index || l.geometry.index.count > 0); // a material whose pieces all went
-  if (id === 'wheelF') spreadFrontDiscs(list);
   // Several of the model's materials share a name: a piece is in one of them.
   for (const n of NUDGES) if (n.part === id && !placed.has(n)) console.warn(`nudge: no piece of ${n.part}/${n.material} at ${n.at}`);
   merged.set(id, list);

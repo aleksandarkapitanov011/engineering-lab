@@ -19,7 +19,7 @@ let forcesDef: ForcesDef | undefined;
 import { chain, driveChain, frontSprocket, rearSprocket } from './chain';
 import { chainFin, chainGuard, sprocketCover } from './guards';
 import { rearCaliper, swingarmArms } from './swingarm';
-import { frontBrakes } from './brakes';
+import { frontBrakes, frontHub } from './brakes';
 import { fork } from './fork';
 import { cockpit } from './cockpit';
 import { upholster } from './seat';
@@ -56,7 +56,9 @@ const picture = {
     driveChain(links, 0);
     rear.add(links, chainGuard(k), chainFin(k), sprocketCover(k));
     rear.position.set(RW.x * S, RW.y * S, 0);
-    g.add(front, rear, swingarmArms(k), rearCaliper(k), frontBrakes(k), fork(k), cockpit(k), frameArms(k), undertailExhaust(k), radiatorPack(k));
+    const hub = frontHub(k); // with the front discs (the model's are left out)
+    hub.position.set(FW.x * S, FW.y * S, 0);
+    g.add(front, rear, hub, swingarmArms(k), rearCaliper(k), frontBrakes(k), fork(k), cockpit(k), frameArms(k), undertailExhaust(k), radiatorPack(k));
     // The same tyres and seat as in the scene (parts.ts).
     for (const [id, spec, at] of [
       ['wheelR', REAR_TYRE, RW],
