@@ -11,7 +11,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PartBuildContext } from '../../core/types';
 import { FINISHES, withFinish, type Finish } from '../../three/finish';
-import { S } from './params';
+import { FORK_OFFSET, FW, RAKE_DEG, S } from './params';
 import { dropModelArms } from './frameArms';
 import { dropRearHeaders, dropStockTips } from './silencer';
 import { onTyreAxis } from './wheelAxle';
@@ -486,6 +486,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
       clearArmTop(geometry, 3);
     }
     if (id === 'swingarm' && material.name === 'heavy_mattle') slimPivotNut(geometry);
+    if (id === 'bars' && material.name === 'hard_plastic_black') seatUnderTopClamp(geometry);
     if (id === 'exhaust' && material.name === 'Material.031') dropStockTips(geometry); // see silencer.ts
     if (id === 'exhaust' && material.name === 'Material.030') dropRearHeaders(geometry); // see silencer.ts
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
@@ -574,6 +575,47 @@ function tuckUnderPanels(geo: THREE.BufferGeometry): void {
  * The model's swingarm spindle ends in a flange nut on the left (r 24 mm, 141 to 151 mm out) that reached
  * 0.7 mm into the front sprocket's teeth beside it: it is taken in to r 22.3 round the spindle.
  */
+/**
+ * The round cover on the steering head (a piece of the bars' black plastic, all within 70 mm of the steering
+ * axis) was drawn 7 mm up into the top clamp: its top is brought down along the axis to just under the clamp's
+ * underside (636 mm up the axis from the front axle). The ignition lock (the piece well behind the axis) is
+ * lifted out of the clamp's back edge.
+ */
+const IGNITION_UP = 4.2;
+function seatUnderTopClamp(geo: THREE.BufferGeometry): void {
+  const rake = THREE.MathUtils.degToRad(RAKE_DEG);
+  const ux = Math.cos(rake);
+  const uy = Math.sin(rake);
+  const p = geo.attributes.position;
+  const along = (i: number) => -(p.getX(i) / S - FW.x) * uy + (p.getY(i) / S - FW.y) * ux;
+  const off = (i: number) => (p.getX(i) / S - FW.x) * ux + (p.getY(i) / S - FW.y) * uy; // across, fore and aft
+  const AXIS_OFF = -FORK_OFFSET; // the steering axis runs behind the axle
+  let far = false;
+  let sum = 0;
+  for (let i = 0; i < p.count; i++) {
+    if (Math.hypot(off(i) - AXIS_OFF, p.getZ(i) / S) > 70) far = true;
+    sum += off(i);
+  }
+  if (far) {
+    // The ignition lock behind the clamp: its nose was drawn 6 mm down into the clamp's back edge; it is
+    // lifted along the axis to sit on it.
+    if (sum / p.count > AXIS_OFF - 20) return;
+    for (let i = 0; i < p.count; i++) p.setXY(i, p.getX(i) - uy * IGNITION_UP * S, p.getY(i) + ux * IGNITION_UP * S);
+    p.needsUpdate = true;
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+    return;
+  }
+  const TOP = 635.95;
+  for (let i = 0; i < p.count; i++) {
+    const d = along(i) - TOP;
+    if (d > 0) p.setXY(i, p.getX(i) + uy * d * S, p.getY(i) - ux * d * S);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
 function slimPivotNut(geo: THREE.BufferGeometry): void {
   const p = geo.attributes.position;
   const k = 0.93;
