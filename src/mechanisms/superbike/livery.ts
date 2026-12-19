@@ -259,6 +259,12 @@ interface Sticker {
   u: THREE.Vector3;
   /** Faces turned further than this from `dir` are left bare (they would only show a smear). */
   minFacing?: number;
+  /**
+   * Faces turned the other way take it too: some of the model's shells (the belly pan, parts of the side
+   * fairings) have their normals turned in. Not over the tank and the tail, where the faces turned away are
+   * the undersides, which the sticker must not reach.
+   */
+  eitherWay?: boolean;
 }
 
 const X = new THREE.Vector3(1, 0, 0);
@@ -277,6 +283,7 @@ function onSide(side: -1 | 1, tex: (mirror: boolean) => THREE.Texture | null, bo
     u: left ? neg(X) : X,
     // Low: the black and the blade are plain colour, so even steep faces (round the vents) take them cleanly.
     minFacing: 0.1,
+    eitherWay: true,
   };
 }
 
@@ -316,10 +323,10 @@ function stickerMaterial(tex: THREE.Texture): THREE.MeshPhysicalMaterial {
 }
 
 /**
- * Leaves out the triangles of a decal turned further than `min` (cosine) from the projector's line, either way
- * round: some of the model's shells (the belly pan) have their normals turned in.
+ * Leaves out the triangles of a decal turned further than `min` (cosine) from the projector's direction (or,
+ * `eitherWay`, from its line).
  */
-function facing(geo: THREE.BufferGeometry, dir: THREE.Vector3, min: number): THREE.BufferGeometry {
+function facing(geo: THREE.BufferGeometry, dir: THREE.Vector3, min: number, eitherWay: boolean): THREE.BufferGeometry {
   const pos = geo.attributes.position;
   const nor = geo.attributes.normal;
   const uv = geo.attributes.uv;
@@ -328,7 +335,8 @@ function facing(geo: THREE.BufferGeometry, dir: THREE.Vector3, min: number): THR
   for (let t = 0; t < pos.count; t += 3) {
     n.set(0, 0, 0);
     for (let j = 0; j < 3; j++) n.add(new THREE.Vector3().fromBufferAttribute(nor, t + j));
-    if (Math.abs(n.normalize().dot(dir)) >= min) keep.push(t, t + 1, t + 2);
+    const d = n.normalize().dot(dir);
+    if ((eitherWay ? Math.abs(d) : d) >= min) keep.push(t, t + 1, t + 2);
   }
   const out = new THREE.BufferGeometry();
   const pick = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number): THREE.BufferAttribute => {
@@ -362,7 +370,7 @@ export function withLivery(id: string, part: THREE.Object3D, k: MaterialKit): TH
     const frame = new THREE.Matrix4().makeBasis(s.u, s.dir.clone().cross(s.u), s.dir);
     const at = new THREE.Vector3(...s.at).multiplyScalar(S);
     const size = new THREE.Vector3(...s.size).multiplyScalar(S);
-    const geo = facing(new DecalGeometry(target, at, new THREE.Euler().setFromRotationMatrix(frame), size), s.dir, s.minFacing ?? 0.3);
+    const geo = facing(new DecalGeometry(target, at, new THREE.Euler().setFromRotationMatrix(frame), size), s.dir, s.minFacing ?? 0.3, s.eitherWay ?? false);
     if (!geo.attributes.position.count) continue;
     const m = new THREE.Mesh(geo, stickerMaterial(tex));
     m.name = `${id}:livery`;
