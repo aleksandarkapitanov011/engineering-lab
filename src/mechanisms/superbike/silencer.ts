@@ -12,6 +12,7 @@
  * Built in mm (the model's frame: x forward, y up, z to the right), shown at the scale S.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { MaterialKit } from '../../three/materials';
 import { S } from './params';
 import { place } from './fasteners';
@@ -46,7 +47,7 @@ const HEADER_ON: Record<-1 | 1, THREE.Vector3[]> = {
  * The riser from the front cylinders' collector box (the model's, cut at 470 mm) on into the lower header,
  * joining it from below at a shallow angle.
  */
-const RISER_ON = [new THREE.Vector3(435, 458, 25), new THREE.Vector3(433, 490, 44), new THREE.Vector3(424, 530, 50), new THREE.Vector3(410, 568, 44), new THREE.Vector3(393, 598, 36)];
+const RISER_ON = [new THREE.Vector3(437, 440, 15), new THREE.Vector3(435, 458, 25), new THREE.Vector3(433, 490, 44), new THREE.Vector3(424, 530, 50), new THREE.Vector3(410, 568, 44), new THREE.Vector3(393, 598, 36)];
 
 /** A rear header from the cut into the silencer on side `side` (−1 left, 1 right), ending along its axis. */
 function header(side: -1 | 1): THREE.CatmullRomCurve3 {
@@ -157,6 +158,63 @@ function carbonWeave(): THREE.Texture | null {
   return weave;
 }
 
+/** Woven stainless wire mesh for the outlets: wires over and under, open between them (alpha). */
+let grille: THREE.Texture | null = null;
+function wireMesh(): THREE.Texture | null {
+  if (typeof document === 'undefined') return null;
+  if (!grille) {
+    const n = 8; // cells per tile side
+    const px = 16;
+    const wire = 5;
+    const c = document.createElement('canvas');
+    c.width = c.height = n * px;
+    const g = c.getContext('2d')!;
+    const strand = (x: number, y: number, w: number, h: number, across: boolean) => {
+      const grad = across ? g.createLinearGradient(x, y, x, y + h) : g.createLinearGradient(x, y, x + w, y);
+      grad.addColorStop(0, '#5d6066');
+      grad.addColorStop(0.5, '#f2f3f5');
+      grad.addColorStop(1, '#5d6066');
+      g.fillStyle = grad;
+      g.fillRect(x, y, w, h);
+    };
+    // Warp first, then the weft over it where it goes over (and under where it goes under: warp drawn again).
+    for (let i = 0; i < n; i++) strand(i * px + (px - wire) / 2, 0, wire, n * px, false);
+    for (let j = 0; j < n; j++) strand(0, j * px + (px - wire) / 2, n * px, wire, true);
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++)
+        if ((i + j) % 2) strand(i * px + (px - wire) / 2, j * px + (px - wire) / 2 - 1, wire, wire + 2, false);
+    grille = new THREE.CanvasTexture(c);
+    grille.colorSpace = THREE.SRGBColorSpace;
+    grille.wrapS = grille.wrapT = THREE.RepeatWrapping;
+    grille.anisotropy = 8;
+  }
+  return grille;
+}
+
+/** The outlet's wire mesh: a flat hexagon across the silencer's axis at t, of apothem sc × FLAT. */
+function outletMesh(t: number, sc: number, side: -1 | 1): THREE.BufferGeometry {
+  const sec = hexSection();
+  const front = FRONT.clone().setZ(side * SIDE);
+  const W = new THREE.Vector3(0, 0, 1);
+  const centre = front.clone().addScaledVector(DIR, t);
+  const pos = [centre.x, centre.y, centre.z];
+  const uv = [0, 0];
+  const PITCH = 24; // mm per tile of 8 cells: wires 3 mm apart
+  for (const [u, w] of sec) {
+    const p = centre.clone().addScaledVector(UP, u * sc * FLAT).addScaledVector(W, w * sc * FLAT);
+    pos.push(p.x, p.y, p.z);
+    uv.push((w * sc * FLAT) / PITCH, (u * sc * FLAT) / PITCH);
+  }
+  const idx: number[] = [];
+  for (let j = 1; j < sec.length; j++) idx.push(0, j, j + 1); // a fan from the centre (sec closes on itself)
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 export function undertailExhaust(k: MaterialKit): THREE.Group {
   const ghost = k.steel() === k.steel() ? k.steel() : null;
   const titanium =
@@ -172,7 +230,12 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
     new THREE.MeshPhysicalMaterial({ name: 'exhaust_carbon', color: '#ffffff', map: carbonWeave(), metalness: 0.2, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide });
   const soot = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_soot', color: '#070707', metalness: 0.2, roughness: 0.9, side: THREE.DoubleSide });
   const dark = ghost ?? k.darkSteel();
+  const stainless = ghost ?? new THREE.MeshStandardMaterial({ name: 'exhaust_rivet', color: '#d4d5d8', metalness: 1, roughness: 0.22 });
+  const mesh =
+    ghost ??
+    new THREE.MeshStandardMaterial({ name: 'exhaust_mesh', color: '#ffffff', map: wireMesh(), metalness: 1, roughness: 0.35, alphaTest: 0.5, side: THREE.DoubleSide });
 
+  const rivets: THREE.BufferGeometry[] = [];
   const parts: [THREE.BufferGeometry, THREE.Material][] = [];
   // A V-band clamp round a pipe of radius r at u along `curve`.
   const clamp = (curve: THREE.Curve<THREE.Vector3>, u: number, r: number) => {
@@ -181,7 +244,10 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
   // The riser from the collector box into the lower header.
   const riser = new THREE.CatmullRomCurve3(RISER_ON, false, 'centripetal');
   parts.push([new THREE.TubeGeometry(riser, 48, RISER, 24, false), gold]);
-  clamp(riser, 0.06, RISER);
+  // The clamp over the cut at 470 mm.
+  let cut = 0;
+  while (riser.getPointAt(cut).y < 470) cut += 0.005;
+  clamp(riser, cut, RISER);
 
   for (const side of [-1, 1] as const) {
     // The header: gold from the cut, a clamp at the cut and one where the titanium begins.
@@ -215,11 +281,24 @@ export function undertailExhaust(k: MaterialKit): THREE.Group {
     // The outlet: a titanium lip in from the cap's edge, then the sooty pipe inside.
     parts.push([hexTube([[L, 0.84, SLANT], [L + 1.5, 0.78, SLANT], [L + 1, 0.62, SLANT], [L - 2, 0.6, SLANT]], side), brushed]);
     parts.push([hexTube([[L - 2, 0.6, SLANT], [L - 70, 0.6, 0]], side), soot]);
+    // A woven stainless mesh across the outlet, a little way in.
+    parts.push([outletMesh(L - 16, 0.598, side), mesh]);
+    // Stainless rivets, one on each flat: through both bands and the carbon cap's front.
+    for (const [t, sc] of [[55, 1.035], [L - 63.5, 1.035], [L - 46, 1.006]] as const)
+      for (let f = 0; f < 6; f++) {
+        const a = (f * Math.PI) / 3;
+        const normal = UP.clone().multiplyScalar(Math.sin(a)).add(new THREE.Vector3(0, 0, Math.cos(a)));
+        const at = FRONT.clone().setZ(side * SIDE).addScaledVector(DIR, t).addScaledVector(normal, sc * FLAT);
+        rivets.push(place(new THREE.SphereGeometry(2.6, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.55, 1), at, normal));
+      }
   }
 
   // A short bridge between the silencers' inner flats ties them together; the headers carry them.
   const at = FRONT.clone().addScaledVector(DIR, 68);
   parts.push([new THREE.BoxGeometry(30, 18, 2 * (SIDE - FLAT) + 4).translate(at.x, at.y + 18, 0), dark]);
+
+  // The rivets as one mesh.
+  parts.push([mergeGeometries(rivets.map((r) => r.toNonIndexed()))!, stainless]);
 
   const g = new THREE.Group();
   g.name = 'undertail-exhaust';
