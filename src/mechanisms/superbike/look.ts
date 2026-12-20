@@ -17,6 +17,10 @@ function make(k: MaterialKit, p: THREE.MeshPhysicalMaterialParameters, f: Finish
 export const aluminium = (k: MaterialKit): THREE.Material =>
   make(k, { color: '#cfd4da', metalness: 1, roughness: 0.3, clearcoat: 0.25, clearcoatRoughness: 0.2 }, FINISHES.cast);
 
+/** The crankcase's cast finish (as the model's case: dark, satin), for the pieces added to it. */
+export const castCase = (k: MaterialKit): THREE.Material =>
+  make(k, { color: '#2e2f33', metalness: 0.65, roughness: 0.48 }, FINISHES.cast);
+
 /** Black moulded plastic with a little sheen (covers, guards). */
 export const plastic = (k: MaterialKit): THREE.Material =>
   make(k, { color: '#17181b', metalness: 0, roughness: 0.46, clearcoat: 0.35, clearcoatRoughness: 0.35 }, FINISHES.plastic);

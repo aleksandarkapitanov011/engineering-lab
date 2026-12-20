@@ -20,8 +20,8 @@ const WIRE_B = { end: new THREE.Vector3(556.4, 479.5, 34.5), dir: new THREE.Vect
 const LOOM = [
   new THREE.Vector3(572, 486, 62),
   new THREE.Vector3(590, 493, 80),
-  new THREE.Vector3(612, 501, 95),
-  new THREE.Vector3(636, 510, 101),
+  new THREE.Vector3(612, 503, 99),
+  new THREE.Vector3(636, 511, 103),
   new THREE.Vector3(658, 519, 103),
   new THREE.Vector3(677, 530, 106),
   new THREE.Vector3(692, 536, 107),

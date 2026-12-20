@@ -11,6 +11,7 @@ import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
 import { frontBrakes, frontHub } from './brakes';
 import { rearLineArm, rearMaster, splitPedal } from './rearBrake';
 import { gearSensorHarness } from './wiring';
+import { gearCase } from './gearCase';
 import { splitGearLever } from './gearLever';
 import { fenderMounts, fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
@@ -62,8 +63,8 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'engine',
-      meta: meta(['Двигател (картер и глави)', 'Engine (crankcase and heads)'], ['Алуминиев картер, магнезиеви капаци', 'Aluminium crankcase, magnesium covers'], ['V-образен четирицилиндров (90°), четиритактов, течно охлаждане. Коляновият вал се върти назад – срещу колелата, за по-лесно накланяне. Във V-то, под всмукателните фунии, са четирите дроселни тела: месинговите клапи в тях се отварят с оборотите – почти затворени на празен ход, широко отворени към червената зона. Маслото се налива през червената капачка отгоре на капака на съединителя и се прецежда от филтъра, завинтен отпред на картера под предните цилиндри.', 'Four-cylinder 90° V, four-stroke, liquid-cooled. The crankshaft turns backwards – against the wheels – so the bike leans in more easily. In the vee, under the intake trumpets, sit the four throttle bodies: the brass butterflies in them open with the engine speed – nearly shut at idle, wide open towards the red line. Oil goes in through the red cap on top of the clutch cover and is cleaned by the spin-on filter on the front of the crankcase, under the front cylinders.'], [['Работен обем', 'Displacement', '1103 cm³'], ['Мощност', 'Power', '≈ 158 kW'], ['Диаметър × ход', 'Bore × stroke', '81 × 53.5 mm']]),
-      build: (c) => fixedPart('engine')(c).add(oilParts(c.materials), throttles(c.materials)),
+      meta: meta(['Двигател (картер и глави)', 'Engine (crankcase and heads)'], ['Алуминиев картер, магнезиеви капаци', 'Aluminium crankcase, magnesium covers'], ['V-образен четирицилиндров (90°), четиритактов, течно охлаждане. Коляновият вал се върти назад – срещу колелата, за по-лесно накланяне. Във V-то, под всмукателните фунии, са четирите дроселни тела: месинговите клапи в тях се отварят с оборотите – почти затворени на празен ход, широко отворени към червената зона. Маслото се налива през червената капачка отгоре на капака на съединителя и се прецежда от филтъра, завинтен отпред на картера под предните цилиндри. Скоростната кутия е затворена в картера зад цилиндрите: отгоре с отлят капак с ребра, а вдясно – със страничен капак до капака на съединителя, и двата завинтени по ръба.', 'Four-cylinder 90° V, four-stroke, liquid-cooled. The crankshaft turns backwards – against the wheels – so the bike leans in more easily. In the vee, under the intake trumpets, sit the four throttle bodies: the brass butterflies in them open with the engine speed – nearly shut at idle, wide open towards the red line. Oil goes in through the red cap on top of the clutch cover and is cleaned by the spin-on filter on the front of the crankcase, under the front cylinders. The gearbox is closed in the case behind the cylinders: a ribbed cast lid on top and a side cover on the right next to the clutch cover, both bolted round their edges.'], [['Работен обем', 'Displacement', '1103 cm³'], ['Мощност', 'Power', '≈ 158 kW'], ['Диаметър × ход', 'Bore × stroke', '81 × 53.5 mm']]),
+      build: (c) => fixedPart('engine')(c).add(oilParts(c.materials), throttles(c.materials), gearCase(c.materials)),
       drive: driveThrottles, // the throttle butterflies follow the engine speed
       position: [0, 0, 0],
       explode: { offset: sc(30, -660, 40), order: 4 },
