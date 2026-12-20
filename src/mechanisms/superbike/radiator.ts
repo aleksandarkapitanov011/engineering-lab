@@ -11,8 +11,8 @@
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { S } from './params';
-import { aluminium, plastic } from './look';
-import { mergeAll } from './rearBrake';
+import { aluminium, plastic, rubber } from './look';
+import { hoseAlong, mergeAll } from './rearBrake';
 
 /** A core's place: the middle of its bottom and top edges (x, y), its thickness and its half width (bottom, top). */
 interface Pack {
@@ -468,3 +468,93 @@ export function waterOutlet(k: MaterialKit): THREE.Group {
   return g;
 }
 
+
+/**
+ * The coolant overflow bottle: as the coolant warms and swells, the radiator cap lets the surplus out through
+ * a thin hose from a nipple on its filler neck into this bottle, and draws it back as it cools. A translucent
+ * bottle with MIN and MAX marks on its outer face, so the level can be read through the fairing's opening,
+ * hung on a bracket from the side of the main radiator's right tank, in the pocket behind it under the fairing
+ * (measured clear: the frame from x 1108, the fairing from z 168, the radiator's tank at z 108).
+ */
+const BOTTLE = { x: [1056, 1100], y: [488, 546], z: [124, 166], level: 0.62 };
+
+function milky(k: MaterialKit): THREE.Material {
+  const a = k.steel();
+  if (a === k.steel()) return a; // tests: one material for all
+  return new THREE.MeshPhysicalMaterial({ name: 'overflow_bottle', color: '#ece9df', metalness: 0, roughness: 0.38, transparent: true, opacity: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.3 });
+}
+
+function coolant(k: MaterialKit): THREE.Material {
+  const a = k.steel();
+  if (a === k.steel()) return a;
+  return new THREE.MeshStandardMaterial({ name: 'coolant', color: '#e0457b', metalness: 0, roughness: 0.2, transparent: true, opacity: 0.85 });
+}
+
+/** A box with rounded edges (radius b) over x0..x1, y0..y1, z0..z1. */
+function roundedBox(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, b: number): THREE.BufferGeometry {
+  const s = new THREE.Shape();
+  const [a0, a1, c0, c1] = [x0 + b, x1 - b, y0 + b, y1 - b];
+  const r = Math.min(4, (a1 - a0) / 2, (c1 - c0) / 2);
+  s.moveTo(a0 + r, c0);
+  s.lineTo(a1 - r, c0);
+  s.quadraticCurveTo(a1, c0, a1, c0 + r);
+  s.lineTo(a1, c1 - r);
+  s.quadraticCurveTo(a1, c1, a1 - r, c1);
+  s.lineTo(a0 + r, c1);
+  s.quadraticCurveTo(a0, c1, a0, c1 - r);
+  s.lineTo(a0, c0 + r);
+  s.quadraticCurveTo(a0, c0, a0 + r, c0);
+  return new THREE.ExtrudeGeometry(s, { depth: z1 - z0 - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 4 }).translate(0, 0, z0 + b);
+}
+
+export function overflowBottle(k: MaterialKit): THREE.Group {
+  const [x0, x1] = BOTTLE.x;
+  const [y0, y1] = BOTTLE.y;
+  const [z0, z1] = BOTTLE.z;
+  const up = new THREE.Vector3(0, 1, 0);
+  const out = new THREE.Vector3(0, 0, 1);
+  const body = roundedBox(x0, x1, y0, y1, z0, z1, 3);
+  const level = y0 + (y1 - y0) * BOTTLE.level;
+  const fluid = roundedBox(x0 + 1.5, x1 - 1.5, y0 + 1.5, level, z0 + 1.5, z1 - 1.5, 2);
+  // MIN and MAX: two raised lines on the outer face, near its front edge.
+  const marks = [y0 + 12, y0 + (y1 - y0) * 0.78].map((y) => new THREE.BoxGeometry(14, 1.2, 1).translate(x1 - 16, y, z1 + 0.3));
+  // The screw cap on top, the hose's nipple out of it.
+  const cap = new THREE.Vector3(x0 + 15, y1 - 1, (z0 + z1) / 2);
+  const capG = [rod(8, 8, cap, up, 24)];
+  // (each nipple has a collar at its root that the hose's end is pushed onto)
+  const nipple = [rod(2.6, 9, cap.clone().setY(y1 + 6.5), up, 12), rod(4.2, 2.5, cap.clone().setY(y1 + 6.5), up, 16)];
+  // The neck's nipple: out of the side of the radiator's filler neck, half way up it.
+  const { up: u2 } = frame(MAIN);
+  const neckUp = new THREE.Vector3(u2.x, u2.y, 0);
+  const neck = at(MAIN, 0, 1, MAIN.half[1] + MAIN.tank / 2).addScaledVector(neckUp, 5);
+  nipple.push(rod(2.6, 12, neck.clone().setZ(neck.z + 5), out, 12), rod(4.2, 3, neck.clone().setZ(neck.z + 5), out, 16));
+  const hose = hoseAlong(
+    [
+      neck.clone().setZ(neck.z + 7.6),
+      neck.clone().setZ(neck.z + 21),
+      new THREE.Vector3(neck.x - 9, neck.y - 10, neck.z + 27),
+      new THREE.Vector3(1124, 604, 136),
+      new THREE.Vector3(1100, 575, 142),
+      cap.clone().setY(y1 + 24),
+      cap.clone().setY(y1 + 8.6),
+    ],
+    3.6,
+    [false, false],
+  );
+  // The bracket: a strip from the bottle's inner face to the radiator tank's side.
+  const bracket = [new THREE.BoxGeometry(14, 12, 18.5).translate(x1 + 1, y0 + 6, 108 + 9.25 - 0.5)];
+  const g = new THREE.Group();
+  g.name = 'overflow-bottle';
+  g.scale.setScalar(S);
+  const add = (name: string, list: THREE.BufferGeometry[], mat: THREE.Material): void => {
+    const m = new THREE.Mesh(mergeAll(list), mat);
+    m.name = `overflow-bottle:${name}`;
+    g.add(m);
+  };
+  add('body', [body, ...marks], milky(k));
+  add('coolant', [fluid], coolant(k));
+  add('cap', [...capG, ...bracket], plastic(k));
+  add('nipples', nipple, aluminium(k));
+  add('hose', [hose.tube], rubber(k));
+  return g;
+}
