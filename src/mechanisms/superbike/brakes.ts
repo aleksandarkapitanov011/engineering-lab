@@ -152,10 +152,13 @@ export function padGroups(k: MaterialKit, pads: Pad[]): THREE.Group[] {
   });
 }
 
+/** How far a gripping pad stays off the disc's face: on it to the eye, but its face not in the disc's. */
+const PAD_TOUCH = 0.05;
+
 /** Moves every pad of a brake part towards its disc: k = 0 off (standing off by PAD_GAP), 1 gripping. */
 export function setPads(obj: THREE.Object3D, k: number): void {
   obj.traverse((o) => {
-    if (o.name === 'brake-pad') o.position.z = (o.userData.toward as number) * PAD_GAP * k;
+    if (o.name === 'brake-pad') o.position.z = (o.userData.toward as number) * (PAD_GAP - PAD_TOUCH) * k;
   });
 }
 

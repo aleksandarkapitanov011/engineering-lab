@@ -194,7 +194,7 @@ export function brakeAt(t: number): { pads: number; load: number; pace: number }
 }
 
 /** Parts that pitch with the chassis while braking (the rest ride on the swingarm or the fork). */
-const CHASSIS = ['frame', 'engine', 'cylinders', 'shifter', 'radiator', 'exhaust', 'shock', 'fork', 'rearsets', 'tank', 'seat', 'tail', 'nose', 'screen', 'sideL', 'sideR', 'belly'];
+const CHASSIS = ['frame', 'engine', 'cylinders', 'shifter', 'sprocketCover', 'radiator', 'exhaust', 'shock', 'fork', 'rearsets', 'tank', 'seat', 'tail', 'nose', 'screen', 'sideL', 'sideR', 'belly'];
 
 /** See-through caliper bodies (to show the pads inside) while braking; null puts the own material back. */
 function seeThrough(obj: THREE.Object3D | undefined, on: boolean): void {
