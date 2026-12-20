@@ -11,6 +11,8 @@
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { S } from './params';
+import { aluminium, plastic } from './look';
+import { mergeAll } from './rearBrake';
 
 /** A core's place: the middle of its bottom and top edges (x, y), its thickness and its half width (bottom, top). */
 interface Pack {
@@ -394,3 +396,75 @@ export function radiatorPack(k: MaterialKit): THREE.Group {
   g.scale.setScalar(S);
   return g;
 }
+
+/**
+ * The water outlet in the vee of the engine (the thermostat housing), where the model's two hoses from the
+ * radiator end side by side, facing the middle of the bike: an aluminium block whose foot follows the floor of
+ * the vee (the model's crankcase there, measured: it dips to 588.8 mm at x 823.5, steeply up to the rear bank and gently to the front one),
+ * its face 0.5 mm off the hoses' ends. The upper hose goes on a spigot under a clamp; the thermostat's cover
+ * on top with two screws, the temperature sender in the far face with its plug.
+ */
+const VEE_FLOOR: [number, number][] = [
+  [804, 609.3],
+  [812, 599.5],
+  [823.5, 588.8],
+  [838, 593.5],
+  [854, 598.9],
+];
+const OUTLET = { x: [808, 850], top: 640, z: [-59.5, -36], hose: new THREE.Vector3(836, 626, 0), hoseR: 11 };
+
+function veeFloor(x: number): number {
+  for (let i = 1; i < VEE_FLOOR.length; i++) {
+    const [x0, y0] = VEE_FLOOR[i - 1];
+    const [x1, y1] = VEE_FLOOR[i];
+    if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  }
+  return VEE_FLOOR[VEE_FLOOR.length - 1][1];
+}
+
+export function waterOutlet(k: MaterialKit): THREE.Group {
+  const [x0, x1] = OUTLET.x;
+  const [z0, z1] = OUTLET.z;
+  const top = OUTLET.top;
+  const s = new THREE.Shape();
+  s.moveTo(x0, veeFloor(x0) + 0.6);
+  for (let x = x0 + 2; x < x1; x += 2) s.lineTo(x, veeFloor(x) + 0.6);
+  s.lineTo(x1, veeFloor(x1) + 0.6);
+  s.lineTo(x1, top - 4);
+  s.quadraticCurveTo(x1, top, x1 - 4, top);
+  s.lineTo(x0 + 4, top);
+  s.quadraticCurveTo(x0, top, x0, top - 4);
+  s.closePath();
+  const body: THREE.BufferGeometry[] = [new THREE.ExtrudeGeometry(s, { depth: z1 - z0, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, z0)];
+  const zMid = (z0 + z1) / 2;
+  const cover = new THREE.Vector3(828, top, zMid);
+  const up = new THREE.Vector3(0, 1, 0);
+  body.push(rod(12, 7, cover.clone().setY(top - 1), up, 28));
+  const back = new THREE.Vector3(0, 0, -1);
+  const h = OUTLET.hose.clone().setZ(z0);
+  const spigot = [rod(8, 12.5, h.clone().setZ(z0 + 0.5), back, 24)];
+  const clamp = [rod(OUTLET.hoseR + 1.4, 4, h.clone().setZ(z0 - 4.5), back, 32)];
+  const screws = [-1, 1].map((e) => rod(2.6, 3, cover.clone().add(new THREE.Vector3(e * 12.5, 0, 0)).setY(top - 0.5), up, 6));
+  // Temperature sender: hex and body out of the far face, its plug on the end.
+  const out = new THREE.Vector3(0, 0, 1);
+  const sender = new THREE.Vector3(822, 622, z1);
+  const metal = [rod(6.5, 4, sender.clone().setZ(z1 - 0.5), out, 6), rod(4.5, 6, sender.clone().setZ(z1 + 3.5), out, 16)];
+  const plug = [rod(6, 9, sender.clone().setZ(z1 + 9.5), out, 18)];
+
+  const alu = aluminium(k);
+  const steel = k.darkSteel();
+  const black = plastic(k);
+  const g = new THREE.Group();
+  g.name = 'water-outlet';
+  g.scale.setScalar(S);
+  const add = (name: string, list: THREE.BufferGeometry[], mat: THREE.Material): void => {
+    const m = new THREE.Mesh(mergeAll(list), mat);
+    m.name = `water-outlet:${name}`;
+    g.add(m);
+  };
+  add('body', [...body, ...spigot], alu);
+  add('steel', [...clamp, ...screws, ...metal], steel);
+  add('plug', plug, black);
+  return g;
+}
+
