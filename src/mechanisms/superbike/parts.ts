@@ -12,6 +12,7 @@ import { frontBrakes, frontHub } from './brakes';
 import { rearLineArm, rearMaster, splitPedal } from './rearBrake';
 import { gearSensorHarness } from './wiring';
 import { gearCase } from './gearCase';
+import { airbox } from './airbox';
 import { splitGearLever } from './gearLever';
 import { fenderMounts, fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
@@ -55,8 +56,8 @@ export function makeParts(): PartDef[] {
   return [
     {
       id: 'frame',
-      meta: meta(['Рама', 'Frame'], ['Алуминиева сплав', 'Aluminium alloy'], ['Предна рама (monocoque): свързва главата на кормилото с двигателя, който сам е носещ елемент. Държи и въздушната кутия. По нея вдясно зад двигателя минават два проводника от датчика за положението на коляновия вал, стегнати с две кабелни връзки, до конектор, а от него – кабел до датчика за предавката.', 'Front frame (monocoque): links the steering head to the engine, which is itself a stressed member. It also forms the airbox. Along it on the right behind the engine run two wires from the crank position sensor, held by two cable ties, to a connector, and from it a cable to the gear position sensor.'], [['Маса', 'Mass', '≈ 4 kg'], ['Ъгъл на кормилото', 'Rake', `${RAKE_DEG}°`]]),
-      build: (c) => fixedPart('frame')(c).add(frameArms(c.materials), gearSensorHarness(c.materials)),
+      meta: meta(['Рама', 'Frame'], ['Алуминиева сплав', 'Aluminium alloy'], ['Предна рама (monocoque): свързва главата на кормилото с двигателя, който сам е носещ елемент. Върху нея под резервоара е въздушната кутия: тя затваря отгоре четирите дроселни тела. Вътре на всеки отвор стои полирана фуния, а под карбоновия капак е плисиран памучен филтър. Въздухът влиза отпред през къс отвор под главата на кормилото. По рамата вдясно зад двигателя минават два проводника от датчика за положението на коляновия вал, стегнати с две кабелни връзки, до конектор, а от него – кабел до датчика за предавката.', 'Front frame (monocoque): links the steering head to the engine, which is itself a stressed member. On it, under the tank, sits the airbox, closing the four throttle bodies in from above: a polished velocity stack on each bore inside, a pleated cotton filter under its carbon lid, the air coming in from the front through a short snorkel under the steering head. Along the frame on the right behind the engine run two wires from the crank position sensor, held by two cable ties, to a connector, and from it a cable to the gear position sensor.'], [['Маса', 'Mass', '≈ 4 kg'], ['Ъгъл на кормилото', 'Rake', `${RAKE_DEG}°`]]),
+      build: (c) => fixedPart('frame')(c).add(frameArms(c.materials), gearSensorHarness(c.materials), airbox(c.materials)),
       position: [0, 0, 0],
       explode: { offset: [0, 0, 0], order: 0 },
       fixed: true,

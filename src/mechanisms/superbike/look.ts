@@ -21,6 +21,9 @@ export const aluminium = (k: MaterialKit): THREE.Material =>
 export const castCase = (k: MaterialKit): THREE.Material =>
   make(k, { color: '#2e2f33', metalness: 0.65, roughness: 0.48 }, FINISHES.cast);
 
+/** Oiled cotton gauze (the air filter), in a colour: matt, soft. */
+export const fabric = (k: MaterialKit, color: string): THREE.Material => make(k, { color, metalness: 0, roughness: 0.9 }, FINISHES.rubber);
+
 /** Black moulded plastic with a little sheen (covers, guards). */
 export const plastic = (k: MaterialKit): THREE.Material =>
   make(k, { color: '#17181b', metalness: 0, roughness: 0.46, clearcoat: 0.35, clearcoatRoughness: 0.35 }, FINISHES.plastic);
