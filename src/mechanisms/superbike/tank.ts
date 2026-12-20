@@ -15,57 +15,166 @@ import { mergeAll } from './rearBrake';
 
 /**
  * The filler's axis (upright) and the heights of its flange. The tank's opening is about 52 mm in radius
- * round CAP; the top of the tank round it lies 996.5–1003 mm high out to 62 mm (measured). The flange covers
- * it to R_OUT, its foot sunk under the paint all round and its top just above the highest of it.
+ * round CAP; the top of the tank round it lies 996.5–1003 mm high out to 62 mm and dips to 990 by 70 mm
+ * (measured). The flange covers it to R_OUT, its foot sunk under the paint, and a polished bezel runs from its
+ * top edge down onto the paint all round (sampled on the tank), so no wall of it stands in shadow above the
+ * paint.
  */
 const CAP = { x: 866, z: 0 };
-const R_OUT = 60;
+const R_OUT = 58;
+const R_BEZEL = 70;
 const FOOT = 990;
 const TOP = 1004.5;
 const R_LID = 40;
+/** Screws round the flange: how many, on what radius. */
+const SCREWS = { n: 10, r: 50.5 };
 
-export function fuelCap(k: MaterialKit): THREE.Group {
+/**
+ * An aero racing filler: a machined aluminium flange screwed down round the tank's opening with ten titanium
+ * screws, its bezel faired down into the paint; in it a black anodised lid with a bright machined edge cut by
+ * grip slots, swinging up on a hinge at its front. A red flip lever lies across the lid in a recess: lift it,
+ * turn the key in its tail, and the lid opens. `tank` is the tank part (its paint is sampled).
+ */
+/**
+ * Takes the livery out from under the cap's bezel (within `r` mm of its axis): the stickers are drawn with a
+ * depth offset to win over the paint, which would let them show through the bezel's foot too. Triangles across
+ * the edge are split (three times in four) and only the pieces outside are kept.
+ */
+function clearLiveryUnder(tank: THREE.Object3D, r: number): void {
+  const out = (x: number, z: number): boolean => Math.hypot(x / S - CAP.x, z / S - CAP.z) >= r;
+  tank.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !o.name.endsWith(':livery') || m.geometry.index) return;
+    const src = m.geometry;
+    const names = Object.keys(src.attributes);
+    const kept: Record<string, number[]> = Object.fromEntries(names.map((n) => [n, []]));
+    const vert = (i: number): Record<string, number[]> =>
+      Object.fromEntries(names.map((n) => [n, Array.from({ length: src.attributes[n].itemSize }, (_, c) => src.attributes[n].getComponent(i, c))]));
+    const mid = (a: Record<string, number[]>, b: Record<string, number[]>): Record<string, number[]> =>
+      Object.fromEntries(names.map((n) => [n, a[n].map((v, c) => (v + b[n][c]) / 2)]));
+    const keep = (t: Record<string, number[]>[], depth: number): void => {
+      const xs = t.map((v) => out(v.position[0], v.position[2]));
+      if (xs.every((x) => x)) {
+        for (const v of t) for (const n of names) kept[n].push(...v[n]);
+        return;
+      }
+      if (depth === 0) {
+        const c = t.reduce((sx, v) => [sx[0] + v.position[0] / 3, sx[1] + v.position[2] / 3], [0, 0]);
+        if (out(c[0], c[1])) for (const v of t) for (const n of names) kept[n].push(...v[n]);
+        return;
+      }
+      if (xs.every((x) => !x)) return; // wholly under the bezel (a disc holds any triangle of its points)
+      const [a, b, c] = t;
+      const ab = mid(a, b);
+      const bc = mid(b, c);
+      const ca = mid(c, a);
+      for (const q of [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]) keep(q, depth - 1);
+    };
+    for (let i = 0; i < src.attributes.position.count; i += 3) keep([vert(i), vert(i + 1), vert(i + 2)], 3);
+    const g = new THREE.BufferGeometry();
+    for (const n of names) g.setAttribute(n, new THREE.Float32BufferAttribute(kept[n], src.attributes[n].itemSize));
+    m.geometry = g;
+    src.dispose();
+  });
+}
+
+export function fuelCap(k: MaterialKit, tank: THREE.Object3D): THREE.Group {
+  clearLiveryUnder(tank, R_BEZEL - 0.5);
   const at = (r: number, a: number, y: number): THREE.Vector3 => new THREE.Vector3(CAP.x + r * Math.cos(a), y, CAP.z + r * Math.sin(a));
-  // The flange: a ring with a chamfered top edge, its bore stepped for the lid's seal.
+  // The paint's height round the cap (mm, the livery's where it lies on top), sampled straight down.
+  const targets: THREE.Mesh[] = [];
+  tank.updateMatrixWorld(true);
+  tank.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && !/grip|fuel|head/.test(o.name)) targets.push(o as THREE.Mesh); // the livery too: it lies on the paint
+  });
+  const toLocal = new THREE.Matrix4().copy(tank.matrixWorld).invert();
+  const ray = new THREE.Raycaster();
+  const paint = (r: number, a: number): number => {
+    const from = at(r, a, 1060).multiplyScalar(S).applyMatrix4(tank.matrixWorld);
+    ray.set(from, new THREE.Vector3(0, -1, 0).transformDirection(tank.matrixWorld));
+    const h = ray.intersectObjects(targets, false)[0];
+    return h ? h.point.clone().applyMatrix4(toLocal).divideScalar(S).y : TOP - 8;
+  };
+  // The bezel: from the flange's top edge (r R_OUT, TOP − 1.5) in a fillet down onto the paint at R_BEZEL,
+  // kept 0.5 mm over the paint everywhere between, and on 1 mm under it at its foot.
+  const NA = 96;
+  const RADII = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1];
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= NA; i++) {
+    const a = (i / NA) * Math.PI * 2;
+    const yEnd = paint(R_BEZEL, a);
+    const ring = RADII.map((t) => {
+      const r = R_OUT + (R_BEZEL - R_OUT) * t;
+      const fillet = yEnd + (TOP - 1.5 - yEnd) * (1 - t) ** 2;
+      const y = t === 1 ? yEnd : Math.max(fillet, t === 0 ? 0 : paint(r, a) + 0.5);
+      return at(r, a, y);
+    });
+    ring.push(at(R_BEZEL + 0.3, a, yEnd - 1));
+    for (const p of ring) pos.push(p.x, p.y, p.z);
+  }
+  const M = RADII.length + 1;
+  for (let i = 0; i < NA; i++)
+    for (let j = 0; j + 1 < M; j++) {
+      const p = i * M + j;
+      const q = p + M;
+      idx.push(p, q, p + 1, p + 1, q, q + 1); // facing up
+    }
+  const bezel = new THREE.BufferGeometry();
+  bezel.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  bezel.setIndex(idx);
+  bezel.computeVertexNormals();
+  // The flange: its top face from the seal out to the chamfer at its edge, down into the tank inside.
   const flange = yLathe(
     [
-      [R_LID + 1, FOOT],
+      [R_LID + 1.5, FOOT],
       [R_OUT, FOOT],
-      [R_OUT, TOP - 2],
-      [R_OUT - 1.5, TOP - 0.4],
-      [R_OUT - 3, TOP],
+      [R_OUT, TOP - 1.5],
+      [R_OUT - 1.5, TOP],
       [R_LID + 4, TOP],
-      [R_LID + 2.5, TOP - 1],
-      [R_LID + 1, TOP - 1],
-      [R_LID + 1, FOOT],
+      [R_LID + 3, TOP - 1],
+      [R_LID + 1.5, TOP - 1],
+      [R_LID + 1.5, FOOT],
     ],
-    64,
+    96,
   ).translate(CAP.x, 0, CAP.z);
-  // Eight screws on the flange's middle, the first two either side of the hinge.
-  const screws = Array.from({ length: 8 }, (_, i) => place(socketCap(5), at(50.5, ((i + 0.5) * Math.PI) / 4, TOP), new THREE.Vector3(0, 1, 0)));
-  // The lid: a shallow dome, flush with the flange round its edge.
-  const lid = yLathe(
-    [
-      [0, TOP - 7],
-      [R_LID, TOP - 7],
-      [R_LID, TOP - 0.2],
-      [R_LID - 2, TOP + 0.8],
-      [R_LID - 10, TOP + 1.6],
-      [0, TOP + 2],
-    ],
-    64,
-  ).translate(CAP.x, 0, CAP.z);
+  // The lid's seal: a black ring in the gap between the lid and the flange.
+  const seal = yLathe([[R_LID + 0.2, TOP - 1.2], [R_LID + 1.6, TOP - 1.2], [R_LID + 1.6, TOP - 0.6], [R_LID + 0.2, TOP - 0.6]], 64).translate(CAP.x, 0, CAP.z);
+  const screws = Array.from({ length: SCREWS.n }, (_, i) => place(socketCap(5), at(SCREWS.r, ((i + 0.5) * Math.PI * 2) / SCREWS.n, TOP), new THREE.Vector3(0, 1, 0)));
+  // The lid: a low dome inside a bright machined edge, the edge cut by grip slots.
+  const dome = yLathe([[0, TOP - 7], [R_LID - 5, TOP - 7], [R_LID - 5, TOP + 1.2], [R_LID - 14, TOP + 2], [0, TOP + 2.2]], 64).translate(CAP.x, 0, CAP.z);
+  const edge = yLathe([[R_LID - 5.5, TOP - 7], [R_LID, TOP - 7], [R_LID, TOP - 0.3], [R_LID - 1.5, TOP + 1], [R_LID - 5.5, TOP + 1.4]], 96).translate(CAP.x, 0, CAP.z);
+  const slots = Array.from({ length: 16 }, (_, i) => {
+    const a = ((i + 0.5) * Math.PI * 2) / 16;
+    const c = at(R_LID - 2.6, a, TOP + 0.9);
+    return new THREE.BoxGeometry(5.4, 1.4, 2.2).rotateY(-a).translate(c.x, c.y, c.z);
+  });
   // The hinge at the lid's front: a knuckle on the flange each side and the lid's own between them, on a pin.
   const knuckle = (z0: number, z1: number, r: number): THREE.BufferGeometry =>
     new THREE.CylinderGeometry(r, r, z1 - z0, 20).rotateX(Math.PI / 2).translate(CAP.x + R_LID + 0.5, TOP + 0.6, CAP.z + (z0 + z1) / 2);
   const hinge = [knuckle(-14, -6.5, 3.2), knuckle(6.5, 14, 3.2)];
   const lidKnuckle = [knuckle(-6, 6, 3.2), new THREE.BoxGeometry(8, 2.4, 12).translate(CAP.x + R_LID - 3, TOP + 0.6, CAP.z)];
   const pin = knuckle(-15, 15, 1.4);
-  // The lock at the back: a barrel in the lid with a key slot, and the tab that lifts the lid beside it.
-  const lockAt = at(R_LID - 18, Math.PI, 0);
-  const lock = yLathe([[0, TOP], [6.5, TOP], [6.5, TOP + 1.6], [6, TOP + 2.4], [0, TOP + 2.4]], 32).translate(lockAt.x, 0, lockAt.z);
-  const slot = new THREE.BoxGeometry(1.6, 0.8, 7).translate(lockAt.x, TOP + 2.4, lockAt.z);
-  const tab = new THREE.BoxGeometry(9, 2, 16).translate(CAP.x - R_LID + 2.5, TOP + 1.2, CAP.z);
+  // The flip lever: lying fore and aft across the lid in a dark recess, pivoting on a boss near the hinge,
+  // its tail rounded to lift with a finger, the key barrel in it.
+  const recess = new THREE.BoxGeometry(56, 0.6, 13).translate(CAP.x - 2, TOP + 2.05, CAP.z);
+  const lever = new THREE.Shape();
+  const L0 = -30;
+  const L1 = 24;
+  lever.moveTo(L0 + 5, -5);
+  lever.lineTo(L1 - 5, -4);
+  lever.quadraticCurveTo(L1, -4, L1, 0);
+  lever.quadraticCurveTo(L1, 4, L1 - 5, 4);
+  lever.lineTo(L0 + 5, 5);
+  lever.quadraticCurveTo(L0, 5, L0, 0);
+  lever.quadraticCurveTo(L0, -5, L0 + 5, -5);
+  const bar = new THREE.ExtrudeGeometry(lever, { depth: 2.6, bevelEnabled: true, bevelThickness: 0.6, bevelSize: 0.6, bevelOffset: -0.6, bevelSegments: 2, curveSegments: 10 })
+    .rotateX(Math.PI / 2)
+    .translate(CAP.x, TOP + 5, CAP.z);
+  const boss = new THREE.CylinderGeometry(4.2, 4.2, 11, 20).rotateX(Math.PI / 2).translate(CAP.x + L1 - 3, TOP + 3.6, CAP.z);
+  const lockAt = at(18, Math.PI, 0);
+  const lock = yLathe([[0, TOP + 5], [3.4, TOP + 5], [3.4, TOP + 5.6], [3, TOP + 6], [0, TOP + 6]], 24).translate(lockAt.x, 0, lockAt.z);
+  const slot = new THREE.BoxGeometry(0.8, 0.5, 4).translate(lockAt.x, TOP + 6, lockAt.z);
   const mesh = (name: string, list: THREE.BufferGeometry[], mat: THREE.Material): THREE.Mesh => {
     const m = new THREE.Mesh(mergeAll(list).scale(S, S, S), mat);
     m.name = name;
@@ -74,9 +183,11 @@ export function fuelCap(k: MaterialKit): THREE.Group {
   const g = new THREE.Group();
   g.name = 'fuel-cap';
   g.add(
-    mesh('fuel-cap:flange', [flange, ...hinge], aluminium(k)),
-    mesh('fuel-cap:lid', [lid, ...lidKnuckle, tab], anodised(k, '#17181b')),
-    mesh('fuel-cap:steel', [...screws, pin, slot], k.darkSteel()),
+    mesh('fuel-cap:flange', [flange, bezel, edge, ...hinge], aluminium(k)),
+    mesh('fuel-cap:lid', [dome, ...lidKnuckle, recess, ...slots, seal], anodised(k, '#141518')),
+    mesh('fuel-cap:lever', [bar, boss], anodised(k, '#c4141a')),
+    mesh('fuel-cap:screws', screws, anodised(k, '#8f949b')),
+    mesh('fuel-cap:steel', [pin, slot], k.darkSteel()),
     mesh('fuel-cap:lock', [lock], k.chrome()),
   );
   return g;
