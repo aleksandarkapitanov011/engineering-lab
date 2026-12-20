@@ -16,6 +16,7 @@ import { airbox } from './airbox';
 import { fuelRails } from './fuelRail';
 import { fuelCell } from './fuelCell';
 import { cylinderBlocks } from './cylinderBlock';
+import { portFlanges } from './portFlanges';
 import { splitGearLever } from './gearLever';
 import { fenderMounts, fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
@@ -172,8 +173,8 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'exhaust',
-      meta: meta(['Ауспух', 'Exhaust'], ['Стомана и титан, карбонови заглушители', 'Steel and titanium, carbon silencers'], ['Двата задни колектора минават зад двигателя и продължават един до друг нагоре пред задната гума – всеки до свой шестостенен карбонов заглушител под опашката, с титанови пръстени, стоманени нитове и мрежичка в изхода. Предните колектори слизат пред двигателя и се събират в колектор „2 в 1“; оттам една тръба минава под двигателя, през редукция, и се влива отдолу в десния колектор. Серийното гърне с катализатора под двигателя го няма – както на състезателна система. Всяка връзка е заварена TIG, с цветни петна от топлината около шева. Нищо не стърчи отстрани.', 'The two rear headers sweep back behind the engine and climb on side by side in front of the rear tyre, each to its own hexagonal carbon silencer under the tail, with titanium bands, steel rivets and a mesh in the outlet. The front headers come down in front of the engine into a two-into-one collector; from there one pipe runs under the engine, through a reducer, and joins the right header from below. The stock catalyst box under the engine is gone, as on a race system. Every joint is TIG-welded, with the heat colours round the seam. Nothing stands out at the side.'], [['Колектори', 'Headers', '4 → 2'], ['Заглушители', 'Silencers', '2 × 90 mm']]),
-      build: (c) => fixedPart('exhaust')(c).add(undertailExhaust(c.materials), rearMaster(c.materials)),
+      meta: meta(['Ауспух', 'Exhaust'], ['Стомана и титан, карбонови заглушители', 'Steel and titanium, carbon silencers'], ['Двата задни колектора минават зад двигателя и продължават един до друг нагоре пред задната гума – всеки до свой шестостенен карбонов заглушител под опашката, с титанови пръстени, стоманени нитове и мрежичка в изхода. Предните колектори излизат от главата през общ стоманен фланец, завинтен с три шпилки и гайки, слизат пред двигателя и се събират в колектор „2 в 1“; оттам една тръба минава под двигателя, през редукция, и се влива отдолу в десния колектор. Серийното гърне с катализатора под двигателя го няма – както на състезателна система. Всяка връзка е заварена TIG, с цветни петна от топлината около шева. Нищо не стърчи отстрани.', 'The two rear headers sweep back behind the engine and climb on side by side in front of the rear tyre, each to its own hexagonal carbon silencer under the tail, with titanium bands, steel rivets and a mesh in the outlet. The front headers leave the head through one stainless twin-port flange held by three studs and nuts, come down in front of the engine into a two-into-one collector; from there one pipe runs under the engine, through a reducer, and joins the right header from below. The stock catalyst box under the engine is gone, as on a race system. Every joint is TIG-welded, with the heat colours round the seam. Nothing stands out at the side.'], [['Колектори', 'Headers', '4 → 2'], ['Заглушители', 'Silencers', '2 × 90 mm']]),
+      build: (c) => fixedPart('exhaust')(c).add(undertailExhaust(c.materials), rearMaster(c.materials), portFlanges(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(0, -300, 400), order: 3 },
     },
