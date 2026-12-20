@@ -17,6 +17,7 @@ import { forkTravel, setForkTravel } from './fork';
 import { DRUM_GEARS, gearRate, gearRatio, setDogRings, setShifter } from './gearbox';
 import { shift } from './params';
 import { LEVER_TRAVEL, setGearLever } from './gearLever';
+import { poseDamper } from './damper';
 import { setHoseTravel, setPads } from './brakes';
 import { setMasterRod, setPedal } from './rearBrake';
 import { setChainArm } from './chain';
@@ -469,6 +470,10 @@ export const motions: MotionDef[] = [
         holdInRoot(bars, root, d, point, STEER_DIR);
         const dash = bars.getObjectByName('dash');
         if (dash) holdInRoot(dash, root);
+        // The steering damper's bracket is on the frame; its body and rod follow the bars.
+        const mount = bars.getObjectByName('damper-mount');
+        if (mount) holdInRoot(mount, root);
+        poseDamper(bars);
       }
       const geo = rig('geometry');
       if (geo) {

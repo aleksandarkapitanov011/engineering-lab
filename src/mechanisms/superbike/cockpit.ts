@@ -15,6 +15,7 @@ import { playback } from '../../three/playback';
 import { aluminium, anodised, plastic, rubber, smoke } from './look';
 import { type Finish, barFrame, brakeLine, clipOnBar, clipOnRing } from './clipOn';
 import { braidedHose } from './brakes';
+import { steeringDamper } from './damper';
 
 const zCyl = (r: number, z0: number, z1: number, x = 0, y = 0, seg = 28): THREE.BufferGeometry =>
   new THREE.CylinderGeometry(r, r, Math.abs(z1 - z0), seg).rotateX(Math.PI / 2).translate(x, y, (z0 + z1) / 2);
@@ -204,7 +205,7 @@ export function cockpit(k: MaterialKit): THREE.Group {
     mesh.name = `clip-on:${key}`;
     g.add(mesh);
   }
-  g.add(braidedHose(k, line.hose.applyMatrix4(R)), dash(k));
+  g.add(braidedHose(k, line.hose.applyMatrix4(R)), steeringDamper(k), dash(k));
   return g;
 }
 

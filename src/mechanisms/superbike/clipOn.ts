@@ -34,10 +34,10 @@ const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(
 const Y = V(0, 1, 0);
 
 /** Turned about the y axis: the profile [r, y] listed with the material on its left (outside going up). */
-const yLathe = (pts: number[][], seg = 32): THREE.BufferGeometry => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+export const yLathe = (pts: number[][], seg = 32): THREE.BufferGeometry => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
 /** The same about z (the bar) and about x (the master cylinder's bore). */
 const zLathe = (pts: number[][], seg = 32): THREE.BufferGeometry => yLathe(pts, seg).rotateX(Math.PI / 2);
-const xLathe = (pts: number[][], seg = 32): THREE.BufferGeometry => yLathe(pts, seg).rotateZ(-Math.PI / 2);
+export const xLathe = (pts: number[][], seg = 32): THREE.BufferGeometry => yLathe(pts, seg).rotateZ(-Math.PI / 2);
 const zCyl = (r: number, z0: number, z1: number, seg = 32): THREE.BufferGeometry => zLathe([[0, z0], [r, z0], [r, z1], [0, z1]], seg);
 
 /** An outline in the x-y plane, `w` thick along z about z0, its edges broken by `bevel`. */
@@ -66,7 +66,7 @@ function rrect(w: number, h: number, r: number, x = 0, y = 0): THREE.Shape {
 }
 
 /** A knurled wheel r across the ridges, n of them, h high along y, centred on the origin. */
-function knurled(r: number, h: number, n = 28, d = 0.7): THREE.BufferGeometry {
+export function knurled(r: number, h: number, n = 28, d = 0.7): THREE.BufferGeometry {
   const s = new THREE.Shape();
   for (let i = 0; i < 4 * n; i++) {
     const a = (i / (4 * n)) * Math.PI * 2;
