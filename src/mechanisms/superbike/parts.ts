@@ -19,6 +19,7 @@ import { frameArms } from './frameArms';
 import { undertailExhaust } from './silencer';
 import { tailLights } from './taillights';
 import { fuelCap, gripPads } from './tank';
+import { oilParts } from './oil';
 import { rearAxleBush, tyreValve, VALVES } from './wheelAxle';
 import { SHOCK_LEN, SHOCK_STROKE, isStockShock, rearShock } from './shock';
 import { shockLinkage } from './linkage';
@@ -58,8 +59,8 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'engine',
-      meta: meta(['Двигател (картер и глави)', 'Engine (crankcase and heads)'], ['Алуминиев картер, магнезиеви капаци', 'Aluminium crankcase, magnesium covers'], ['V-образен четирицилиндров (90°), четиритактов, течно охлаждане. Коляновият вал се върти назад – срещу колелата, за по-лесно накланяне.', 'Four-cylinder 90° V, four-stroke, liquid-cooled. The crankshaft turns backwards – against the wheels – so the bike leans in more easily.'], [['Работен обем', 'Displacement', '1103 cm³'], ['Мощност', 'Power', '≈ 158 kW'], ['Диаметър × ход', 'Bore × stroke', '81 × 53.5 mm']]),
-      build: fixedPart('engine'),
+      meta: meta(['Двигател (картер и глави)', 'Engine (crankcase and heads)'], ['Алуминиев картер, магнезиеви капаци', 'Aluminium crankcase, magnesium covers'], ['V-образен четирицилиндров (90°), четиритактов, течно охлаждане. Коляновият вал се върти назад – срещу колелата, за по-лесно накланяне. Маслото се налива през червената капачка отгоре на капака на съединителя и се прецежда от филтъра, завинтен отпред на картера под предните цилиндри.', 'Four-cylinder 90° V, four-stroke, liquid-cooled. The crankshaft turns backwards – against the wheels – so the bike leans in more easily. Oil goes in through the red cap on top of the clutch cover and is cleaned by the spin-on filter on the front of the crankcase, under the front cylinders.'], [['Работен обем', 'Displacement', '1103 cm³'], ['Мощност', 'Power', '≈ 158 kW'], ['Диаметър × ход', 'Bore × stroke', '81 × 53.5 mm']]),
+      build: (c) => fixedPart('engine')(c).add(oilParts(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(30, -660, 40), order: 4 },
     },
