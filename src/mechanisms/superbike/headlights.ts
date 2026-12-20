@@ -5,14 +5,14 @@
  * cover, runs the daytime running light: a light guide that glows white over its whole length. Deeper in,
  * the projector: behind the model's lens the bright LED emitter with the low beam's sharp cut-off and the
  * faint blue fringe a projector's lens throws at its edge, a chrome sleeve round its barrel and an LED ring
- * round that. Lower down, on the slot's back wall, three small LED low-beam modules. The model's own
+ * round that. Lower down, on the slot's back wall, a long LED light bar under the projector (in place of
+ * three round modules): a black channel with a lit strip in it under a clear cover. The model's own
  * reflector bowls and the slot's black housing get their finish in glb.ts (PART_LOOKS.nose).
  *
  * Built in mm (bike frame, left eye at −z) and shown at the scale S.
  */
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTexture } from '../../three/decals';
 import { S } from './params';
 
@@ -177,15 +177,6 @@ const emitterMap = (): THREE.Texture | null =>
 /** Facing forward (+x): a shape drawn in its xy plane, turned so its normal points along +x. */
 const forward = (g: THREE.BufferGeometry, x: number, y: number, z: number): THREE.BufferGeometry => g.rotateY(Math.PI / 2).translate(x, y, z);
 
-/** A turned part along +y from (r, y) points: a profile that runs up faces out, one that runs down faces in. */
-const turned = (pts: [number, number][], seg = 40): THREE.BufferGeometry => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
-
-/** Stands a part built along +y on `at`, its axis along `n`. */
-function stand(g: THREE.BufferGeometry, at: THREE.Vector3, n: THREE.Vector3): THREE.BufferGeometry {
-  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n));
-  return g.translate(at.x, at.y, at.z);
-}
-
 export function headlights(k: MaterialKit): THREE.Group {
   const g = new THREE.Group();
   g.name = 'headlights';
@@ -222,28 +213,13 @@ export function headlights(k: MaterialKit): THREE.Group {
     const ring = new THREE.Mesh(forward(new THREE.TorusGeometry(19.4, 0.5, 10, 72), x + 0.6, y, z), angel);
     ring.name = 'projector-ring';
     g.add(strip, core, edge, ring);
-    // The low-beam LEDs: in a black housing each, a chrome reflector bowl round the chip, a small lens.
-    const cups: THREE.BufferGeometry[] = [];
-    const bowls: THREE.BufferGeometry[] = [];
-    const chips: THREE.BufferGeometry[] = [];
-    const lenses: THREE.BufferGeometry[] = [];
-    const glows: THREE.BufferGeometry[] = [];
-    for (const m of LOW_BEAMS[side < 0 ? 'left' : 'right']) {
-      const n = new THREE.Vector3(...m.n).normalize();
-      const at = new THREE.Vector3(...m.at).addScaledVector(n, m.back);
-      cups.push(stand(turned([[0, 0], [8.5, 0], [8.5, 5.8], [8, 6.5], [7.2, 6.5], [7.2, 5.5]]), at, n));
-      bowls.push(stand(turned([[7.2, 5.5], [5, 3.4], [3, 2.1], [2.2, 1.7], [0, 1.7]]), at, n));
-      chips.push(stand(new THREE.CircleGeometry(1.6, 20).rotateX(-Math.PI / 2).translate(0, 1.75, 0), at, n));
-      const R = 10;
-      const a = Math.asin(7.2 / R);
-      lenses.push(stand(new THREE.SphereGeometry(R, 32, 6, 0, Math.PI * 2, 0, a).translate(0, 6.5 - R * Math.cos(a), 0), at, n));
-      glows.push(stand(new THREE.CircleGeometry(8.5, 32).rotateX(-Math.PI / 2).translate(0, 9.8, 0), at, n));
-    }
+    // The lower LED bar: through where the three low-beam modules stood, on past them both ways.
+    const bar = lowBar(LOW_BEAMS[side < 0 ? 'left' : 'right']);
     const lows = [
-      new THREE.Mesh(mergeAll(cups), housing),
-      new THREE.Mesh(mergeAll(bowls), k.chrome()),
-      new THREE.Mesh(mergeAll(chips), chip),
-      new THREE.Mesh(mergeAll(lenses), glass),
+      new THREE.Mesh(bar.channel, housing),
+      new THREE.Mesh(bar.lip, k.chrome()),
+      new THREE.Mesh(bar.led, chip),
+      new THREE.Mesh(bar.cover, glass),
     ];
     ['low-beam', 'low-beam-reflector', 'low-beam-led', 'low-beam-lens'].forEach((name, i) => (lows[i].name = name));
     lows[3].renderOrder = 4;
@@ -251,7 +227,7 @@ export function headlights(k: MaterialKit): THREE.Group {
     if (drlGlow && spot && small) {
       const haze = new THREE.Mesh(drlBar(side, true), drlGlow);
       const shine = new THREE.Mesh(forward(new THREE.CircleGeometry(20, 40), x + 11.2, y, z), spot);
-      const beams = new THREE.Mesh(mergeAll(glows), small);
+      const beams = new THREE.Mesh(bar.glow, small);
       haze.name = shine.name = beams.name = 'headlight-glow';
       haze.renderOrder = shine.renderOrder = beams.renderOrder = 5;
       g.add(haze, shine, beams);
@@ -260,7 +236,78 @@ export function headlights(k: MaterialKit): THREE.Group {
   return g;
 }
 
-/** Merges geometries (position, normal, uv). */
-function mergeAll(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  return mergeGeometries(list.map((l) => (l.index ? l.toNonIndexed() : l)));
+/** The lower LED bar's length past the outer modules, its channel's half width and depth, and the strip's. */
+const BAR = { past: 15, half: 5.2, deep: 6.2, led: 3.3 };
+
+/**
+ * The lower LED bar along the slot's back wall: the curve through the modules' places (each stood off the wall
+ * as far as it needed), carried on `BAR.past` mm beyond the end ones; a black channel with rounded corners,
+ * a chrome lip round its mouth, the lit strip at its bottom, a clear cover over it, and its glow.
+ */
+function lowBar(mods: LowBeam[]): Record<'channel' | 'lip' | 'led' | 'cover' | 'glow', THREE.BufferGeometry> {
+  const pts = mods.map((m) => new THREE.Vector3(...m.at).addScaledVector(new THREE.Vector3(...m.n).normalize(), m.back));
+  const n = mods.reduce((s, m) => s.add(new THREE.Vector3(...m.n).normalize()), new THREE.Vector3()).normalize();
+  const first = pts[0].clone().add(pts[0].clone().sub(pts[1]).normalize().multiplyScalar(BAR.past));
+  const last = pts[2].clone().add(pts[2].clone().sub(pts[1]).normalize().multiplyScalar(BAR.past));
+  const curve = new THREE.CatmullRomCurve3([first, ...pts, last], false, 'centripetal');
+  const STEPS = 48;
+  // A closed loop (w across, h out from the wall) swept along the bar, its ends closed.
+  const sweep = (loop: [number, number][], closeEnds: boolean): THREE.BufferGeometry => {
+    const pos: number[] = [];
+    const idx: number[] = [];
+    const m = loop.length;
+    for (let i = 0; i <= STEPS; i++) {
+      const u = i / STEPS;
+      const p = curve.getPointAt(u);
+      const t = curve.getTangentAt(u);
+      const out = n.clone().addScaledVector(t, -n.dot(t)).normalize();
+      const w = new THREE.Vector3().crossVectors(t, out);
+      for (const [a, h] of loop) pos.push(...p.clone().addScaledVector(w, a).addScaledVector(out, h).toArray());
+    }
+    for (let i = 0; i < STEPS; i++)
+      for (let j = 0; j < m; j++) {
+        const a = i * m + j;
+        const b = i * m + ((j + 1) % m);
+        idx.push(a, b, a + m, b, b + m, a + m);
+      }
+    if (closeEnds)
+      for (const [row, flip] of [[0, true], [STEPS, false]] as const) {
+        const c = pos.length / 3;
+        const mid = curve.getPointAt(row / STEPS).addScaledVector(n, loop.reduce((s, l) => s + l[1], 0) / m);
+        pos.push(mid.x, mid.y, mid.z);
+        for (let j = 0; j < m; j++) {
+          const a = row * m + j;
+          const b = row * m + ((j + 1) % m);
+          if (flip) idx.push(c, b, a);
+          else idx.push(c, a, b);
+        }
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  const rounded = (half: number, h0: number, h1: number, r: number): [number, number][] => {
+    const loop: [number, number][] = [];
+    const corner = (cw: number, ch: number, a0: number) => {
+      for (let k = 0; k <= 4; k++) {
+        const a = a0 + (k / 4) * (Math.PI / 2);
+        loop.push([cw + r * Math.cos(a), ch + r * Math.sin(a)]);
+      }
+    };
+    corner(half - r, h1 - r, 0);
+    corner(-half + r, h1 - r, Math.PI / 2);
+    corner(-half + r, h0 + r, Math.PI);
+    corner(half - r, h0 + r, (3 * Math.PI) / 2);
+    return loop;
+  };
+  const flat = (half: number, h: number): THREE.BufferGeometry => sweep([[half, h], [-half, h], [-half, h - 0.2], [half, h - 0.2]], false);
+  return {
+    channel: sweep(rounded(BAR.half, 0, BAR.deep, 1.6), true),
+    lip: sweep(rounded(BAR.half + 0.6, BAR.deep - 0.6, BAR.deep + 0.4, 0.5), true),
+    led: flat(BAR.led, BAR.deep + 0.05),
+    cover: flat(BAR.half - 0.2, BAR.deep + 0.9),
+    glow: flat(BAR.half + 2.5, BAR.deep + 1), // on the cover (additive: it lights what is under it)
+  };
 }

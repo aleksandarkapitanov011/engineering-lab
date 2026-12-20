@@ -342,7 +342,7 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'nose',
-      meta: meta(['Преден обтекател', 'Front fairing'], ['Пластмаса, LED фарове', 'Plastic, LED headlights'], ['Разцепва въздуха пред ездача и носи фаровете; отпред влиза въздухът за въздушната кутия (ram air).', 'Parts the air in front of the rider and carries the headlights; the air for the airbox enters at the front (ram air).'], [['Фарове', 'Headlights', 'LED']], ['Нос', 'Nose']),
+      meta: meta(['Преден обтекател', 'Front fairing'], ['Пластмаса, LED фарове', 'Plastic, LED headlights'], ['Разцепва въздуха пред ездача и носи фаровете; отпред влиза въздухът за въздушната кутия (ram air). Във всяко „око“ горе свети дневната LED лента, в средата е прожекторът на късите светлини, а под него – дълга LED лента в черен канал под прозрачен капак.', 'Parts the air in front of the rider and carries the headlights; the air for the airbox enters at the front (ram air). In each eye the LED daytime light runs along the top, the low-beam projector sits in the middle, and under it a long LED bar glows in a black channel under a clear cover.'], [['Фарове', 'Headlights', 'LED']], ['Нос', 'Nose']),
       build: (c) => withLivery('nose', fixedPart('nose')(c), c.materials).add(headlights(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(360, 150, -140), order: 0 },
