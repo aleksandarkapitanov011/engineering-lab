@@ -407,9 +407,26 @@ function grip(): THREE.BufferGeometry {
   return g;
 }
 
-/** The bar-end weight: turned aluminium, an O-ring in its groove, a cap screw sunk in its end. */
-function barEnd(o: Kit): void {
+/**
+ * The bar end: on the right the brake lever's guard (a short turned mount, a boss on it and the forged arm
+ * forward round the lever's tip, so a fallen bike or a touch from another rider cannot pull the brake); on
+ * the left the bar-end weight (turned aluminium, an O-ring in its groove, a cap screw sunk in its end).
+ */
+function barEnd(o: Kit, brake: boolean): void {
   const z = GRIP[1] + 1;
+  if (brake) {
+    o.alu.push(zLathe([[11.2, z], [13.5, z], [14.6, z + 0.6], [15, z + 2], [15, z + 10.2], [0, z + 10.2]], 40));
+    o.red.push(zLathe([[0, z + 10], [14, z + 10], [15.5, z + 11], [15.5, z + 16], [14.5, z + 17], [0, z + 17]], 40));
+    o.steel.push(place(socketCap(8), V(0, 0, z + 17), V(0, 0, 1)));
+    const tip = 0.95;
+    o.red.push(
+      sweep([V(6, -1, z + 13.5), V(30, -4, z + 15), V(56, -7, z + 12), V(74, -9, z + 2), V(80, -10, z - 12)], (t) => {
+        const e = t < tip ? 1 : Math.sqrt(Math.max(0, 1 - ((t - tip) / (1 - tip)) ** 2));
+        return [4 * e, (7 - 1.5 * t) * e];
+      }),
+    );
+    return;
+  }
   o.alu.push(
     zLathe(
       [
@@ -450,7 +467,7 @@ export function clipOnBar(brake: boolean): Kit {
   // Out of the housing: the throttle drum (right) or the grip's collar (left), then the grip and the weight.
   o.black.push(zLathe([[11.2, HOUSING[1] - 6], [16.5, HOUSING[1] - 6], [17, HOUSING[1] - 5], [17, GRIP[0] + 0.5], [11.2, GRIP[0] + 0.5]], 40));
   o.rubber.push(grip());
-  barEnd(o);
+  barEnd(o, brake);
   return o;
 }
 

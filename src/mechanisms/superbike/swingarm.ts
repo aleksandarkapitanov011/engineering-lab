@@ -18,7 +18,7 @@ import { CHAIN_Z, PATH } from './chain';
 import { RW, S } from './params';
 import { aluminium, anodised, plastic } from './look';
 import { DISC_HALF, PAD_GAP, padGroups, type Pad } from './brakes';
-import { flangeHex, hexNut, place as seatOn, threadedRod } from './fasteners';
+import { buttonScrew, flangeHex, hexNut, place as seatOn, threadedRod } from './fasteners';
 
 /** Swingarm pivot (through the engine case, from the model) and the rear axle. */
 export const PIVOT = { x: 586, y: 442 };
@@ -290,11 +290,40 @@ export function swingarmArms(k: MaterialKit): THREE.Group {
     hexNut(7.5, 6).rotateZ(Math.PI / 2).translate(-69, AX.y, s * Z_REAR),
     hexNut(7.5, 5).rotateZ(Math.PI / 2).translate(-41, AX.y, s * Z_REAR),
   ]);
+  const spools = standSpools();
   return scaled(
     new THREE.Mesh(merge([...beams, cross, ...bosses]), aluminium(k)),
     new THREE.Mesh(merge([axle, ...nuts, ...adjusters]), k.chrome()),
     new THREE.Mesh(slider(), plastic(k)),
+    new THREE.Mesh(merge(spools.body), anodised(k, '#c4141a')),
+    new THREE.Mesh(merge(spools.screws), k.darkSteel()),
   );
+}
+
+/** Where along the arms the paddock-stand spools sit (mm ahead of the axle). */
+const SPOOL_X = AX.x + 150;
+
+/**
+ * Paddock-stand spools: a turned bobbin on the outer face of each arm, on an M8 screw, for the hooks of a
+ * rear stand to lift the bike by. Placed low on the arm's face, 15.5 mm above its lower edge: the rear brake
+ * line runs along the middle of the right arm.
+ */
+function standSpools(): { body: THREE.BufferGeometry[]; screws: THREE.BufferGeometry[] } {
+  const st = armStations(1);
+  let i = st.findIndex((p, j) => j + 1 < st.length && (p.x - SPOOL_X) * (st[j + 1].x - SPOOL_X) <= 0);
+  if (i < 0) i = 0;
+  const [a, b] = [st[i], st[Math.min(i + 1, st.length - 1)]];
+  const u = b.x === a.x ? 0 : (SPOOL_X - a.x) / (b.x - a.x);
+  const y = a.y + (b.y - a.y) * u - (a.h + (b.h - a.h) * u) / 2 + 15.5;
+  const face = a.z + (b.z - a.z) * u + (a.w + (b.w - a.w) * u) / 2;
+  const prof = [[4.2, 0], [13, 0], [13, 3.5], [12, 4.5], [9.5, 6.5], [9.5, 18], [11.5, 20], [13, 21.5], [13.5, 23], [13.5, 26], [12.8, 27], [4.2, 27]];
+  const body: THREE.BufferGeometry[] = [];
+  const screws: THREE.BufferGeometry[] = [];
+  for (const sd of [-1, 1]) {
+    body.push(new THREE.LatheGeometry(prof.map(([r, t]) => new THREE.Vector2(r, t)), 32).rotateX((sd * Math.PI) / 2).translate(SPOOL_X, y, sd * face));
+    for (const g of buttonScrew(8, false)) screws.push(seatOn(g, new THREE.Vector3(SPOOL_X, y, sd * (face + 27)), new THREE.Vector3(0, 0, sd)));
+  }
+  return { body, screws };
 }
 
 /** Middle of the rear disc across the bike (right side): the model's disc is moved here (glb.ts). */
