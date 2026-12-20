@@ -6,7 +6,8 @@
  */
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
-import { aluminium, anodised } from './look';
+import { aluminium, anodised, rubber } from './look';
+import { canvasTexture } from '../../three/decals';
 import { S } from './params';
 import { yLathe } from './clipOn';
 import { place, socketCap } from './fasteners';
@@ -78,5 +79,132 @@ export function fuelCap(k: MaterialKit): THREE.Group {
     mesh('fuel-cap:steel', [...screws, pin, slot], k.darkSteel()),
     mesh('fuel-cap:lock', [lock], k.chrome()),
   );
+  return g;
+}
+
+/**
+ * Knee grip pads: a sheet of textured rubber stuck on each side of the tank at its back, where the rider's
+ * knees press in braking and in corners. Each is laid on the tank itself: rays across its outline find the
+ * paint, the pad stands 2.4 mm proud of it (its foot 0.6 mm under it) and rounds off over its last 3 mm.
+ * The outline keeps clear of the side fairing's back edge, in front and below. In tests (no DOM) the pads
+ * have no texture.
+ */
+const PAD = { o: new THREE.Vector3(663, 891, 90), n: new THREE.Vector3(-0.45, 0.4, 0.8).normalize(), a: 52, b: 43, p: 3.4, t: 2.4, foot: 0.6 };
+
+/** The pad's outline (mm, along the tank u and up v): a rounded box, its lower front corner cut back. */
+function padOutline(th: number): [number, number] {
+  const c = Math.cos(th);
+  const s = Math.sin(th);
+  let u = PAD.a * Math.sign(c) * Math.abs(c) ** (2 / PAD.p);
+  const v = PAD.b * Math.sign(s) * Math.abs(s) ** (2 / PAD.p);
+  if (u > 0 && v < 0) u *= 1 - 0.35 * (-v / PAD.b) ** 1.5;
+  return [u, v];
+}
+
+function gripTexture(): THREE.Texture | null {
+  return canvasTexture(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#202020';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#d8d8d8';
+    const step = 32;
+    for (let row = 0; row * step * 0.866 < h + step; row++)
+      for (let col = -1; col * step < w + step; col++) {
+        const x = col * step + (row % 2 ? step / 2 : 0);
+        const y = row * step * 0.866;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) ctx.lineTo(x + 11 * Math.cos((i * Math.PI) / 3 + Math.PI / 6), y + 11 * Math.sin((i * Math.PI) / 3 + Math.PI / 6));
+        ctx.fill();
+      }
+  });
+}
+
+export function gripPads(k: MaterialKit, tank: THREE.Object3D): THREE.Group {
+  const targets: THREE.Mesh[] = [];
+  tank.updateMatrixWorld(true);
+  tank.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && !o.name.includes('livery')) targets.push(o as THREE.Mesh);
+  });
+  const toLocal = new THREE.Matrix4().copy(tank.matrixWorld).invert();
+  const ray = new THREE.Raycaster();
+  const NA = 96;
+  const RINGS = [0, 0.25, 0.5, 0.7, 0.82, 0.9, 0.945, 0.97, 0.99, 1];
+  const mat = (rubber(k) as THREE.Material).clone();
+  const tex = gripTexture();
+  if (tex && mat instanceof THREE.MeshStandardMaterial) {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    mat.bumpMap = tex;
+    mat.bumpScale = 1.2;
+    mat.roughness = 0.95;
+  }
+  const g = new THREE.Group();
+  g.name = 'grip-pads';
+  for (const side of [1, -1]) {
+    const n = PAD.n.clone().setZ(PAD.n.z * side);
+    const o = PAD.o.clone().setZ(PAD.o.z * side);
+    const U = new THREE.Vector3(1, 0, 0).addScaledVector(n, -n.x).normalize();
+    const V = new THREE.Vector3().crossVectors(n, U).normalize();
+    if (V.y < 0) V.negate();
+    // Each sample: the point on the paint and its outward normal there (mm, bike frame).
+    const hit = (u: number, v: number): { p: THREE.Vector3; f: THREE.Vector3 } => {
+      const from = o.clone().addScaledVector(U, u).addScaledVector(V, v).addScaledVector(n, 150);
+      const world = from.clone().multiplyScalar(S).applyMatrix4(tank.matrixWorld);
+      const dir = n.clone().negate().transformDirection(tank.matrixWorld);
+      ray.set(world, dir);
+      const h = ray.intersectObjects(targets, false)[0];
+      if (!h) return { p: from.addScaledVector(n, -150), f: n.clone() };
+      const p = h.point.clone().applyMatrix4(toLocal).divideScalar(S);
+      const f = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).transformDirection(toLocal) : n.clone();
+      if (f.dot(n) < 0) f.negate();
+      return { p, f };
+    };
+    const lift = (s: number): number => (s <= 0.94 ? PAD.t : PAD.t * (0.3 + 0.7 * Math.sqrt(Math.max(0, 1 - ((s - 0.94) / 0.06) ** 2))));
+    const top: number[] = [];
+    const bottom: number[] = [];
+    const uv: number[] = [];
+    const ring: { p: THREE.Vector3; f: THREE.Vector3; u: number; v: number }[][] = RINGS.map((s) =>
+      Array.from({ length: NA }, (_, j) => {
+        const [u, v] = padOutline((j / NA) * Math.PI * 2);
+        return { ...hit(u * s, v * s), u: u * s, v: v * s };
+      }),
+    );
+    RINGS.forEach((s, i) =>
+      ring[i].forEach(({ p, f, u, v }) => {
+        top.push(...p.clone().addScaledVector(f, lift(s)).toArray());
+        bottom.push(...p.clone().addScaledVector(f, -PAD.foot).toArray());
+        uv.push((side * u) / 40, v / 40);
+      }),
+    );
+    const R = RINGS.length;
+    const pos = [...top, ...bottom];
+    const uvs = [...uv, ...uv];
+    const idx: number[] = [];
+    const at = (i: number, j: number, b = 0): number => b * R * NA + i * NA + (j % NA);
+    for (let i = 0; i < R - 1; i++)
+      for (let j = 0; j < NA; j++) {
+        const [a, bq, c, d] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+        idx.push(a, bq, c, a, c, d);
+        idx.push(a + R * NA, c + R * NA, bq + R * NA, a + R * NA, d + R * NA, c + R * NA);
+      }
+    // The edge: from the top's last ring down to the foot's.
+    for (let j = 0; j < NA; j++) {
+      const [a, bq, c, d] = [at(R - 1, j), at(R - 1, j, 1), at(R - 1, j + 1, 1), at(R - 1, j + 1)];
+      idx.push(a, bq, c, a, c, d);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    // Winding: the top must face out, along n.
+    geo.computeVertexNormals();
+    const nrm = geo.attributes.normal;
+    if (new THREE.Vector3(nrm.getX(0), nrm.getY(0), nrm.getZ(0)).dot(n) < 0) {
+      for (let q = 0; q < idx.length; q += 3) [idx[q + 1], idx[q + 2]] = [idx[q + 2], idx[q + 1]];
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+    }
+    const m = new THREE.Mesh(geo.scale(S, S, S), mat);
+    m.name = `grip-pad:${side > 0 ? 'right' : 'left'}`;
+    g.add(m);
+  }
   return g;
 }
