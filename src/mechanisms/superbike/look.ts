@@ -21,6 +21,16 @@ export const aluminium = (k: MaterialKit): THREE.Material =>
 export const castCase = (k: MaterialKit): THREE.Material =>
   make(k, { color: '#2e2f33', metalness: 0.65, roughness: 0.48 }, FINISHES.cast);
 
+/**
+ * Petrol, seen in a section: an amber liquid, smooth (a bumpy finish sparkles on the far side's back faces).
+ * Both sides drawn and no cut face, so a section shows the fuel's own colour through its depth.
+ */
+export const fuel = (k: MaterialKit): THREE.Material => {
+  const m = make(k, { color: '#d08a1e', metalness: 0, roughness: 0.25, side: THREE.DoubleSide }, FINISHES.carPaint);
+  if (m !== k.steel()) m.userData.noCap = true; // not on the ghost kit's shared material
+  return m;
+};
+
 /** Oiled cotton gauze (the air filter), in a colour: matt, soft. */
 export const fabric = (k: MaterialKit, color: string): THREE.Material => make(k, { color, metalness: 0, roughness: 0.9 }, FINISHES.rubber);
 
