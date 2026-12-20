@@ -13,7 +13,7 @@ import { RW, S, shift } from './params';
 import { reading, riding } from './riding';
 import { playback } from '../../three/playback';
 import { aluminium, anodised, plastic, rubber, smoke } from './look';
-import { type Finish, barFrame, brakeLine, clipOnBar, clipOnRing } from './clipOn';
+import { type Finish, LEVER_PIVOT, barFrame, brakeLine, clipOnBar, clipOnRing } from './clipOn';
 import { braidedHose } from './brakes';
 import { steeringDamper } from './damper';
 
@@ -214,8 +214,32 @@ export function cockpit(k: MaterialKit): THREE.Group {
     mesh.name = `clip-on:${key}`;
     g.add(mesh);
   }
-  g.add(braidedHose(k, line.hose.applyMatrix4(R)), steeringDamper(k), dash(k));
+  // The clutch lever, about its pivot pin (left bar's frame): it pulls in (setClutch).
+  const clutch = new THREE.Group();
+  clutch.name = 'clutch-lever';
+  clutch.matrixAutoUpdate = false;
+  clutch.userData.frame = L.clone().multiply(new THREE.Matrix4().makeTranslation(LEVER_PIVOT));
+  clutch.matrix.copy(clutch.userData.frame);
+  const lever = left.lever;
+  if (lever)
+    for (const key of ['alu', 'red', 'steel'] as Finish[]) {
+      const mesh = new THREE.Mesh(merge(lever[key]).translate(-LEVER_PIVOT.x, -LEVER_PIVOT.y, -LEVER_PIVOT.z), looks[key]);
+      mesh.name = `clutch-lever:${key}`;
+      clutch.add(mesh);
+    }
+  g.add(braidedHose(k, line.hose.applyMatrix4(R)), steeringDamper(k), dash(k), clutch);
   return g;
+}
+
+/** How far the clutch lever is pulled in (rad, about its pin): to the grip at 1. */
+export const CLUTCH_PULL = 0.2;
+
+/** Pulls the clutch lever in by `u` (0 … 1) of its travel. */
+export function setClutch(part: THREE.Object3D | undefined, u: number): void {
+  const lever = part?.getObjectByName('clutch-lever');
+  if (!lever) return;
+  lever.matrix.copy(lever.userData.frame as THREE.Matrix4).multiply(new THREE.Matrix4().makeRotationY(-CLUTCH_PULL * u));
+  lever.matrixWorldNeedsUpdate = true;
 }
 
 /** Brake fluid seen through the smoked pots: amber, clear. */

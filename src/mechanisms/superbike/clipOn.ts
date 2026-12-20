@@ -22,12 +22,15 @@ const DIR = new THREE.Vector3(-0.15, -0.1, 1).normalize();
 /** Along the bar: the grip, and the master cylinder's clamp (its middle). */
 const GRIP = [96, 200];
 const M = 27;
+/** The lever's pivot pin (bar frame, along its y). */
+export const LEVER_PIVOT = new THREE.Vector3(76, 0, M + 12);
 /** The switch housing, along the bar. */
 const HOUSING = [42, 93];
 
 /** Lists of geometry by finish, merged at the end. */
 export type Finish = 'bar' | 'alu' | 'black' | 'grey' | 'rubber' | 'smoke' | 'fluid' | 'steel' | 'red';
-export type Kit = Record<Finish, THREE.BufferGeometry[]>;
+/** `lever`: the clutch lever of the left bar, apart (it pulls in: cockpit.ts), about its pivot `LEVER_PIVOT`. */
+export type Kit = Record<Finish, THREE.BufferGeometry[]> & { lever?: Kit };
 export const kit = (): Kit => ({ bar: [], alu: [], black: [], grey: [], rubber: [], smoke: [], fluid: [], steel: [], red: [] });
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -267,7 +270,7 @@ function master(o: Kit, brake: boolean): void {
     xLathe([[0, 20], [R - 1, 20], [R, 21], [R, 40], [R - 0.7, 40.7], [R - 0.7, 42.3], [R, 43], [R, 52], [R - 0.7, 52.7], [R - 0.7, 54.3], [R, 55], [R, 65], [R - 1, 66], [0, 66]], 36).translate(0, 0, m),
   );
   // The fork of the pivot: two lugs off the front of the body, the pivot pin through them.
-  const P = V(76, 0, m + 12);
+  const P = LEVER_PIVOT;
   const lug = new THREE.Shape();
   lug.moveTo(58, m - 9);
   lug.lineTo(70, m - 9);
@@ -279,14 +282,16 @@ function master(o: Kit, brake: boolean): void {
   lug.lineTo(58, m - 9);
   o.bar.push(slabY(lug, 6.3, 10), slabY(lug, -10, -6.3));
   o.steel.push(place(socketCap(5), V(P.x, 10, P.z), Y), hexNut(4.6, 4).translate(P.x, -12, P.z));
-  // The lever: the knuckle round the pivot, the span adjuster in it, the blade out in front of the grip.
-  o.alu.push(yLathe([[0, -6], [8.5, -6], [8.5, 6], [0, 6]], 28).translate(P.x, 0, P.z));
-  o.red.push(knurled(6.5, 9, 18).translate(P.x + 1.5, 0, P.z + 12));
-  o.steel.push(yLathe([[0, 4.5], [2.5, 4.5], [2.5, 6.5], [0, 6.5]], 12).translate(P.x + 1.5, 0, P.z + 12));
+  // The lever: the knuckle round the pivot, the span adjuster in it, the blade out in front of the grip. The
+  // clutch's is kept apart, to pull in (the brake's is fixed).
+  const lv = brake ? o : (o.lever = kit());
+  lv.alu.push(yLathe([[0, -6], [8.5, -6], [8.5, 6], [0, 6]], 28).translate(P.x, 0, P.z));
+  lv.red.push(knurled(6.5, 9, 18).translate(P.x + 1.5, 0, P.z + 12));
+  lv.steel.push(yLathe([[0, 4.5], [2.5, 4.5], [2.5, 6.5], [0, 6.5]], 12).translate(P.x + 1.5, 0, P.z + 12));
   // Its tip swells a little into a rounded club, as forged (no point to catch on a fall).
   const tip = 0.97;
   const end = (t: number): number => (t < tip ? 1 + 0.25 * Math.max(0, (t - 0.86) / (tip - 0.86)) : 1.25 * Math.sqrt(Math.max(0, 1 - ((t - tip) / (1 - tip)) ** 2)));
-  o.alu.push(
+  lv.alu.push(
     sweep([V(P.x + 1, -1, P.z + 6), V(P.x + 2.5, -2.5, P.z + 22), V(P.x - 1, -5, P.z + 55), V(P.x - 9, -8.5, P.z + 102), V(P.x - 17, -10, GRIP[1] - 14)], (t) => {
       const s = end(t);
       return [(4.6 - 1.2 * t) * s, (t < 0.25 ? 8 - 6 * t : 6.5 - 1 * (t - 0.25)) * s];

@@ -18,6 +18,7 @@ import { DRUM_GEARS, gearRate, gearRatio, setDogRings, setShifter } from './gear
 import { shift } from './params';
 import { LEVER_TRAVEL, setGearLever } from './gearLever';
 import { poseDamper } from './damper';
+import { setClutch } from './cockpit';
 import { setHoseTravel, setPads } from './brakes';
 import { setMasterRod, setPedal } from './rearBrake';
 import { setChainArm } from './chain';
@@ -255,6 +256,20 @@ export function drumAt(t: number): number {
 }
 
 /**
+ * The clutch lever at time t (0 … 1 pulled in): the quickshifter changes gear without it, but not into or out of
+ * neutral – there the rider pulls the clutch, a little before the toe moves, and lets it out after.
+ */
+export function clutchAt(t: number): number {
+  const i = Math.min(SHIFT_SEQ.length - 2, Math.floor(t / SHIFT_STEP));
+  const neutral = (j: number): boolean => j >= 0 && (SHIFT_SEQ[j] === 1 || SHIFT_SEQ[j + 1] === 1);
+  const v = t - i * SHIFT_STEP;
+  // In before this step's move; out at the start of the next step, once the gear is in.
+  const pull = neutral(i) ? ease((v - SHIFT_HOLD + 0.35) / 0.25) : 0;
+  const release = neutral(i - 1) ? 1 - ease((v - 0.1) / 0.3) : 0;
+  return Math.max(pull, release);
+}
+
+/**
  * The gear lever's angle at time t (rad): while the drum turns, the toe goes down for a lower gear and up for a
  * higher one, and springs back.
  */
@@ -426,8 +441,11 @@ export const motions: MotionDef[] = [
       shift.gear = g.gear;
       shift.ratio = gearRatio(g.gearNo);
       shift.auto = t === 0;
-      // The quickshifter feels the push on the rod and cuts the ignition for the shift: the dash shows QS.
-      shift.cut = t > 0 && Math.abs(leverAt(t)) > LEVER_TRAVEL * 0.5;
+      // The quickshifter feels the push on the rod and cuts the ignition for the shift: the dash shows QS. Into
+      // and out of neutral the rider uses the clutch instead.
+      const clutch = t === 0 ? 0 : clutchAt(t);
+      shift.cut = t > 0 && clutch === 0 && Math.abs(leverAt(t)) > LEVER_TRAVEL * 0.5;
+      setClutch(part('bars'), clutch);
       const cs = part('countershaft');
       if (cs) setDogRings(cs, p);
       const sel = part('shifter');
