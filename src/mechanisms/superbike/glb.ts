@@ -13,7 +13,7 @@ import type { PartBuildContext } from '../../core/types';
 import { FINISHES, withFinish, type Finish } from '../../three/finish';
 import { CRANK, CS, FORK_OFFSET, FW, RAKE_DEG, S } from './params';
 import { dropModelArms } from './frameArms';
-import { dropRearHeaders, dropStockTips } from './silencer';
+import { dropFrontHeaders, dropRearHeaders, inFrontPipe } from './silencer';
 import { BORE_Z, THROAT_FLOORS } from './throttle';
 import { onTyreAxis } from './wheelAxle';
 import { CARBON_LOOK } from './look';
@@ -89,6 +89,8 @@ const DROP: Record<string, string[]> = {
   wheelF: ['polish_matle.001', 'hard_plastic_black', 'heavy_mattle'],
   // The filler cap with its emblem: rebuilt as a bolted racing cap with a hinged lid (tank.ts).
   tank: ['polish_matle.001'],
+  // The stock catalyst box under the engine, its seam and outlets: a two-into-one collector instead (silencer.ts).
+  exhaust: ['heavy_mattle', 'Material.031'],
 };
 
 /**
@@ -512,6 +514,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'tank' && material.name === 'body_red_paint.005') liftTankEdge(geometry);
     // Out of the way of the front sprocket's cover and the chain (guards.ts).
     if (id === 'belly') clearFinalDrive(geometry, 'belly');
+    if (id === 'belly') dropWhere(geometry, inFrontPipe); // where the front pipe runs under the engine
     if (id === 'sideL') clearFinalDrive(geometry, 'side');
     if (id === 'rearsets' && material.name === 'heavy_mattle') {
       dropHangerSleeves(geometry);
@@ -520,8 +523,10 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     }
     if (id === 'swingarm' && material.name === 'heavy_mattle') slimPivotNut(geometry);
     if (id === 'bars' && material.name === 'hard_plastic_black') seatUnderTopClamp(geometry);
-    if (id === 'exhaust' && material.name === 'Material.031') dropStockTips(geometry); // see silencer.ts
-    if (id === 'exhaust' && material.name === 'Material.030') dropRearHeaders(geometry); // see silencer.ts
+    if (id === 'exhaust' && material.name === 'Material.030') {
+      dropRearHeaders(geometry); // see silencer.ts
+      dropFrontHeaders(geometry);
+    }
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
     // The floors across the throttle bodies' throats: the butterflies swing through there (throttle.ts).
     if (id === 'engine' && material.name === 'Material_black_plastic')
@@ -531,8 +536,8 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);
     // Last, once the pieces are in place: what still runs into the engine (see dropIntoEngine).
     if (id === 'belly' || id === 'exhaust') dropIntoEngine(geometry, id === 'exhaust' ? 'below-ports' : 'all');
-    // The belly's floor under the engine runs on inside the exhaust's collector box, and its edge by the rear
-    // headers into them: what passes through them is left out, in their shadow as in the engine's.
+    // The belly's edge by the rear headers runs into them: what passes through them is left out, in their
+    // shadow as in the engine's.
     if (id === 'belly') dropIntoEngine(geometry, 'all', 'exhaust');
     geometry.userData.smooth = true; // keep the model's own normals
     geometry.userData.keep = true; // shared: no scene disposes it
@@ -728,7 +733,7 @@ function cellsOf(box: THREE.Box3, visit: (key: string) => void): void {
 /**
  * The belly pan and the exhaust came with the model wrapped close round its engine, and in places they run
  * into it (or into the room the engine's moving parts take): the belly's upper edge through the clutch cover and the back of the crankcase on the right and the
- * generator cover on the left, its floor's edge up into the sump, the collector box and the pipes under the engine
+ * generator cover on the left, its floor's edge up into the sump, the pipes under the engine
  * into the sump and the bottom of the crankcase. Each triangle of theirs that passes through one of the
  * engine's is left out: they all lie in the engine's shadow (behind its covers, inside the sump or the box),
  * and no other triangle meets the engine, so nothing passes through it any more. The header pipes stay seated
