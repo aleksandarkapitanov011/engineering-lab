@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
 import { RW, S, shift } from './params';
-import { riding } from './riding';
+import { reading, riding } from './riding';
 import { playback } from '../../three/playback';
 import { aluminium, anodised, plastic, rubber, smoke } from './look';
 import { type Finish, barFrame, brakeLine, clipOnBar, clipOnRing } from './clipOn';
@@ -264,6 +264,7 @@ export function driveDash(obj: THREE.Object3D, angle: number): void {
   // sets the gear itself).
   const r = riding(wheelRpm);
   const gear = r.rpm < 300 ? 'N' : r.gear;
+  reading.rpm = r.rpm < 300 ? 0 : r.rpm;
   const shown = `${Math.round(r.rpm / 50)}|${Math.round(r.kmh)}|${gear}|${shift.cut}`;
   if (shown === st.shown) return;
   st.shown = shown;

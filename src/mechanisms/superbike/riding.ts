@@ -24,6 +24,9 @@ export interface Riding {
   kmh: number;
 }
 
+/** What the dash last read (cockpit.ts, driveDash): the engine speed, for the parts that follow it (throttle.ts). */
+export const reading = { rpm: 0 };
+
 /** Engine speed (min⁻¹) in gear `g` (1…6) at a rear-wheel speed of `wheelRpm`. */
 const engineAt = (wheelRpm: number, g: number): number => wheelRpm * I_PRIMARY * gearRatio(g) * I_FINAL;
 

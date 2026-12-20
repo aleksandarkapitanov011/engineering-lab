@@ -14,6 +14,7 @@ import { FINISHES, withFinish, type Finish } from '../../three/finish';
 import { CRANK, CS, FORK_OFFSET, FW, RAKE_DEG, S } from './params';
 import { dropModelArms } from './frameArms';
 import { dropRearHeaders, dropStockTips } from './silencer';
+import { BORE_Z, THROAT_FLOORS } from './throttle';
 import { onTyreAxis } from './wheelAxle';
 import { CARBON_LOOK } from './look';
 import { clearSteeringSweep } from './fork';
@@ -522,6 +523,9 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     if (id === 'exhaust' && material.name === 'Material.031') dropStockTips(geometry); // see silencer.ts
     if (id === 'exhaust' && material.name === 'Material.030') dropRearHeaders(geometry); // see silencer.ts
     if (id === 'engine' && material.name === 'Material.030') dropCoverBacks(geometry);
+    // The floors across the throttle bodies' throats: the butterflies swing through there (throttle.ts).
+    if (id === 'engine' && material.name === 'Material_black_plastic')
+      dropWhere(geometry, (c) => THROAT_FLOORS.some((f) => Math.abs(c.y - f.y) < 1.2 && BORE_Z.some((z) => Math.hypot(c.x - f.x, c.z - z) < 31)));
     if (id === 'tail' && material.name !== 'body_red_paint' && material.name !== 'Material.034') dropPlateHanger(geometry);
     if (id === 'tail' && material.name === 'body_black_paint') underTail(geometry);
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);
