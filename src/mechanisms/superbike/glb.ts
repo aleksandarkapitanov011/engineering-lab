@@ -60,7 +60,7 @@ const NODES: Record<string, string[]> = {
   exhaust: ['Cubo002_31', 'Cubo005_33', 'Cubo027_39', 'Cubo029_40', 'CHASIS_TUBERIA001_16', 'Plano006_70', 'CHASI005_14'],
   engine: ['Cilindro046_29'],
   radiator: ['carroseria009_9', 'CHASIS_TUBERIAS001_17'],
-  // The fork keeps its top clamp; its plain tubes, lower clamp rings and feet are rebuilt (fork.ts).
+  // The fork's plain tubes, clamps and feet are rebuilt (fork.ts).
   fork: ['Plano017_59'],
   fender: ['_CAUCHO_DE_ADELANTE006_51'],
   // The bars keep the steering head nut and the plate under the top clamp; the rest is in cockpit.ts.
@@ -91,6 +91,8 @@ const DROP: Record<string, string[]> = {
   tank: ['polish_matle.001'],
   // The stock catalyst box under the engine, its seam and outlets: a two-into-one collector instead (silencer.ts).
   exhaust: ['heavy_mattle', 'Material.031'],
+  // The top clamp: machined anew with pockets, pinch bolts and the stem nut (fork.ts).
+  fork: ['Material.038'],
 };
 
 /**
@@ -317,8 +319,6 @@ const PART_LOOKS: Record<string, Record<string, Look>> = {
     'Material.027': { color: '#9ba2ab', metalness: 1, roughness: 0.07 },
     hard_plastic_black: { color: '#08090b', metalness: 0.4, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05 },
   },
-  // Top clamp: machined aluminium, dark anodised, as on the real bike.
-  fork: { 'Material.038': { color: '#4d5157', metalness: 0.85, roughness: 0.36, clearcoat: 0.4, clearcoatRoughness: 0.2 } },
 };
 
 /** The triangles of a geometry on one side of the bike (centroid left of the middle or right of it). */

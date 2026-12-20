@@ -14,7 +14,7 @@ import { extrudeCentered } from '../../three/geom';
 import { FORK_OFFSET, FW, RAKE_DEG, S, STEER_LOCK_DEG } from './params';
 import { aluminium, anodised } from './look';
 import { caliperEars } from './brakes';
-import { buttonScrew, place } from './fasteners';
+import { buttonScrew, hexNut, place } from './fasteners';
 
 /**
  * Legs either side of the middle (on the holes of the model's top clamp: 112 mm out, 5 mm ahead of the
@@ -130,6 +130,115 @@ function lowerClamp(): THREE.BufferGeometry[] {
   return [body, ...rings, stem];
 }
 
+/**
+ * Top triple clamp (leg frame, mm): machined from a billet. Rings round both legs, a boss round the steering
+ * stem and the bridge between them, its back swept in between the stem and the legs and its front in a
+ * shallow vee. Two pockets milled into the top either side lighten it; their floors are left black. Each ring
+ * is split outwards from its bore, an ear there closed by a pinch bolt from behind; the stem nut sits on the
+ * boss. Under it the bars' plate (629–636) and the clip-on rings (up to 632); behind the boss the housing that
+ * carries the steering damper's tab rises from 661.
+ */
+const CLAMP_TOP = { y0: 636, floor: 660, y1: 667, ring: 37, stem: 23, bore: R_OUTER + 0.3, ear: [-14, 24, 152] as const };
+
+/** The clamp's outline in the X–Z plane (shape x → X, shape y → Z). */
+function topOutline(): THREE.Shape {
+  const { ring, stem, ear } = CLAMP_TOP;
+  const s = new THREE.Shape();
+  const deg = THREE.MathUtils.degToRad;
+  const sx = -OFFSET;
+  // An ear crosses the ring where x = ear[0] (rear) and x = ear[1] (front).
+  const at = (x: number): number => Math.acos((x - LEG_X) / ring);
+  const r = 3;
+  // Right ring (+Z): from the front-inner edge round the front, the ear, the back, to the rear-inner edge.
+  s.moveTo(LEG_X + ring * Math.cos(deg(-40)), LEG_Z + ring * Math.sin(deg(-40)));
+  s.absarc(LEG_X, LEG_Z, ring, deg(-40), at(ear[1]), false);
+  s.lineTo(ear[1], ear[2] - r);
+  s.quadraticCurveTo(ear[1], ear[2], ear[1] - r, ear[2]);
+  s.lineTo(ear[0] + r, ear[2]);
+  s.quadraticCurveTo(ear[0], ear[2], ear[0], ear[2] - r);
+  s.lineTo(ear[0], LEG_Z + ring * Math.sin(at(ear[0])));
+  s.absarc(LEG_X, LEG_Z, ring, at(ear[0]), deg(215), false);
+  // The back, swept in to the stem's boss, round it, and out to the left ring.
+  s.quadraticCurveTo(-38, 50, sx + stem * Math.cos(deg(145)), stem * Math.sin(deg(145)));
+  s.absarc(sx, 0, stem, deg(145), deg(215), false);
+  s.quadraticCurveTo(-38, -50, LEG_X + ring * Math.cos(deg(145)), -LEG_Z + ring * Math.sin(deg(145)));
+  // Left ring (−Z), mirrored.
+  s.absarc(LEG_X, -LEG_Z, ring, deg(145), 2 * Math.PI - at(ear[0]), false);
+  s.lineTo(ear[0], -ear[2] + r);
+  s.quadraticCurveTo(ear[0], -ear[2], ear[0] + r, -ear[2]);
+  s.lineTo(ear[1] - r, -ear[2]);
+  s.quadraticCurveTo(ear[1], -ear[2], ear[1], -ear[2] + r);
+  s.lineTo(ear[1], -LEG_Z - ring * Math.sin(at(ear[1])));
+  s.absarc(LEG_X, -LEG_Z, ring, 2 * Math.PI - at(ear[1]), 2 * Math.PI + deg(40), false);
+  // The front: a shallow vee between the rings.
+  s.quadraticCurveTo(14, 0, LEG_X + ring * Math.cos(deg(-40)), LEG_Z + ring * Math.sin(deg(-40)));
+  return s;
+}
+
+/** A closed outline through `pts` (X, Z) with its corners rounded to `r`. */
+function roundedPath(pts: [number, number][], r: number, into: THREE.Path): THREE.Path {
+  const n = pts.length;
+  const v = pts.map(([x, z]) => new THREE.Vector2(x, z));
+  for (let i = 0; i < n; i++) {
+    const p = v[i];
+    const a = v[(i + n - 1) % n].clone().sub(p).normalize();
+    const b = v[(i + 1) % n].clone().sub(p).normalize();
+    const p0 = p.clone().addScaledVector(a, r);
+    const p1 = p.clone().addScaledVector(b, r);
+    if (i === 0) into.moveTo(p0.x, p0.y);
+    else into.lineTo(p0.x, p0.y);
+    into.quadraticCurveTo(p.x, p.y, p1.x, p1.y);
+  }
+  into.closePath();
+  return into;
+}
+
+/** The pockets milled into the clamp's top, right side (mirrored for the left). */
+const POCKET: [number, number][] = [[-30, 40], [12, 32], [16, 66], [-22, 68]];
+const pocketPath = (e: 1 | -1, grow = 0): THREE.Path => {
+  const c = POCKET.reduce((m, [x, z]) => m.add(new THREE.Vector2(x, z)), new THREE.Vector2()).multiplyScalar(1 / POCKET.length);
+  const pts = POCKET.map(([x, z]): [number, number] => {
+    const d = new THREE.Vector2(x, z).sub(c);
+    const q = c.clone().add(d.setLength(d.length() + grow));
+    return [q.x, e * q.y];
+  });
+  return roundedPath(e > 0 ? pts : pts.reverse(), 6, new THREE.Path());
+};
+
+function topClamp(): { body: THREE.BufferGeometry[]; floors: THREE.BufferGeometry[]; slits: THREE.BufferGeometry[]; bolts: THREE.BufferGeometry[]; nut: THREE.BufferGeometry[] } {
+  const { y0, floor, y1, bore, ear } = CLAMP_TOP;
+  const bores = [-1, 1].map((e) => {
+    const h = new THREE.Path();
+    h.absarc(LEG_X, e * LEG_Z, bore, 0, Math.PI * 2, true);
+    return h;
+  });
+  // The lower slab, solid up to the pockets' floor, and the upper one with the pockets through it; the bevel of
+  // each hides in the other where they meet.
+  const lower = topOutline();
+  lower.holes.push(...bores);
+  const upper = topOutline();
+  upper.holes.push(...bores.map((b) => b), pocketPath(1), pocketPath(-1));
+  const body = [plate(lower, y0, floor, 1.5), plate(upper, floor - 3, y1, 1.2)];
+  // The pockets' floors, anodised black (a skin just over the lower slab's top).
+  const floors = ([1, -1] as const).map((e) => {
+    const s = new THREE.Shape();
+    pocketPath(e, 1).getPoints(8).forEach((p, i) => (i ? s.lineTo(p.x, p.y) : s.moveTo(p.x, p.y)));
+    return plate(s, floor - 0.2, floor + 0.15, 0);
+  });
+  // The split outwards from each bore through its ear (a dark line across the top and down the outside),
+  // the pinch bolt across it from behind, and the stem nut on its washer.
+  const slits: THREE.BufferGeometry[] = [];
+  const bolts: THREE.BufferGeometry[] = [];
+  for (const e of [-1, 1]) {
+    const z0 = LEG_Z + bore - 1;
+    const z1 = ear[2] + 0.25;
+    slits.push(new THREE.BoxGeometry(1.4, y1 - y0 - 0.2, z1 - z0).translate(LEG_X, (y0 + y1) / 2, e * (z0 + z1) / 2));
+    for (const g of buttonScrew(6, true)) bolts.push(place(g, new THREE.Vector3(ear[0], (y0 + y1) / 2, e * 145), new THREE.Vector3(-1, 0, 0)));
+  }
+  const nut = [yCyl(21, 21, y1 - 0.3, y1 + 1.5, -OFFSET, 0, 48), hexNut(17, 9).translate(-OFFSET, y1 + 6, 0), yCyl(7, 7, y1 + 10.5, y1 + 11.6, -OFFSET, 0, 24)];
+  return { body, floors, slits, bolts, nut };
+}
+
 /** Clamp pinch bolts, axle pinch bolts and the adjusters on the caps and feet. */
 function hardware(): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
@@ -160,7 +269,7 @@ function caps(): { nut: THREE.BufferGeometry[]; adjuster: THREE.BufferGeometry[]
   return { nut, adjuster, screw };
 }
 
-/** The fork: both legs, the lower clamp and its hardware. (The top clamp is the model's own.) */
+/** The fork: both legs, both clamps and their hardware. */
 export function fork(k: MaterialKit): THREE.Group {
   const outer: THREE.BufferGeometry[] = [];
   const inner: THREE.BufferGeometry[] = [];
@@ -203,6 +312,17 @@ export function fork(k: MaterialKit): THREE.Group {
     new THREE.Mesh(merge(c.adjuster), anodised(k, '#c9961e')),
     new THREE.Mesh(merge(c.screw), aluminium(k)),
   );
+  // The top clamp: bright machined aluminium, the pockets' floors and the splits dark, a titanium stem nut.
+  const t = topClamp();
+  const top = [
+    new THREE.Mesh(merge(t.body), aluminium(k)),
+    new THREE.Mesh(merge(t.floors), anodised(k, '#16171a')),
+    new THREE.Mesh(merge(t.slits), anodised(k, '#0c0c0e')),
+    new THREE.Mesh(merge(t.bolts), k.darkSteel()),
+    new THREE.Mesh(merge(t.nut), anodised(k, '#5d6066')),
+  ];
+  ['top-clamp', 'top-clamp-pockets', 'top-clamp-splits', 'top-clamp-bolts', 'stem-nut'].forEach((n, i) => (top[i].name = n));
+  g.add(...top);
   return g;
 }
 
