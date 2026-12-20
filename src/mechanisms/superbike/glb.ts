@@ -86,6 +86,8 @@ const DROP: Record<string, string[]> = {
   radiator: ['heavy_mattle'],
   // The discs, their carriers and bolts and the hub's flanges: rebuilt as floating discs (brakes.ts, frontHub).
   wheelF: ['polish_matle.001', 'hard_plastic_black', 'heavy_mattle'],
+  // The filler cap with its emblem: rebuilt as a bolted racing cap with a hinged lid (tank.ts).
+  tank: ['polish_matle.001'],
 };
 
 /**
