@@ -12,7 +12,7 @@ import { frontBrakes, frontHub } from './brakes';
 import { rearLineArm, rearMaster, splitPedal } from './rearBrake';
 import { gearSensorHarness } from './wiring';
 import { splitGearLever } from './gearLever';
-import { fork } from './fork';
+import { fenderMounts, fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
 import { frameArms } from './frameArms';
@@ -278,7 +278,7 @@ export function makeParts(): PartDef[] {
     {
       id: 'fender',
       meta: meta(['Преден калник', 'Front mudguard'], ['Въглеродни влакна (кепрова плетка 2×2) в епоксидна смола', 'Carbon fibre (2×2 twill) in epoxy'], ['Пази вилката и радиатора от камъчета и вода от гумата. Карбонът е около два пъти по-лек от пластмасата при същата коравина – по-малко маса, която подскача с колелото.', 'Keeps stones and water from the tyre off the fork and radiator. Carbon is about half the mass of plastic for the same stiffness – less mass bouncing with the wheel.'], [['Маса', 'Mass', '0.2 kg']], ['Калник', 'Mudguard']),
-      build: fixedPart('fender'),
+      build: (c) => fixedPart('fender')(c).add(fenderMounts(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(330, 80, -240), order: 1 },
     },

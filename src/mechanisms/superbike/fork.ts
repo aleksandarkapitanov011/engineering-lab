@@ -14,6 +14,7 @@ import { extrudeCentered } from '../../three/geom';
 import { FORK_OFFSET, FW, RAKE_DEG, S, STEER_LOCK_DEG } from './params';
 import { aluminium, anodised } from './look';
 import { caliperEars } from './brakes';
+import { buttonScrew, place } from './fasteners';
 
 /**
  * Legs either side of the middle (on the holes of the model's top clamp: 112 mm out, 5 mm ahead of the
@@ -202,6 +203,45 @@ export function fork(k: MaterialKit): THREE.Group {
     new THREE.Mesh(merge(c.adjuster), anodised(k, '#c9961e')),
     new THREE.Mesh(merge(c.screw), aluminium(k)),
   );
+  return g;
+}
+
+/**
+ * The mudguard's mounts (mudguard part, leg frame): on each inner tube, just above the foot's collar, a saddle
+ * clamped round the tube's inner side (more of it forwards: the caliper lugs are behind) and an arm from it across to the mudguard's side wall, with two button
+ * screws in its front face. They ride with the feet, below the outer tube's dust wiper even with the fork fully
+ * pushed in (about 53 mm), and the caliper lugs behind the leg are clear of them.
+ */
+const GUARD_MOUNT = { y0: 72, y1: 88, r0: R_INNER + 0.6, r1: R_INNER + 4.5, from: THREE.MathUtils.degToRad(-20), to: THREE.MathUtils.degToRad(60), arm: [22, 38], wall: 79 };
+
+export function fenderMounts(k: MaterialKit): THREE.Group {
+  const { y0, y1, r0, r1, from, to, arm, wall } = GUARD_MOUNT;
+  const h = y1 - y0;
+  const body: THREE.BufferGeometry[] = [];
+  const screws: THREE.BufferGeometry[] = [];
+  for (const e of [-1, 1]) {
+    // Saddle: a ring sector round the tube, facing the middle of the bike (shape a → X, b → −Z, then along Y).
+    const s = new THREE.Shape();
+    const n = 24;
+    const pt = (r: number, i: number): [number, number] => {
+      const f = from + ((to - from) * i) / n;
+      return [r * Math.sin(f), e * r * Math.cos(f)];
+    };
+    s.moveTo(...pt(r0, 0));
+    for (let i = 0; i <= n; i++) s.lineTo(...pt(r1, i));
+    for (let i = n; i >= 0; i--) s.lineTo(...pt(r0, i));
+    const saddle = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 1 }).rotateX(-Math.PI / 2).translate(LEG_X, y0, e * LEG_Z);
+    body.push(saddle);
+    // Arm: from inside the saddle to inside the mudguard's wall.
+    const zIn = e * (LEG_Z - Math.sqrt(r1 * r1 - (arm[0] - LEG_X) ** 2) + 0.8);
+    const zOut = e * (wall - 1);
+    body.push(new THREE.BoxGeometry(arm[1] - arm[0], h - 2, Math.abs(zIn - zOut)).translate((arm[0] + arm[1]) / 2, (y0 + y1) / 2, (zIn + zOut) / 2));
+    for (const y of [y0 + 4.5, y1 - 4.5]) for (const g of buttonScrew(4)) screws.push(place(g, new THREE.Vector3(arm[1], y, (zIn + zOut) / 2), new THREE.Vector3(1, 0, 0)));
+  }
+  const g = new THREE.Group();
+  g.name = 'fender-mounts';
+  g.scale.setScalar(S);
+  g.add(new THREE.Mesh(merge(body), anodised(k, '#1c1d20')), new THREE.Mesh(merge(screws), k.darkSteel()));
   return g;
 }
 
