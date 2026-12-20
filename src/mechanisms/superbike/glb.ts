@@ -517,6 +517,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     // Out of the way of the front sprocket's cover and the chain (guards.ts).
     if (id === 'belly') clearFinalDrive(geometry, 'belly');
     if (id === 'belly') dropWhere(geometry, inFrontPipe); // where the front pipe runs under the engine
+    if (id === 'radiator' && material.name === 'hard_plastic_black') easeHoseOffBlock(geometry);
     if (id === 'sideL') clearFinalDrive(geometry, 'side');
     if (id === 'rearsets' && material.name === 'heavy_mattle') {
       dropHangerSleeves(geometry);
@@ -829,6 +830,28 @@ function dropWhere(geo: THREE.BufferGeometry, test: (c: THREE.Vector3) => boolea
     if (!test(c.divideScalar(3 * S))) keep.push(a[i], a[i + 1], a[i + 2]);
   }
   geo.setIndex(keep);
+}
+
+/**
+ * The coolant pipe along the left end of the front cylinder bank (about 820…940 mm forward, 490…590 up) ran
+ * 3 mm into the end of the cylinder block that now closes the bank (cylinderBlock.ts): it is bent out to the
+ * left by up to 7 mm there, easing back to where it was 80 mm away, so it stays whole and joined.
+ */
+function easeHoseOffBlock(geo: THREE.BufferGeometry): void {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / S;
+    const y = p.getY(i) / S;
+    const z = p.getZ(i) / S;
+    if (z < -125 || z > -90) continue;
+    const d = Math.hypot(x - 888, y - 532) / 80;
+    if (d >= 1) continue;
+    const w = (1 - d * d) ** 2;
+    p.setZ(i, (z - 7 * w) * S);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
 }
 
 /**
