@@ -525,6 +525,9 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);
     // Last, once the pieces are in place: what still runs into the engine (see dropIntoEngine).
     if (id === 'belly' || id === 'exhaust') dropIntoEngine(geometry, id === 'exhaust' ? 'below-ports' : 'all');
+    // The belly's floor under the engine runs on inside the exhaust's collector box, and its edge by the rear
+    // headers into them: what passes through them is left out, in their shadow as in the engine's.
+    if (id === 'belly') dropIntoEngine(geometry, 'all', 'exhaust');
     geometry.userData.smooth = true; // keep the model's own normals
     geometry.userData.keep = true; // shared: no scene disposes it
     return { geometry, material };
@@ -691,8 +694,24 @@ function trianglesCross(p: Tri, q: Tri): boolean {
   return false;
 }
 
-/** The engine's triangles in a grid of 20 mm cells, for finding what runs into it; built once. */
-let engineCells: Map<string, { tri: Tri; box: THREE.Box3 }[]> | null = null;
+/** A part's triangles in 20 mm cells, to find what runs into it (the engine, the exhaust); built once. */
+const partCells = new Map<string, Map<string, { tri: Tri; box: THREE.Box3 }[]>>();
+function cellsOfPart(id: string): Map<string, { tri: Tri; box: THREE.Box3 }[]> {
+  let cells = partCells.get(id);
+  if (cells) return cells;
+  cells = new Map();
+  for (const { geometry } of mergedPart(id))
+    for (const tri of trianglesOf(geometry)) {
+      const entry = { tri, box: new THREE.Box3().setFromPoints(tri) };
+      cellsOf(entry.box, (key) => {
+        const list = cells!.get(key);
+        if (list) list.push(entry);
+        else cells!.set(key, [entry]);
+      });
+    }
+  partCells.set(id, cells);
+  return cells;
+}
 const CELL = 20 * S;
 function cellsOf(box: THREE.Box3, visit: (key: string) => void): void {
   for (let x = Math.floor(box.min.x / CELL); x <= Math.floor(box.max.x / CELL); x++)
@@ -709,20 +728,8 @@ function cellsOf(box: THREE.Box3, visit: (key: string) => void): void {
  * and no other triangle meets the engine, so nothing passes through it any more. The header pipes stay seated
  * in their ports (`below-ports`), the way they are bolted on: cut there, they would stand off the head.
  */
-function dropIntoEngine(geo: THREE.BufferGeometry, where: 'all' | 'below-ports'): void {
-  if (!engineCells) {
-    engineCells = new Map();
-    for (const { geometry } of mergedPart('engine'))
-      for (const tri of trianglesOf(geometry)) {
-        const entry = { tri, box: new THREE.Box3().setFromPoints(tri) };
-        cellsOf(entry.box, (key) => {
-          const list = engineCells!.get(key);
-          if (list) list.push(entry);
-          else engineCells!.set(key, [entry]);
-        });
-      }
-  }
-  const cells = engineCells;
+function dropIntoEngine(geo: THREE.BufferGeometry, where: 'all' | 'below-ports', into = 'engine'): void {
+  const cells = cellsOfPart(into);
   const keep: number[] = [];
   const index = geo.index?.array;
   trianglesOf(geo).forEach((tri, t) => {
@@ -730,7 +737,7 @@ function dropIntoEngine(geo: THREE.BufferGeometry, where: 'all' | 'below-ports')
     const seated = where === 'below-ports' && inPort(box); // kept: a header in its port
     // Also what reaches into the room of the engine's moving parts: the belly's upper edge lay in the inner
     // walls of the crankcase, now left out (clearMovingRoom), by the primary drive and the gear drum.
-    let crosses = !seated && reachesMovingRoom(tri);
+    let crosses = !seated && into === 'engine' && reachesMovingRoom(tri);
     cellsOf(box, (key) => {
       if (crosses || seated) return;
       for (const e of cells.get(key) ?? [])
