@@ -426,6 +426,8 @@ export const motions: MotionDef[] = [
       shift.gear = g.gear;
       shift.ratio = gearRatio(g.gearNo);
       shift.auto = t === 0;
+      // The quickshifter feels the push on the rod and cuts the ignition for the shift: the dash shows QS.
+      shift.cut = t > 0 && Math.abs(leverAt(t)) > LEVER_TRAVEL * 0.5;
       const cs = part('countershaft');
       if (cs) setDogRings(cs, p);
       const sel = part('shifter');

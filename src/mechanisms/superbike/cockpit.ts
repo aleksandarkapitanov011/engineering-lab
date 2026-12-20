@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
-import { RW, S } from './params';
+import { RW, S, shift } from './params';
 import { riding } from './riding';
 import { playback } from '../../three/playback';
 import { aluminium, anodised, plastic, rubber, smoke } from './look';
@@ -72,7 +72,7 @@ const RED_LINE = 13000;
 const MAX_RPM = 15000;
 
 /** Draws the TFT: rev bar across the top, the speed in the middle, the gear on the right. */
-function drawDash(c: HTMLCanvasElement, rpm: number, speed: number, gear: string): void {
+function drawDash(c: HTMLCanvasElement, rpm: number, speed: number, gear: string, qs = false): void {
   const g = c.getContext('2d');
   if (!g) return;
   const W = c.width;
@@ -122,6 +122,13 @@ function drawDash(c: HTMLCanvasElement, rpm: number, speed: number, gear: string
   g.fillText('RACE', 24, 136);
   g.fillStyle = '#9aa1aa';
   g.fillText('88 °C', 24, 166);
+  // The quickshifter's lamp: lit while it cuts the ignition for a gear change.
+  g.fillStyle = qs ? '#3ddc6a' : '#1d2126';
+  g.fillRect(24, 182, 46, 26);
+  g.fillStyle = qs ? '#050608' : '#4a5058';
+  g.font = '700 18px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.fillText('QS', 47, 202);
 }
 
 /** The dash: housing, screen and the bracket to the fairing stay. */
@@ -257,10 +264,10 @@ export function driveDash(obj: THREE.Object3D, angle: number): void {
   // sets the gear itself).
   const r = riding(wheelRpm);
   const gear = r.rpm < 300 ? 'N' : r.gear;
-  const shown = `${Math.round(r.rpm / 50)}|${Math.round(r.kmh)}|${gear}`;
+  const shown = `${Math.round(r.rpm / 50)}|${Math.round(r.kmh)}|${gear}|${shift.cut}`;
   if (shown === st.shown) return;
   st.shown = shown;
-  drawDash(canvas, r.rpm < 300 ? 0 : r.rpm, r.rpm < 300 ? 0 : r.kmh, gear);
+  drawDash(canvas, r.rpm < 300 ? 0 : r.rpm, r.rpm < 300 ? 0 : r.kmh, gear, shift.cut);
   const map = (screen.material as THREE.MeshBasicMaterial).map;
   if (map) map.needsUpdate = true;
 }

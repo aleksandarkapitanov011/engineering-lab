@@ -299,7 +299,7 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'rearsets',
-      meta: meta(['Стъпенки', 'Rearsets'], ['Алуминий', 'Aluminium'], ['Стъпенки със скоростен (ляво) и спирачен (дясно) лост, високо и назад – за наклон в завой.', 'Footrests with the gear lever (left) and brake lever (right), high and back for leaning.'], [['Наклон до допир', 'Lean angle', '≈ 58°']]),
+      meta: meta(['Стъпенки', 'Rearsets'], ['Алуминий', 'Aluminium'], ['Стъпенки със скоростен (ляво) и спирачен (дясно) лост, високо и назад – за наклон в завой. В щангата към скоростния вал е вграден quickshifter: тензодатчик усеща натиска на крака и за няколко милисекунди прекъсва запалването, така че предавката се сменя без съединител и без да се затваря газта (на таблото светва QS).', 'Footrests with the gear lever (left) and brake lever (right), high and back for leaning. A quickshifter sits in the rod to the shift shaft: a load cell feels the push of the foot and cuts the ignition for a few milliseconds, so the gear changes without the clutch and without closing the throttle (QS lights on the dash).'], [['Наклон до допир', 'Lean angle', '≈ 58°']]),
       build: (c) => {
         const g = fixedPart('rearsets')(c);
         splitPedal(g, c.materials);
