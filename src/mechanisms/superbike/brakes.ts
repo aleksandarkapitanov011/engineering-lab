@@ -174,6 +174,12 @@ interface Side {
   pads: Pad[];
 }
 
+/**
+ * Where each hose ends under the clip-on (fork leg frame, z out from the leg's axis): the ferrule's top, from
+ * which the right one runs on to the master cylinder's banjo (clipOn.ts).
+ */
+export const HOSE_TOP = { x: -30, along: 585, z: 16 };
+
 /** A cylinder of radius r from a to b. */
 function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 20): THREE.BufferGeometry {
   const d = b.clone().sub(a);
@@ -307,7 +313,7 @@ function side(sgn: 1 | -1): Side {
     legPoint(HOSE.x, 420, sgn * (LEG_Z + HOSE.z)),
     legPoint(-41, 480, sgn * (LEG_Z + 10)),
     legPoint(-34, 540, sgn * (LEG_Z + 14)),
-    legPoint(-30, 585, sgn * (LEG_Z + 16)),
+    legPoint(HOSE_TOP.x, HOSE_TOP.along, sgn * (LEG_Z + HOSE_TOP.z)),
   ]);
   const hose = new THREE.TubeGeometry(curve, 160, HOSE.r, 12, false);
   // The ferrule at the top end, into the master cylinder's banjo.
@@ -430,6 +436,18 @@ export function frontBrakes(k: MaterialKit): THREE.Group {
     giving(new THREE.Mesh(merge([...l.tops, ...r.tops]), k.steel())),
   );
   return g;
+}
+
+/** A braided hose like the calipers' (the line on from the right one's ferrule to the master cylinder). */
+export function braidedHose(k: MaterialKit, tube: THREE.TubeGeometry): THREE.Mesh {
+  const ghost = k.steel() === k.steel();
+  const mat = ghost
+    ? k.steel()
+    : new THREE.MeshStandardMaterial({ name: 'brake_hose_braid', color: '#ffffff', map: braidTexture(), metalness: 0.85, roughness: 0.38 });
+  scaleUv(tube, tube.parameters.path.getLength() / 8, 4);
+  const m = new THREE.Mesh(tube, mat);
+  m.name = 'brake-line';
+  return m;
 }
 
 /**

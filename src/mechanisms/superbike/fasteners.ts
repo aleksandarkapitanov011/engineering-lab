@@ -182,3 +182,29 @@ export function buttonScrew(d: number, withWasher = true): THREE.BufferGeometry[
   ).translate(0, tw, 0);
   return withWasher ? [washer(d * 1.1, d * 2.2, tw), head] : [head];
 }
+
+/**
+ * A socket head cap screw (ISO 4762) of thread d: the plain cylindrical head 1.5 d across and d high, its top
+ * edge rounded off, the hex socket (0.8 d across the flats) and the cone its drill left at the bottom. Built on
+ * +Y from its bearing face.
+ */
+export function socketCap(d: number): THREE.BufferGeometry {
+  const R = 0.75 * d;
+  const e = 0.1 * d;
+  const sock = 0.8 * d;
+  const depth = 0.5 * d;
+  return turned(
+    [
+      { y: 0, r: 0 },
+      { y: 0, r: R - 0.15 },
+      { y: 0.15, r: R },
+      { y: d - e, r: R },
+      { y: d - e * 0.3, r: R - e * 0.7 },
+      { y: d, r: R - e },
+      { y: d, r: hex(sock) },
+      { y: d - depth, r: hex(sock) },
+      { y: d - depth - 0.25 * sock, r: 0 },
+    ],
+    24,
+  );
+}
