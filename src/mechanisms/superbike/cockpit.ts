@@ -72,7 +72,7 @@ const RED_LINE = 13000;
 const MAX_RPM = 15000;
 
 /** Draws the TFT: rev bar across the top, the speed in the middle, the gear on the right. */
-function drawDash(c: HTMLCanvasElement, rpm: number, speed: number, gear: string, qs = false): void {
+function drawDash(c: HTMLCanvasElement, rpm: number, speed: number, gear: string, qs = false, shiftLight = false): void {
   const g = c.getContext('2d');
   if (!g) return;
   const W = c.width;
@@ -90,6 +90,8 @@ function drawDash(c: HTMLCanvasElement, rpm: number, speed: number, gear: string
     const h = 18 + (i / n) * 34;
     const red = r > RED_LINE;
     g.fillStyle = lit ? (red ? '#ff2a1a' : r > RED_LINE - 2500 ? '#ff9a1a' : '#f2f4f6') : red ? '#3a0d0a' : '#1d2126';
+    // The shift light: time to change up – the whole bar flashes blue.
+    if (shiftLight) g.fillStyle = '#3fc4ff';
     g.fillRect(x0 + i * sw + 1.5, 70 - h, sw - 3, h);
   }
   g.fillStyle = '#8a9099';
@@ -265,10 +267,12 @@ export function driveDash(obj: THREE.Object3D, angle: number): void {
   const r = riding(wheelRpm);
   const gear = r.rpm < 300 ? 'N' : r.gear;
   reading.rpm = r.rpm < 300 ? 0 : r.rpm;
-  const shown = `${Math.round(r.rpm / 50)}|${Math.round(r.kmh)}|${gear}|${shift.cut}`;
+  // The shift light flashes (5 times a second) while it is on.
+  const flash = r.shiftLight && Math.floor(now / 100) % 2 === 0;
+  const shown = `${Math.round(r.rpm / 50)}|${Math.round(r.kmh)}|${gear}|${shift.cut}|${flash}`;
   if (shown === st.shown) return;
   st.shown = shown;
-  drawDash(canvas, r.rpm < 300 ? 0 : r.rpm, r.rpm < 300 ? 0 : r.kmh, gear, shift.cut);
+  drawDash(canvas, r.rpm < 300 ? 0 : r.rpm, r.rpm < 300 ? 0 : r.kmh, gear, shift.cut, flash);
   const map = (screen.material as THREE.MeshBasicMaterial).map;
   if (map) map.needsUpdate = true;
 }

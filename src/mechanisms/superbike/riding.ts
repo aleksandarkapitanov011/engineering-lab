@@ -22,6 +22,8 @@ export interface Riding {
   rpm: number;
   /** Road speed, km/h. */
   kmh: number;
+  /** The dash's shift light: the engine is within 250 min⁻¹ of where this rider changes up (never in 6th). */
+  shiftLight: boolean;
 }
 
 /** What the dash last read (cockpit.ts, driveDash): the engine speed, for the parts that follow it (throttle.ts). */
@@ -40,10 +42,13 @@ export function gearFor(wheelRpm: number): number {
 export function riding(wheelRpm: number): Riding {
   const w = Math.abs(wheelRpm);
   const v = kmh(w);
-  if (!shift.auto) return { gear: shift.gear, ratio: shift.ratio, rpm: w * I_PRIMARY * shift.ratio * I_FINAL, kmh: v };
-  if (v < STANDING) return { gear: 'N', ratio: 0, rpm: 0, kmh: 0 };
+  if (!shift.auto) return { gear: shift.gear, ratio: shift.ratio, rpm: w * I_PRIMARY * shift.ratio * I_FINAL, kmh: v, shiftLight: false };
+  if (v < STANDING) return { gear: 'N', ratio: 0, rpm: 0, kmh: 0, shiftLight: false };
   const g = gearFor(w);
-  return { gear: String(g), ratio: gearRatio(g), rpm: engineAt(w, g), kmh: v };
+  const rpm = engineAt(w, g);
+  // The rider changes up as soon as the next gear keeps the engine at the floor: at this engine speed.
+  const up = g < GEARS.length ? (SHIFT_FLOOR * gearRatio(g)) / gearRatio(g + 1) : Infinity;
+  return { gear: String(g), ratio: gearRatio(g), rpm, kmh: v, shiftLight: rpm >= up - 250 };
 }
 
 /** The rear wheel's speed (min⁻¹) with the crank at `crankRpm` on the slider: through the drive's own gear. */
