@@ -17,6 +17,7 @@ import { fuelRails } from './fuelRail';
 import { fuelCell } from './fuelCell';
 import { cylinderBlocks } from './cylinderBlock';
 import { portFlanges } from './portFlanges';
+import { bellyTray } from './bellyTray';
 import { splitGearLever } from './gearLever';
 import { fenderMounts, fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
@@ -382,8 +383,13 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'belly',
-      meta: meta(['Долен обтекател', 'Belly pan'], ['Пластмаса', 'Plastic'], ['Затваря долу двигателя и ауспуха и насочва въздуха под мотора.', 'Closes off the engine and exhaust from below and guides the air under the bike.'], [['Маса', 'Mass', '≈ 0.8 kg']], ['Корито', 'Belly pan']),
-      build: (c) => withLivery('belly', fixedPart('belly')(c), c.materials),
+      meta: meta(['Долен обтекател', 'Belly pan'], ['Пластмаса', 'Plastic'], ['Затваря долу двигателя и ауспуха и насочва въздуха под мотора. Отзад продължава като лята вана под картера до зад двигателя, откъдето излиза тръбата на ауспуха.', 'Closes off the engine and exhaust from below and guides the air under the bike. At the back it carries on as a moulded tray under the crankcase to behind the engine, where the exhaust pipe comes out.'], [['Маса', 'Mass', '≈ 1.1 kg']], ['Корито', 'Belly pan']),
+      build: (c) => {
+        const g = withLivery('belly', fixedPart('belly')(c), c.materials);
+        // The tray under the engine in the pan's own black paint.
+        const paint = g.getObjectByName('belly:body_black_paint') as THREE.Mesh | undefined;
+        return paint ? g.add(bellyTray(paint.material as THREE.Material)) : g;
+      },
       position: [0, 0, 0],
       explode: { offset: sc(50, -300, -330), order: 0 },
     },
