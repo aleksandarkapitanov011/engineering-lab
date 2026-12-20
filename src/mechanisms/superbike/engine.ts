@@ -459,7 +459,7 @@ export function valvetrain(k: MaterialKit): THREE.Group {
     plugMetal.push(
       along(
         mergeList([
-          yRev([[0, VALVE_A - 2], [6, VALVE_A - 2], [7, VALVE_A + 22], [0, VALVE_A + 22]], 16),
+          yRev([[0, VALVE_A - 2], [6, VALVE_A - 2], [7, VALVE_A + 23], [0, VALVE_A + 23]], 16),
           new THREE.CylinderGeometry(9, 9, 10, 6).translate(0, VALVE_A + 28, 0),
         ]),
         u,
