@@ -20,6 +20,7 @@ import { undertailExhaust } from './silencer';
 import { tailLights } from './taillights';
 import { fuelCap, gripPads } from './tank';
 import { oilParts } from './oil';
+import { frontWheelSensor, rearWheelSensor, TONE, toneRing } from './abs';
 import { rearAxleBush, tyreValve, VALVES } from './wheelAxle';
 import { SHOCK_LEN, SHOCK_STROKE, isStockShock, rearShock } from './shock';
 import { shockLinkage } from './linkage';
@@ -192,11 +193,11 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'wheelR',
-      meta: meta(['Задно колело', 'Rear wheel'], ['Кована алуминиева джанта, гума 200/60 ZR17, зъбно колело, диск', 'Forged aluminium rim, 200/60 ZR17 tyre, sprocket, disc'], [`Предава тягата на пътя. На главината са задното зъбно колело (z = ${Z_R}) и спирачният диск. Гумата е безкамерна: въздухът се помпа през метален вентил в канала на джантата, между спиците, затворен с червена капачка.`, `Puts the drive onto the road. The rear sprocket (z = ${Z_R}) and the brake disc sit on its hub. The tyre is tubeless: it is pumped up through a metal valve in the rim well, between the spokes, closed by a red cap.`], [['Гума', 'Tyre', '200/60 ZR17'], ['Радиус', 'Radius', `${R_TYRE} mm`]]),
+      meta: meta(['Задно колело', 'Rear wheel'], ['Кована алуминиева джанта, гума 200/60 ZR17, зъбно колело, диск', 'Forged aluminium rim, 200/60 ZR17 tyre, sprocket, disc'], [`Предава тягата на пътя. На главината са задното зъбно колело (z = ${Z_R}) и спирачният диск. Гумата е безкамерна: въздухът се помпа през метален вентил в канала на джантата, между спиците, затворен с червена капачка. На главината отдясно е пръстенът на ABS, а датчикът му минава през носача на спирачния апарат.`, `Puts the drive onto the road. The rear sprocket (z = ${Z_R}) and the brake disc sit on its hub. The tyre is tubeless: it is pumped up through a metal valve in the rim well, between the spokes, closed by a red cap. The ABS tone ring sits on the right of the hub; its sensor goes through the brake caliper's carrier.`], [['Гума', 'Tyre', '200/60 ZR17'], ['Радиус', 'Radius', `${R_TYRE} mm`]]),
       build: (c) => {
         const g = turningPart('wheelR')(c);
         fitTyre(g, c.materials, REAR_TYRE);
-        g.add(rearAxleBush(c.materials), tyreValve(c.materials, VALVES.rear));
+        g.add(rearAxleBush(c.materials), tyreValve(c.materials, VALVES.rear), toneRing(c.materials, TONE.rear));
         return g;
       },
       body: 'wheelR',
@@ -206,7 +207,7 @@ export function makeParts(): PartDef[] {
     {
       id: 'brakeR',
       meta: meta(['Задна спирачка', 'Rear brake'], ['Двубутален апарат от анодиран алуминий, стоманен диск', 'Two-piston anodised aluminium caliper, steel disc'], ['Апаратът стиска диска на задното колело с две накладки. Седи на носач, надянат на оста: така следва колелото, когато веригата се опъва, а ограничител на махалото не го оставя да се завърти с диска. Натискът идва от педала: рамо на оста му бута буталце в помпата до стъпенката, а оплетен стоманен маркуч води течността покрай оста на махалото и по рамото му до апарата.', 'The caliper squeezes the rear wheel disc between two pads. It sits on a carrier that fits on the axle, so it follows the wheel when the chain is adjusted, and a stop on the swingarm keeps it from turning with the disc. The pressure comes from the pedal: a crank on its shaft pushes a rod into the master cylinder by the footrest, and a braided steel line takes the fluid past the swingarm pivot and along the arm to the caliper.'], [['Бутала', 'Pistons', '2 × Ø 34 mm']], ['Спирачка', 'Brake']),
-      build: (c) => new THREE.Group().add(rearCaliper(c.materials), rearLineArm(c.materials)),
+      build: (c) => new THREE.Group().add(rearCaliper(c.materials), rearLineArm(c.materials), rearWheelSensor(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(-120, -160, 260), order: 1 },
     },
@@ -254,6 +255,7 @@ export function makeParts(): PartDef[] {
       build: (c) => {
         const g = bikePart('fork', c);
         g.add(fork(c.materials));
+        g.getObjectByName('fork-lower')?.add(frontWheelSensor(c.materials)); // rides on the left foot
         return g;
       },
       position: [0, 0, 0],
@@ -261,11 +263,11 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'wheelF',
-      meta: meta(['Предно колело', 'Front wheel'], ['Кована алуминиева джанта, гума 120/70 ZR17', 'Forged aluminium rim, 120/70 ZR17 tyre'], ['Управлява мотора и поема по-голямата част от спирачната сила – затова отпред има два диска. Гумата се помпа през металния вентил в канала на джантата (с червената капачка).', 'Steers the bike and takes most of the braking force – that is why there are two discs at the front. The tyre is pumped up through the metal valve in the rim well (with the red cap).'], [['Гума', 'Tyre', '120/70 ZR17'], ['Радиус', 'Radius', `${F_TYRE} mm`]]),
+      meta: meta(['Предно колело', 'Front wheel'], ['Кована алуминиева джанта, гума 120/70 ZR17', 'Forged aluminium rim, 120/70 ZR17 tyre'], ['Управлява мотора и поема по-голямата част от спирачната сила – затова отпред има два диска. Гумата се помпа през металния вентил в канала на джантата (с червената капачка). На левия диск е захванат назъбен пръстен на ABS: датчикът на лапата на вилката брои прозорчетата му и така системата следи скоростта на колелото – ако то започне да блокира при спиране, ABS за миг отпуска спирачката.', 'Steers the bike and takes most of the braking force – that is why there are two discs at the front. The tyre is pumped up through the metal valve in the rim well (with the red cap). An ABS tone ring is clamped on the left disc: the sensor on the fork foot counts its windows, so the system knows how fast the wheel turns – if it starts to lock under braking, the ABS eases the brake for a moment.'], [['Гума', 'Tyre', '120/70 ZR17'], ['Радиус', 'Radius', `${F_TYRE} mm`]]),
       build: (c) => {
         const g = turningPart('wheelF')(c);
         fitTyre(g, c.materials, FRONT_TYRE);
-        g.add(frontHub(c.materials), tyreValve(c.materials, VALVES.front)); // the hub between the spokes and the disc flanges
+        g.add(frontHub(c.materials), tyreValve(c.materials, VALVES.front), toneRing(c.materials, TONE.front)); // the hub between the spokes and the disc flanges
         return g;
       },
       body: 'wheelF',
