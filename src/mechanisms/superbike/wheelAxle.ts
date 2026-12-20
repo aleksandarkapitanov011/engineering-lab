@@ -5,6 +5,8 @@
  * Works in scene units, in the plane of the wheel (x, y); the axle is along z.
  */
 import * as THREE from 'three';
+import type { MaterialKit } from '../../three/materials';
+import { S } from './params';
 
 /** Circle through points (least squares, algebraic): its centre. */
 function circleCentre(pts: THREE.Vector2[]): THREE.Vector2 {
@@ -72,4 +74,28 @@ export function onTyreAxis(pieces: THREE.BufferGeometry[], tyre: THREE.BufferGeo
     if (d.length() > 0.02 * Math.max(1, (tyre.boundingBox?.max.x ?? 0) - (tyre.boundingBox?.min.x ?? 0))) continue;
     g.translate(d.x, d.y, 0);
   }
+}
+
+/**
+ * A bush on the rear axle's right-hand side (wheel frame, mm, axle along z): the model's spacer there (z 122–140,
+ * bore 21.4 mm) hung round the axle (16.9 mm, the swingarm's) with 4.5 mm all round, held by nothing. The bush
+ * fills the gap from just past the model's hub sleeve (which ends at z 104.8) to the spacer's outer face,
+ * 0.4 mm clear of the axle and 0.2 mm inside the spacer's bore, its outer end chamfered.
+ */
+export function rearAxleBush(k: MaterialKit): THREE.Mesh {
+  const [r0, r1, z0, z1] = [17.3, 21.2, 105.2, 140];
+  const pts = [
+    [r0, z0],
+    [r1, z0],
+    [r1, z1 - 0.8],
+    [r1 - 0.8, z1],
+    [r0, z1],
+    [r0, z0],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  // (rotateX(+90°) takes y to z)
+  const g = new THREE.LatheGeometry(pts, 48).rotateX(Math.PI / 2);
+  const m = new THREE.Mesh(g, k.steel());
+  m.name = 'axle-bush';
+  m.scale.setScalar(S);
+  return m;
 }

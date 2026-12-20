@@ -18,6 +18,7 @@ import { seatPart } from './seat';
 import { frameArms } from './frameArms';
 import { undertailExhaust } from './silencer';
 import { tailLights } from './taillights';
+import { rearAxleBush } from './wheelAxle';
 import { SHOCK_LEN, SHOCK_STROKE, isStockShock, rearShock } from './shock';
 import { shockLinkage } from './linkage';
 import { radiatorPack, waterOutlet } from './radiator';
@@ -193,6 +194,7 @@ export function makeParts(): PartDef[] {
       build: (c) => {
         const g = turningPart('wheelR')(c);
         fitTyre(g, c.materials, REAR_TYRE);
+        g.add(rearAxleBush(c.materials));
         return g;
       },
       body: 'wheelR',
