@@ -54,7 +54,7 @@ export function makeParts(): PartDef[] {
   return [
     {
       id: 'frame',
-      meta: meta(['Рама', 'Frame'], ['Алуминиева сплав', 'Aluminium alloy'], ['Предна рама (monocoque): свързва главата на кормилото с двигателя, който сам е носещ елемент. Държи и въздушната кутия.', 'Front frame (monocoque): links the steering head to the engine, which is itself a stressed member. It also forms the airbox.'], [['Маса', 'Mass', '≈ 4 kg'], ['Ъгъл на кормилото', 'Rake', `${RAKE_DEG}°`]]),
+      meta: meta(['Рама', 'Frame'], ['Алуминиева сплав', 'Aluminium alloy'], ['Предна рама (monocoque): свързва главата на кормилото с двигателя, който сам е носещ елемент. Държи и въздушната кутия. По нея вдясно зад двигателя минават два проводника от датчика за положението на коляновия вал, стегнати с две кабелни връзки, до конектор, а от него – кабел до датчика за предавката.', 'Front frame (monocoque): links the steering head to the engine, which is itself a stressed member. It also forms the airbox. Along it on the right behind the engine run two wires from the crank position sensor, held by two cable ties, to a connector, and from it a cable to the gear position sensor.'], [['Маса', 'Mass', '≈ 4 kg'], ['Ъгъл на кормилото', 'Rake', `${RAKE_DEG}°`]]),
       build: (c) => fixedPart('frame')(c).add(frameArms(c.materials), gearSensorHarness(c.materials)),
       position: [0, 0, 0],
       explode: { offset: [0, 0, 0], order: 0 },

@@ -1,17 +1,70 @@
 /**
- * Wiring the model leaves loose behind the engine: two wires from the front end side by side in mid-air. They
- * go into one two-way connector, and on from it one cable to the gear position sensor screwed into the back of
- * the crankcase. All in mm, on the frame.
+ * The wiring on the right of the engine, behind the clutch cover. The model's loose cables there (glb.ts leaves
+ * them out: two of them ended in mid-air) give way to two wires from the crank position sensor under the
+ * cylinders, run side by side and held by two cable ties, back to a two-way connector; from it one cable goes
+ * on to the gear position sensor screwed into the back of the crankcase. All in mm, on the frame.
  */
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
-import { anodised, rubber } from './look';
+import { anodised, plastic, rubber } from './look';
 import { S } from './params';
 import { between, hexAt, hoseAlong, mergeAll } from './rearBrake';
 
 /** The two wires' ends: where each stops (inside its rounded tip), the way it heads, its radius. */
 const WIRE_A = { end: new THREE.Vector3(556.6, 476.3, 41.5), dir: new THREE.Vector3(-0.49, -0.28, -0.82), r: 2.6 };
 const WIRE_B = { end: new THREE.Vector3(556.4, 479.5, 34.5), dir: new THREE.Vector3(-0.23, -0.34, -0.91), r: 3.6 };
+/**
+ * The two wires forward from the connector: where they run side by side (their middle line, mm), and the crank
+ * position sensor they end in, upright under the engine (its top against the case at 560 mm).
+ */
+const LOOM = [
+  new THREE.Vector3(572, 486, 62),
+  new THREE.Vector3(590, 493, 80),
+  new THREE.Vector3(612, 501, 95),
+  new THREE.Vector3(636, 510, 101),
+  new THREE.Vector3(658, 519, 103),
+  new THREE.Vector3(677, 530, 106),
+  new THREE.Vector3(692, 536, 107),
+];
+const PICKUP = { x: 698, z: 107, top: 559.9, body: 545, boot: 536 };
+
+/** A flat band w wide round a bundle: an oval a × b across `d`, its long side along `n`. */
+function band(c: THREE.Vector3, d: THREE.Vector3, n: THREE.Vector3, a: number, b: number, w: number): THREE.BufferGeometry {
+  const y = d.clone().normalize();
+  const x = n.clone().addScaledVector(y, -n.dot(y)).normalize();
+  const z = new THREE.Vector3().crossVectors(x, y);
+  const ring = new THREE.CylinderGeometry(1, 1, w, 24, 1, true);
+  const inner = new THREE.CylinderGeometry(1, 1, w, 24, 1, true);
+  inner.scale(1 - 0.9 / a, 1, 1 - 0.9 / b);
+  inner.index!.array.reverse();
+  const m = new THREE.Matrix4().makeBasis(x, y, z).setPosition(c);
+  const caps = [-1, 1].map((e) => new THREE.RingGeometry(0.75, 1, 24).rotateX(e * -Math.PI / 2).translate(0, (e * w) / 2, 0).scale(a, 1, b));
+  return mergeAll([ring.scale(a, 1, b), inner.scale(a, 1, b), ...caps]).applyMatrix4(m);
+}
+
+/** The two wires from the connector to the crank sensor, their ties, and the sensor. */
+function crankWires(): { wires: THREE.BufferGeometry[]; ties: THREE.BufferGeometry[]; sensor: THREE.BufferGeometry[]; boot: THREE.BufferGeometry[] } {
+  const up = new THREE.Vector3(0, 1, 0);
+  const spine = new THREE.CatmullRomCurve3(LOOM, false, 'centripetal');
+  const side = (u: number): THREE.Vector3 => new THREE.Vector3().crossVectors(spine.getTangentAt(u), up).normalize();
+  const gap = (WIRE_A.r + WIRE_B.r) / 2 + 0.3;
+  const wires: THREE.BufferGeometry[] = [];
+  const P = new THREE.Vector3(PICKUP.x, PICKUP.boot, PICKUP.z);
+  ([WIRE_A, WIRE_B] as const).forEach((w, i) => {
+    const e = i === 0 ? 1 : -1;
+    const along = LOOM.map((p, k) => p.clone().addScaledVector(side(k / (LOOM.length - 1)), e * gap));
+    const pts = [w.end.clone(), w.end.clone().addScaledVector(w.dir, -9), ...along, P.clone().add(new THREE.Vector3(e * 2, -2, 0)), P.clone().add(new THREE.Vector3(e * 1.6, 3, 0))];
+    wires.push(hoseAlong(pts, w.r, [false, false]).tube);
+  });
+  const ties = [0.3, 0.68].map((u) => band(spine.getPointAt(u), spine.getTangentAt(u), side(u), gap + WIRE_B.r + 0.9, WIRE_B.r + 0.9, 3));
+  const sensor = [
+    between(7, new THREE.Vector3(PICKUP.x, PICKUP.body, PICKUP.z), new THREE.Vector3(PICKUP.x, PICKUP.top - 3, PICKUP.z), 24),
+    between(10, new THREE.Vector3(PICKUP.x, PICKUP.top - 3, PICKUP.z), new THREE.Vector3(PICKUP.x, PICKUP.top, PICKUP.z), 24),
+  ];
+  const boot = [between(5.2, new THREE.Vector3(PICKUP.x, PICKUP.boot, PICKUP.z), new THREE.Vector3(PICKUP.x, PICKUP.body + 1, PICKUP.z), 20)];
+  return { wires, ties, sensor, boot };
+}
+
 /**
  * The sensor: on the back of the crankcase, its plug pointing back. Its flange sits on the case's face, which
  * here leans back a little as it rises (a plane fitted to the model's face round the sensor: x = 611.98 −
@@ -71,9 +124,11 @@ export function gearSensorHarness(k: MaterialKit): THREE.Group {
     m.name = `gear-sensor:${name}`;
     g.add(m);
   };
-  add('housing', [...housing, ...latch, ...body], anodised(k, '#202226'));
+  const crank = crankWires();
+  add('housing', [...housing, ...latch, ...body, ...crank.sensor], anodised(k, '#202226'));
   add('metal', [...shank, ...flange, ...bolts], anodised(k, '#3a3d42'));
-  add('cable', [cable.tube, ...boot, ...plug], rubber(k));
+  add('cable', [cable.tube, ...boot, ...plug, ...crank.wires, ...crank.boot], rubber(k));
+  add('ties', crank.ties, plastic(k));
   g.scale.setScalar(S);
   return g;
 }

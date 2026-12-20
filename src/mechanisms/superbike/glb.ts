@@ -93,6 +93,8 @@ const DROP: Record<string, string[]> = {
   exhaust: ['heavy_mattle', 'Material.031'],
   // The top clamp: machined anew with pockets, pinch bolts and the stem nut (fork.ts).
   fork: ['Material.038'],
+  // The loose cables on the right behind the clutch cover, two ending in mid-air: rewired neatly (wiring.ts).
+  frame: ['Material_black_plastic'],
 };
 
 /**
