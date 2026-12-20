@@ -81,6 +81,71 @@ function side(): THREE.BufferGeometry[] {
   ];
 }
 
+/**
+ * The back wall: the model's crankcase is open behind the gearbox (x 612–616 there, from 306 to 500 mm up and
+ * z −72…+85, measured: the shafts, forks and shift drum showed through). Its face carries on the plane the gear
+ * sensor sits on (wiring.ts, FACE: x = 611.98 − 0.14 (y − 462) − 0.0195 (z + 15.5)), 3.5 mm thick, with a hole
+ * for the sensor's shank; under the countershaft it steps forwards, clear of the shock's linkage behind it
+ * (back to 640 mm) and of the shift drum and forks inside (from 673 mm), down to the sump; over the shafts a
+ * roof runs from the face's top to the lid's back edge. The countershaft's 1st gear (34 mm tip radius round
+ * x 652, y 448) runs 2.3 mm inside it. It stops 2 mm short of the clutch (its left face at z 82) and, right of
+ * z 25, the step stops above the belly pan's inner sheet (sloping from 349 mm up at x 650 to 327 at x 680),
+ * which closes it from there down.
+ */
+const BACK = { z0: -72, z1: 80, t: 3.5, face: [420, 504] as const, hole: { y: 462, z: -15.5, r: 4.8 }, sheet: { z: 25, y: 352 } };
+const faceX = (y: number, z: number): number => 611.98 - 0.14 * (y - 462) - 0.0195 * (z + 15.5);
+
+function back(): THREE.BufferGeometry[] {
+  const { z0, z1, t, face, hole } = BACK;
+  // The face, drawn in (−z, y) and pushed in along x, leaning as the plane does (a right-handed map).
+  const s = new THREE.Shape();
+  s.moveTo(-z1, face[0]);
+  s.lineTo(-z0, face[0]);
+  s.lineTo(-z0, face[1]);
+  s.lineTo(-z1, face[1]);
+  s.closePath();
+  const h = new THREE.Path();
+  h.absarc(-hole.z, hole.y, hole.r, 0, 2 * Math.PI, true);
+  s.holes.push(h);
+  const c = faceX(0, 0);
+  const lean = new THREE.Matrix4().set(0.0195, -0.14, 1, c, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1);
+  const plate = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 24 }).applyMatrix4(lean);
+  // A boss round the sensor's hole would foul its flange: the face stays flat there.
+  // Under the countershaft: forwards and down to the sump (drawn in x–y, pushed along z).
+  const xb = faceX(face[0], 0);
+  const lower = (bottom: number): THREE.Shape =>
+    new THREE.Shape([
+      new THREE.Vector2(xb - 0.5, face[0] + 2),
+      new THREE.Vector2(xb, face[0] - 3),
+      new THREE.Vector2(658.5, 388),
+      new THREE.Vector2(658.5, bottom),
+      new THREE.Vector2(663, bottom),
+      new THREE.Vector2(663, 390.5),
+      new THREE.Vector2(xb + t + 0.5, face[0] + 2),
+    ]);
+  const { sheet } = BACK;
+  const steps = [
+    new THREE.ExtrudeGeometry(lower(306), { depth: sheet.z - z0, bevelEnabled: false }).translate(0, 0, z0),
+    new THREE.ExtrudeGeometry(lower(sheet.y), { depth: z1 - sheet.z, bevelEnabled: false }).translate(0, 0, sheet.z),
+  ];
+  // The roof: from the face's top to the lid's back edge, over the shafts.
+  const xt = faceX(face[1], 30);
+  const roof = new THREE.Shape([
+    new THREE.Vector2(xt + 0.3, face[1] - 3),
+    new THREE.Vector2(xt - 0.3, face[1] + 1.5),
+    new THREE.Vector2(LID.x0 + 3, lidTop(LID.x0 + 3) - 1),
+    new THREE.Vector2(LID.x0 + 3, lidTop(LID.x0 + 3) - LID.t),
+    new THREE.Vector2(xt + t, face[1] - 3),
+  ]);
+  const top = new THREE.ExtrudeGeometry(roof, { depth: z1 - z0, bevelEnabled: false }).translate(0, 0, z0);
+  // Ribs across the lower step's back (3 mm proud), as cast.
+  const ribs = [
+    ...[326, 343].map((y) => box(655.5, y - 2, z0 + 10, 658.6, y + 2, sheet.z - 4)),
+    ...[361, 377].map((y) => box(655.5, y - 2, z0 + 10, 658.6, y + 2, z1 - 8)),
+  ];
+  return [plate, ...steps, top, ...ribs];
+}
+
 /** Flange bolts round the lid's edges (heads up) and the side cover's (heads out to the right). */
 function bolts(): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
@@ -88,6 +153,14 @@ function bolts(): THREE.BufferGeometry[] {
   for (const x of [LID.x0 + 7, LID.x1 - 7])
     for (const z of [-62, -20, 24, 70]) out.push(place(flangeHex(8, 5), new THREE.Vector3(x, lidTop(x) - 0.2, z), up));
   const right = new THREE.Vector3(0, 0, 1);
+  // Along the roof (heads up, square to its slope) and along the bottom of the back's step (heads back).
+  const roofUp = new THREE.Vector3(-(lidTop(LID.x0 + 3) - 1 - (BACK.face[1] + 1.5)), LID.x0 + 3 - faceX(BACK.face[1], 30), 0).normalize();
+  for (const z of [-55, -20, 20, 55]) {
+    const x = 628;
+    const y = BACK.face[1] + 1.5 + ((lidTop(LID.x0 + 3) - 1 - (BACK.face[1] + 1.5)) * (x - faceX(BACK.face[1], 30))) / (LID.x0 + 3 - faceX(BACK.face[1], 30));
+    out.push(place(flangeHex(8, 5), new THREE.Vector3(x, y - 0.2, z), roofUp));
+  }
+  for (const z of [-55, -20, 10]) out.push(place(flangeHex(8, 5), new THREE.Vector3(658.3, 314, z), new THREE.Vector3(-1, 0, 0)));
   for (const [x, y] of [
     [SIDE.back + 7, SIDE.bottom + 9],
     [SIDE.back + 7, 476],
@@ -103,7 +176,7 @@ export function gearCase(k: MaterialKit): THREE.Group {
   const g = new THREE.Group();
   g.name = 'gearbox-case';
   g.scale.setScalar(S);
-  const shell = new THREE.Mesh(mergeAll([...lid(), ...side()]), castCase(k));
+  const shell = new THREE.Mesh(mergeAll([...lid(), ...side(), ...back()]), castCase(k));
   shell.name = 'gearbox-case:shell';
   const heads = new THREE.Mesh(mergeAll(bolts()), k.darkSteel());
   heads.name = 'gearbox-case:bolts';
