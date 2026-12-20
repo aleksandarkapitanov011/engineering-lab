@@ -6,11 +6,11 @@
  */
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
-import { aluminium, anodised, rubber } from './look';
+import { aluminium, anodised, carbon, rubber } from './look';
 import { canvasTexture } from '../../three/decals';
 import { S } from './params';
 import { yLathe } from './clipOn';
-import { place, socketCap } from './fasteners';
+import { buttonScrew, place, socketCap } from './fasteners';
 import { mergeAll } from './rearBrake';
 
 /**
@@ -206,5 +206,116 @@ export function gripPads(k: MaterialKit, tank: THREE.Object3D): THREE.Group {
     m.name = `grip-pad:${side > 0 ? 'right' : 'left'}`;
     g.add(m);
   }
+  return g;
+}
+
+/**
+ * The cover in front of the tank (bike frame, mm): a carbon panel over the frame between the tank's front and
+ * the steering head, where the model left a deep slot either side of the head and open frame out to the
+ * fairing. Its back tucks under the tank's front edge; its middle lies low, under the steering head's housing
+ * (whose underside comes down to 888 mm at full lock), and its sides rise towards the tank; its front stops
+ * short of the stem's parts (down to 853 mm past x 1100) and its sides of the fork legs' sweep. Out at the
+ * sides it starts only at x 1084: further back the side panels' top flanges come in under the tank (to
+ * z ±83). On the left a notch in its front edge lets the steering damper's bracket stand up from the frame
+ * (x 1094–1105, z −74…−65). A skirt runs down its front and sides, and two button screws hold it at the
+ * front corners.
+ */
+const HEAD_COVER = { back: 1035, sideBack: 1084, narrow: 78, front: 1108, notch: 1096, half: 104, low: 878, rise: 27, t: 2.5, skirt: 18 };
+/** The damper bracket's notch in the front edge (left): from z0 to z1, back to x. */
+const BRACKET_NOTCH = { z0: -80, z1: -59, x: 1090 };
+
+/** Where the cover's back edge lies at z: under the tank, further forwards out by the side panels. */
+function coverBack(z: number): number {
+  const { back, sideBack, narrow } = HEAD_COVER;
+  return back + (sideBack - back) * THREE.MathUtils.smoothstep(Math.abs(z), narrow, narrow + 6);
+}
+
+/** The cover's top (mm) over (x, z). */
+function coverTop(z: number): number {
+  const { low, rise } = HEAD_COVER;
+  const a = THREE.MathUtils.smoothstep(Math.abs(z), 42, 100);
+  return low + rise * a;
+}
+
+/** Where the cover's front edge lies at z: back by the stem in the middle, rounded at the outer corners. */
+function coverFront(z: number): number {
+  const { front, notch, half } = HEAD_COVER;
+  const a = Math.abs(z);
+  const x = notch + (front - notch) * THREE.MathUtils.smoothstep(a, 28, 40);
+  const r = 14;
+  const round = a > half - r ? x - r * (1 - Math.sqrt(Math.max(0, 1 - ((a - (half - r)) / r) ** 2))) : x;
+  const { z0, z1, x: xn } = BRACKET_NOTCH;
+  const inNotch = THREE.MathUtils.smoothstep(z, z0 - 3, z0 + 1) * (1 - THREE.MathUtils.smoothstep(z, z1 - 1, z1 + 3));
+  return round + (Math.min(round, xn) - round) * inNotch;
+}
+
+export function headCover(k: MaterialKit): THREE.Group {
+  const { half, t, skirt } = HEAD_COVER;
+  const NZ = 104;
+  const NX = 18;
+  const pt = (i: number, j: number, down: number): THREE.Vector3 => {
+    const z = -half + (2 * half * i) / NZ;
+    const x = coverBack(z) + ((coverFront(z) - coverBack(z)) * j) / NX;
+    return new THREE.Vector3(x, coverTop(z) - down, z);
+  };
+  // A sheet over the (i, j) grid, faced up or down.
+  const sheet = (down: number, up: boolean): THREE.BufferGeometry => {
+    const pos: number[] = [];
+    const idx: number[] = [];
+    for (let i = 0; i <= NZ; i++) for (let j = 0; j <= NX; j++) pos.push(...pt(i, j, down).toArray());
+    for (let i = 0; i < NZ; i++)
+      for (let j = 0; j < NX; j++) {
+        const a = i * (NX + 1) + j;
+        const b = a + NX + 1;
+        if (up) idx.push(a, a + 1, b, a + 1, b + 1, b);
+        else idx.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g.toNonIndexed();
+  };
+  // The skirt: a wall t thick down the front and both sides, along the edge's outward normal.
+  const edge: THREE.Vector3[] = [];
+  for (let j = 0; j <= NX; j++) edge.push(pt(0, j, 0));
+  for (let i = 1; i < NZ; i++) edge.push(pt(i, NX, 0));
+  for (let j = NX; j >= 0; j--) edge.push(pt(NZ, j, 0));
+  const walls: THREE.BufferGeometry[] = [];
+  for (let n = 0; n + 1 < edge.length; n++) {
+    const p = edge[n];
+    const q = edge[n + 1];
+    const d = new THREE.Vector3(q.x - p.x, 0, q.z - p.z).normalize();
+    const out = new THREE.Vector3(d.z, 0, -d.x); // the edge runs round the panel anticlockwise seen from above
+    const pi = p.clone().addScaledVector(out, -t);
+    const qi = q.clone().addScaledVector(out, -t);
+    const quad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, e: THREE.Vector3): number[] => [...a.toArray(), ...b.toArray(), ...c.toArray(), ...a.toArray(), ...c.toArray(), ...e.toArray()];
+    const dn = (v: THREE.Vector3, h: number): THREE.Vector3 => v.clone().setY(v.y - h);
+    const pos = [
+      ...quad(p, dn(p, skirt), dn(q, skirt), q), // outside
+      ...quad(qi, dn(qi, skirt), dn(pi, skirt), pi), // inside
+      ...quad(dn(p, skirt), dn(pi, skirt), dn(qi, skirt), dn(q, skirt)), // its lower edge
+    ];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    walls.push(g);
+  }
+  const panel = new THREE.Mesh(mergeAll([sheet(0, true), sheet(t, false), ...walls]), carbon(k));
+  panel.name = 'head-cover';
+  // Two button screws at the front corners, upright on the panel.
+  const screws: THREE.BufferGeometry[] = [];
+  for (const e of [-1, 1]) {
+    const z = e * 82;
+    const x = coverFront(z) - 9;
+    const n = new THREE.Vector3(0, 1, coverTop(z - 0.5) - coverTop(z + 0.5)).normalize(); // the top's slope across
+    for (const g of buttonScrew(5, true)) screws.push(place(g, new THREE.Vector3(x, coverTop(z), z), n));
+  }
+  const bolts = new THREE.Mesh(mergeAll(screws), k.darkSteel());
+  bolts.name = 'head-cover-screws';
+  const g = new THREE.Group();
+  g.name = 'head-cover';
+  g.scale.setScalar(S);
+  g.add(panel, bolts);
   return g;
 }

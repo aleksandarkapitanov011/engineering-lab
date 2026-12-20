@@ -18,7 +18,7 @@ import { seatPart } from './seat';
 import { frameArms } from './frameArms';
 import { undertailExhaust } from './silencer';
 import { tailLights } from './taillights';
-import { fuelCap, gripPads } from './tank';
+import { fuelCap, gripPads, headCover } from './tank';
 import { oilParts } from './oil';
 import { driveThrottles, throttles } from './throttle';
 import { frontWheelSensor, rearWheelSensor, TONE, toneRing } from './abs';
@@ -318,10 +318,10 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'tank',
-      meta: meta(['Резервоар', 'Fuel tank'], ['Алуминий', 'Aluminium'], ['16 литра гориво над центъра на тежестта; ездачът се притиска с колене в него – отзад отстрани са залепени гумени накладки с релефна шарка, за да не се плъзгат коленете при спиране и в завой. Отгоре е състезателна капачка: алуминиев фланец, завинтен с осем болта около гърлото, и черен капак на панта отпред, заключван с ключ отзад – гладка с резервоара, за да не пречи на ездача, легнал върху него.', '16 litres of fuel above the centre of mass; the rider grips it with the knees: textured rubber pads are stuck on its sides at the back, so the knees do not slide under braking and in corners. On top sits a racing filler cap: an aluminium flange screwed round the neck with eight bolts and a black lid hinged at its front and locked with a key at its back, nearly flush with the tank so it does not get in the way of a rider lying on it.'], [['Обем', 'Capacity', '16 l']]),
+      meta: meta(['Резервоар', 'Fuel tank'], ['Алуминий', 'Aluminium'], ['16 литра гориво над центъра на тежестта; ездачът се притиска с колене в него – отзад отстрани са залепени гумени накладки с релефна шарка, за да не се плъзгат коленете при спиране и в завой. Отгоре е състезателна капачка: алуминиев фланец, завинтен с осем болта около гърлото, и черен капак на панта отпред, заключван с ключ отзад – гладка с резервоара, за да не пречи на ездача, легнал върху него. Отпред, между резервоара и кормилната глава, карбонов капак покрива рамата; той е под кормилото дори при пълно завъртане, а за конзолата на амортисьора на кормилото има изрез.', '16 litres of fuel above the centre of mass; the rider grips it with the knees: textured rubber pads are stuck on its sides at the back, so the knees do not slide under braking and in corners. On top sits a racing filler cap: an aluminium flange screwed round the neck with eight bolts and a black lid hinged at its front and locked with a key at its back, nearly flush with the tank so it does not get in the way of a rider lying on it. In front, between the tank and the steering head, a carbon cover closes over the frame, low enough to clear the bars at full lock, with a notch for the steering damper bracket.'], [['Обем', 'Capacity', '16 l']]),
       build: (c) => {
         const g = withLivery('tank', fixedPart('tank')(c), c.materials);
-        return g.add(gripPads(c.materials, g), fuelCap(c.materials));
+        return g.add(gripPads(c.materials, g), fuelCap(c.materials), headCover(c.materials));
       },
       position: [0, 0, 0],
       explode: { offset: sc(50, 390, 0), order: 1 },
