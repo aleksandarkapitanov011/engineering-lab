@@ -32,6 +32,7 @@ import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, s
 import { CRANK, PRIMARY, RAKE_DEG, RW, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
 import { headlights } from './headlights';
 import { withLivery } from './livery';
+import { fairingScrews } from './fairing';
 
 const L = (bg: string, en: string) => ({ bg, en });
 const sc = (x: number, y: number, z: number): Vec3 => [x * S, y * S, z * S];
@@ -355,15 +356,21 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'sideL',
-      meta: meta(['Ляв страничен обтекател', 'Left side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача.', 'Covers the engine and guides the air through the radiator and past the rider.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Л', 'Fairing L']),
-      build: (c) => withLivery('sideL', fixedPart('sideL')(c), c.materials),
+      meta: meta(['Ляв страничен обтекател', 'Left side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача. Държи се с пет алуминиеви винта с полусферична глава и шайби – към предния обтекател, към долното корито и към скобите отвътре; за сваляне се развиват само те.', 'Covers the engine and guides the air through the radiator and past the rider. Five aluminium button-head screws with washers hold it – to the nose, to the belly pan and to the brackets inside; only they come out to take it off.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Л', 'Fairing L']),
+      build: (c) => {
+        const g = withLivery('sideL', fixedPart('sideL')(c), c.materials);
+        return g.add(fairingScrews(c.materials, g, -1));
+      },
       position: [0, 0, 0],
       explode: { offset: sc(-320, 130, -460), order: 0 },
     },
     {
       id: 'sideR',
-      meta: meta(['Десен страничен обтекател', 'Right side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача.', 'Covers the engine and guides the air through the radiator and past the rider.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Д', 'Fairing R']),
-      build: (c) => withLivery('sideR', fixedPart('sideR')(c), c.materials),
+      meta: meta(['Десен страничен обтекател', 'Right side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача. Държи се с пет алуминиеви винта с полусферична глава и шайби – към предния обтекател, към долното корито и към скобите отвътре; за сваляне се развиват само те.', 'Covers the engine and guides the air through the radiator and past the rider. Five aluminium button-head screws with washers hold it – to the nose, to the belly pan and to the brackets inside; only they come out to take it off.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Д', 'Fairing R']),
+      build: (c) => {
+        const g = withLivery('sideR', fixedPart('sideR')(c), c.materials);
+        return g.add(fairingScrews(c.materials, g, 1));
+      },
       position: [0, 0, 0],
       explode: { offset: sc(-320, 130, 460), order: 0 },
     },
