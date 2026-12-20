@@ -19,7 +19,7 @@ import { frameArms } from './frameArms';
 import { undertailExhaust } from './silencer';
 import { tailLights } from './taillights';
 import { fuelCap, gripPads } from './tank';
-import { rearAxleBush } from './wheelAxle';
+import { rearAxleBush, tyreValve, VALVES } from './wheelAxle';
 import { SHOCK_LEN, SHOCK_STROKE, isStockShock, rearShock } from './shock';
 import { shockLinkage } from './linkage';
 import { radiatorPack, waterOutlet } from './radiator';
@@ -191,11 +191,11 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'wheelR',
-      meta: meta(['Задно колело', 'Rear wheel'], ['Кована алуминиева джанта, гума 200/60 ZR17, зъбно колело, диск', 'Forged aluminium rim, 200/60 ZR17 tyre, sprocket, disc'], [`Предава тягата на пътя. На главината са задното зъбно колело (z = ${Z_R}) и спирачният диск.`, `Puts the drive onto the road. The rear sprocket (z = ${Z_R}) and the brake disc sit on its hub.`], [['Гума', 'Tyre', '200/60 ZR17'], ['Радиус', 'Radius', `${R_TYRE} mm`]]),
+      meta: meta(['Задно колело', 'Rear wheel'], ['Кована алуминиева джанта, гума 200/60 ZR17, зъбно колело, диск', 'Forged aluminium rim, 200/60 ZR17 tyre, sprocket, disc'], [`Предава тягата на пътя. На главината са задното зъбно колело (z = ${Z_R}) и спирачният диск. Гумата е безкамерна: въздухът се помпа през метален вентил в канала на джантата, между спиците, затворен с червена капачка.`, `Puts the drive onto the road. The rear sprocket (z = ${Z_R}) and the brake disc sit on its hub. The tyre is tubeless: it is pumped up through a metal valve in the rim well, between the spokes, closed by a red cap.`], [['Гума', 'Tyre', '200/60 ZR17'], ['Радиус', 'Radius', `${R_TYRE} mm`]]),
       build: (c) => {
         const g = turningPart('wheelR')(c);
         fitTyre(g, c.materials, REAR_TYRE);
-        g.add(rearAxleBush(c.materials));
+        g.add(rearAxleBush(c.materials), tyreValve(c.materials, VALVES.rear));
         return g;
       },
       body: 'wheelR',
@@ -260,11 +260,11 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'wheelF',
-      meta: meta(['Предно колело', 'Front wheel'], ['Кована алуминиева джанта, гума 120/70 ZR17', 'Forged aluminium rim, 120/70 ZR17 tyre'], ['Управлява мотора и поема по-голямата част от спирачната сила – затова отпред има два диска.', 'Steers the bike and takes most of the braking force – that is why there are two discs at the front.'], [['Гума', 'Tyre', '120/70 ZR17'], ['Радиус', 'Radius', `${F_TYRE} mm`]]),
+      meta: meta(['Предно колело', 'Front wheel'], ['Кована алуминиева джанта, гума 120/70 ZR17', 'Forged aluminium rim, 120/70 ZR17 tyre'], ['Управлява мотора и поема по-голямата част от спирачната сила – затова отпред има два диска. Гумата се помпа през металния вентил в канала на джантата (с червената капачка).', 'Steers the bike and takes most of the braking force – that is why there are two discs at the front. The tyre is pumped up through the metal valve in the rim well (with the red cap).'], [['Гума', 'Tyre', '120/70 ZR17'], ['Радиус', 'Radius', `${F_TYRE} mm`]]),
       build: (c) => {
         const g = turningPart('wheelF')(c);
         fitTyre(g, c.materials, FRONT_TYRE);
-        g.add(frontHub(c.materials)); // the hub between the spokes and the disc flanges
+        g.add(frontHub(c.materials), tyreValve(c.materials, VALVES.front)); // the hub between the spokes and the disc flanges
         return g;
       },
       body: 'wheelF',
