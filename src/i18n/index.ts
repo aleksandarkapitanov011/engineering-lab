@@ -8,8 +8,8 @@ import type { LText } from '../core/types';
 export type Lang = 'bg' | 'en';
 
 const bg = {
-  appName: 'Engineering Lab',
-  appTagline: 'Интерактивна лаборатория за механизми',
+  appName: 'Mechanical Design',
+  appTagline: 'Учебна база по машиностроене в 3D',
   catalogue: 'Каталог',
   catModels: 'Модели',
   modelOne: 'модел',
@@ -235,8 +235,8 @@ const bg = {
 export type StringKey = keyof typeof bg;
 
 const en: Record<StringKey, string> = {
-  appName: 'Engineering Lab',
-  appTagline: 'Interactive mechanism lab',
+  appName: 'Mechanical Design',
+  appTagline: 'Mechanical engineering, learned in 3D',
   catalogue: 'Catalogue',
   catModels: 'Models',
   modelOne: 'model',

@@ -221,7 +221,7 @@ export function pinionSvg(): string {
     material: 'Стомана 40Cr (41Cr4, EN 10083-3)',
     scale: '2:1',
     number: 'EL-SG-002',
-    author: 'Engineering Lab',
+    author: 'Mechanical Design',
     date: '2026',
     sheet: '3/6',
     mass: '0,17 kg',

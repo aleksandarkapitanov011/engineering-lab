@@ -1,7 +1,7 @@
 {
-  "name": "Engineering Lab",
-  "short_name": "Eng Lab",
-  "description": "Интерактивна 3D лаборатория за механизми: модели, сглобяване, чертежи, теория, якост.",
+  "name": "Mechanical Design",
+  "short_name": "Mech Design",
+  "description": "Учебна база по машиностроене в 3D: сложни модели, основи, сглобяване, чертежи, теория, якост и FEA.",
   "lang": "bg",
   "start_url": "./",
   "scope": "./",

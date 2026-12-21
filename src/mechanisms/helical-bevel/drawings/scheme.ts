@@ -213,7 +213,7 @@ function schemeSvg(): string {
     material: lt(L('Кинематична схема', 'Kinematic diagram')),
     scale: '—',
     number: 'EL-HB-000',
-    author: 'Engineering Lab',
+    author: 'Mechanical Design',
     date: '2026',
     sheet: '1/7',
   });

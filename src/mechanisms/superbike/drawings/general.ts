@@ -53,7 +53,7 @@ const DWG = (n: string): string => n;
 export const generalSheet = assemblySheet({
   id: 'general',
   title: L('Общ вид', 'General view'),
-  name: L('Супербайк – общ вид', 'Superbike – general view'),
+  name: L('Пистов мотор – общ вид', 'Track bike – general view'),
   material: L('Сглобен мотор', 'Complete motorcycle'),
   number: 'EL-SB-001',
   sheet: 2,

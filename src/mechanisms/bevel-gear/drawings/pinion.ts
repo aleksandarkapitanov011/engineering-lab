@@ -178,7 +178,7 @@ function pinionSvg(): string {
     material: '18CrNiMo7-6 (EN 10084)',
     scale: '2:1',
     number: 'EL-BG-002',
-    author: 'Engineering Lab',
+    author: 'Mechanical Design',
     date: '2026',
     sheet: '2/5',
     mass: `${nb(steelMass([{ s0: 30, s1: 55, d: 36 }, ...SH1]), 2)} kg`,

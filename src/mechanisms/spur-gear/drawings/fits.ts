@@ -246,7 +246,7 @@ export function fitsSheetSvg(fits: FitSpec[], rows: [string, string, string, Fit
     material: 'ISO 286-1/-2, ISO 492',
     scale: '—',
     number: o.number,
-    author: 'Engineering Lab',
+    author: 'Mechanical Design',
     date: '2026',
     sheet: o.sheet,
   });

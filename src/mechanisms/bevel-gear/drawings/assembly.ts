@@ -331,7 +331,7 @@ function assemblySvg(): string {
     material: lt(L('Сборен чертеж – разрез', 'Assembly – section')),
     scale: '1:1',
     number: 'EL-BG-001',
-    author: 'Engineering Lab',
+    author: 'Mechanical Design',
     date: '2026',
     sheet: '1/5',
     mass: '≈ 6 kg',

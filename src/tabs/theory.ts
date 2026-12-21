@@ -91,7 +91,7 @@ function createTheoryTab(mech: Mechanism): TabView {
       h('div', { class: 'nb-label-title' }, t('nbNotes')),
       h('div', { class: 'nb-label-line' }, t('nbSubject')),
       h('div', { class: 'nb-label-topic' }, lt(mech.title)),
-      h('div', { class: 'nb-label-line small' }, 'Engineering Lab'),
+      h('div', { class: 'nb-label-line small' }, 'Mechanical Design'),
     ),
     mech.coverSketch ? coverSketchCard(mech) : coverPhoto(mech),
     // Signs of use: creases, a coffee ring, gel-pen doodles, a dog-eared corner.

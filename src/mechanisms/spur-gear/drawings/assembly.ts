@@ -382,7 +382,7 @@ export function assemblySvg(): string {
     material: 'Сглобен чертеж',
     scale: '1:1',
     number: 'EL-SG-000',
-    author: 'Engineering Lab',
+    author: 'Mechanical Design',
     date: '2026',
     sheet: '1/6',
     mass: '≈ 3,2 kg',
