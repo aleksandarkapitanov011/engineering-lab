@@ -1,13 +1,15 @@
 /**
  * TAB 4 — Теория: a spiral notebook with handwritten, highlighted notes.
  * Pages turn like a real book (drag with a finger, tap the page edge, buttons or arrow keys).
- * Leaves: cover, contents, one page per theory topic, and the self-check quiz.
+ * Leaves: cover, contents, one page per theory topic, the lesson pages when the mechanism has a lesson (at the
+ * level picked on the contents page: sections, formulas, worked and practice problems), and the self-check quiz.
  */
 import '@fontsource/caveat/400.css';
 import '@fontsource/caveat/700.css';
 import '../styles/notebook.css';
 import type { TabSpec, TabView } from '../app/context';
-import type { IllustrationHandle, Mechanism, TheoryPage } from '../core/types';
+import type { IllustrationHandle, Mechanism, QuizQuestion, TheoryPage } from '../core/types';
+import { lessonAt, type LessonDef, type Level } from '../core/education';
 import { storage } from '../core/storage';
 import { fmt, lt, t } from '../i18n';
 import { transmissionRatio } from '../core/kinematics';
@@ -25,6 +27,16 @@ import {
   starDoodle,
   titleUnderline,
 } from '../ui/notebook';
+import {
+  BASICS_SECTIONS,
+  examplesBlock,
+  exercisesBlock,
+  formulasBlock,
+  levelSwitch,
+  PRACTICE_SECTIONS,
+  sectionsBlock,
+  syncLevelSwitches,
+} from './lesson';
 
 const LINE = 30; // ruled line spacing, px
 
@@ -61,6 +73,12 @@ interface Leaf {
 
 function createTheoryTab(mech: Mechanism): TabView {
   const pages = mech.theory;
+  const lesson = mech.lesson;
+  let level: Level = storage.level();
+  /** The questions of the self-check: the lesson's at the chosen level, else the mechanism's own. */
+  const quizOf = (): QuizQuestion[] => (lesson ? lessonAt(lesson, level).quiz : mech.quiz);
+  let quiz = quizOf();
+  const quizKey = (): string => (lesson ? `${mech.id}:${level}` : mech.id);
   const leaves: Leaf[] = [];
   const handles: (IllustrationHandle | null)[] = pages.map(() => null);
 
@@ -110,6 +128,7 @@ function createTheoryTab(mech: Mechanism): TabView {
     { class: 'nb-paper' },
     h('div', { class: 'nb-head' }, h('span', null, lt(mech.title)), h('span', null, '')),
     h('h2', { class: 'nb-title nb-snap' }, t('nbContents'), h('span', { html: titleUnderline })),
+    lesson ? levelSwitch(level, (l) => setLevel(l)) : null,
     toc,
     h('div', { class: 'nb-doodle-corner', html: starDoodle }),
   );
@@ -156,6 +175,38 @@ function createTheoryTab(mech: Mechanism): TabView {
   };
   pages.forEach(renderPage);
 
+  // ----- Lesson pages (sections, formulas, worked and practice problems at the chosen level) -----
+  const lessonLeaves: { title: string; paper: HTMLElement; fill: (v: LessonDef) => HTMLElement[] }[] = [];
+  if (lesson) {
+    const relayout = (): void => void requestAnimationFrame(() => snapAll());
+    const defs: [string, (v: LessonDef) => HTMLElement[]][] = [
+      [t('nbLessonBasics'), (v) => sectionsBlock(v, BASICS_SECTIONS)],
+      [t('nbLessonPractice'), (v) => sectionsBlock(v, PRACTICE_SECTIONS)],
+      [t('nbFormulas'), (v) => formulasBlock(v)],
+      [t('nbExamples'), (v) => examplesBlock(v)],
+      [t('nbExercises'), (v) => exercisesBlock(v, relayout)],
+    ];
+    defs.forEach(([title, fill], k) => {
+      const paper = h(
+        'div',
+        { class: 'nb-paper' },
+        h('div', { class: 'nb-head' }, h('span', null, lt(mech.title)), h('span', null, '')),
+        h('h2', { class: 'nb-title nb-snap' }, title, h('span', { html: titleUnderline })),
+        levelSwitch(level, (l) => setLevel(l)),
+        h('div', { class: 'nb-lesson' }),
+        h('div', { class: 'nb-pageno' }, String(pages.length + k + 1)),
+      );
+      lessonLeaves.push({ title, paper, fill });
+      addLeaf(paper, title, { paper });
+    });
+  }
+  const fillLesson = (): void => {
+    if (!lesson) return;
+    const v = lessonAt(lesson, level);
+    for (const l of lessonLeaves) l.paper.querySelector('.nb-lesson')!.replaceChildren(...l.fill(v));
+  };
+  fillLesson();
+
   // ----- Self-check quiz -----
   const quizBox = h('div', { class: 'nb-quiz' });
   const quizPaper = h(
@@ -164,14 +215,15 @@ function createTheoryTab(mech: Mechanism): TabView {
     h('div', { class: 'nb-head' }, h('span', null, t('nbSelfCheck')), h('span', null, '')),
     h('h2', { class: 'nb-title nb-snap' }, t('nbSelfCheck'), h('span', { html: titleUnderline })),
     quizBox,
-    h('div', { class: 'nb-pageno' }, String(pages.length + 1)),
+    h('div', { class: 'nb-pageno' }, String(pages.length + lessonLeaves.length + 1)),
   );
   addLeaf(quizPaper, t('nbSelfCheck'), { paper: quizPaper });
 
   // Contents entries jump to their leaf.
   const tocEntries: [string, number, string][] = [
     ...pages.map((p, i) => [lt(p.title), i + 2, String(i + 1)] as [string, number, string]),
-    [t('nbSelfCheck'), leaves.length - 1, String(pages.length + 1)],
+    ...lessonLeaves.map((l, k) => [l.title, pages.length + 2 + k, String(pages.length + k + 1)] as [string, number, string]),
+    [t('nbSelfCheck'), leaves.length - 1, String(pages.length + lessonLeaves.length + 1)],
   ];
   for (const [title, leafIndex, num] of tocEntries) {
     toc.appendChild(
@@ -186,10 +238,10 @@ function createTheoryTab(mech: Mechanism): TabView {
   // ----- Quiz logic -----
   let qi = 0;
   let score = 0;
-  let order = shuffled(mech.quiz.map((_, i) => i));
+  let order = shuffled(quiz.map((_, i) => i));
 
   const renderQuestion = (): void => {
-    const q = mech.quiz[order[qi]];
+    const q = quiz[order[qi]];
     const opts = shuffled(q.options.map((o, i) => ({ o, i })));
     let chosen: number | null = null;
     let checked = false;
@@ -229,16 +281,16 @@ function createTheoryTab(mech: Mechanism): TabView {
         });
         explain.hidden = false;
         explain.replaceChildren(h('strong', null, ok ? t('quizCorrect') : t('quizWrong')), ' ', lt(q.explain));
-        btn.textContent = qi < mech.quiz.length - 1 ? t('quizNext') : t('quizResult');
+        btn.textContent = qi < quiz.length - 1 ? t('quizNext') : t('quizResult');
       } else {
         qi++;
-        if (qi < mech.quiz.length) renderQuestion();
+        if (qi < quiz.length) renderQuestion();
         else renderResult();
       }
       snapQuiz();
     });
     quizBox.replaceChildren(
-      h('div', { class: 'nb-qnum' }, `${t('quizQuestion')} ${qi + 1} ${t('theoryOf')} ${mech.quiz.length}`),
+      h('div', { class: 'nb-qnum' }, `${t('quizQuestion')} ${qi + 1} ${t('theoryOf')} ${quiz.length}`),
       h('div', { class: 'nb-q' }, lt(q.q)),
       h('div', { class: 'nb-opts', role: 'radiogroup' }, ...optEls),
       explain,
@@ -257,12 +309,12 @@ function createTheoryTab(mech: Mechanism): TabView {
   };
 
   const renderResult = (): void => {
-    const prev = storage.quizBest(mech.id) ?? 0;
-    if (score > prev) storage.setQuizBest(mech.id, score);
+    const prev = storage.quizBest(quizKey()) ?? 0;
+    if (score > prev) storage.setQuizBest(quizKey(), score);
     quizBox.replaceChildren(
-      h('div', { class: 'nb-score' }, h('span', null, `${score}/${mech.quiz.length}`), fromHTML(circleDoodle)),
-      h('div', { class: 'nb-grade' }, grade(score, mech.quiz.length)),
-      h('div', { class: 'nb-qnum' }, `${t('quizBest')}: ${Math.max(prev, score)}/${mech.quiz.length}`),
+      h('div', { class: 'nb-score' }, h('span', null, `${score}/${quiz.length}`), fromHTML(circleDoodle)),
+      h('div', { class: 'nb-grade' }, grade(score, quiz.length)),
+      h('div', { class: 'nb-qnum' }, `${t('quizBest')}: ${Math.max(prev, score)}/${quiz.length}`),
       h(
         'div',
         { class: 'nb-quiz-actions' },
@@ -271,12 +323,7 @@ function createTheoryTab(mech: Mechanism): TabView {
           'button',
           {
             class: 'nb-btn',
-            onclick: () => {
-              qi = 0;
-              score = 0;
-              order = shuffled(mech.quiz.map((_, i) => i));
-              renderQuestion();
-            },
+            onclick: () => restartQuiz(),
           },
           t('quizRetry'),
         ),
@@ -287,7 +334,25 @@ function createTheoryTab(mech: Mechanism): TabView {
   function snapQuiz(): void {
     requestAnimationFrame(() => snapToLines(quizPaper));
   }
+  function restartQuiz(): void {
+    qi = 0;
+    score = 0;
+    order = shuffled(quiz.map((_, i) => i));
+    renderQuestion();
+  }
   renderQuestion();
+
+  /** Another level: the lesson pages and the quiz are written again at it (the choice is saved). */
+  function setLevel(l: Level): void {
+    if (l === level) return;
+    level = l;
+    storage.setLevel(l);
+    syncLevelSwitches(book, l);
+    fillLesson();
+    quiz = quizOf();
+    restartQuiz();
+    requestAnimationFrame(() => snapAll());
+  }
 
   // ----- Navigation bar -----
   const prevBtn = h('button', { class: 'btn', 'aria-label': t('prev') }, fromHTML(icons.chevronLeft));
@@ -426,6 +491,8 @@ function createTheoryTab(mech: Mechanism): TabView {
   prevBtn.addEventListener('click', () => flip(-1));
   nextBtn.addEventListener('click', () => flip(1));
   book.addEventListener('keydown', (e) => {
+    // Arrow keys move the caret in an answer field, not the page.
+    if ((e.target as Element).closest('input')) return;
     if (e.key === 'ArrowRight') flip(1);
     if (e.key === 'ArrowLeft') flip(-1);
   });
@@ -466,7 +533,7 @@ function createTheoryTab(mech: Mechanism): TabView {
   book.addEventListener('pointerdown', (e) => {
     if (anim || (e.pointerType === 'mouse' && e.button !== 0)) return;
     // Mouse: prevent text selection / native drag so the page can be dragged like paper.
-    if (e.pointerType === 'mouse' && !(e.target as Element).closest('button')) e.preventDefault();
+    if (e.pointerType === 'mouse' && !(e.target as Element).closest('button, input')) e.preventDefault();
     cancelAnimationFrame(glide);
     const now = performance.now();
     drag = {

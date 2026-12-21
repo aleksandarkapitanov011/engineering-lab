@@ -1229,3 +1229,141 @@
     touch-action: none;
   }
 }
+
+/* ---------- Lesson pages (src/tabs/lesson.ts) ---------- */
+
+.nb-levels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 12px;
+  font-size: 21px;
+}
+
+.nb-levels-label {
+  color: var(--nb-pencil);
+}
+
+.nb-level {
+  min-height: 36px;
+  padding: 0 12px;
+  font-family: var(--nb-font);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--nb-ink);
+  background: transparent;
+  border: 2px solid var(--nb-ink);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  cursor: pointer;
+}
+
+.nb-level[aria-pressed='true'] {
+  color: #fff;
+  background: var(--nb-ink);
+}
+
+.nb-h3 {
+  margin: 14px 0 0;
+  font-size: 27px;
+  line-height: 30px;
+  font-weight: 700;
+  color: var(--nb-red);
+}
+
+.nb-list.nb-tight {
+  margin-top: 0;
+}
+
+.nb-empty {
+  margin: 30px 0 0;
+  color: var(--nb-pencil);
+}
+
+.nb-fentry,
+.nb-task {
+  margin-top: 16px;
+}
+
+.nb-formula.nb-formula-small {
+  margin: 6px 0;
+  white-space: normal;
+  font-size: clamp(19px, 5vw, 25px);
+  line-height: 32px;
+}
+
+.nb-symbols {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 12px;
+  margin: 4px 0 0;
+  font-size: 21px;
+  line-height: 28px;
+}
+
+.nb-symbols dt {
+  font-weight: 700;
+  color: var(--nb-ink-dark);
+}
+
+.nb-symbols dd {
+  margin: 0;
+}
+
+.nb-source {
+  font-size: 18px;
+  color: var(--nb-pencil);
+}
+
+.nb-given b,
+.nb-sub {
+  color: var(--nb-ink-dark);
+}
+
+.nb-steps {
+  margin: 0;
+  padding-left: 26px;
+}
+
+.nb-answer {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 0 10px;
+  font-weight: 700;
+  color: var(--nb-ink-dark);
+  border: 2px solid var(--nb-red);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+}
+
+.nb-answer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-weight: 700;
+}
+
+.nb-input {
+  width: 8em;
+  min-height: 38px;
+  padding: 0 8px;
+  font-family: var(--nb-font);
+  font-size: 25px;
+  color: var(--nb-ink-dark);
+  background: rgba(255, 255, 255, 0.7);
+  border: 0;
+  border-bottom: 2px solid var(--nb-ink);
+}
+
+.nb-input.right {
+  border-bottom-color: var(--ok);
+  background: rgba(120, 210, 120, 0.25);
+}
+
+.nb-input.wrong {
+  border-bottom-color: var(--nb-red);
+}
+
+.nb-hint {
+  color: var(--nb-pencil);
+}

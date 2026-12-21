@@ -1,7 +1,8 @@
 # Education framework
 
 `src/core/education` describes the teaching content of a mechanism at three levels, so every new model comes
-with the same structure and the same checks. It is pure data and checks; nothing in the app shows it yet.
+with the same structure and the same checks. It is pure data and checks; the Theory tab shows it
+(`src/tabs/lesson.ts`) when a mechanism sets `lesson`.
 
 ## Levels
 
@@ -28,12 +29,18 @@ everything up to and including it.
 
 `checkLesson(lesson)` returns the problems; the model generator writes a test that calls it.
 
-## Proposed integration (needs approval: it changes the shared `Mechanism` type and the Theory tab)
+## In the app
 
-1. `Mechanism.lesson?: LessonDef`, optional, so existing models keep compiling.
-2. The Theory tab gets a level switch (saved in settings) and reads `lessonAt(lesson, level)`; the notebook pages
-   (`theory`) stay as they are and become the illustrated part of the lesson.
-3. The Quiz tab picks questions at the chosen level from `lesson.quiz` when there is one, else from `quiz`.
-4. Exercises get a small answer field with the check and the explanation.
+1. `Mechanism.lesson?: LessonDef` is optional, so models without one keep working unchanged.
+2. The Theory tab keeps the notebook pages (`theory`, the illustrated part of the lesson) and adds five pages
+   after them: *Lesson: the essentials* (`what`, `purpose`, `components`, `principle`, `sequence`), *Lesson: in
+   practice* (`applications` … `maintenance`), *Formulas*, *Worked problems* and *Practice problems*.
+3. A level switch on the contents page and on every lesson page shows `lessonAt(lesson, level)`; the choice is
+   saved (`storage.level()`), for every model.
+4. The self-check takes the lesson's questions at the chosen level instead of `quiz`; its best score is kept per
+   level. Set `quiz: lesson.quiz` on the mechanism, so the data checks see the same questions.
+5. A practice problem has an answer field (decimal comma or point) checked with `isExerciseAnswerRight`, a hint
+   and the explanation.
 
-Until then a new model keeps its lesson in `lesson.ts` and the tests check it.
+The machine element folders of Learn basics (bolts and threads, keys and splines, shafts) are the first models
+with a lesson.

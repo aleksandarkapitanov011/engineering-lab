@@ -4,6 +4,7 @@
  */
 import type * as THREE from 'three';
 import type { MaterialKit } from '../three/materials';
+import type { LessonDef } from './education';
 
 export type Vec3 = [number, number, number];
 
@@ -519,6 +520,11 @@ export interface Mechanism {
   drawings: DrawingDef[];
   theory: TheoryPage[];
   quiz: QuizQuestion[];
+  /**
+   * Optional lesson at three levels (docs/education-framework.md): the Theory tab adds its sections, formulas,
+   * worked examples and exercises after the notebook pages, and its quiz replaces `quiz` at the chosen level.
+   */
+  lesson?: LessonDef;
   camera: CameraSpec;
   /** Section plane: keeps points where normal·p + constant >= 0. */
   section: { normal: Vec3; constant: number };
