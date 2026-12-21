@@ -325,13 +325,14 @@ export function gripPads(k: MaterialKit, tank: THREE.Object3D): THREE.Group {
  * the steering head, where the model left a deep slot either side of the head and open frame out to the
  * fairing. Its back tucks under the tank's front edge; its middle lies low, under the steering head's housing
  * (whose underside comes down to 888 mm at full lock), and its sides rise towards the tank; its front stops
- * short of the stem's parts (down to 853 mm past x 1100) and its sides of the fork legs' sweep. Out at the
- * sides it starts only at x 1084: further back the side panels' top flanges come in under the tank (to
- * z ±83). On the left a notch in its front edge lets the steering damper's bracket stand up from the frame
+ * short of the stem's parts (down to 853 mm past x 1100) and its sides of the fork legs' sweep. Its front
+ * corners are rounded wide, on 26 mm: at full lock the top clamp's ears swing back over them (to x 1101 at the
+ * cover's side), and they stay 2.5 mm clear. Out at the sides it starts only at x 1084: further back the side
+ * panels' top flanges come in under the tank (to z ±83). On the left a notch in its front edge lets the steering damper's bracket stand up from the frame
  * (x 1094–1105, z −74…−65). A skirt runs down its front and sides, and two button screws hold it at the
  * front corners.
  */
-const HEAD_COVER = { back: 1035, sideBack: 1084, narrow: 78, front: 1108, notch: 1096, half: 104, low: 878, rise: 27, t: 2.5, skirt: 18 };
+const HEAD_COVER = { back: 1035, sideBack: 1084, narrow: 78, front: 1108, notch: 1096, half: 104, corner: 26, low: 878, rise: 27, t: 2.5, skirt: 18 };
 /** The damper bracket's notch in the front edge (left): from z0 to z1, back to x. */
 const BRACKET_NOTCH = { z0: -80, z1: -59, x: 1090 };
 
@@ -353,7 +354,7 @@ function coverFront(z: number): number {
   const { front, notch, half } = HEAD_COVER;
   const a = Math.abs(z);
   const x = notch + (front - notch) * THREE.MathUtils.smoothstep(a, 28, 40);
-  const r = 14;
+  const r = HEAD_COVER.corner;
   const round = a > half - r ? x - r * (1 - Math.sqrt(Math.max(0, 1 - ((a - (half - r)) / r) ** 2))) : x;
   const { z0, z1, x: xn } = BRACKET_NOTCH;
   const inNotch = THREE.MathUtils.smoothstep(z, z0 - 3, z0 + 1) * (1 - THREE.MathUtils.smoothstep(z, z1 - 1, z1 + 3));
