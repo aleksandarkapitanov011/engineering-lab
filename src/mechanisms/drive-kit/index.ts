@@ -101,7 +101,7 @@ export function makeDrive(id: string, spec: Drive): Mechanism {
     question.options.push(answer('−' + inverted.toFixed(1)));
   }
   return {
-    kind: 'mechanism', id, category: pair ? 'gears' : 'mechanisms', title, subtitle: pair
+    kind: 'mechanism', id, category: 'gears', title, subtitle: pair
       ? text('Зъби ' + spec.driver + ' / ' + spec.driven, 'Teeth ' + spec.driver + ' / ' + spec.driven)
       : text('Диаметър ' + spec.diameter + ' mm', 'Diameter ' + spec.diameter + ' mm'),
     thumbnail: svg(), parts, assembly: { steps, parTimeSec: 45 },

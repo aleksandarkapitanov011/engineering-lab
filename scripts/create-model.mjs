@@ -94,7 +94,7 @@ function idUsage(root, id) {
 export function planModel(opts, root = process.cwd()) {
   const id = opts.id;
   const type = opts.type ?? 'gear-pair';
-  const category = opts.category ?? 'mechanisms';
+  const category = opts.category ?? 'gears';
   if (!id || !ID.test(id)) throw new Error(`id must be kebab-case (e.g. planetary-gear), got "${id ?? ''}"`);
   if (!TYPES.includes(type)) throw new Error(`type must be one of ${TYPES.join(', ')}, got "${type}"`);
   const cats = categoryIds(root);

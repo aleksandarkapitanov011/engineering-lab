@@ -3,30 +3,25 @@ import '../src/mechanisms';
 import { catalogue, categories, categoriesIn, entriesIn, getCategory, registerEntry, sectionOf } from '../src/core/registry';
 
 describe('catalogue folders', () => {
-  it('has the machines folder and the folders of the five fields, in that order', () => {
-    expect(categories().map((c) => c.id)).toEqual(['vehicles', 'gears', 'mechanisms', 'fluids', 'motors', 'structures']);
+  it('has the machines folder and the gear drives folder, in that order', () => {
+    expect(categories().map((c) => c.id)).toEqual(['vehicles', 'gears']);
+  });
+
+  it('lists only models that can be opened, and every folder has one', () => {
+    for (const e of catalogue()) {
+      expect(getCategory(e.category)).toBeDefined();
+      expect(e.kind).toBe('mechanism');
+    }
+    for (const c of categories()) expect(entriesIn(c.id).length).toBeGreaterThanOrEqual(1);
   });
 
   it('splits the home screen into the complex models and the basics', () => {
     expect(categoriesIn('complex').map((c) => c.id)).toEqual(['vehicles']);
-    expect(categoriesIn('basics').map((c) => c.id)).toEqual(['gears', 'mechanisms', 'fluids', 'motors', 'structures']);
-    // The track bike and the other whole machines are complex models; every gear drive is in the basics.
-    const machines = entriesIn('vehicles').map((e) => e.id);
-    for (const id of ['superbike', 'car-engine', 'jet-engine', 'airplane', 'f1-car', 'ev-drive']) expect(machines).toContain(id);
-    for (const e of catalogue()) if (/gear/.test(e.id) && e.id !== 'manual-gearbox') expect(sectionOf(e.category)).toBe('basics');
-  });
-
-  it('every entry sits in a known folder and every folder has entries', () => {
-    for (const e of catalogue()) expect(getCategory(e.category)).toBeDefined();
-    // Every folder shows at least six models (built or planned).
-    for (const c of categories()) expect(entriesIn(c.id).length).toBeGreaterThanOrEqual(6);
-  });
-
-  it('the spur gear pair is a gear drive; the helical-bevel gearbox is a mechanism', () => {
-    expect(entriesIn('gears').map((e) => e.id)).toContain('spur-gear');
-    const mech = entriesIn('mechanisms').map((e) => e.id);
-    expect(mech).toContain('helical-bevel-gearbox');
-    expect(mech).toContain('planetary');
+    expect(categoriesIn('basics').map((c) => c.id)).toEqual(['gears']);
+    // The track bike is the complex model; every gear drive, the gearbox too, is in the basics.
+    expect(entriesIn('vehicles').map((e) => e.id)).toEqual(['superbike']);
+    expect(entriesIn('gears').map((e) => e.id)).toEqual(['spur-gear', 'bevel-gear', 'helical-bevel-gearbox']);
+    expect(sectionOf('gears')).toBe('basics');
   });
 
   it('refuses an entry in an unknown folder', () => {

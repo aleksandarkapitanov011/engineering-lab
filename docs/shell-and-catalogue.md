@@ -15,11 +15,13 @@
 ## Registry (`src/core/registry.ts`, `src/mechanisms/index.ts`)
 
 - `registerCategory({ id, title, subtitle, thumbnail, preview, section })`; `section` is `'complex'` or
-  `'basics'` (the default). Folders in order: `vehicles` (complex), then `gears`, `mechanisms`, `fluids`,
-  `motors`, `structures` (basics). `categoriesIn(section)` and `sectionOf(folderId)` read them.
-- `registerEntry(mechanism | teaser)`. Teasers are entries with a 3D picture and "coming soon".
-- Picture builders for folders and teasers: `previews.ts`, `libraryPreviews.ts`, `domainPreviews.ts`,
-  `vehiclePreviews.ts`, `morePreviews.ts`, `basicsPreviews.ts` (small procedural models, rendered once).
+  `'basics'` (the default). Folders in order: `vehicles` (complex: the track bike) and `gears` (basics: the
+  spur and bevel pairs and the helical-bevel gearbox). `categoriesIn(section)` and `sectionOf(folderId)` read them.
+- The catalogue lists only models that can be opened (the planned ones and their folders were taken out).
+- `registerEntry(mechanism | teaser)`. Teasers (entries with a 3D picture and "coming soon") are still
+  supported by the shell, but none are registered now.
+- Picture builder for the gear drives folder: `libraryPreviews.ts` with `previews.ts` (small procedural
+  models, rendered once); the machines folder shows the track bike's studio picture.
 
 ## Catalogue pictures (`src/three/thumbs.ts`)
 

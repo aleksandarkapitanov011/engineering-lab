@@ -3,7 +3,8 @@
  * passes the data checks and the lesson checks for both templates.
  */
 import { afterAll, describe, expect, it } from 'vitest';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TYPES, boundNames, camel, createModel, planModel } from '../scripts/create-model.mjs';
@@ -80,7 +81,18 @@ describe('model generator', () => {
   });
 
   it('notes a teaser with the same id instead of refusing it', () => {
-    expect(planModel({ id: 'planetary' }, root).notes[0]).toMatch(/teaser "planetary"/);
+    // The catalogue lists only ready models now: a small catalogue with one teaser stands in for it.
+    const fixture = mkdtempSync(join(tmpdir(), 'catalogue-'));
+    try {
+      mkdirSync(join(fixture, 'src/mechanisms'), { recursive: true });
+      writeFileSync(
+        join(fixture, 'src/mechanisms/index.ts'),
+        "registerCategory({ id: 'gears' });\nregisterEntry({\n  kind: 'teaser',\n  id: 'planetary',\n  category: 'gears',\n});\n",
+      );
+      expect(planModel({ id: 'planetary' }, fixture).notes[0]).toMatch(/teaser "planetary"/);
+    } finally {
+      rmSync(fixture, { recursive: true, force: true });
+    }
   });
 
   for (const type of TYPES) {

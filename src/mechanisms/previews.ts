@@ -1,6 +1,5 @@
 /**
- * Small 3D models for the catalogue cards of entries that have no full model yet (teasers) and for the
- * folders. Real gear geometry (involute outlines, helical and bevel bodies), built only once to render
+ * Small 3D models of gear drives for the gear drives folder's picture. Real gear geometry (involute outlines, helical and bevel bodies), built only once to render
  * a picture, so it can afford some detail.
  */
 import * as THREE from 'three';
@@ -123,45 +122,6 @@ export const wormPreview: Preview3D = {
     worm.add(new THREE.Mesh(core, kit.steel()), new THREE.Mesh(thread, kit.steel()), new THREE.Mesh(shaft, kit.steel()));
     worm.position.y = -a;
     g.add(worm);
-    return g;
-  },
-};
-
-// ---------------------------------------------------------------- planetary gear set
-export const planetaryPreview: Preview3D = {
-  dir: [0.3, 0.6, 1],
-  build(kit) {
-    const m = 2.5;
-    const zs = 18;
-    const zp = 12;
-    const zr = zs + 2 * zp;
-    const rc = (m * (zs + zp)) / 2; // carrier radius
-    const w = 16;
-    const g = new THREE.Group();
-    g.add(spur(kit, m, zs, w, 0, 7, BLUE));
-    g.add(cylinder(kit, 7, -30, 26));
-    for (let k = 0; k < 3; k++) {
-      const th = (2 * Math.PI * k) / 3;
-      // The sun has a tooth at θ, so the planet turns a gap towards it.
-      const p = spur(kit, m, zp, w, th + Math.PI + Math.PI / zp, 4.5, COPPER);
-      p.position.set(rc * Math.cos(th), rc * Math.sin(th), 0);
-      const pin = cylinder(kit, 4.5, -16, 10);
-      pin.position.copy(p.position);
-      g.add(p, pin);
-    }
-    // Ring gear: a disc with the internal teeth as its hole.
-    const ring = new THREE.Shape();
-    ring.absarc(0, 0, (m * zr) / 2 + 3 * m, 0, Math.PI * 2, false);
-    const teeth = gearOutline({ m, z: zr, phase: -Math.PI / zr, backlash: 0.15 }).map(([x, y]) => new THREE.Vector2(x, y));
-    ring.holes.push(new THREE.Path(teeth.reverse()));
-    g.add(new THREE.Mesh(creased(extrudeCentered(ring, w, { bevel: 0.6, curveSegments: 48 }), 30), kit.paint('#8f9aa6', 0.7, 0.3)));
-    // Carrier behind the planets.
-    const carrier = new THREE.Shape();
-    carrier.absarc(0, 0, rc + 9, 0, Math.PI * 2, false);
-    carrier.holes.push(circlePath(8));
-    const cg = extrudeCentered(carrier, 5, { bevel: 0.6, curveSegments: 48 });
-    cg.translate(0, 0, -w / 2 - 5);
-    g.add(new THREE.Mesh(cg, kit.paint('#4a5360', 0.6, 0.38)));
     return g;
   },
 };
