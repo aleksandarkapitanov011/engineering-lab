@@ -200,6 +200,37 @@ describe('optional component geometry', () => {
     expect(E.boltHeadProblems({ ...base, head: 'hex', headDims: { k: 5, source: 'x' } })).toEqual(['M8 hex head: needs the width across flats s']);
   });
 
+  it('thread diameters, lead and friction angles match ISO 724 and the handbook values', () => {
+    const t = E.threadDiameters(10, 1.5); // ISO 724: d2 9.026, D1 8.376; ISO 898-1: d3 8.160
+    expect(t.d2).toBeCloseTo(9.026, 3);
+    expect(t.D1).toBeCloseTo(8.376, 3);
+    expect(t.d3).toBeCloseTo(8.160, 3);
+    expect(t.H).toBeCloseTo(1.299, 3);
+    expect(E.leadAngle(1.5, t.d2)).toBeCloseTo(3.03, 2);
+    expect(E.threadFrictionAngle(0.12)).toBeCloseTo(7.89, 2); // atan(0.12 / cos 30°)
+    expect(E.threadFrictionAngle(0.1, 0)).toBeCloseTo(5.71, 2); // flat thread: plain friction angle
+  });
+
+  it('preload, VDI tightening torque and the joint diagram', () => {
+    const As = E.stressArea(10, 1.5);
+    const Fv = E.preloadFromYield(640, As);
+    expect(Fv).toBeCloseTo(0.7 * 640 * As, 6);
+    // M10 – 8.8, μ = 0.12, DKm = 13.5 mm: about 44 N·m (handbook tables give 44–46 N·m for 0.7·Re).
+    const { d2 } = E.threadDiameters(10, 1.5);
+    const T = E.tighteningTorqueVdi(Fv, 1.5, d2, 0.12, 0.12, 13.5);
+    expect(T).toBeGreaterThan(42);
+    expect(T).toBeLessThan(46);
+    // The thread part grows with friction, the head part is μK·DKm/2.
+    expect(E.tighteningTorqueVdi(Fv, 1.5, d2, 0.12, 0.2, 13.5) - T).toBeCloseTo((Fv * 0.08 * 13.5) / 2 / 1000, 6);
+    expect(E.axialStiffness(210000, 100, 50)).toBe(420000);
+    expect(E.loadFactor(1, 3)).toBe(0.25);
+    const j = E.boltedJointForces(20000, 8000, 0.25);
+    expect(j).toEqual({ FSA: 2000, FS: 22000, FK: 14000, opens: false });
+    expect(E.boltedJointForces(20000, 30000, 0.25).opens).toBe(true); // 0.75 · 30 kN > 20 kN
+    expect(() => E.preloadFromYield(640, As, 1.2)).toThrow();
+    expect(() => E.loadFactor(0, 1)).toThrow();
+  });
+
   it('bearing balls: consistent geometry passes, impossible geometry is reported', () => {
     // Made-up numbers to exercise the check, not the data of a real bearing.
     const spec = { designation: 'test', d: 20, D: 47, B: 14, C: 1, C0: 1, kind: 'ball' as const };

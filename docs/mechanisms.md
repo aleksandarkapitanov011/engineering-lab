@@ -22,6 +22,15 @@ Helical stage (mₙ = 2, z 17/51, β ≈ 13.7°, a = 70) and straight bevel stag
 90°, 3 shafts, 6 bearings, cut-away cast housing. Helical gears: the transverse involute twisted along the axis;
 bevel gears: the heel outline lofted towards the cone apex. 7 drawings, 5 theory pages.
 
+## Bolted joint – `bolted-joint/` (Learn basics → Bolts and threads)
+
+Two 15 mm steel plates clamped by a bolt ISO 4014 – M10 × 50 – 8.8, two washers and a nut; the nut is the one
+moving body. Its numbers come from `core/engineering/fasteners.ts`: As = 58.0 mm², preload 0.7·Re·As ≈ 26 kN,
+tightening torque by VDI 2230 ≈ 44 N·m (μ = 0.12), load factor Φ ≈ 0.086. 4 theory pages (thread profile, torque
+graph, joint diagram, self-locking), a lesson at three levels (`lesson.ts`: formulas, worked and practice
+problems, the quiz) and 3 drawings (assembly in section with parts list, the bolt, the thread profile 20:1).
+`preview.ts` builds the folder's picture (a set of fasteners).
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
@@ -29,7 +38,8 @@ The featured model and current focus: [superbike.md](superbike.md).
 ## Shared – `mechanisms/common/`
 
 `discMicrometer.ts` (3D disc micrometer), `sketch.ts` (hand-drawn sketch pen), `tools.ts` (standard ways to mount
-and remove parts).
+and remove parts), `drafting.ts` (shared drawing helpers: bilingual notes, balloons, parts list, data tables, extra
+hatch patterns), `plot.ts` (axes and curves for the notebook graphs).
 
 ## Teasers
 

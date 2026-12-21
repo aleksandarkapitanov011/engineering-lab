@@ -3,7 +3,7 @@
  * Units: mm, N, MPa, N·m. Pure logic.
  */
 import type { BoltHeadDims, BoltSpec } from './specs';
-import { assertInRange, assertPositive, nmmToNm } from './units';
+import { assertInRange, assertNonNegative, assertPositive, nmmToNm } from './units';
 
 /** ISO metric coarse thread pitches, mm (ISO 261 / ISO 262, preferred sizes of the first choice). */
 export const COARSE_PITCH: Readonly<Record<string, number>> = {
@@ -79,6 +79,9 @@ export const HEX_HEAD: Readonly<Record<string, BoltHeadDims>> = {
   M4: { s: 7, k: 2.8, source: ISO_4017 },
   M5: { s: 8, k: 3.5, source: ISO_4017 },
   M6: { s: 10, k: 4, source: ISO_4017 },
+  M8: { s: 13, k: 5.3, source: ISO_4017 },
+  M10: { s: 16, k: 6.4, source: ISO_4017 },
+  M12: { s: 18, k: 7.5, source: ISO_4017 },
 };
 
 /**
@@ -126,4 +129,103 @@ export function boltHeadProblems(spec: BoltSpec): string[] {
     }
   }
   return out;
+}
+
+// ---------------------------------------------------------------- thread geometry and the bolted joint
+
+/**
+ * Diameters of the ISO metric basic profile (ISO 68-1, 60° flanks): fundamental triangle height H = 0.866·P,
+ * pitch diameter d2 = d − 0.6495·P, nut minor diameter D1 = d − 1.0825·P, bolt minor diameter
+ * d3 = d − 1.2269·P (with the root radius of ISO 965). Units: mm.
+ * @example threadDiameters(10, 1.5) → d2 = 9.026, d3 = 8.160, D1 = 8.376
+ */
+export function threadDiameters(d: number, pitch: number): { H: number; d2: number; d3: number; D1: number } {
+  assertPositive('d', d);
+  assertPositive('pitch', pitch);
+  const out = { H: 0.866025 * pitch, d2: d - 0.649519 * pitch, d3: d - 1.226869 * pitch, D1: d - 1.082532 * pitch };
+  if (out.d3 <= 0) throw new RangeError(`pitch ${pitch} too large for d ${d}`);
+  return out;
+}
+
+/**
+ * Lead angle of a single-start thread on the pitch diameter: φ = atan(P / (π·d2)), degrees.
+ * @example leadAngle(1.5, 9.026) ≈ 3.03°
+ */
+export function leadAngle(pitch: number, d2: number): number {
+  assertPositive('pitch', pitch);
+  assertPositive('d2', d2);
+  return (Math.atan(pitch / (Math.PI * d2)) * 180) / Math.PI;
+}
+
+/**
+ * Friction angle of a thread with flank angle 2·β (60° metric): ρ′ = atan(μ / cos β), degrees. The thread is
+ * self-locking under a steady load when the lead angle is smaller than ρ′.
+ * @example threadFrictionAngle(0.12) ≈ 7.89°
+ */
+export function threadFrictionAngle(mu: number, flankAngleDeg = 60): number {
+  assertInRange('mu', mu, 0.01, 1);
+  const beta = (flankAngleDeg / 2) * (Math.PI / 180);
+  return (Math.atan(mu / Math.cos(beta)) * 180) / Math.PI;
+}
+
+/**
+ * Preload for a share ν of the yield strength used by the tensile stress alone: Fv = ν·Re·As, N.
+ * A simplified sizing rule (the torsion from tightening uses the rest); ν ≈ 0.7 is common.
+ * @example preloadFromYield(640, 58, 0.7) ≈ 25 984 N
+ */
+export function preloadFromYield(Re: number, As: number, nu = 0.7): number {
+  assertPositive('Re', Re);
+  assertPositive('As', As);
+  assertInRange('nu', nu, 0.1, 1);
+  return nu * Re * As;
+}
+
+/**
+ * Tightening torque split into its parts (VDI 2230): T = F·(0.16·P + 0.58·μG·d2 + μK·DKm/2).
+ * The first term stretches the bolt, the second turns the thread against friction, the third turns the
+ * head or nut on its bearing face (DKm: mean diameter of that face).
+ * @param F preload, N @returns N·m
+ * @example tighteningTorqueVdi(25000, 1.5, 9.026, 0.12, 0.12, 13.25) ≈ 41.6 N·m
+ */
+export function tighteningTorqueVdi(F: number, pitch: number, d2: number, muThread: number, muHead: number, DKm: number): number {
+  assertPositive('F', F);
+  assertPositive('pitch', pitch);
+  assertPositive('d2', d2);
+  assertInRange('muThread', muThread, 0.02, 0.5);
+  assertInRange('muHead', muHead, 0.02, 0.5);
+  assertPositive('DKm', DKm);
+  return nmmToNm(F * (0.16 * pitch + 0.58 * muThread * d2 + (muHead * DKm) / 2));
+}
+
+/** Axial stiffness of a bar: c = E·A / L, N/mm (E in MPa, A in mm², L in mm). */
+export function axialStiffness(E: number, A: number, L: number): number {
+  assertPositive('E', E);
+  assertPositive('A', A);
+  assertPositive('L', L);
+  return (E * A) / L;
+}
+
+/**
+ * Load factor of a bolted joint, Φ = cB / (cB + cP): the share of an external axial load that reaches the bolt
+ * (cB bolt stiffness, cP stiffness of the clamped parts; load applied under the head and the nut).
+ * @example loadFactor(200000, 1000000) ≈ 0.1667
+ */
+export function loadFactor(cBolt: number, cParts: number): number {
+  assertPositive('cBolt', cBolt);
+  assertPositive('cParts', cParts);
+  return cBolt / (cBolt + cParts);
+}
+
+/**
+ * Forces in a preloaded bolted joint under an external axial load FA (the joint diagram):
+ * extra bolt force FSA = Φ·FA, bolt force FS = Fv + FSA, residual clamp force FK = Fv − (1 − Φ)·FA.
+ * The joint opens when FK reaches zero. Units: N.
+ */
+export function boltedJointForces(preload: number, FA: number, phi: number): { FSA: number; FS: number; FK: number; opens: boolean } {
+  assertPositive('preload', preload);
+  assertNonNegative('FA', FA);
+  assertInRange('phi', phi, 0, 1);
+  const FSA = phi * FA;
+  const FK = preload - (1 - phi) * FA;
+  return { FSA, FS: preload + FSA, FK, opens: FK <= 0 };
 }

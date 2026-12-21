@@ -1,6 +1,6 @@
 /**
  * Catalogue: folders and the entries in them, in the two parts of the home screen – the complex models (the
- * track bike) and the basics (the gear drives). Only models that can be opened are listed. To add a mechanism:
+ * track bike) and the basics (the gear drives and the machine element library). Only models that can be opened are listed. To add a mechanism:
  * create a folder next to `spur-gear/` that exports a `Mechanism` (with its `category`), import it here and
  * register it. The app shell never needs to change.
  */
@@ -10,6 +10,8 @@ import { helicalBevel } from './helical-bevel';
 import { bevelGearPair } from './bevel-gear';
 import { superbike } from './superbike';
 import { gearLibraryPreview } from './libraryPreviews';
+import { boltedJoint } from './bolted-joint';
+import { fastenersPreview } from './bolted-joint/preview';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -63,10 +65,27 @@ registerCategory({
   preview: gearLibraryPreview,
 });
 
+// The machine element library of Learn basics: one folder per element, each model with a lesson at three levels.
+registerCategory({
+  id: 'fasteners',
+  title: { bg: 'Болтове и резби', en: 'Bolts and threads' },
+  subtitle: {
+    bg: 'Резба, затягане, предварителна сила и диаграмата на болтовото съединение',
+    en: 'Threads, tightening, preload and the joint diagram of a bolted joint',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
+    <path ${line} d="M30 22 H54 V32 H30 Z M36 32 V66 M48 32 V66"/>
+    <path ${thin} d="M36 44 L48 41 M36 50 L48 47 M36 56 L48 53 M36 62 L48 59"/>
+    <path ${line} d="M70 40 L78 30 H94 L102 40 L94 50 H78 Z"/><circle ${line} cx="86" cy="40" r="6"/>
+  </svg>`,
+  preview: fastenersPreview,
+});
+
 
 // ---------------------------------------------------------------- Models
 
 registerEntry(spurGear);
 registerEntry(bevelGearPair);
 registerEntry(helicalBevel);
+registerEntry(boltedJoint);
 registerEntry(superbike);

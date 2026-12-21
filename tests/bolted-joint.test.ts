@@ -1,0 +1,84 @@
+/**
+ * Bolted joint (Learn basics → bolts and threads): data checks with English inline everywhere, the lesson checks
+ * (every worked problem recomputed), the numbers of the model against hand-worked values, every part builds,
+ * nothing runs through anything else except the intended contacts.
+ */
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import '../src/mechanisms';
+import { getMechanism } from '../src/core/registry';
+import { checkMechanism } from '../src/core/quality';
+import { checkLesson, lessonAt } from '../src/core/education';
+import { GDT_NOTES } from '../src/ui/gdt';
+import { createMaterialKit } from '../src/three/materials';
+import { boltedJoint } from '../src/mechanisms/bolted-joint';
+import * as P from '../src/mechanisms/bolted-joint/params';
+
+describe('bolted joint', () => {
+  it('is registered in the bolts and threads folder', () => {
+    expect(getMechanism('bolted-joint')?.category).toBe('fasteners');
+  });
+
+  it('passes the data checks, English inline included', () => {
+    const r = checkMechanism(boltedJoint, { inlineEnglish: true, sharedNotes: Object.keys(GDT_NOTES) });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('has a lesson whose printed answers match the engineering library', () => {
+    expect(checkLesson(boltedJoint.lesson!)).toEqual([]);
+    // More to read at every level up, and questions at each.
+    const n = (l: 'beginner' | 'intermediate' | 'engineer') => lessonAt(boltedJoint.lesson!, l);
+    expect(n('beginner').formulas.length).toBeLessThan(n('intermediate').formulas.length);
+    expect(n('intermediate').examples.length).toBeLessThan(n('engineer').examples.length);
+    expect(boltedJoint.quiz).toBe(boltedJoint.lesson!.quiz);
+  });
+
+  it('computes the joint from the M10 – 8.8 data', () => {
+    expect(P.AS).toBeCloseTo(58.0, 1); // ISO 898-1 table: 58.0 mm²
+    expect(P.PRELOAD).toBeCloseTo(0.7 * 640 * 58.0, -2); // ≈ 26 kN
+    expect(P.TORQUE).toBeGreaterThan(40); // handbook value for μ = 0.12: about 44–46 N·m
+    expect(P.TORQUE).toBeLessThan(48);
+    expect(P.PHI).toBeGreaterThan(0.05); // stiff plates: a small share of the load reaches the bolt
+    expect(P.PHI).toBeLessThan(0.2);
+    expect(P.JOINT.opens).toBe(false);
+    // The bolt sticks out of the nut by at least two pitches, and the thread starts inside the clamp.
+    expect(P.Y.nutBottom - P.Y.tip).toBeGreaterThan(2 * P.BOLT.pitch);
+    expect(P.Y.threadEnd).toBeLessThan(P.Y.plateTop);
+    expect(P.Y.threadEnd).toBeGreaterThan(P.Y.nutTop);
+  });
+
+  it('builds every part into a model of a sensible size', () => {
+    const kit = createMaterialKit();
+    const all = new THREE.Box3();
+    for (const p of boltedJoint.parts) {
+      const o = p.build({ materials: kit });
+      o.position.set(...p.position);
+      const pivot = new THREE.Group();
+      // A body part sits in its body's frame: local +Z along the body axis (as in three/mechanismScene.ts).
+      const body = boltedJoint.kinematics.bodies.find((b) => b.id === p.body);
+      if (body) pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...body.axis));
+      pivot.add(o);
+      pivot.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(pivot);
+      expect(b.isEmpty(), p.id).toBe(false);
+      all.union(b);
+    }
+    const size = all.getSize(new THREE.Vector3());
+    expect(size.x).toBeCloseTo(P.PLATE.w, 0);
+    expect(size.z).toBeCloseTo(P.PLATE.depth, 0);
+  });
+
+  it('stacks the parts without overlap along the bolt axis', () => {
+    // Head on the washer on the upper plate; washer and nut under the lower plate (faces touch, nothing overlaps).
+    expect(P.Y.headUnder - P.WASHER.h).toBe(P.Y.plateTop);
+    expect(P.Y.nutTop + P.WASHER.h).toBe(P.Y.plateBottom);
+    expect(P.Y.nutTop - P.NUT.m).toBe(P.Y.nutBottom);
+    // The bolt passes the holes with clearance on every side.
+    expect(P.HOLE_D - P.BOLT.d).toBeGreaterThan(0.5);
+  });
+
+  it('draws every sheet in both languages', () => {
+    for (const d of boltedJoint.drawings) expect(d.render()).toContain('<svg');
+  });
+});
