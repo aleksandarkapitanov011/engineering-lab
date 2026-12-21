@@ -248,7 +248,7 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'chainGuard',
-      meta: meta(['Предпазител на веригата', 'Chain guard'], ['Въглеродни влакна (кепрова плетка 2×2) в епоксидна смола', 'Carbon fibre (2×2 twill) in epoxy'], ['Покрива горния (опънат) клон и върха на задното зъбно колело. Държи настрана обувката, опашката и гумата и спира маслото, което веригата хвърля.', 'Covers the upper (tight) run and the top of the rear sprocket. Keeps the boot, the tail and the tyre clear and stops the oil the chain throws off.'], [['Дължина', 'Length', '≈ 360 mm']], ['Предпазител', 'Guard']),
+      meta: meta(['Предпазител на веригата', 'Chain guard'], ['Лята пластмаса, черен гланц', 'Moulded plastic, gloss black'], ['Покрива горния (опънат) клон и върха на задното зъбно колело: покрив над веригата, който на външния ръб се заобля надолу в пола отстрани на веригата. Две езичета от полата слизат до рамото на вилката и се закрепват с по един винт. Държи настрана обувката, опашката и гумата и спира маслото, което веригата хвърля.', 'Covers the upper (tight) run and the top of the rear sprocket: a roof over the chain that rounds over at its outer edge into a skirt down the outside of the chain. Two tabs from the skirt reach down to the swingarm, a screw through each. Keeps the boot, the tail and the tyre clear and stops the oil the chain throws off.'], [['Дължина', 'Length', '≈ 400 mm']], ['Предпазител', 'Guard']),
       build: (c) => chainGuard(c.materials),
       position: sc(RW.x, RW.y, 0),
       explode: { offset: sc(-60, 220, -260), order: 1 },

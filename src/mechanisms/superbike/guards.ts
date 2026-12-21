@@ -98,22 +98,94 @@ function rearArc(a0: number, steps = 12): Station[] {
 }
 
 /**
- * Chain guard: a roof over the top run and the top of the rear sprocket, with a skirt down its outer side,
- * bolted to the swingarm. It keeps the rider's boot, the tail and the tyre clear of the chain and its oil.
+ * Chain guard: a moulded cover over the top run and the top of the rear sprocket, as on the real bike. Its
+ * section is one piece: a roof over the chain, rounded over at the outer edge into a skirt that comes down the
+ * outside of the chain (most of its height along the run, tapering away towards the sprocket and at its front
+ * end), its ends closed. Two tabs hang from the skirt to the swingarm's top, a button screw through each. It
+ * keeps the rider's boot, the tail and the tyre clear of the chain and its oil.
+ *
+ * Measured on the swingarm (mm, below the chain's line, under the tabs at z −154…−157): its top at −48.7 round
+ * 100 mm along the run and −28.3 round 200 mm (the highest within ±8 mm of each).
  */
-export function chainGuard(k: MaterialKit): THREE.Group {
-  const st = [...rearArc(PATH.phi + PATH.b + 0.8), ...upperRun(0, 250)];
-  const last = st.length - 1;
-  // The skirt comes down over the upper half of the chain and tapers up at its front end.
-  const taper = (i: number): number => {
-    const x = i - (last - 3);
-    return x <= 0 ? -1.5 : -1.5 + x * 3.2;
+const GUARD = { inner: CHAIN_Z + 13, outer: CHAIN_Z - 16.5, top: 15.5, t: 2.4, corner: 6, skirt: -12, none: 9, run: 290 };
+const TABS = [
+  { at: 100, bottom: -48.3 },
+  { at: 200, bottom: -27.9 },
+];
+
+/** The guard's section (offset from the chain line out along n, z) at a skirt depth `ob`: a closed loop. */
+function guardSection(ob: number): [number, number][] {
+  const { inner, outer, top, t, corner } = GUARD;
+  const c: [number, number] = [top - corner, outer + corner];
+  const pts: [number, number][] = [[top - t, inner], [top, inner]];
+  const arc = (r: number, from: number, to: number): void => {
+    for (let i = 0; i <= 6; i++) {
+      const a = from + ((to - from) * i) / 6;
+      pts.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]);
+    }
   };
-  const roof = slab(band(st, () => 12.5, () => 15), CHAIN_Z - 14.5, CHAIN_Z + 12);
-  const skirt = slab(band(st, taper, () => 15), CHAIN_Z - 16, CHAIN_Z - 13.5);
-  const up = upperRun(0, 250, 120);
-  const bolts = up.slice(0, 3).map(({ p, n }, i) => bolt(p[0] + n[0] * 7 + (i === 0 ? 40 : 0), p[1] + n[1] * 7, CHAIN_Z - 16, 3.2));
-  return scaled(new THREE.Mesh(merge([roof, skirt]), carbon(k)), new THREE.Mesh(merge(bolts), k.chrome()));
+  arc(corner, 0, -Math.PI / 2);
+  pts.push([ob, outer], [ob, outer + t]);
+  arc(corner - t, -Math.PI / 2, 0);
+  return pts;
+}
+
+/** The skirt's depth along the guard: none round the sprocket, full along the run, tapering at both ends. */
+function skirtAt(s: number | null): number {
+  const { skirt, none, run } = GUARD;
+  if (s === null) return none;
+  const t = s < 30 ? s / 30 : s > run - 40 ? (run - s) / 40 : 1;
+  return none + (skirt - none) * Math.max(0, Math.min(1, t));
+}
+
+export function chainGuard(k: MaterialKit): THREE.Group {
+  const st: { st: Station; s: number | null }[] = [
+    ...rearArc(PATH.phi + PATH.b + 0.8).map((x) => ({ st: x, s: null })),
+    ...upperRun(0, GUARD.run, 10).map((x, i) => ({ st: x, s: i * 10 })),
+  ];
+  const at = ({ p, n }: Station, o: number, z: number): number[] => [p[0] + n[0] * o, p[1] + n[1] * o, z];
+  const pos: number[] = [];
+  const idx: number[] = [];
+  const m = guardSection(0).length;
+  st.forEach(({ st: x, s }) => guardSection(skirtAt(s)).forEach(([o, z]) => pos.push(...at(x, o, z))));
+  for (let i = 0; i + 1 < st.length; i++)
+    for (let j = 0; j < m; j++) {
+      const a = i * m + j;
+      const b = i * m + ((j + 1) % m);
+      idx.push(a, a + m, b, b, a + m, b + m); // facing out of the section
+    }
+  // The ends: the section's loop, fanned (it is not convex: triangulated in its own plane).
+  for (const [i, front] of [
+    [0, false],
+    [st.length - 1, true],
+  ] as const) {
+    const sec = guardSection(skirtAt(st[i].s));
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(sec.map(([o, z]) => new THREE.Vector2(o, z)), [])) {
+      if (front) idx.push(i * m + a, i * m + b, i * m + c);
+      else idx.push(i * m + a, i * m + c, i * m + b);
+    }
+  }
+  const shell = new THREE.BufferGeometry();
+  shell.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  shell.setIndex(idx);
+  shell.computeVertexNormals();
+  // The tabs down to the arm, and their screws.
+  const run = upperRun(0, GUARD.run, 1);
+  const tabs: THREE.BufferGeometry[] = [];
+  const bolts: THREE.BufferGeometry[] = [];
+  for (const { at: s0, bottom } of TABS) {
+    const a = run[s0 - 8];
+    const b = run[s0 + 8];
+    const sh = new THREE.Shape();
+    const xy = (x: Station, o: number): THREE.Vector2 => new THREE.Vector2(x.p[0] + x.n[0] * o, x.p[1] + x.n[1] * o);
+    const corners = [xy(a, GUARD.skirt + 1), xy(b, GUARD.skirt + 1), xy(b, bottom + 3), xy(run[s0 + 5], bottom), xy(run[s0 - 5], bottom), xy(a, bottom + 3)];
+    sh.setFromPoints(corners);
+    tabs.push(slab(sh, GUARD.outer, GUARD.outer + GUARD.t, 0.4));
+    const c = run[s0];
+    bolts.push(bolt(c.p[0] + c.n[0] * (bottom + 8), c.p[1] + c.n[1] * (bottom + 8), GUARD.outer, 3.2));
+  }
+  const body = k.paint('#121315', 0.25, 0.38);
+  return scaled(new THREE.Mesh(merge([shell, ...tabs]), body), new THREE.Mesh(merge(bolts), k.chrome()));
 }
 
 /**
