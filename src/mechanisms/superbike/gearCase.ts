@@ -14,6 +14,7 @@ import { castCase } from './look';
 import { flangeHex, place } from './fasteners';
 import { mergeAll } from './rearBrake';
 import { S } from './params';
+import { DRUM, MAIN, R_DRUM } from './gearbox';
 
 /** The lid's top along x (mm): from the back wall's top down to the crankcase's top in front. */
 const LID = { x0: 648, x1: 727, y0: 519, slope: -0.22, z0: -77, z1: 87, t: 6 };
@@ -143,7 +144,99 @@ function back(): THREE.BufferGeometry[] {
     ...[326, 343].map((y) => box(655.5, y - 2, z0 + 10, 658.6, y + 2, sheet.z - 4)),
     ...[361, 377].map((y) => box(655.5, y - 2, z0 + 10, 658.6, y + 2, z1 - 8)),
   ];
-  return [plate, ...steps, top, ...ribs];
+  // Right of z 25, under the step's end: down behind the belly pan's inner sheet (it reaches back to x 645)
+  // to the sump, and a shelf forwards to the step.
+  const tail = [
+    box(636, 306, sheet.z, 640.5, sheet.y + 4, z1),
+    box(636, sheet.y, sheet.z, 663, sheet.y + 4, z1),
+  ];
+  // Behind the clutch (its basket comes back to 628 mm, at z 82 and out): the face carried on out to z 100 down
+  // to 340 mm, clear of the frame's arm above (from 498 mm up, z 98 out).
+  const corner = [box(faceX(490, 90), 340, z1 - 1, faceX(490, 90) + t + 2, 490, 100)];
+  return [plate, ...steps, top, ...ribs, ...tail, ...corner];
+}
+
+/**
+ * The gearbox's floor: the model's case is open under the shift drum and the forks (they come down to 305 mm).
+ * A cast plate from the back wall's lower step forwards to the crankcase, from the left wall to where the belly
+ * pan's inner sheet comes up under the gearbox (20 mm right of the middle). Right of that the floor runs at the
+ * back wall's lower step's bottom (352 mm), over the sheet, either side of the shift drum, whose forks and detent
+ * star hang down to the sheet itself.
+ */
+const FLOOR = { x0: 658.5, x1: 752, y: 300, t: 3, z: [-82, 20] as const, slot: { gap: 8, y: 352, z1: 80 } };
+function floor(): THREE.BufferGeometry[] {
+  const { slot } = FLOOR;
+  return [
+    box(FLOOR.x0, FLOOR.y, FLOOR.z[0], FLOOR.x1, FLOOR.y + FLOOR.t, FLOOR.z[1]),
+    // Up onto the back wall's lower step (its bottom 306 mm).
+    box(FLOOR.x0, FLOOR.y, FLOOR.z[0], FLOOR.x0 + 4.5, 309, FLOOR.z[1]),
+    box(663, slot.y, FLOOR.z[1] - 1, DRUM.x - R_DRUM - slot.gap, slot.y + FLOOR.t, slot.z1),
+    box(DRUM.x + R_DRUM + slot.gap, slot.y, FLOOR.z[1] - 1, FLOOR.x1, slot.y + FLOOR.t, slot.z1),
+  ];
+}
+
+/**
+ * Round the clutch, between the side cover and the clutch cover: the model's crankcase there was cut away round
+ * the clutch basket (its room 70 mm round the main shaft), and from behind and above the basket showed. A cast
+ * wall round it (CLUTCH_WALL: mm round the main shaft, thick, along the crank from the side cover's outer face
+ * to under the clutch cover), over the top, down the back and on under the basket, where it starts at the back
+ * wall's end (80 mm out); in front, as far out as the primary drive's idler turns (to 96 mm right of the middle),
+ * the idler.
+ */
+const CLUTCH_WALL = { r: 63.5, t: 3, z: [86, 131] as const, idlerZ: 97, from: 45, to: 190, frontFrom: -20, low: { to: 335, z0: 80, z1: 131 } };
+function clutchWall(): THREE.BufferGeometry[] {
+  const { r, t, z, idlerZ, from, to, frontFrom, low } = CLUTCH_WALL;
+  const deg = Math.PI / 180;
+  const ring = (a0: number, a1: number, z0: number, z1: number): THREE.BufferGeometry => {
+    const s = new THREE.Shape();
+    s.absarc(MAIN.x, MAIN.y, r + t, a0 * deg, a1 * deg, false);
+    s.absarc(MAIN.x, MAIN.y, r, a1 * deg, a0 * deg, true);
+    s.closePath();
+    return new THREE.ExtrudeGeometry(s, { depth: z1 - z0, bevelEnabled: false, curveSegments: 48 }).translate(0, 0, z0);
+  };
+  // In front the idler (forward of the main shaft, a little up) turns to 96 mm out: that stretch stands right of it.
+  // Its open end under the basket, between the back wall's lower step and the wall, closed (the countershaft's
+  // gears end 418 mm up, the clutch 82 mm out).
+  const end = new THREE.BoxGeometry(50, 59, 3).translate(637, 386.5, 80);
+  return [ring(from, to, z[0], z[1]), ring(frontFrom, from + 1, idlerZ, z[1]), ring(to - 1, low.to, low.z0, low.z1), end];
+}
+
+/**
+ * The left side of the gearbox: the model's case is open there round the shafts behind the sprocket (the
+ * countershaft's gears showed through, 76 mm left of the middle). A cast wall at z −82…−78 from the back wall
+ * forwards to the crank's side, the sprocket's shaft (12 mm round, from z −70 out) through a hole in it.
+ */
+const LEFT = { z: [-82, -78] as const, x: [612, 752] as const, y: [380, 506] as const, shaft: { x: 652, y: 448, r: 14 } };
+function leftWall(): THREE.BufferGeometry[] {
+  const s = new THREE.Shape();
+  const [x0, x1] = LEFT.x;
+  const [y0, y1] = LEFT.y;
+  const r = 8;
+  s.moveTo(x0 + r, y0);
+  s.lineTo(x1, y0);
+  s.lineTo(x1, y1);
+  s.lineTo(x0 + r, y1);
+  s.quadraticCurveTo(x0, y1, x0, y1 - r);
+  s.lineTo(x0, y0 + r);
+  s.quadraticCurveTo(x0, y0, x0 + r, y0);
+  const h = new THREE.Path();
+  h.absarc(LEFT.shaft.x, LEFT.shaft.y, LEFT.shaft.r, 0, 2 * Math.PI, true);
+  s.holes.push(h);
+  // A boss round the shaft's seal, on the outside.
+  const boss = new THREE.Shape();
+  boss.absarc(LEFT.shaft.x, LEFT.shaft.y, LEFT.shaft.r + 7, 0, 2 * Math.PI, false);
+  const bh = new THREE.Path();
+  bh.absarc(LEFT.shaft.x, LEFT.shaft.y, LEFT.shaft.r, 0, 2 * Math.PI, true);
+  boss.holes.push(bh);
+  return [
+    // Below it, from the back wall's lower step forwards (the shock's linkage is behind the step).
+    box(FLOOR.x0, FLOOR.y + FLOOR.t - 1, LEFT.z[0], LEFT.x[1], LEFT.y[0] + 1, LEFT.z[1]),
+    new THREE.ExtrudeGeometry(s, { depth: LEFT.z[1] - LEFT.z[0], bevelEnabled: false, curveSegments: 24 }).translate(0, 0, LEFT.z[0]),
+    new THREE.ExtrudeGeometry(boss, { depth: 4, bevelEnabled: false, curveSegments: 32 }).translate(0, 0, LEFT.z[0] - 4),
+    // The shaft's seal in the hole, its lip just clear of the sprocket's hub (12 mm round).
+    new THREE.RingGeometry(12.4, LEFT.shaft.r + 0.2, 48).translate(LEFT.shaft.x, LEFT.shaft.y, LEFT.z[0] - 2),
+    new THREE.RingGeometry(12.4, LEFT.shaft.r + 0.2, 48).rotateY(Math.PI).translate(LEFT.shaft.x, LEFT.shaft.y, LEFT.z[0] - 2),
+  ];
 }
 
 /** Flange bolts round the lid's edges (heads up) and the side cover's (heads out to the right). */
@@ -176,7 +269,7 @@ export function gearCase(k: MaterialKit): THREE.Group {
   const g = new THREE.Group();
   g.name = 'gearbox-case';
   g.scale.setScalar(S);
-  const shell = new THREE.Mesh(mergeAll([...lid(), ...side(), ...back()]), castCase(k));
+  const shell = new THREE.Mesh(mergeAll([...lid(), ...side(), ...back(), ...leftWall(), ...clutchWall(), ...floor()]), castCase(k));
   shell.name = 'gearbox-case:shell';
   const heads = new THREE.Mesh(mergeAll(bolts()), k.darkSteel());
   heads.name = 'gearbox-case:bolts';
