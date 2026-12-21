@@ -306,8 +306,9 @@ function master(o: Kit, brake: boolean): void {
   // (its top between the body's bottom line and where the body's round leaves its edges: seated on it)
   const st = -(R + Math.sqrt(R * R - 3.5 * 3.5)) / 2;
   o.black.push(slabZ(rrect(12, 8, 2.5, 56, st - 4), 7, m, 0.6));
-  // The fluid pot: smoked, the fluid seen through it, a knurled cap; its band and bracket; the hose.
-  const pot = brake ? { x: 26, z: m + 2, r: 14.2, y0: 48, y1: 84 } : { x: 24, z: m + 2, r: 12, y0: 46, y1: 74 };
+  // The fluid pot: smoked, the fluid seen through it, a knurled cap; its band and bracket; the hose. It sits
+  // low and close over the body, on a short bracket, so its hose is a short thick loop rather than a stem.
+  const pot = brake ? { x: 26, z: m + 2, r: 14.2, y0: 29, y1: 63 } : { x: 24, z: m + 2, r: 12, y0: 28, y1: 54 };
   const { x: px, z: pz, r: pr, y0, y1 } = pot;
   o.smoke.push(yLathe([[0, y0], [pr - 3, y0], [pr - 0.6, y0 + 2], [pr, y0 + 6], [pr + 0.8, y1 - 2], [pr + 0.2, y1], [0, y1]], 32).translate(px, 0, pz));
   o.fluid.push(yLathe([[0, y0 + 1], [pr - 3.2, y0 + 1], [pr - 1.4, y0 + 3], [pr - 0.9, y0 + (y1 - y0) * 0.68], [0, y0 + (y1 - y0) * 0.68]], 28).translate(px, 0, pz));
@@ -323,9 +324,9 @@ function master(o: Kit, brake: boolean): void {
   br.lineTo(bx - 5, y0 + 15);
   br.lineTo(-12, 27);
   br.lineTo(-12, 12);
-  o.alu.push(slabZ(br, 4, m, 0.5));
+  o.alu.push(slabZ(br, 6, m, 0.8));
   o.bar.push(yLathe([[0, R - 2], [4.5, R - 2], [4.5, R + 3], [0, R + 3]], 16).translate(44, 0, m));
-  o.rubber.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(px, y0 + 1, pz), V(px + 1, y0 - 7, pz), V(px + 10, R + 9, m + 1), V(44, R + 2, m)]), 20, 3.2, 12, false));
+  o.rubber.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(px, y0 + 1, pz), V(px + 2, y0 - 5, pz + 4), V(px + 12, R + 8, m + 6), V(44, R + 2.5, m)]), 24, 3.9, 14, false));
 }
 
 /** The banjo under the master cylinder: the face it seats on (bar frame). */
