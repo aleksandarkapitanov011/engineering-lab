@@ -18,6 +18,7 @@ import { fuelCell } from './fuelCell';
 import { cylinderBlocks } from './cylinderBlock';
 import { portFlanges } from './portFlanges';
 import { bellyTray } from './bellyTray';
+import { mirrors, winglets } from './frontAero';
 import { splitGearLever } from './gearLever';
 import { fenderMounts, fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
@@ -349,8 +350,8 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'nose',
-      meta: meta(['Преден обтекател', 'Front fairing'], ['Пластмаса, LED фарове', 'Plastic, LED headlights'], ['Разцепва въздуха пред ездача и носи фаровете; отпред влиза въздухът за въздушната кутия (ram air). Във всяко „око“ горе свети дневната LED лента, в средата е прожекторът на късите светлини, а под него – дълга LED лента в черен канал под прозрачен капак.', 'Parts the air in front of the rider and carries the headlights; the air for the airbox enters at the front (ram air). In each eye the LED daytime light runs along the top, the low-beam projector sits in the middle, and under it a long LED bar glows in a black channel under a clear cover.'], [['Фарове', 'Headlights', 'LED']], ['Нос', 'Nose']),
-      build: (c) => withLivery('nose', fixedPart('nose')(c), c.materials).add(headlights(c.materials)),
+      meta: meta(['Преден обтекател', 'Front fairing'], ['Пластмаса, LED фарове', 'Plastic, LED headlights'], ['Разцепва въздуха пред ездача и носи фаровете; отпред влиза въздухът за въздушната кутия (ram air). Очите са тесни тъмни процепи: горе свети дневната LED лента, в средата върху черен панел е тънката наклонена LED лента на късите светлини в хромирана рамка, а под нея – дълга LED лента в черен канал под прозрачен капак. Отстрани горе на стойки са огледалата с черни корпуси и оранжеви мигачи отпред.', 'Parts the air in front of the rider and carries the headlights; the air for the airbox enters at the front (ram air). The eyes are slim dark slits: the LED daytime light runs along the top, a slim slanted low-beam LED strip in a chrome frame sits on a gloss black bezel in the middle, and under it a long LED bar glows in a black channel under a clear cover. Mirrors with gloss black housings and amber indicators in front stand on stalks out of its upper sides.'], [['Фарове', 'Headlights', 'LED']], ['Нос', 'Nose']),
+      build: (c) => withLivery('nose', fixedPart('nose')(c), c.materials).add(headlights(c.materials), mirrors(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(360, 150, -140), order: 0 },
     },
@@ -363,20 +364,20 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'sideL',
-      meta: meta(['Ляв страничен обтекател', 'Left side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача. Държи се с пет алуминиеви винта с полусферична глава и шайби – към предния обтекател, към долното корито и към скобите отвътре; за сваляне се развиват само те.', 'Covers the engine and guides the air through the radiator and past the rider. Five aluminium button-head screws with washers hold it – to the nose, to the belly pan and to the brackets inside; only they come out to take it off.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Л', 'Fairing L']),
+      meta: meta(['Ляв страничен обтекател', 'Left side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача. Отпред на него стоят карбонови крилца – две профилирани плоскости една над друга, затворени с крайна плоча, които при скорост притискат предното колело към пътя. Държи се с пет алуминиеви винта с полусферична глава и шайби – към предния обтекател, към долното корито и към скобите отвътре; за сваляне се развиват само те.', 'Covers the engine and guides the air through the radiator and past the rider. At its front stand carbon winglets – two cambered blades one over the other, closed by an end plate – that press the front wheel down at speed. Five aluminium button-head screws with washers hold it – to the nose, to the belly pan and to the brackets inside; only they come out to take it off.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Л', 'Fairing L']),
       build: (c) => {
         const g = withLivery('sideL', fixedPart('sideL')(c), c.materials);
-        return g.add(fairingScrews(c.materials, g, -1));
+        return g.add(fairingScrews(c.materials, g, -1), winglets(c.materials, -1));
       },
       position: [0, 0, 0],
       explode: { offset: sc(-320, 130, -460), order: 0 },
     },
     {
       id: 'sideR',
-      meta: meta(['Десен страничен обтекател', 'Right side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача. Държи се с пет алуминиеви винта с полусферична глава и шайби – към предния обтекател, към долното корито и към скобите отвътре; за сваляне се развиват само те.', 'Covers the engine and guides the air through the radiator and past the rider. Five aluminium button-head screws with washers hold it – to the nose, to the belly pan and to the brackets inside; only they come out to take it off.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Д', 'Fairing R']),
+      meta: meta(['Десен страничен обтекател', 'Right side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача. Отпред на него стоят карбонови крилца – две профилирани плоскости една над друга, затворени с крайна плоча, които при скорост притискат предното колело към пътя. Държи се с пет алуминиеви винта с полусферична глава и шайби – към предния обтекател, към долното корито и към скобите отвътре; за сваляне се развиват само те.', 'Covers the engine and guides the air through the radiator and past the rider. At its front stand carbon winglets – two cambered blades one over the other, closed by an end plate – that press the front wheel down at speed. Five aluminium button-head screws with washers hold it – to the nose, to the belly pan and to the brackets inside; only they come out to take it off.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Д', 'Fairing R']),
       build: (c) => {
         const g = withLivery('sideR', fixedPart('sideR')(c), c.materials);
-        return g.add(fairingScrews(c.materials, g, 1));
+        return g.add(fairingScrews(c.materials, g, 1), winglets(c.materials, 1));
       },
       position: [0, 0, 0],
       explode: { offset: sc(-320, 130, 460), order: 0 },

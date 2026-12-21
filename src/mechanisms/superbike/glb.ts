@@ -315,10 +315,11 @@ const PART_LOOKS: Record<string, Record<string, Look>> = {
   frame: { 'Material.038': { color: '#8d939b', metalness: 1, roughness: 0.46, clearcoat: 0.25, clearcoatRoughness: 0.5 } },
   swingarm: { hard_plastic_black: { color: '#26272a', metalness: 0.7, roughness: 0.42 } },
   screen: { 'glass.005': { color: '#4a545e', opacity: 0.42 } },
-  // Headlights (headlights.ts): clear covers and lenses, black-chrome reflectors and a gloss black housing.
+  // Headlights (headlights.ts): clear covers and lenses, dark smoked-chrome reflectors (the eyes read as dark
+  // slits, as on a modern sportbike) and a gloss black housing.
   nose: {
     'glass.005': { color: '#eef4ff', opacity: 0.14 },
-    'Material.027': { color: '#9ba2ab', metalness: 1, roughness: 0.07 },
+    'Material.027': { color: '#3b4048', metalness: 1, roughness: 0.14 },
     hard_plastic_black: { color: '#08090b', metalness: 0.4, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05 },
   },
 };

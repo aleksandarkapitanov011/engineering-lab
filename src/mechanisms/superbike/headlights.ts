@@ -3,9 +3,9 @@
  *
  * Each eye is a slanted slot under a clear cover. Along its upper edge, laid on the chrome lip behind the
  * cover, runs the daytime running light: a light guide that glows white over its whole length. Deeper in,
- * the projector: behind the model's lens the bright LED emitter with the low beam's sharp cut-off and the
- * faint blue fringe a projector's lens throws at its edge, a chrome sleeve round its barrel and an LED ring
- * round that. Lower down, on the slot's back wall, a long LED light bar under the projector (in place of
+ * where the model had a round projector, a gloss black bezel closes the eye's middle (so the eye reads as a
+ * dark slit) and carries the low beam: a slim slanted LED projector strip in a chrome frame, its light cut
+ * off sharp along its top. Lower down, on the slot's back wall, a long LED light bar under the projector (in place of
  * three round modules): a black channel with a lit strip in it under a clear cover. The model's own
  * reflector bowls and the slot's black housing get their finish in glb.ts (PART_LOOKS.nose).
  *
@@ -65,7 +65,31 @@ const LOW_BEAMS: Record<'left' | 'right', LowBeam[]> = {
 };
 
 /** The model's projector lens (left): centre, radius, and the front of its rim; the right one is at zRight. */
-export const PROJECTOR = { x: 1418, y: 747, z: -122.2, zRight: 117.8, r: 17 };
+const PROJECTOR = { x: 1418, y: 747, z: -122.2, zRight: 117.8, r: 17 };
+/**
+ * The bezel over it: 2 mm in front of the lens's rim (1429 mm) and behind the cover (1442 mm and more there)
+ * and the light guide (1434 mm and more); its half length and height, its corners, and its slant (outer end
+ * up, as the eye's top edge runs: 17 mm in 60). The LED strip on it: half length and height.
+ */
+const BEZEL = { x: 1431, half: 24, h: 21, r: 8, slant: Math.atan2(17, 60), strip: { half: 19, h: 3.6 } };
+
+/** A rounded rectangle about (0, 0), w × h, turned by `a` (in the eye's plane: x across = −z, y up). */
+function slot(w: number, h: number, r: number, a: number): THREE.Shape {
+  const s = new THREE.Shape();
+  const pts: THREE.Vector2[] = [];
+  const corner = (cx: number, cy: number, a0: number): void => {
+    for (let i = 0; i <= 5; i++) {
+      const t = a0 + (i / 5) * (Math.PI / 2);
+      pts.push(new THREE.Vector2(cx + r * Math.cos(t), cy + r * Math.sin(t)));
+    }
+  };
+  corner(w / 2 - r, h / 2 - r, 0);
+  corner(-w / 2 + r, h / 2 - r, Math.PI / 2);
+  corner(-w / 2 + r, -h / 2 + r, Math.PI);
+  corner(w / 2 - r, -h / 2 + r, 1.5 * Math.PI);
+  s.setFromPoints(pts.map((p) => p.rotateAround(new THREE.Vector2(), a)));
+  return s;
+}
 
 /** A material that glows by itself: it keeps its glow through the scene's fades and highlights. */
 function glow(k: MaterialKit, color: string, intensity: number, map: THREE.Texture | null = null): THREE.Material {
@@ -186,7 +210,6 @@ export function headlights(k: MaterialKit): THREE.Group {
   if (!ghost) guide.side = THREE.DoubleSide;
   const emitter = glow(k, '#ffffff', 3.6, emitterMap());
   const fringe = glow(k, '#6ea6ff', 3.2);
-  const angel = glow(k, '#e9f2ff', 6);
   const chip = glow(k, '#ffffff', 9);
   const glass = ghost
     ? k.steel()
@@ -202,17 +225,24 @@ export function headlights(k: MaterialKit): THREE.Group {
     // The daytime running light along the lip.
     const strip = new THREE.Mesh(drlBar(side), guide);
     strip.name = 'drl';
-    // The projector: its emitter and blue fringe behind the model's lens, and an LED ring on the barrel's
-    // front shoulder round the lens.
-    const { x, y, r } = PROJECTOR;
+    // The bezel over the model's round projector, and the slim low-beam strip on it. Drawn facing +x with
+    // its x across the eye towards −z on the left (so the slant is mirrored on the right).
+    const { y } = PROJECTOR;
     const z = side < 0 ? PROJECTOR.z : PROJECTOR.zRight;
-    const core = new THREE.Mesh(forward(new THREE.CircleGeometry(r - 3, 40), x - 4, y, z), emitter);
-    core.name = 'projector-led';
-    const edge = new THREE.Mesh(forward(new THREE.TorusGeometry(r - 2.5, 0.7, 8, 48), x - 3.2, y, z), fringe);
-    edge.name = 'projector-fringe';
-    const ring = new THREE.Mesh(forward(new THREE.TorusGeometry(19.4, 0.5, 10, 72), x + 0.6, y, z), angel);
-    ring.name = 'projector-ring';
-    g.add(strip, core, edge, ring);
+    const a = side < 0 ? BEZEL.slant : -BEZEL.slant;
+    const on = (geo: THREE.BufferGeometry, dx: number): THREE.BufferGeometry => forward(geo, BEZEL.x + dx, y, z);
+    const plate = new THREE.Mesh(on(new THREE.ExtrudeGeometry(slot(2 * BEZEL.half, BEZEL.h * 2, BEZEL.r, a), { depth: 1.2, bevelEnabled: false, curveSegments: 4 }), -1.2), housing);
+    plate.name = 'projector-bezel';
+    const { half, h } = BEZEL.strip;
+    const frame = new THREE.Mesh(on(new THREE.ExtrudeGeometry(slot(2 * half + 3, 2 * h + 3, h + 1.4, a), { depth: 0.6, bevelEnabled: false }), 0.05), k.chrome());
+    frame.name = 'projector-frame';
+    const led = new THREE.Mesh(on(new THREE.ShapeGeometry(slot(2 * half, 2 * h, h - 0.2, a), 4), 0.75), emitter);
+    led.name = 'projector-led';
+    // The low beam's cut-off: a fine cold line along the strip's top.
+    const d = h * 0.62;
+    const cut = new THREE.Mesh(on(new THREE.ShapeGeometry(slot(2 * half - 3, 0.7, 0.3, a), 2).translate(-Math.sin(a) * d, Math.cos(a) * d, 0), 0.8), fringe);
+    cut.name = 'projector-cutoff';
+    g.add(strip, plate, frame, led, cut);
     // The lower LED bar: through where the three low-beam modules stood, on past them both ways.
     const bar = lowBar(LOW_BEAMS[side < 0 ? 'left' : 'right']);
     const lows = [
@@ -226,7 +256,7 @@ export function headlights(k: MaterialKit): THREE.Group {
     g.add(...lows);
     if (drlGlow && spot && small) {
       const haze = new THREE.Mesh(drlBar(side, true), drlGlow);
-      const shine = new THREE.Mesh(forward(new THREE.CircleGeometry(20, 40), x + 11.2, y, z), spot);
+      const shine = new THREE.Mesh(on(new THREE.ShapeGeometry(slot(2 * half + 14, 2 * h + 12, h + 6, a), 4), 0.68), spot); // on the frame, round the strip
       const beams = new THREE.Mesh(bar.glow, small);
       haze.name = shine.name = beams.name = 'headlight-glow';
       haze.renderOrder = shine.renderOrder = beams.renderOrder = 5;
