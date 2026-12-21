@@ -10,7 +10,7 @@ import { CRANK, CS, FW, I_FINAL, I_PRIMARY, PRIMARY, RW, R_ROLL, F_ROLL, S, SIXT
 import { riding, wheelFromCrank } from './riding';
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
-import { CREDIT, FACTORY_RED, PAINT, bikePreview, loadBike } from './glb';
+import { CREDIT, FACTORY_RED, PAINT, loadBike } from './glb';
 import { createForces } from './forces';
 import { createStress } from './stress';
 import { motions } from './motion';
@@ -18,17 +18,6 @@ import type { ForcesDef, StressDef } from '../../core/types';
 
 let forcesDef: ForcesDef | undefined;
 let stressDef: StressDef | undefined;
-import { chain, driveChain, frontSprocket, rearSprocket } from './chain';
-import { chainFin, chainGuard, sprocketCover } from './guards';
-import { rearCaliper, swingarmArms } from './swingarm';
-import { frontBrakes, frontHub } from './brakes';
-import { fork } from './fork';
-import { cockpit } from './cockpit';
-import { upholster } from './seat';
-import { frameArms } from './frameArms';
-import { undertailExhaust } from './silencer';
-import { radiatorPack } from './radiator';
-import { FRONT_TYRE, REAR_TYRE, tyre } from './tyres';
 import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
 import { theory } from './theory';
@@ -43,37 +32,25 @@ const thumbnail = `<svg viewBox="0 0 120 80" aria-hidden="true" fill="none" stro
 </svg>`;
 
 /**
- * Still picture of the bike (catalogue card, notebook cover): the light build of the outside parts with the
- * chain and its sprockets, instead of the whole scene with the engine's insides and every shader.
+ * Still picture of the bike (catalogue card, notebook cover): every part as the scene builds it – the bike as it
+ * is now, in its paint, with the carbon, the lights and the exhaust – each at its body's axle where it turns.
  */
 const picture = {
   dir: [0.95, 0.42, -1.25] as [number, number, number],
   load: loadBike,
   build: (k: MaterialKit): THREE.Object3D => {
-    const g = bikePreview();
-    const front = frontSprocket(k);
-    front.position.set(CS.x * S, CS.y * S, 0);
-    const rear = new THREE.Group().add(rearSprocket(k));
-    const links = chain(k);
-    driveChain(links, 0);
-    rear.add(links, chainGuard(k), chainFin(k), sprocketCover(k));
-    rear.position.set(RW.x * S, RW.y * S, 0);
-    const hub = frontHub(k); // with the front discs (the model's are left out)
-    hub.position.set(FW.x * S, FW.y * S, 0);
-    g.add(front, rear, hub, swingarmArms(k), rearCaliper(k), frontBrakes(k), fork(k), cockpit(k), frameArms(k), undertailExhaust(k), radiatorPack(k));
-    // The same tyres and seat as in the scene (parts.ts).
-    for (const [id, spec, at] of [
-      ['wheelR', REAR_TYRE, RW],
-      ['wheelF', FRONT_TYRE, FW],
-    ] as const) {
-      const wheel = g.getObjectByName(id);
-      wheel?.children.filter((o) => o.name === `${id}:rubber_tyre`).forEach((o) => o.removeFromParent());
-      const t = tyre(k, spec);
-      t.position.set(at.x * S, at.y * S, 0);
-      g.add(t);
+    const g = new THREE.Group();
+    const axles = new Map(superbike.kinematics.bodies.map((b) => [b.id, b.origin]));
+    for (const def of superbike.parts) {
+      const part = def.build({ materials: k });
+      part.position.add(new THREE.Vector3(...def.position));
+      const at = def.body ? axles.get(def.body) : undefined;
+      if (at) {
+        const axle = new THREE.Group();
+        axle.position.set(...at);
+        g.add(axle.add(part));
+      } else g.add(part);
     }
-    const seat = g.getObjectByName('seat');
-    if (seat) upholster(seat);
     return g;
   },
 };

@@ -356,40 +356,6 @@ function half(mesh: THREE.Mesh, left: boolean): THREE.BufferGeometry {
 /** Parts in carbon fibre: their file colour gives way to a 2×2 twill under a clear coat (look.ts, FINISHES.carbon). */
 const CARBON_PARTS = new Set(['fender']);
 
-/** Parts seen from outside: what the card picture and the cover photo show. */
-const OUTSIDE = ['frame', 'engine', 'exhaust', 'radiator', 'swingarm', 'shock', 'wheelR', 'fork', 'wheelF', 'fender', 'bars', 'rearsets', 'tank', 'tail', 'seat', 'nose', 'screen', 'sideL', 'sideR', 'belly'];
-
-/**
- * Light build of the whole bike for still pictures: the outside parts only, in their own materials without the
- * surface finish (a handful of shaders to compile in the picture renderer, not the scene's dozens).
- */
-export function bikePreview(): THREE.Group {
-  if (!meshes) throw new Error('Superbike model is not loaded (call loadBike first)');
-  const g = new THREE.Group();
-  for (const id of OUTSIDE) {
-    const part = new THREE.Group();
-    part.name = id;
-    for (const { geometry, material: src } of mergedPart(id)) {
-      const material = src.clone();
-      const look = PART_LOOKS[id]?.[src.name];
-      if (look) material.setValues(look);
-      if (CARBON_PARTS.has(id)) material.setValues(CARBON_LOOK);
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.name = `${id}:${src.name}`; // as in bikePart
-      part.add(mesh);
-    }
-    // The wheels sit on their tyres' middle across the bike, as in the scene (see bikePart).
-    const tyres = part.children.filter((m) => ((m as THREE.Mesh).material as THREE.Material).name === 'rubber_tyre');
-    if (tyres.length) {
-      const box = new THREE.Box3();
-      for (const m of tyres) box.expandByObject(m);
-      part.position.z = -box.getCenter(new THREE.Vector3()).z;
-    }
-    g.add(part);
-  }
-  return g;
-}
-
 /** A geometry with plain float position / normal / uv (the file's are quantised), moved by `mtx`. */
 function baked(geo: THREE.BufferGeometry, mtx: THREE.Matrix4, withUv: boolean): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry();
