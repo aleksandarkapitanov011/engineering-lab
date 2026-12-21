@@ -1,15 +1,16 @@
 :root {
-  --bg: #000000;
-  --surface: #0d0e10;
-  --surface-2: #16181b;
-  --surface-3: #202327;
-  --line: #24272c;
-  --line-strong: #3a3e45;
-  --text: #f3f4f6;
-  --text-dim: #8e959f;
-  --accent: #ff7a1a;
-  --accent-soft: rgba(255, 122, 26, 0.16);
-  --accent-ink: #1b0e03;
+  /* Mechanical Design: a drafting-room palette – blue-black stage, steel greys and a blueprint blue. */
+  --bg: #04070c;
+  --surface: #0a1019;
+  --surface-2: #111a26;
+  --surface-3: #1a2533;
+  --line: #1b2635;
+  --line-strong: #31405a;
+  --text: #eef3fa;
+  --text-dim: #8b99ad;
+  --accent: #3d8bff;
+  --accent-soft: rgba(61, 139, 255, 0.16);
+  --accent-ink: #ffffff;
   --ok: #3ccf7a;
   --err: #ff6363;
   --paper: #f7f5ef;
@@ -19,22 +20,22 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  --thumb-hi: #23272d;
+  --thumb-hi: #1c2736;
   --font: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', Arial, sans-serif;
   color-scheme: dark;
 }
 
 [data-theme='light'] {
-  --bg: #eef0f3;
+  --bg: #edf1f7;
   --surface: #ffffff;
-  --surface-2: #f1f3f6;
-  --surface-3: #e3e7ec;
-  --line: #d4d9e0;
-  --line-strong: #b5bcc6;
-  --text: #171a1f;
-  --text-dim: #5d6671;
-  --accent: #e8620a;
-  --accent-soft: rgba(232, 98, 10, 0.12);
+  --surface-2: #f2f5fa;
+  --surface-3: #e2e8f1;
+  --line: #d2dae6;
+  --line-strong: #aeb9c9;
+  --text: #121a26;
+  --text-dim: #586579;
+  --accent: #1f6fe0;
+  --accent-soft: rgba(31, 111, 224, 0.12);
   --accent-ink: #ffffff;
   --shadow: 0 10px 30px rgba(20, 30, 45, 0.12);
   --thumb-hi: #ffffff;
@@ -178,16 +179,16 @@ p {
   text-decoration: none;
 }
 
-/* App mark: the gear on an orange tile, like the app icon. */
+/* App mark: the gear on a blueprint-blue tile, like the app icon. */
 .brand-mark {
-  --accent: #1b0e03;
+  --accent: #ffffff;
   width: 28px;
   height: 28px;
   flex: none;
   display: grid;
   place-items: center;
   border-radius: 6px;
-  background: linear-gradient(150deg, #ffa053, #ff6a00);
+  background: linear-gradient(150deg, #6aa8ff, #1f63d8);
 }
 
 .brand-mark svg {
@@ -1940,7 +1941,7 @@ input[type='range'] {
 
 .tdraw [data-note]:hover .hit,
 .tdraw [data-note].active .hit {
-  fill: rgba(255, 122, 26, 0.18);
+  fill: var(--accent-soft);
 }
 
 .tdraw [data-note].active text {
@@ -3150,7 +3151,7 @@ input[type='range'] {
 
 /* ---------- Model view: the controls in one technical language ---------- */
 
-/* Views: one segmented bar with hairline dividers; the chosen view is underlined in orange. */
+/* Views: one segmented bar with hairline dividers; the chosen view is underlined in the accent colour. */
 .view-seg {
   gap: 0;
 }
@@ -3198,7 +3199,7 @@ input[type='range'] {
   }
 }
 
-/* Speed panel: an instrument face. Orange mark on the top edge, corner mark, big tabular value,
+/* Speed panel: an instrument face. Accent mark on the top edge, corner mark, big tabular value,
    a thin scale with ticks instead of the browser's slider, and readouts as joined hairline cells. */
 .model-tab .control-panel {
   padding: 12px 14px;
@@ -3284,7 +3285,7 @@ input[type='range'] {
   letter-spacing: 0.04em;
 }
 
-/* The scale: hairline track, orange filled part up to the value, a tick every tenth, square thumb. */
+/* The scale: hairline track, accent-filled part up to the value, a tick every tenth, square thumb. */
 .control-panel input[type='range'] {
   --p: 33%;
   -webkit-appearance: none;
@@ -3516,7 +3517,7 @@ input[type='range'] {
 }
 
 /* ---------- Bottom tabs ---------- */
-/* Numbered cells with hairline dividers; the active one glows faintly from the top, and an orange line
+/* Numbered cells with hairline dividers; the active one glows faintly from the top, and an accent line
    slides along the top edge from tab to tab. */
 .mech .tabbar {
   position: relative;
@@ -3601,7 +3602,7 @@ input[type='range'] {
 }
 
 /* ---------- Top bar ----------
-   Square hairline buttons, a small breadcrumb (folder / open tab) above the title, and an orange segment on
+   Square hairline buttons, a small breadcrumb (folder / open tab) above the title, and an accent segment on
    the bottom line that answers the sliding line of the tabs below. */
 .mech-head {
   position: relative;

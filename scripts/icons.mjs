@@ -1,14 +1,14 @@
 /**
- * Draws the app icons (PNG, no dependencies): an orange gear on the dark app colour.
+ * Draws the app icons (PNG, no dependencies): a blueprint-blue gear on the dark app colour.
  *   node scripts/icons.mjs   → public/icons/icon-192.png, icon-512.png, maskable-512.png
  * "maskable" fills the whole square and keeps the gear inside the 80 % safe zone (Android crops it).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
-const BG = [21, 23, 27];
-const ORANGE = [255, 122, 26];
-const LIGHT = [255, 177, 110];
+const BG = [10, 16, 25];
+const BLUE = [61, 139, 255];
+const LIGHT = [156, 196, 255];
 
 const CRC = new Uint32Array(256).map((_, n) => {
   let c = n;
@@ -61,7 +61,7 @@ function shade(u, v, k) {
   if (r < 0.26) return r < 0.12 ? LIGHT : null; // bore with a small hub dot
   // Soft highlight towards the top left.
   const lit = 0.5 + 0.5 * (-(u + v) / (Math.SQRT2 * k));
-  return ORANGE.map((c, i) => Math.round(c + (LIGHT[i] - c) * Math.max(0, lit - 0.55) * 0.9));
+  return BLUE.map((c, i) => Math.round(c + (LIGHT[i] - c) * Math.max(0, lit - 0.55) * 0.9));
 }
 
 function draw(size, { maskable }) {

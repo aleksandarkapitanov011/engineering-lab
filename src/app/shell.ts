@@ -49,7 +49,7 @@ export class Shell {
   private applyTheme(): void {
     document.documentElement.dataset.theme = this.theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    meta?.setAttribute('content', this.theme === 'dark' ? '#000000' : '#eef0f3');
+    meta?.setAttribute('content', this.theme === 'dark' ? '#04070c' : '#edf1f7');
   }
 
   private toggleTheme(): void {
