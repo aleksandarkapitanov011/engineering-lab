@@ -387,6 +387,98 @@ p {
   }
 }
 
+/* The two parts of the home screen: complex models and basics, as two big tabs under the top bar. */
+.sec-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 18px 0 8px;
+  border: 1px solid var(--line);
+}
+
+.sec-tab {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 16px 18px 18px;
+  color: var(--text-dim);
+  text-decoration: none;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.sec-tab + .sec-tab {
+  border-left: 1px solid var(--line);
+}
+
+.sec-tab:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+/* The active part: lit, with the accent line on top (like the tab bar of a model). */
+.sec-tab[aria-selected='true'] {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.sec-tab[aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: -1px;
+  height: 3px;
+  background: var(--accent);
+}
+
+.sec-tab-num {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.18em;
+  padding-top: 4px;
+  color: var(--text-dim);
+}
+
+.sec-tab[aria-selected='true'] .sec-tab-num {
+  color: var(--accent);
+}
+
+.sec-tab-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sec-tab-text strong {
+  font-size: clamp(15px, 2.4vw, 20px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+.sec-tab-text span {
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+@media (max-width: 520px) {
+  .sec-tab {
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 12px 14px;
+  }
+  .sec-tab-num {
+    padding-top: 0;
+  }
+}
+
+.basics-hero .eyebrow {
+  margin-bottom: 18px;
+}
+
 /* Section heads: label, a hairline, the count. */
 .sec-head {
   display: flex;

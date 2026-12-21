@@ -545,10 +545,18 @@ export interface Preview3D {
 }
 
 /** A folder of the catalogue (e.g. gear drives, complete mechanisms). */
+/**
+ * The two parts of the home screen: the complex models (whole machines and vehicles) and the basics (a library
+ * of machine elements, gear drives and simple mechanisms to learn from).
+ */
+export type CatalogSection = 'complex' | 'basics';
+
 export interface CategoryDef {
   id: string;
   title: LText;
   subtitle: LText;
+  /** Which part of the home screen lists the folder (default: the basics). */
+  section?: CatalogSection;
   /** Inline SVG markup for the folder tile (shown until the 3D picture is ready). */
   thumbnail: string;
   preview?: Preview3D;

@@ -1,4 +1,4 @@
-import type { CatalogEntry, CategoryDef, Mechanism } from './types';
+import type { CatalogEntry, CatalogSection, CategoryDef, Mechanism } from './types';
 
 const categoryList: CategoryDef[] = [];
 const entries: CatalogEntry[] = [];
@@ -11,6 +11,16 @@ export function registerCategory(cat: CategoryDef): void {
 
 export function categories(): readonly CategoryDef[] {
   return categoryList;
+}
+
+/** The folders of one part of the home screen, in registration order. */
+export function categoriesIn(section: CatalogSection): CategoryDef[] {
+  return categoryList.filter((c) => (c.section ?? 'basics') === section);
+}
+
+/** The part of the home screen a folder (by id) belongs to. */
+export function sectionOf(categoryId: string): CatalogSection {
+  return getCategory(categoryId)?.section ?? 'basics';
 }
 
 export function getCategory(id: string): CategoryDef | undefined {

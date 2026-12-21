@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import '../src/mechanisms';
-import { catalogue, categories, entriesIn, getCategory, registerEntry } from '../src/core/registry';
+import { catalogue, categories, categoriesIn, entriesIn, getCategory, registerEntry, sectionOf } from '../src/core/registry';
 
 describe('catalogue folders', () => {
-  it('has the folders of the five fields, in that order', () => {
-    expect(categories().map((c) => c.id)).toEqual(['gears', 'mechanisms', 'fluids', 'motors', 'structures']);
+  it('has the machines folder and the folders of the five fields, in that order', () => {
+    expect(categories().map((c) => c.id)).toEqual(['vehicles', 'gears', 'mechanisms', 'fluids', 'motors', 'structures']);
+  });
+
+  it('splits the home screen into the complex models and the basics', () => {
+    expect(categoriesIn('complex').map((c) => c.id)).toEqual(['vehicles']);
+    expect(categoriesIn('basics').map((c) => c.id)).toEqual(['gears', 'mechanisms', 'fluids', 'motors', 'structures']);
+    // The track bike and the other whole machines are complex models; every gear drive is in the basics.
+    const machines = entriesIn('vehicles').map((e) => e.id);
+    for (const id of ['superbike', 'car-engine', 'jet-engine', 'airplane', 'f1-car', 'ev-drive']) expect(machines).toContain(id);
+    for (const e of catalogue()) if (/gear/.test(e.id) && e.id !== 'manual-gearbox') expect(sectionOf(e.category)).toBe('basics');
   });
 
   it('every entry sits in a known folder and every folder has entries', () => {

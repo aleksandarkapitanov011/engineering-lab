@@ -3,19 +3,23 @@
 ## `src/app/shell.ts`
 
 - Home screen (catalogue) and the mechanism view with a bottom bar of four numbered tabs.
-- **Hash router:** `#/m/<mechId>/<tab>`, tab = `model | assemble | drawing | theory`.
+- **Hash router:** `#/` (complex models), `#/basics` (learn basics), `#/c/<folder>`, `#/m/<mechId>/<tab>`,
+  tab = `model | assemble | drawing | theory`.
 - Top bar: square hairline buttons, folder / tab breadcrumb, БГ / EN switch, theme. The home screen shows the
   version (`__APP_VERSION__`: commit and build date, set by `vite.config.ts`).
-- Home: a big featured card (the last entry with `featured: true` wins – now the superbike), then the folders,
-  ready entries and in-development entries.
+- Home in two parts, switched by two big tabs under the top bar: **Complex models** (whole machines; a big
+  featured card – the last complex entry with `featured: true` wins, now the track bike – then its folders) and
+  **Learn basics** (the library: a head with the counts of models, drawings and questions, then its folders).
+  A folder's back button returns to its part.
 
 ## Registry (`src/core/registry.ts`, `src/mechanisms/index.ts`)
 
-- `registerCategory({ id, title, subtitle, thumbnail, preview })`. Folders in order: `gears`, `mechanisms`,
-  `fluids`, `motors`, `structures`.
+- `registerCategory({ id, title, subtitle, thumbnail, preview, section })`; `section` is `'complex'` or
+  `'basics'` (the default). Folders in order: `vehicles` (complex), then `gears`, `mechanisms`, `fluids`,
+  `motors`, `structures` (basics). `categoriesIn(section)` and `sectionOf(folderId)` read them.
 - `registerEntry(mechanism | teaser)`. Teasers are entries with a 3D picture and "coming soon".
 - Picture builders for folders and teasers: `previews.ts`, `libraryPreviews.ts`, `domainPreviews.ts`,
-  `vehiclePreviews.ts`, `morePreviews.ts` (small procedural models, rendered once).
+  `vehiclePreviews.ts`, `morePreviews.ts`, `basicsPreviews.ts` (small procedural models, rendered once).
 
 ## Catalogue pictures (`src/three/thumbs.ts`)
 

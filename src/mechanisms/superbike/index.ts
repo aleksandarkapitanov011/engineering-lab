@@ -80,7 +80,7 @@ export const superbike: Mechanism = {
   kind: 'mechanism',
   id: 'superbike',
   featured: true,
-  category: 'mechanisms',
+  category: 'vehicles',
   title: L('Пистов мотор', 'Track bike'),
   subtitle: L('Пистов мотор V4: рама, окачване, двигател, верига и обтекатели', 'V4 track bike: frame, suspension, engine, chain and fairings'),
   thumbnail,

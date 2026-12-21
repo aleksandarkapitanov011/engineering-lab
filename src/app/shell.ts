@@ -1,9 +1,10 @@
 /**
- * App shell: catalogue (home) and the mechanism view with the bottom tab bar.
+ * App shell: the home screen in two parts – the complex models and the basics (#/ and #/basics), the folders
+ * (#/c/<id>) and the mechanism view with the bottom tab bar (#/m/<id>/<tab>).
  * It only uses the registry and the generic Mechanism interface.
  */
-import { catalogue, categories, entriesIn, getCategory, getMechanism } from '../core/registry';
-import type { CatalogEntry, CategoryDef, Mechanism, Preview3D } from '../core/types';
+import { catalogue, categoriesIn, entriesIn, getCategory, getMechanism, sectionOf } from '../core/registry';
+import type { CatalogEntry, CatalogSection, CategoryDef, Mechanism, Preview3D } from '../core/types';
 import { CARD_PICTURE, mechanismPreview, thumbnail } from '../three/thumbs';
 import { entitlements } from '../core/entitlements';
 import { storage, type Theme } from '../core/storage';
@@ -78,8 +79,13 @@ export class Shell {
       this.renderCategory(getCategory(parts[1])!);
     } else {
       this.leaveMechanism();
-      this.renderHome();
+      this.renderHome(parts[0] === 'basics' ? 'basics' : 'complex');
     }
+  }
+
+  /** The home screen of a part: #/ for the complex models, #/basics for the basics. */
+  private sectionHref(section: CatalogSection): string {
+    return section === 'basics' ? '#/basics' : '#/';
   }
 
   // ---------- Home / catalogue ----------
@@ -116,19 +122,26 @@ export class Shell {
     );
   }
 
-  private renderHome(): void {
-    const cats = categories().map((cat) => ({ cat, ready: this.readyCount(cat) }));
+  /** Models that can be opened in the folders of one part of the home screen. */
+  private sectionModels(section: CatalogSection): Mechanism[] {
+    const ids = new Set(categoriesIn(section).map((c) => c.id));
+    return catalogue().filter((e): e is Mechanism => e.kind === 'mechanism' && ids.has(e.category));
+  }
+
+  private renderHome(section: CatalogSection): void {
+    const cats = categoriesIn(section).map((cat) => ({ cat, ready: this.readyCount(cat) }));
     const open = cats.filter((c) => c.ready > 0);
     const inDev = cats.filter((c) => c.ready === 0);
-    const featured = [...catalogue()].reverse().find((e): e is Mechanism => e.kind === 'mechanism' && !!e.featured);
-    const total = catalogue().filter((e) => e.kind === 'mechanism').length;
+    const models = this.sectionModels(section);
+    const featured = section === 'complex' ? [...models].reverse().find((e) => !!e.featured) : undefined;
     const page = h(
       'div',
-      { class: 'home' },
+      { class: `home home-${section}` },
       this.art('home'),
       this.topBar(),
-      featured ? this.hero(featured) : null,
-      this.sectionHead(t('catalogue'), this.models(total), 'catalogue'),
+      this.sectionSwitch(section),
+      section === 'complex' ? (featured ? this.hero(featured) : null) : this.basicsHero(models),
+      this.sectionHead(t(section === 'complex' ? 'complexFolders' : 'basicsFolders'), this.models(models.length), 'catalogue'),
       h('div', { class: 'grid-lines folders' }, ...open.map(({ cat, ready }) => this.folderCard(cat, ready))),
       inDev.length ? this.sectionHead(t('inDevTitle'), String(inDev.length)) : null,
       inDev.length ? h('div', { class: 'dev-list' }, ...inDev.map(({ cat }) => this.devFolder(cat))) : null,
@@ -137,18 +150,55 @@ export class Shell {
     this.root.replaceChildren(page);
   }
 
+  /** The two parts of the home screen, side by side: the complex models and the basics. */
+  private sectionSwitch(active: CatalogSection): HTMLElement {
+    const tab = (id: CatalogSection, n: string, title: StringKey, sub: StringKey): HTMLElement => {
+      const count = this.sectionModels(id).length;
+      return h(
+        'a',
+        { class: 'sec-tab', href: this.sectionHref(id), role: 'tab', 'aria-selected': String(id === active) },
+        h('span', { class: 'sec-tab-num', 'aria-hidden': 'true' }, n),
+        h('span', { class: 'sec-tab-text' }, h('strong', null, t(title)), h('span', null, `${t(sub)} · ${this.models(count)}`)),
+      );
+    };
+    return h(
+      'nav',
+      { class: 'sec-switch', role: 'tablist', 'aria-label': t('sections') },
+      tab('complex', '01', 'sectionComplex', 'sectionComplexSub'),
+      tab('basics', '02', 'sectionBasics', 'sectionBasicsSub'),
+    );
+  }
+
+  /** The head of the basics: what the library is, and how much there is to learn in it. */
+  private basicsHero(models: Mechanism[]): HTMLElement {
+    const sum = (f: (m: Mechanism) => number): number => models.reduce((a, m) => a + f(m), 0);
+    const stats = [
+      [models.length, models.length === 1 ? t('modelOne') : t('modelMany')],
+      [sum((m) => m.drawings.length), t('drawingMany')],
+      [sum((m) => m.quiz.length), t('questionMany')],
+    ].filter(([n]) => (n as number) > 0) as [number, string][];
+    return h(
+      'section',
+      { class: 'folder-hero basics-hero' },
+      h('p', { class: 'eyebrow' }, h('span', { class: 'eyebrow-new' }, '02'), h('span', null, t('sectionBasics'))),
+      this.headline(t('basicsTitle')),
+      h('p', { class: 'hero-sub' }, t('basicsLead')),
+      stats.length ? h('div', { class: 'stats' }, ...stats.map(([n, l]) => this.stat(n, l))) : null,
+    );
+  }
+
   /** Background of the menu: space light, stars and a technical drawing that changes every minute. */
   private art(name: string): HTMLElement {
     return createBackdrop(name);
   }
 
-  /** Thin top bar: the mark and the name on the left, language and theme on the right. */
-  private topBar(back = false): HTMLElement {
+  /** Thin top bar: the mark and the name on the left (or a back button to `back`), language and theme on the right. */
+  private topBar(back?: string): HTMLElement {
     return h(
       'header',
       { class: 'top-bar' },
       back
-        ? h('a', { class: 'icon-btn', href: '#/', 'aria-label': t('back'), html: icons.back })
+        ? h('a', { class: 'icon-btn', href: back, 'aria-label': t('back'), html: icons.back })
         : h(
             'a',
             { class: 'brand', href: '#/', 'aria-label': t('appName') },
@@ -279,7 +329,7 @@ export class Shell {
         'div',
         { class: 'home' },
         this.art(`folder:${cat.id}`),
-        this.topBar(true),
+        this.topBar(this.sectionHref(sectionOf(cat.id))),
         h(
           'section',
           { class: 'folder-hero' },

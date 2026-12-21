@@ -1,5 +1,6 @@
 /**
- * Catalogue: folders and the entries in them. To add a mechanism: create a folder next to `spur-gear/`
+ * Catalogue: folders and the entries in them, in the two parts of the home screen – the complex models (whole
+ * machines and vehicles) and the basics (gear drives, mechanisms, fluids, motors, structures). To add a mechanism: create a folder next to `spur-gear/`
  * that exports a `Mechanism` (with its `category`), import it here and register it (replacing its
  * teaser if it had one). The app shell never needs to change.
  */
@@ -14,6 +15,7 @@ import { gearLibraryPreview, mechanismLibraryPreview } from './libraryPreviews';
 import * as dp from './domainPreviews';
 import * as vp from './vehiclePreviews';
 import * as mp from './morePreviews';
+import * as bp from './basicsPreviews';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -37,6 +39,23 @@ function gear(cx: number, cy: number, r: number, z: number, attrs = line): strin
 }
 
 // ---------------------------------------------------------------- Folders
+
+registerCategory({
+  id: 'vehicles',
+  section: 'complex',
+  title: { bg: 'Машини и превозни средства', en: 'Machines and vehicles' },
+  subtitle: {
+    bg: 'Цели машини от стотици детайли: мотори, коли, самолети и двигателите им',
+    en: 'Whole machines of hundreds of parts: bikes, cars, aircraft and their engines',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
+    <circle ${line} cx="26" cy="54" r="16"/><circle ${line} cx="94" cy="54" r="16"/>
+    <path ${line} d="M26 54 L48 30 H74 L94 54 M48 30 L58 50 H74 L80 30 M74 30 L84 18 H96"/>
+    <path ${thin} d="M52 26 Q62 16 76 22"/>
+  </svg>`,
+  // The track bike, the folder's flagship (its studio picture is shipped as the folder's picture too).
+  preview: superbike.preview,
+});
 
 registerCategory({
   id: 'gears',
@@ -188,15 +207,15 @@ planned('structures', 'portal-frame', ['Рамка на хале', 'Portal frame
 // ---------------------------------------------------------------- Vehicles (models to come)
 planned('mechanisms', 'differential', ['Диференциал', 'Differential'], ['Как колелата в завой се въртят с различни обороти', 'How the wheels turn at different speeds in a bend'],
   `<circle ${line} cx="60" cy="40" r="26"/><circle ${line} cx="60" cy="40" r="11"/><path ${line} d="M4 40 H34 M86 40 H116 M60 14 V4"/><path ${thin} d="M49 40 H71 M60 29 V51"/>`, vp.differentialPreview);
-planned('mechanisms', 'car-engine', ['Автомобилен двигател', 'Car engine'], ['Четиритактов редови двигател: бутала, колянов вал, газоразпределение', 'Four-stroke inline engine: pistons, crankshaft, valve train'],
+planned('vehicles', 'car-engine', ['Автомобилен двигател', 'Car engine'], ['Четиритактов редови двигател: бутала, колянов вал, газоразпределение', 'Four-stroke inline engine: pistons, crankshaft, valve train'],
   `<rect ${line} x="20" y="10" width="80" height="40" rx="3"/><path ${thin} d="M30 10 V50 M50 10 V50 M70 10 V50 M90 10 V50"/><path ${line} d="M14 64 H106 M30 64 L36 50 M50 64 L44 50 M70 64 L76 50 M90 64 L84 50"/>`, vp.carEnginePreview);
 planned('mechanisms', 'manual-gearbox', ['Скоростна кутия', 'Manual gearbox'], ['Пет предавки, синхронизатори и превключване', 'Five gears, synchronisers and shifting'],
   `<path ${line} d="M4 30 H116 M4 58 H116"/><rect ${line} x="14" y="20" width="8" height="20"/><rect ${line} x="34" y="22" width="8" height="16"/><rect ${line} x="54" y="24" width="8" height="12"/><rect ${line} x="74" y="25" width="8" height="10"/><rect ${line} x="14" y="50" width="8" height="16"/><rect ${line} x="34" y="48" width="8" height="20"/><path ${line} d="M60 8 V2 M56 2 H64"/>`, vp.manualGearboxPreview);
-planned('fluids', 'jet-engine', ['Самолетен двигател', 'Jet engine'], ['Турбовентилаторен двигател: вентилатор, компресор, горивна камера, турбина', 'Turbofan: fan, compressor, combustor, turbine'],
+planned('vehicles', 'jet-engine', ['Самолетен двигател', 'Jet engine'], ['Турбовентилаторен двигател: вентилатор, компресор, горивна камера, турбина', 'Turbofan: fan, compressor, combustor, turbine'],
   `<path ${line} d="M10 16 L96 22 L110 34 L96 46 L10 52 Z"/><path ${thin} d="M24 18 V50 M30 18 V50 M50 26 V42 M56 26 V42 M62 26 V42 M80 28 V40"/><path ${line} d="M68 30 H76 V38 H68 Z"/>`, vp.jetEnginePreview);
-planned('fluids', 'airplane', ['Самолет', 'Airplane'], ['Подемна сила, съпротивление, стабилност и управление', 'Lift, drag, stability and control'],
+planned('vehicles', 'airplane', ['Самолет', 'Airplane'], ['Подемна сила, съпротивление, стабилност и управление', 'Lift, drag, stability and control'],
   `<path ${line} d="M8 40 Q14 34 26 34 H96 L112 22 L110 36 Q114 40 106 42 H26 Q14 44 8 40 Z"/><path ${line} d="M50 38 L76 64 H86 L68 38 M50 36 L72 16 H80 L66 36"/>`, vp.airplanePreview);
-planned('fluids', 'f1-car', ['Болид от Формула 1', 'Formula 1 car'], ['Притискаща сила, крила и съпротивление на въздуха', 'Downforce, wings and air drag'],
+planned('vehicles', 'f1-car', ['Болид от Формула 1', 'Formula 1 car'], ['Притискаща сила, крила и съпротивление на въздуха', 'Downforce, wings and air drag'],
   `<path ${line} d="M8 50 H112 M14 50 L20 40 H48 L58 30 H70 L78 40 H104 L110 50"/><circle ${line} cx="30" cy="54" r="9"/><circle ${line} cx="92" cy="54" r="10"/><path ${line} d="M96 26 H116 M106 26 V38 M4 56 H22"/><path ${thin} d="M10 20 C40 14 80 14 116 18"/>`, vp.f1Preview);
 
 // ---------------------------------------------------------------- Six models in every folder (models to come)
@@ -210,7 +229,7 @@ planned('mechanisms', 'cam-mechanism', ['Гърбичен механизъм', '
   `<path ${line} d="M60 70 C36 70 34 44 46 34 C54 26 66 26 74 34 C86 44 84 70 60 70 Z"/><circle ${line} cx="60" cy="54" r="5"/><circle ${line} cx="60" cy="22" r="6"/><path ${line} d="M60 16 V2 M52 8 H68"/>`, mp.camPreview);
 planned('motors', 'pmsm', ['Синхронен двигател с постоянни магнити', 'Permanent-magnet synchronous motor'], ['Магнити на ротора, синхронни обороти, висок КПД', 'Rotor magnets, synchronous speed, high efficiency'],
   `<circle ${line} cx="60" cy="40" r="30"/><circle ${line} cx="60" cy="40" r="17"/><path ${thin} d="M60 23 V57 M43 40 H77 M48 28 L72 52 M72 28 L48 52"/><text x="56" y="20" font-size="9" fill="currentColor">N</text><text x="56" y="68" font-size="9" fill="currentColor">S</text>`, mp.pmsmPreview);
-planned('motors', 'ev-drive', ['Двигател на електромобил', 'Electric car drive'], ['Двигател, редуктор и инвертор в един блок', 'Motor, reduction gear and inverter in one unit'],
+planned('vehicles', 'ev-drive', ['Двигател на електромобил', 'Electric car drive'], ['Двигател, редуктор и инвертор в един блок', 'Motor, reduction gear and inverter in one unit'],
   `<rect ${line} x="10" y="30" width="50" height="30" rx="8"/><rect ${line} x="60" y="22" width="22" height="44" rx="3"/><rect ${line} x="14" y="14" width="42" height="12"/><path ${line} d="M82 50 H114"/><path ${thin} d="M8 20 C2 30 2 40 8 46"/>`, mp.evDrivePreview);
 planned('motors', 'alternator', ['Генератор (алтернатор)', 'Alternator'], ['Как въртенето става електричество – индукция и токоизправяне', 'How rotation becomes electricity – induction and rectification'],
   `<circle ${line} cx="52" cy="40" r="28"/><path ${thin} d="M52 12 V68 M24 40 H80 M32 20 L72 60 M72 20 L32 60"/><rect ${line} x="80" y="30" width="10" height="20"/><path ${line} d="M90 40 H114"/>`, mp.alternatorPreview);
@@ -218,5 +237,16 @@ planned('structures', 'transmission-tower', ['Кула на далекопров
   `<path ${line} d="M40 76 L54 6 H66 L80 76 M44 56 H76 M48 36 H72 M51 20 H69 M44 56 L72 36 M76 56 L48 36"/><path ${line} d="M20 20 H100 M28 34 H92"/><path ${thin} d="M20 20 V28 M100 20 V28 M28 34 V42 M92 34 V42"/>`, mp.towerPreview);
 planned('structures', 'overhead-crane', ['Мостов кран', 'Overhead crane'], ['Главна греда, количка и провисване под товар', 'Main girder, trolley and deflection under load'],
   `<path ${line} d="M10 76 V20 M110 76 V20 M6 18 H114 M6 26 H114"/><rect ${line} x="52" y="12" width="16" height="8"/><path ${thin} d="M60 26 V52"/><path ${line} d="M54 52 H66 L60 60 Z"/>`, mp.overheadCranePreview);
+// ---------------------------------------------------------------- Basics kept at six per folder (models to come)
+planned('fluids', 'centrifugal-pump', ['Центробежна помпа', 'Centrifugal pump'], ['Работно колело и спирален корпус: дебит, напор и КПД', 'Impeller and volute: flow, head and efficiency'],
+  `<path ${line} d="M60 14 C82 14 96 30 96 46 C96 62 82 72 60 72 C40 72 26 60 26 44 C26 28 40 18 60 18"/><circle ${thin} cx="60" cy="44" r="8"/><path ${thin} d="M60 36 C56 28 52 26 46 26 M68 44 C76 40 78 36 78 30 M60 52 C64 60 68 62 74 62 M52 44 C44 48 42 52 42 58"/><path ${line} d="M96 46 V6 M88 6 H104"/>`, bp.centrifugalPumpPreview);
+planned('fluids', 'venturi', ['Разходомер на Вентури', 'Venturi meter'], ['Стеснение в тръбата: по-голяма скорост и по-ниско налягане', 'A narrowing in the pipe: higher speed and lower pressure'],
+  `<path ${line} d="M4 30 H36 L52 38 H62 L100 30 H116 M4 62 H36 L52 54 H62 L100 62 H116"/><path ${thin} d="M24 30 V8 M57 38 V8 M24 8 H57"/><path ${line} d="M24 30 V14 M57 38 V24"/>`, bp.venturiPreview);
+planned('fluids', 'propeller', ['Корабно витло', 'Ship propeller'], ['Тяга от въртящи се лопатки: стъпка, приплъзване и кавитация', 'Thrust from turning blades: pitch, slip and cavitation'],
+  `<circle ${line} cx="60" cy="40" r="7"/><path ${line} d="M60 33 C50 20 52 8 64 6 C74 6 72 22 63 33 M67 42 C80 34 92 36 94 48 C94 58 78 56 67 46 M60 47 C70 60 68 72 56 74 C46 74 48 58 57 47 M53 38 C40 46 28 44 26 32 C26 22 42 24 53 34"/>`, bp.propellerPreview);
+planned('mechanisms', 'slider-crank', ['Колянно-мотовилков механизъм', 'Slider-crank'], ['Въртене в праволинейно движение: ход, скорост и ускорение на буталото', 'Rotation into straight motion: stroke, speed and acceleration of the piston'],
+  `<circle ${line} cx="30" cy="44" r="20"/><circle ${thin} cx="30" cy="44" r="4"/><circle ${line} cx="42" cy="30" r="4"/><path ${line} d="M42 30 L82 44"/><rect ${line} x="80" y="34" width="20" height="20"/><path ${thin} d="M74 30 H116 M74 58 H116"/>`, bp.sliderCrankPreview);
+planned('motors', 'servo-motor', ['Серводвигател', 'Servo motor'], ['Енкодер и обратна връзка: точно положение и момент', 'Encoder and feedback: precise position and torque'],
+  `<rect ${line} x="18" y="22" width="56" height="36" rx="3"/><rect ${line} x="74" y="18" width="8" height="44"/><rect ${line} x="82" y="28" width="18" height="24"/><path ${line} d="M100 40 H116"/><rect ${thin} x="8" y="28" width="10" height="24"/><path ${thin} d="M30 22 V58 M42 22 V58 M54 22 V58"/>`, bp.servoPreview);
 planned('structures', 'pressure-vessel', ['Резервоар под налягане', 'Pressure vessel'], ['Обвивка, дъна и щуцер: напрежения от налягането (FEM)', 'Shell, heads and nozzle: stresses from the pressure (FEM)'],
   `<path ${line} d="M24 24 H96 C112 24 112 56 96 56 H24 C8 56 8 24 24 24 Z"/><path ${line} d="M64 24 V12 M58 12 H70 M34 56 L28 70 H48 L42 56 M86 56 L80 70 H100 L94 56"/>`, mp.pressureVesselPreview);
