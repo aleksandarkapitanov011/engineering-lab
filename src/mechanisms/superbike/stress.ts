@@ -246,6 +246,10 @@ export function createStress(): StressDef {
       'Анализ с крайни елементи (FEA) на два плоски детайла по пътя на най-големите сили: носача на предния спирачен диск при спиране и задното зъбно колело при пълна газ. Равнинно напрегнато състояние, линейно-еластичен материал (алуминий 7075-T6), триъгълни елементи. Цветовете върху модела са еквивалентното напрежение по фон Мизес; в графиките са контурът на напрежението, деформираната форма (увеличена) и сходимостта на мрежата. Оборотите идват от плъзгача на модела.',
       'Finite element analysis (FEA) of two flat parts on the path of the biggest forces: the carrier of the front brake disc under braking and the rear sprocket at full throttle. Plane stress, linear elastic material (7075-T6 aluminium), triangular elements. The colours on the model are the von Mises equivalent stress; the plots show the stress contour, the deformed shape (magnified) and the mesh convergence. The engine speed comes from the model slider.',
     ),
+    note: L(
+      'Плоските модели са разделени на триъгълни елементи; цветовете са на ивици, всяка с една дванадесета от скалата вдясно. Сивите точки са закрепените възли (болтовете към главината и шпилките на зъбното колело), белите стрелки са силите (от втулките на диска и от ролките на веригата), кръгчето е най-голямото напрежение извън зоната, в която влизат силите. Деформацията е увеличена, за да се види; пунктирът е формата без натоварване. Изгледите са завъртени като колелата на модела.',
+      'The flat models are divided into triangular elements; the colours come in bands, each a twelfth of the scale on the right. Grey dots are the fixed nodes (the bolts to the hub and the sprocket studs), white arrows are the forces (from the disc bobbins and the chain rollers), the circle is the highest stress outside the zone where the forces go in. The deformation is magnified to be seen; the dashed line is the shape without load. The views are turned as the wheels of the model are.',
+    ),
     params: [
       { id: 'k', label: L('Предавка', 'Gear'), kind: 'choice', options: GEARS.map((_, i) => i + 1), default: 1, format: (v) => `${v}` },
       {

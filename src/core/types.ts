@@ -391,6 +391,8 @@ export interface StressDef {
   title: LText;
   intro: LText;
   params: LabParam[];
+  /** What the plots show (under them); none: the default note on the tooth models of the gear drives. */
+  note?: LText;
   /** `bodyAngles`: current rotation of each kinematic body (rad), to find e.g. the loaded tooth. */
   evaluate(values: Record<string, number>, inputRpm: number, bodyAngles: Record<string, number>): StressResult;
 }

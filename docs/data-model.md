@@ -17,7 +17,7 @@
 | `lab` | Parameter lab: regenerates the mechanism live, with design warnings |
 | `forces` | Forces and strength: values, checks, 3D force arrows |
 | `closeUp` | Camera flies into the working zone; a live overlay |
-| `stress` | Colours parts by stress (FEM / beam theory / Hertz) |
+| `stress` | Colours parts by stress (FEM / beam theory / Hertz); optional `note` explains its plots (default: the gear tooth models) |
 | `mounting` | Mounting errors: body poses, a plot, live markers |
 | `measure` | Measuring exercise with a micrometer |
 | `motions` | Motions the Model tab can play ([superbike-motions.md](superbike-motions.md)) |

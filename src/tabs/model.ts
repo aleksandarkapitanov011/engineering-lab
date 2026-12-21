@@ -441,7 +441,7 @@ function createStressPanel(
     h('div', { class: 'info-label', style: 'margin-top:12px' }, t('stressPlot')),
     plotChips,
     canvas,
-    h('p', { class: 'lab-hint' }, t('stressPlotNote')),
+    h('p', { class: 'lab-hint' }, first.note ? lt(first.note) : t('stressPlotNote')),
     h('div', { class: 'info-label', style: 'margin-top:12px' }, t('stressChecks')),
     checksEl,
     h('div', { class: 'info-label', style: 'margin-top:12px' }, t('stressValues')),
