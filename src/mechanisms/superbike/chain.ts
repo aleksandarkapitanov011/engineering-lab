@@ -205,6 +205,16 @@ export function frontSprocket(k: MaterialKit): THREE.Group {
   return scaledGroup(mesh(teeth, k.darkSteel()), mesh(hub, k.steel()), mesh(nut, k.chrome()), mesh(shaft, k.bearingSteel()));
 }
 
+/** Outline of the rear sprocket's teeth (rear wheel frame, mm), as the 3D plate is cut: for its stress analysis. */
+export function rearSprocketOutline(): [number, number][] {
+  return sprocketShape(Z_R, RR, PATH.phaseR)
+    .getPoints()
+    .map((p) => [p.x, p.y] as [number, number]);
+}
+
+/** Pitch radius of the rear sprocket as the model draws it, and the angle of its first roller seat (rad). */
+export const REAR_SEATS = { r: RR, phase: PATH.phaseR, seat: ROLLER_R + 0.45 };
+
 /** Rear sprocket on the rear hub (rear wheel frame): lightened aluminium with its carrier bolts. */
 export function rearSprocket(k: MaterialKit): THREE.Group {
   const s = sprocketShape(Z_R, RR, PATH.phaseR);

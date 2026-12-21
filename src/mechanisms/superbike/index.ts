@@ -12,10 +12,12 @@ import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { CREDIT, FACTORY_RED, PAINT, bikePreview, loadBike } from './glb';
 import { createForces } from './forces';
+import { createStress } from './stress';
 import { motions } from './motion';
-import type { ForcesDef } from '../../core/types';
+import type { ForcesDef, StressDef } from '../../core/types';
 
 let forcesDef: ForcesDef | undefined;
+let stressDef: StressDef | undefined;
 import { chain, driveChain, frontSprocket, rearSprocket } from './chain';
 import { chainFin, chainGuard, sprocketCover } from './guards';
 import { rearCaliper, swingarmArms } from './swingarm';
@@ -155,6 +157,9 @@ export const superbike: Mechanism = {
   // Made on first use: its data imports the gearbox, which must not load before this module is done.
   get forces() {
     return (forcesDef ??= createForces());
+  },
+  get stress() {
+    return (stressDef ??= createStress());
   },
   paint: {
     materials: PAINT,

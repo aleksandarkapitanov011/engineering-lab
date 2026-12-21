@@ -25,6 +25,11 @@ const R_ROTOR = 116;
 const R_CARRIER = 114;
 const R_BOBBIN = 115;
 const BOBBINS = 10;
+/**
+ * The carrier's own shape (its stress analysis, stress.ts, meshes the same): the bore, the six windows between
+ * the spokes (slots from winIn to winOut, ± winHalf round their middle), the bolts to the hub and the thickness.
+ */
+export const CARRIER = { rOut: R_CARRIER, bore: 40, windows: 6, winIn: 66, winOut: 100, winHalf: 0.24, bolts: 6, boltR: 50, t: 5, bobbins: BOBBINS, bobbinR: R_BOBBIN };
 /** The bobbins' heads stand this far either side of the disc's middle. */
 const BOBBIN_HALF = 4.5;
 /** The caliper body: its halves from R_BODY_IN to R_BODY_OUT, either side of the disc from BODY_GAP to BODY_OUT. */
@@ -636,11 +641,11 @@ function frontDiscs(k: MaterialKit): THREE.Group {
       ring.holes.push(h);
     }
   const carrier = new THREE.Shape(circle(R_CARRIER));
-  carrier.holes.push(new THREE.Path(circle(40, 96, true)));
+  carrier.holes.push(new THREE.Path(circle(CARRIER.bore, 96, true)));
   // Six windows between the spokes.
-  for (let i = 0; i < 6; i++) {
-    const a = ((i + 0.5) / 6) * Math.PI * 2;
-    const w = bean(66, 100, a - 0.24, a + 0.24, O, 16);
+  for (let i = 0; i < CARRIER.windows; i++) {
+    const a = ((i + 0.5) / CARRIER.windows) * Math.PI * 2;
+    const w = bean(CARRIER.winIn, CARRIER.winOut, a - CARRIER.winHalf, a + CARRIER.winHalf, O, 16);
     carrier.holes.push(new THREE.Path(w.getPoints().reverse()));
   }
   const rotors: THREE.BufferGeometry[] = [];
@@ -651,7 +656,7 @@ function frontDiscs(k: MaterialKit): THREE.Group {
     const z = e * DISC_Z;
     rotors.push(extrudeCentered(ring, 2 * DISC_HALF, { bevel: 0.4, curveSegments: 10 }).translate(0, 0, z));
     // The carrier sits 3 mm in from the ring, on the hub's flange.
-    carriers.push(extrudeCentered(carrier, 5, { bevel: 0.6, curveSegments: 16 }).translate(0, 0, z - e * 3.5));
+    carriers.push(extrudeCentered(carrier, CARRIER.t, { bevel: 0.6, curveSegments: 16 }).translate(0, 0, z - e * 3.5));
     for (let i = 0; i < BOBBINS; i++) {
       const a = (i / BOBBINS) * Math.PI * 2;
       const x = R_BOBBIN * Math.cos(a);
@@ -663,9 +668,9 @@ function frontDiscs(k: MaterialKit): THREE.Group {
       }
     }
     // Six bolts through the carrier into the flange.
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      bolts.push(place(flangeHex(8, 4.5), new THREE.Vector3(50 * Math.cos(a), 50 * Math.sin(a), z - e * 1), new THREE.Vector3(0, 0, e)));
+    for (let i = 0; i < CARRIER.bolts; i++) {
+      const a = (i / CARRIER.bolts) * Math.PI * 2;
+      bolts.push(place(flangeHex(8, 4.5), new THREE.Vector3(CARRIER.boltR * Math.cos(a), CARRIER.boltR * Math.sin(a), z - e * 1), new THREE.Vector3(0, 0, e)));
     }
   }
   const g = new THREE.Group();
