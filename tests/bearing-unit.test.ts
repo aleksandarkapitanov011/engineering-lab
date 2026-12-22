@@ -13,6 +13,7 @@ import { GDT_NOTES } from '../src/ui/gdt';
 import { createMaterialKit } from '../src/three/materials';
 import { bearingUnit } from '../src/mechanisms/bearing-unit';
 import * as P from '../src/mechanisms/bearing-unit/params';
+import { loadForLife } from '../src/mechanisms/bearing-unit/forces';
 
 describe('bearing arrangement', () => {
   it('is registered in the bearings folder', () => {
@@ -123,6 +124,29 @@ describe('bearing arrangement', () => {
     expect(outerB.getObjectByName('balls')).toBeDefined();
     expect(outerB.getObjectByName('inner')).toBeUndefined();
     expect(ballParts.find((p) => p.id === 'innerB')!.build({ materials: kit }).name).toBe('inner');
+  });
+
+  it('shows the forces of the helical teeth and the reactions in both planes', () => {
+    const f = bearingUnit.forces!;
+    const r = f.evaluate({ power: P.POWER_KW, KA: 1 }, P.RPM);
+    expect(r.warnings[0].level).toBe('ok');
+    const arrow = (label: string) => r.arrows.find((a) => a.label.startsWith(label))!;
+    // The reactions balance the tooth forces in the plane across the shaft.
+    const sum = [0, 0];
+    for (const a of [arrow('Ft'), arrow('Fr'), arrow('R_A'), arrow('R_B')]) {
+      const n = Math.hypot(...a.dir);
+      sum[0] += (a.dir[1] / n) * a.magnitude;
+      sum[1] += (a.dir[2] / n) * a.magnitude;
+    }
+    expect(Math.abs(sum[0])).toBeLessThan(1e-6);
+    expect(Math.abs(sum[1])).toBeLessThan(1e-6);
+    // The limit of the life check is the load that gives exactly the target life.
+    expect(P.analyse(P.DEFAULT_CONFIG).A.P).toBeLessThan(loadForLife(P.BEARING_A.C, 'ball', P.RPM));
+    const PB = loadForLife(P.BEARING_B.C, 'roller', P.RPM);
+    expect(P.LIFE_TARGET * (PB / P.J0.RB) ** (10 / 3)).toBeCloseTo(P.J0.B.L10h, 6);
+    // KA 1.75 at the full power: bearing A no longer reaches its life.
+    const shock = f.evaluate({ power: P.POWER_KW, KA: 1.75 }, P.RPM);
+    expect(shock.warnings.some((w) => w.level === 'error' && (w.text.en ?? '').startsWith('Bearing A'))).toBe(true);
   });
 
   it('draws every sheet', () => {
