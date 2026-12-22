@@ -1,13 +1,13 @@
 {
-  "cover:superbike": "cover-superbike.5cc81701.webp",
+  "cover:superbike": "cover-superbike.c0f6e5de.webp",
   "part:v1:spur-gear:gear2:98x47.23": "part-v1-spur-gear-gear2-98x47-23.4ff3c5c6.webp",
   "part:v1:spur-gear:pinion:98x47.23": "part-v1-spur-gear-pinion-98x47-23.7a437295.webp",
   "part:v1:spur-gear:shaft1:92x31.23": "part-v1-spur-gear-shaft1-92x31-23.c78bb1b9.webp",
   "part:v1:spur-gear:shaft2:86x31.23": "part-v1-spur-gear-shaft2-86x31-23.b353cff8.webp",
   "studio:cat:gears": "studio-cat-gears.67818579.webp",
-  "studio:cat:vehicles": "studio-cat-vehicles.4fa094c0.webp",
+  "studio:cat:vehicles": "studio-cat-vehicles.e9af621a.webp",
   "studio:mechanism:bevel-gear": "studio-mechanism-bevel-gear.b81464fb.webp",
   "studio:mechanism:helical-bevel-gearbox": "studio-mechanism-helical-bevel-gearbox.de878424.webp",
   "studio:mechanism:spur-gear": "studio-mechanism-spur-gear.7115a385.webp",
-  "studio:mechanism:superbike": "studio-mechanism-superbike.940105d4.webp"
+  "studio:mechanism:superbike": "studio-mechanism-superbike.954d0d9d.webp"
 }
