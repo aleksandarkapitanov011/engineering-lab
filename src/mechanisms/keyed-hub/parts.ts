@@ -27,8 +27,8 @@ const shaft = (j: KeyJoint) => ({ materials }: PartBuildContext) => {
     { z0: Z.shoulder1, z1: Z.shaftEnd, r },
   ];
   // The keyway is cut on +X; turned to +Y so that it is on top when the shaft stands still (as on the drawings).
-  // Rings every 2.5 mm along the shaft, so that the stress view shows the peaks at the keyway and the shoulder.
-  const geo = steppedShaft(segs, 1, { z0: j.keyway.z0, z1: j.keyway.z1, b: KEY.b, t1: KEY.t1 }, 2.5).rotateZ(Math.PI / 2);
+  // Rings every 4 mm along the shaft, so that the stress view shows the peaks at the keyway and the shoulder.
+  const geo = steppedShaft(segs, 1, { z0: j.keyway.z0, z1: j.keyway.z1, b: KEY.b, t1: KEY.t1 }, 4).rotateZ(Math.PI / 2);
   return new THREE.Mesh(geo, materials.steel());
 };
 
@@ -86,7 +86,7 @@ const pulley = (j: KeyJoint) => ({ materials }: PartBuildContext) => {
   hub.absarc(0, 0, PULLEY.hubD / 2, 0, Math.PI * 2, false);
   // 0.1 mm more than the shaft and the key, only so that coincident faces do not flicker in the section view.
   hub.holes.push(keyedBorePath(D / 2 + 0.1, KEY.b + 0.2, KEY.t2 + 0.2));
-  const hubGeo = extrudeCentered(hub, PULLEY.hubL, { bevel: 0.8, curveSegments: 64, steps: 20 }).rotateZ(Math.PI / 2);
+  const hubGeo = extrudeCentered(hub, PULLEY.hubL, { bevel: 0.8, curveSegments: 64, steps: 10 }).rotateZ(Math.PI / 2);
   // Rim and web, relative to the middle of the hub.
   const R = PULLEY.outerD / 2;
   const ri = PULLEY.rimInnerD / 2;
