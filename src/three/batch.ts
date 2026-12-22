@@ -75,6 +75,9 @@ function batchOf(list: THREE.Mesh[], material: Mat): THREE.BatchedMesh {
   out.material = material;
   out.name = 'batch';
   out.frustumCulled = false;
+  // (Asked for only to sort the scene; working it out from every piece takes long.)
+  out.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+  out.boundingBox = new THREE.Box3();
   out.matrixAutoUpdate = false;
   out.matrixWorldAutoUpdate = false; // the pieces give their places in the world
   out.raycast = () => undefined;
