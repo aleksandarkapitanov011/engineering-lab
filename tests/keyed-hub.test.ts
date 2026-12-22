@@ -15,6 +15,7 @@ import { keyedHub } from '../src/mechanisms/keyed-hub';
 import * as P from '../src/mechanisms/keyed-hub/params';
 import { failureTorques } from '../src/mechanisms/keyed-hub/overload';
 import { shaftFatigue } from '../src/mechanisms/keyed-hub/fatigue';
+import { cycleAt as motionCycle } from '../src/mechanisms/keyed-hub/motion';
 
 describe('keyed shaft–hub joint', () => {
   it('is registered in the keys and splines folder', () => {
@@ -224,5 +225,27 @@ describe('keyed shaft–hub joint', () => {
     const r = keyedHub.fatigue!.evaluate({ power: 22, Rz: 16 }, 0);
     expect(r.warnings[0].level).toBe('error');
     expect(r.marks).toEqual([{ partId: 'shaft', color: '#ff5a3c' }]);
+  });
+
+  it('working cycle: the belt pull tilts the turning parts and a point by the bearing turns red on top', () => {
+    expect(motionCycle(0)).toEqual({ speed: 0, load: 0 });
+    expect(motionCycle(5)).toEqual({ speed: 1, load: 1 });
+    const m = keyedHub.motions![0];
+    const root = new THREE.Group();
+    const turning = new THREE.Group();
+    const shaft = new THREE.Group();
+    root.add(turning);
+    turning.add(shaft);
+    const rig = (id: string) => (id === 'turning' ? turning : undefined);
+    const part = (id: string) => (id === 'shaft' ? shaft : undefined);
+    m.pose(5, rig, part);
+    expect(turning.rotation.z).toBeLessThan(0);
+    const mark = shaft.getObjectByName('work-mark') as THREE.Mesh;
+    expect(mark.position.y).toBeGreaterThan(14);
+    expect((mark.material as THREE.MeshBasicMaterial).color.getHexString()).toBe('ff5a3c');
+    m.pose(0, rig, part);
+    expect(shaft.getObjectByName('work-mark')).toBeUndefined();
+    expect(turning.rotation.z).toBe(0);
+    expect(m.rates!(5)).toEqual({ shaft: 1, hub: 1 });
   });
 });
