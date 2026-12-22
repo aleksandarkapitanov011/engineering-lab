@@ -3067,6 +3067,14 @@ input[type='range'] {
   border: 1px solid var(--line);
 }
 
+/* A running caption is a sentence with units (kN, µm): kept in its own case. */
+.tap-hint.wrap {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
 .hud-pill {
   background: color-mix(in srgb, var(--bg) 85%, transparent);
 }
