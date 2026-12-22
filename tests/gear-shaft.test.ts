@@ -16,6 +16,7 @@ import * as P from '../src/mechanisms/gear-shaft/params';
 import { loadOf } from '../src/mechanisms/gear-shaft/forces';
 import { elasticLine } from '../src/mechanisms/gear-shaft/closeup';
 import { stressModel } from '../src/mechanisms/gear-shaft/stress';
+import { failureTorques } from '../src/mechanisms/gear-shaft/overload';
 
 describe('shaft on two bearings', () => {
   it('is registered in the shafts folder', () => {
@@ -217,5 +218,16 @@ describe('shaft on two bearings', () => {
     expect(nominal?.verdict).toBe('scrap');
     expect(nominal?.explain.en).toContain('nominal');
     for (const x of s) expect(x.verdict).toBe(x.actual > 35.018 ? 'rework' : x.actual < 35.002 ? 'scrap' : 'ok');
+  });
+
+  it('overloads the shaft: the keys give way first, the shaft itself bends last', () => {
+    const f = failureTorques(P.analyse(P.DEFAULT_CONFIG));
+    expect(f.keys).toBeCloseTo(706, 0);
+    expect(f.bearing).toBeCloseTo((99.47 * 15300) / 1742.5, 0);
+    expect([f.keys, f.keyways, f.bearing, f.endYield, f.tooth, f.seatYield]).toEqual([f.keys, f.keyways, f.bearing, f.endYield, f.tooth, f.seatYield].sort((a, b) => a - b));
+    const r = gearShaft.overload!.evaluate({ load: 900 }, 0);
+    expect(r.marks?.find((m) => m.partId === 'bearingA')?.color).toBe('#ffb020');
+    expect(r.marks?.find((m) => m.partId === 'bearingB')?.color).toBe('#5fbf7f');
+    expect(r.marks?.find((m) => m.partId === 'gear')?.color).toBe('#5fbf7f');
   });
 });
