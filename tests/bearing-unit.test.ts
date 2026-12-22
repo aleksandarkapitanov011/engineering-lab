@@ -14,6 +14,7 @@ import { createMaterialKit } from '../src/three/materials';
 import { bearingUnit } from '../src/mechanisms/bearing-unit';
 import * as P from '../src/mechanisms/bearing-unit/params';
 import { loadForLife } from '../src/mechanisms/bearing-unit/forces';
+import { bearingRows, elementAngles, loadsAt, peakLoad } from '../src/mechanisms/bearing-unit/closeup';
 
 describe('bearing arrangement', () => {
   it('is registered in the bearings folder', () => {
@@ -147,6 +148,28 @@ describe('bearing arrangement', () => {
     // KA 1.75 at the full power: bearing A no longer reaches its life.
     const shock = f.evaluate({ power: P.POWER_KW, KA: 1.75 }, P.RPM);
     expect(shock.warnings.some((w) => w.level === 'error' && (w.text.en ?? '').startsWith('Bearing A'))).toBe(true);
+  });
+
+  it('shares the load of each bearing over the rolling elements of its load zone', () => {
+    for (const row of bearingRows(P.J0)) {
+      for (const angle of [0, 0.7, 2.1]) {
+        const q = loadsAt(row, angle);
+        const t = elementAngles(row, angle);
+        // The element loads add up to the radial load along the load line, and nothing across it.
+        const along = q.reduce((s, x, i) => s + x * Math.cos(t[i] - row.loadAngle), 0);
+        const across = q.reduce((s, x, i) => s + x * Math.sin(t[i] - row.loadAngle), 0);
+        expect(along).toBeCloseTo(row.Fr, 6);
+        expect(Math.abs(across)).toBeLessThan(row.Fr * 0.02);
+        expect(Math.max(...q)).toBeLessThanOrEqual(peakLoad(row) * 1.0001);
+      }
+    }
+    const [A, B] = bearingRows(P.J0);
+    // Bearing B is pushed by the shaft towards the tooth forces (+y, +z), bearing A the other way.
+    expect(Math.cos(B.loadAngle)).toBeGreaterThan(0);
+    expect(Math.sin(B.loadAngle)).toBeGreaterThan(0);
+    expect(Math.sin(A.loadAngle)).toBeLessThan(0);
+    // Fourteen rollers spread the larger load: the most loaded roller of B carries less than 2 × the top ball of A.
+    expect(peakLoad(B) / peakLoad(A)).toBeLessThan(2);
   });
 
   it('draws every sheet', () => {

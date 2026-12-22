@@ -117,6 +117,29 @@ export function outerRacePassFrequency(Z: number, Dw: number, Dpw: number, rpm: 
   return (Z * rpm * cageSpeedRatio(Dw, Dpw, contactDeg)) / 60;
 }
 
+/**
+ * Radial load on each rolling element of a bearing without internal clearance (Stribeck, Palmgren): the elements
+ * within ±90° of the load line carry Q(ψ) = Qmax·cos^e ψ, e = 1.5 for balls (point contact) and 1.11 for rollers
+ * (line contact); Qmax follows from the balance Fr = Σ Q(ψ)·cos ψ for the positions given. `psi` are the angles of
+ * the elements from the load line, rad. Returns the load of every element, N.
+ */
+export function rollingElementLoads(Fr: number, psi: number[], kind: BearingSpec['kind']): number[] {
+  assertNonNegative('Fr', Fr);
+  const e = kind === 'ball' ? 1.5 : 1.11;
+  const c = psi.map((p) => Math.cos(p));
+  const sum = c.reduce((s, x) => s + (x > 0 ? x ** (e + 1) : 0), 0);
+  if (Fr === 0 || sum === 0) return c.map(() => 0);
+  const Qmax = Fr / sum;
+  return c.map((x) => (x > 0 ? Qmax * x ** e : 0));
+}
+
+/** Stribeck's estimate of the most loaded rolling element with a normal internal clearance: 5·Fr/Z for balls, 4.6·Fr/Z for rollers. */
+export function stribeckMaxLoad(Fr: number, Z: number, kind: BearingSpec['kind']): number {
+  assertNonNegative('Fr', Fr);
+  assertPositive('Z', Z);
+  return ((kind === 'ball' ? 5 : 4.6) * Fr) / Z;
+}
+
 /** Equivalent static load of a deep groove ball bearing (ISO 76): P0 = 0.6·Fr + 0.5·Fa, but never less than Fr. */
 export function deepGrooveStaticLoad(Fr: number, Fa: number): number {
   assertNonNegative('Fr', Fr);

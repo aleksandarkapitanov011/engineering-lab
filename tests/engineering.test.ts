@@ -143,6 +143,22 @@ describe('bearings', () => {
     expect(E.deepGrooveStaticLoad(2000, 860)).toBe(2000);
     expect(E.deepGrooveStaticLoad(1000, 2000)).toBe(1600);
   });
+  it('load of the rolling elements', () => {
+    // 14 rollers, one on the load line: the balance holds and the top roller carries about 4·Fr/Z (no clearance).
+    const psi = Array.from({ length: 14 }, (_, i) => (2 * Math.PI * i) / 14);
+    const q = E.rollingElementLoads(5000, psi, 'roller');
+    expect(q.reduce((s, x, i) => s + x * Math.cos(psi[i]), 0)).toBeCloseTo(5000, 6);
+    expect((q[0] * 14) / 5000).toBeGreaterThan(3.9);
+    expect((q[0] * 14) / 5000).toBeLessThan(4.3);
+    expect(q[7]).toBe(0); // the side away from the load is free
+    expect(Math.max(...q)).toBe(q[0]);
+    // Balls carry the load on fewer, more loaded elements: a larger share for the top one.
+    const b = E.rollingElementLoads(5000, psi, 'ball');
+    expect(b[0]).toBeGreaterThan(q[0]);
+    expect(E.rollingElementLoads(0, psi, 'ball').every((x) => x === 0)).toBe(true);
+    expect(E.stribeckMaxLoad(5000, 14, 'roller')).toBeCloseTo(1642.857, 3);
+    expect(E.stribeckMaxLoad(1800, 9, 'ball')).toBe(1000);
+  });
   it('rating for a life, cage speed and the outer race pass frequency', () => {
     expect(E.requiredDynamicRating(1000, 16666.667, 'ball', 1000)).toBeCloseTo(10000, 1);
     const C = E.requiredDynamicRating(5000, 20000, 'roller', 960);
