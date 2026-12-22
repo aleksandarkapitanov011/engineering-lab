@@ -35,6 +35,7 @@ import {
   SPAN,
   Z,
   J0,
+  zFor,
   type UnitJoint,
 } from './params';
 
@@ -150,7 +151,7 @@ const seal = (side: -1 | 1, s: { d: number; D: number; length: number }) => ({ m
 
 // ------------------------------------------------------------------ Shaft and the parts on it
 
-const shaft = ({ materials }: PartBuildContext) => {
+const shaft = (Z: ReturnType<typeof zFor>) => ({ materials }: PartBuildContext) => {
   const segs = [
     { z0: Z.shaftStart, z1: Z.step1, r: DIA.coupling / 2 },
     { z0: Z.step1, z1: Z.step2, r: DIA.seal / 2 },
@@ -230,7 +231,21 @@ function circlip({ materials }: PartBuildContext) {
   return ring;
 }
 
-const sleeve = ({ materials }: PartBuildContext) => buildWasher({ d: SLEEVE.d, D: SLEEVE.D, length: SLEEVE.length }, materials);
+const sleeve = (length: number) => ({ materials }: PartBuildContext) => buildWasher({ d: SLEEVE.d, D: SLEEVE.D, length }, materials);
+
+/** A deep groove ball bearing 6208 at B instead of the roller bearing (the lab): outer ring with balls, or the inner ring alone. */
+function ballAtB(keep: 'inner' | 'outer') {
+  return (ctx: PartBuildContext) => {
+    const b = bearingA(ctx);
+    if (keep === 'inner') {
+      const inner = b.getObjectByName('inner')!;
+      inner.removeFromParent();
+      return inner;
+    }
+    b.getObjectByName('inner')?.removeFromParent();
+    return b;
+  };
+}
 
 /** Transverse module and pressure angle of the helical pinion, and the twist of its teeth along the width (rad/mm). */
 export const MT = PINION.mn / Math.cos((PINION.beta * Math.PI) / 180);
@@ -260,6 +275,23 @@ function endPlate({ materials }: PartBuildContext) {
 
 // ------------------------------------------------------------------ Part list
 
+/** Bearing B when the lab puts a second 6208 there. */
+function ballBMeta(j: UnitJoint): PartDef['meta'] {
+  return {
+    name: L('Сачмен лагер 6208 на място B – външен пръстен със сачмите', 'Ball bearing 6208 at B – outer ring with the balls'),
+    label: L('Лагер B', 'Bearing B'),
+    material: L('Лагерна стомана 100Cr6', 'Bearing steel 100Cr6'),
+    func: L(
+      `Сачмите се допират в точка и носят по-малко: под R_B = ${Math.round(j.RB)} N този лагер живее само ${Math.round(j.B.L10h)} h. Освен това не плава – валът няма къде да се удължи.`,
+      `Balls touch at a point and carry less: under R_B = ${Math.round(j.RB)} N this bearing lasts only ${Math.round(j.B.L10h)} h. It does not float either – the shaft has nowhere to grow.`,
+    ),
+    dims: [
+      { label: L('d × D × B', 'd × D × B'), value: `${BEARING_A.d} × ${BEARING_A.D} × ${BEARING_A.B} mm` },
+      { label: L('C / C0', 'C / C0'), value: `${BEARING_A.C / 1000} / ${BEARING_A.C0 / 1000} kN` },
+    ],
+  };
+}
+
 const coverMeta = (side: -1 | 1): PartDef['meta'] => ({
   name: side < 0 ? L('Капак A с уплътнение', 'Cover A with seal') : L('Капак B с уплътнение', 'Cover B with seal'),
   label: side < 0 ? L('Капак A', 'Cover A') : L('Капак B', 'Cover B'),
@@ -281,6 +313,8 @@ const coverMeta = (side: -1 | 1): PartDef['meta'] => ({
 });
 
 export function makeParts(j: UnitJoint): PartDef[] {
+  const Z = zFor(j.cfg.c);
+  const ball = j.cfg.bearingB === 'ball';
   return [
     {
       id: 'housing',
@@ -305,11 +339,11 @@ export function makeParts(j: UnitJoint): PartDef[] {
     {
       id: 'bearingB',
       body: 'shaft',
-      spin: { outer: 0, rollers: CAGE_B },
+      spin: ball ? { outer: 0, balls: CAGE_A } : { outer: 0, rollers: CAGE_B },
       position: [0, 0, Z.bearingB],
       explode: { offset: [0, 0, 150], order: 9 },
-      build: bearingB,
-      meta: {
+      build: ball ? ballAtB('outer') : bearingB,
+      meta: ball ? ballBMeta(j) : {
         name: L('Ролков лагер NU 208 – външен пръстен с ролките (B)', 'Roller bearing NU 208 – outer ring with rollers (B)'),
         label: L('Лагер B', 'Bearing B'),
         material: L('Лагерна стомана 100Cr6', 'Bearing steel 100Cr6'),
@@ -348,7 +382,7 @@ export function makeParts(j: UnitJoint): PartDef[] {
       body: 'shaft',
       position: [0, 0, 0],
       explode: { offset: [0, 90, 0], order: 11 },
-      build: shaft,
+      build: shaft(Z),
       meta: {
         name: L('Стъпаловиден вал', 'Stepped shaft'),
         label: L('Вал', 'Shaft'),
@@ -368,8 +402,17 @@ export function makeParts(j: UnitJoint): PartDef[] {
       body: 'shaft',
       position: [0, 0, Z.bearingB],
       explode: { offset: [0, 90, 110], order: 6 },
-      build: innerB,
-      meta: {
+      build: ball ? ballAtB('inner') : innerB,
+      meta: ball ? {
+        name: L('Вътрешен пръстен на 6208 (B)', 'Inner ring of the 6208 (B)'),
+        label: L('Вътрешен пръстен B', 'Inner ring B'),
+        material: L('Лагерна стомана 100Cr6', 'Bearing steel 100Cr6'),
+        func: L(
+          'Има канал за сачмите, така че лагерът не позволява на вала да се плъзга: двете опори стават неподвижни и топлинното удължение натоварва лагерите по оста.',
+          'It has a groove for the balls, so the bearing does not let the shaft slide: both supports become locating ones and the thermal growth loads the bearings axially.',
+        ),
+        dims: [{ label: L('Сглобка', 'Fit'), value: `ø${BEARING_A.d} k5` }],
+      } : {
         name: L('Вътрешен пръстен на NU 208', 'Inner ring of the NU 208'),
         label: L('Вътрешен пръстен B', 'Inner ring B'),
         material: L('Лагерна стомана 100Cr6', 'Bearing steel 100Cr6'),
@@ -457,7 +500,7 @@ export function makeParts(j: UnitJoint): PartDef[] {
       body: 'shaft',
       position: [0, 0, (Z.step5 + Z.sleeve1) / 2],
       explode: { offset: [0, 90, 150], order: 5 },
-      build: sleeve,
+      build: sleeve(Z.sleeve1 - Z.step5),
       meta: {
         name: L('Дистанционна втулка', 'Spacer sleeve'),
         label: L('Втулка', 'Sleeve'),
@@ -466,7 +509,7 @@ export function makeParts(j: UnitJoint): PartDef[] {
           'Държи вътрешния пръстен на лагер B към рамото и колелото на място. По нея лежи уплътнението на капак B.',
           'Holds the inner ring of bearing B against the collar and the pinion in place. The seal of cover B runs on it.',
         ),
-        dims: [{ label: L('Размери', 'Size'), value: `ø${SLEEVE.D} × ø${DIA.end} × ${SLEEVE.length} mm` }],
+        dims: [{ label: L('Размери', 'Size'), value: `ø${SLEEVE.D} × ø${DIA.end} × ${Z.sleeve1 - Z.step5} mm` }],
       },
     },
     {

@@ -13,6 +13,7 @@ import {
   bearingL10h,
   deepGrooveLoad,
   deepGrooveStaticLoad,
+  keyBearingPressure,
   overhangDeflection,
   overhungPointLoad,
   parallelKeyFor,
@@ -91,6 +92,24 @@ export const Z = {
   shaftEnd: 174.5,
 };
 
+/** Overhangs the parameter lab offers, mm: the pinion as close to cover B as it goes, the model's, and further out. */
+export const OVERHANGS = [40, 60, 80, 100];
+
+/** Positions along the shaft for an overhang c: the sleeve grows, and the pinion, its key and the shaft end move out. */
+export function zFor(c: number): typeof Z {
+  const dz = c - OVERHANG;
+  return {
+    ...Z,
+    sleeve1: Z.sleeve1 + dz,
+    pinion0: Z.pinion0 + dz,
+    pinion: Z.pinion + dz,
+    pinion1: Z.pinion1 + dz,
+    pinionKey0: Z.pinionKey0 + dz,
+    pinionKey1: Z.pinionKey1 + dz,
+    shaftEnd: Z.shaftEnd + dz,
+  };
+}
+
 /**
  * The housing (grey cast iron): a tube ø112 from the face of cover A to that of cover B with the bearing bores ø80
  * H7, a relief ø70 between them, and a foot with the base 90 below the axis.
@@ -123,6 +142,12 @@ export const SLOPE_ADM_BALL = 0.003;
 /** Thermal expansion of steel, 1/K, and how much warmer the shaft runs than the housing, K. */
 export const ALPHA_STEEL = 11.5e-6;
 export const DELTA_T = 30;
+/** Allowed equivalent stress of the C45 shaft for a preliminary sizing, MPa; torsion of the ø30 coupling end with its keyway; key pressure on steel hubs. */
+export const SIGMA_ADM = 60;
+export const TAU_ADM_END = 25;
+export const P_ALLOW_KEY = 100;
+/** Motor speeds the lab offers, min⁻¹. */
+export const RPMS = [480, 720, 960, 1440];
 
 // ── The configurable arrangement (parameter lab and the analysis tools of the Model tab) ───────────────────
 
@@ -196,6 +221,10 @@ export function analyse(cfg: UnitConfig) {
     slopeA: line.slopeA,
     slopeB: line.slopeB,
     slopeAllowB: cfg.bearingB === 'roller' ? SLOPE_ADM_ROLLER : SLOPE_ADM_BALL,
+    safety: SIGMA_ADM / vonMisesBendingTorsion(sigmaB, tau),
+    tauEnd: shaftTorsionStress(T, DIA.coupling),
+    couplingKeyP: keyBearingPressure(T, DIA.coupling, COUPLING_KEY.h, COUPLING_KEY.t1, COUPLING_KEY.L),
+    pinionKeyP: keyBearingPressure(T, DIA.end, PINION_KEY.h, PINION_KEY.t1, PINION_KEY.L),
     /** How much the shaft grows against the housing between the bearings when it runs ΔT warmer. */
     growth: thermalElongation(ALPHA_STEEL, SPAN, DELTA_T),
   };

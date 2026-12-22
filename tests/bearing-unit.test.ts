@@ -96,6 +96,35 @@ describe('bearing arrangement', () => {
     expect(size.z).toBeCloseTo(P.HOUSING.baseW, -1);
   });
 
+  it('the lab rebuilds the arrangement and finds what limits it', () => {
+    const lab = bearingUnit.lab!;
+    const at = (x: Record<string, number>) => lab.evaluate(x);
+    const model = at(lab.presets[0].values);
+    expect(model.warnings[0].level).toBe('ok');
+    const errorsOf = (x: Record<string, number>) => at(x).warnings.filter((w) => w.level === 'error').map((w) => w.text.en ?? '');
+    // A 6208 at B: it does not last, and the shaft cannot grow any more.
+    const ballB = at(lab.presets[1].values);
+    expect(errorsOf(lab.presets[1].values).some((t) => t.startsWith('Bearing B (6208)'))).toBe(true);
+    expect(ballB.warnings.some((w) => w.level === 'warn' && (w.text.en ?? '').includes('both supports locate'))).toBe(true);
+    // A longer overhang loads B more; a shorter one less.
+    const life = (c: number) => P.analyse({ ...P.DEFAULT_CONFIG, c }).B.L10h;
+    expect(life(100)).toBeLessThan(life(60));
+    expect(life(40)).toBeGreaterThan(life(60));
+    // The rebuilt model: the sleeve fills the gap to the moved pinion, and the bearing at B changes.
+    const m = at({ ...lab.presets[0].values, c: 100 }).mechanism!;
+    const pinion = m.parts.find((p) => p.id === 'pinion')!;
+    expect(pinion.position[2]).toBe(P.Z.bearingB + 100);
+    const z = P.zFor(100);
+    expect(z.sleeve1).toBe(z.pinion0);
+    expect(z.pinion1 - z.pinion0).toBe(P.PINION.b);
+    const kit = createMaterialKit();
+    const ballParts = at(lab.presets[1].values).mechanism!.parts;
+    const outerB = ballParts.find((p) => p.id === 'bearingB')!.build({ materials: kit });
+    expect(outerB.getObjectByName('balls')).toBeDefined();
+    expect(outerB.getObjectByName('inner')).toBeUndefined();
+    expect(ballParts.find((p) => p.id === 'innerB')!.build({ materials: kit }).name).toBe('inner');
+  });
+
   it('draws every sheet', () => {
     for (const d of bearingUnit.drawings) expect(d.render()).toContain('<svg');
   });

@@ -12,6 +12,7 @@ import { lesson } from './lesson';
 import { drawings } from './drawings';
 import { coverSketch } from './coverSketch';
 import { DEFAULT_CONFIG, RPM, analyse, type UnitJoint } from './params';
+import { createLab } from './lab';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -73,4 +74,7 @@ export function mechanismFor(j: UnitJoint): Mechanism {
   };
 }
 
-export const bearingUnit: Mechanism = mechanismFor(analyse(DEFAULT_CONFIG));
+export const bearingUnit: Mechanism = {
+  ...mechanismFor(analyse(DEFAULT_CONFIG)),
+  lab: createLab(mechanismFor),
+};
