@@ -51,8 +51,12 @@ export function createMeasurePanel(mechId: string, getDef: () => MeasureDef | un
   let ratchetTimer = 0;
 
   const sample = (): MeasureSample => samples[index];
-  const contact = (): boolean => reading <= sample().actual + 1e-9;
-  const clamp = (v: number): number => Math.min(def.range[1], Math.max(sample().actual, Math.round(v * 1000) / 1000));
+  // An outside micrometer closes onto the part from above, an inside one opens onto the bore from below.
+  const contact = (): boolean => (def.inside ? reading >= sample().actual - 1e-9 : reading <= sample().actual + 1e-9);
+  const clamp = (v: number): number => {
+    const r = Math.round(v * 1000) / 1000;
+    return def.inside ? Math.max(def.range[0], Math.min(sample().actual, r)) : Math.min(def.range[1], Math.max(sample().actual, r));
+  };
 
   const progress = h('div', { class: 'meas-progress' });
   const specEl = h('div', { class: 'meas-spec' });
@@ -74,7 +78,7 @@ export function createMeasurePanel(mechId: string, getDef: () => MeasureDef | un
 
   const render = (): void => {
     scale.set(reading, contact());
-    status.textContent = contact() ? t('measContact') : t('measOpen');
+    status.textContent = contact() ? t('measContact') : t(def.inside ? 'measOpenInside' : 'measOpen');
     status.classList.toggle('on', contact());
     onChange();
   };
@@ -91,12 +95,13 @@ export function createMeasurePanel(mechId: string, getDef: () => MeasureDef | un
     window.clearInterval(ratchetTimer);
     // Turns the ratchet until it slips: fast at first, then slowly near the part.
     ratchetTimer = window.setInterval(() => {
-      const gap = reading - sample().actual;
+      const gap = def.inside ? sample().actual - reading : reading - sample().actual;
       if (gap <= 1e-9) {
         window.clearInterval(ratchetTimer);
         return;
       }
-      reading = clamp(reading - Math.max(0.01, Math.min(0.08, gap * 0.25)));
+      const d = Math.max(0.01, Math.min(0.08, gap * 0.25));
+      reading = clamp(def.inside ? reading + d : reading - d);
       render();
     }, 30);
   };
@@ -122,8 +127,9 @@ export function createMeasurePanel(mechId: string, getDef: () => MeasureDef | un
     feedback.replaceChildren();
     nextBtn.hidden = true;
     checkBtn.hidden = false;
-    // Start open by 0.6…1.6 mm, on a whole hundredth.
-    reading = clamp(s.actual + 0.6 + ((index * 37) % 100) / 100);
+    // Start 0.6…1.6 mm off the part (above it, or below it for a bore), on a whole hundredth.
+    const off = 0.6 + ((index * 37) % 100) / 100;
+    reading = clamp(def.inside ? s.actual - off : s.actual + off);
     progress.replaceChildren(
       h('span', null, `${def.piece ? lt(def.piece) : t('measPiece')} ${index + 1} / ${samples.length}`),
       h('span', null, `${t('measPoints')}: ${points}`),
@@ -173,7 +179,7 @@ export function createMeasurePanel(mechId: string, getDef: () => MeasureDef | un
     const s = sample();
     const typed = parseReading(input.value);
     if (!contact()) {
-      feedback.replaceChildren(h('p', { class: 'meas-warn' }, t('measCloseFirst')));
+      feedback.replaceChildren(h('p', { class: 'meas-warn' }, t(def.inside ? 'measOpenFirst' : 'measCloseFirst')));
       return;
     }
     if (Number.isNaN(typed) || !verdict) {

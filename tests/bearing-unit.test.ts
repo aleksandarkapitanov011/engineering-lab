@@ -17,6 +17,7 @@ import { loadForLife } from '../src/mechanisms/bearing-unit/forces';
 import { bearingRows, elementAngles, loadsAt, peakLoad } from '../src/mechanisms/bearing-unit/closeup';
 import { P0_FATIGUE, stressModel } from '../src/mechanisms/bearing-unit/stress';
 import { mountedOf } from '../src/mechanisms/bearing-unit/mounting';
+import { NOMINAL as BORE } from '../src/mechanisms/bearing-unit/measure';
 
 describe('bearing arrangement', () => {
   it('is registered in the bearings folder', () => {
@@ -222,6 +223,29 @@ describe('bearing arrangement', () => {
     const r = d.evaluate({ e: 0, fit: 1, location: 2 }, P.RPM);
     expect(r.poses.shaft.origin[0]).toBeLessThan(0);
     expect(r.poses.pinion).toEqual(r.poses.shaft);
+  });
+
+  it('measures the housing bore ø80 H7 with an inside micrometer', () => {
+    const def = bearingUnit.measure!;
+    expect(def.inside).toBe(true);
+    expect(def.spec).toEqual({ nominal: BORE, es: 0.03, ei: 0 });
+    let seed = 7;
+    const rng = (): number => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+    for (let k = 0; k < 30; k++) {
+      const batch = def.samples(5, rng);
+      // The first one is the housing of the model; every batch has all three verdicts and the nominal size as a good one.
+      expect(batch[0]).toMatchObject({ actual: 80.01, verdict: 'ok' });
+      expect(new Set(batch.map((b) => b.verdict))).toEqual(new Set(['ok', 'small', 'large']));
+      expect(batch.slice(1).some((b) => b.actual === BORE && b.verdict === 'ok')).toBe(true);
+      for (const b of batch) {
+        const um = Math.round(b.actual * 1000) - BORE * 1000;
+        expect(b.verdict).toBe(um < 0 ? 'small' : um > 30 ? 'large' : 'ok');
+        expect(Math.abs(b.actual * 100 - Math.round(b.actual * 100))).toBeLessThan(1e-9);
+      }
+    }
   });
 
   it('draws every sheet', () => {

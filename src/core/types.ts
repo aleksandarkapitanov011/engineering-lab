@@ -488,6 +488,8 @@ export interface MeasureDef {
   /** Instrument resolution and measuring range (mm). */
   resolution: number;
   range: [number, number];
+  /** An inside micrometer in a bore: it opens onto the part, so it touches when the reading reaches the size from below. */
+  inside?: boolean;
   verdicts: { id: string; label: LText }[];
   samples(count: number, rng: () => number): MeasureSample[];
   camera: { target: Vec3; dir: Vec3; radius: number };
