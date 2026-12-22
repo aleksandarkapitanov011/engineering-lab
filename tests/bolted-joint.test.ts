@@ -13,6 +13,7 @@ import { GDT_NOTES } from '../src/ui/gdt';
 import { createMaterialKit } from '../src/three/materials';
 import { boltedJoint } from '../src/mechanisms/bolted-joint';
 import * as P from '../src/mechanisms/bolted-joint/params';
+import { failureLoads } from '../src/mechanisms/bolted-joint/overload';
 import { threadFacts } from '../src/mechanisms/bolted-joint/closeup';
 import { mountedOf } from '../src/mechanisms/bolted-joint/mounting';
 import { stretchOf } from '../src/mechanisms/bolted-joint/measure';
@@ -188,5 +189,24 @@ describe('bolted joint', () => {
 
   it('draws every sheet in both languages', () => {
     for (const d of boltedJoint.drawings) expect(d.render()).toContain('<svg');
+  });
+
+  it('overloads the joint: the plates part, then the bolt yields, then it breaks; the plate is never crushed', () => {
+    const f = failureLoads(P.analyse(P.DEFAULT_CONFIG));
+    expect(f.open).toBeCloseTo(28.4, 1);
+    expect(f.yield).toBeCloseTo(36.0, 1);
+    expect(f.fracture).toBeCloseTo((800 * P.AS) / 1000, 3);
+    expect(f.crush).toBe(Infinity);
+    const ov = boltedJoint.overload!;
+    const at = (load: number) => ov.evaluate({ load }, 0);
+    const nominal = at(10);
+    expect(nominal.warnings.map((w) => w.level)).toEqual(['ok']);
+    expect(nominal.marks?.every((m) => m.color === '#5fbf7f')).toBe(true);
+    const past = at(40);
+    expect(past.warnings.map((w) => w.level)).toEqual(['warn', 'error', 'info']);
+    expect(past.marks?.find((m) => m.partId === 'bolt')?.color).toBe('#ffb020');
+    expect(past.marks?.find((m) => m.partId === 'plateTop')?.color).toBe('#3c9dff');
+    expect(at(50).marks?.find((m) => m.partId === 'bolt')?.color).toBe('#ff5a3c');
+    expect(past.checks.map((c) => c.limit)).toEqual([f.open, f.yield, f.fracture]);
   });
 });
