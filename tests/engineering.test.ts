@@ -171,6 +171,14 @@ describe('bearings', () => {
     expect(E.stribeckMaxLoad(5000, 14, 'roller')).toBeCloseTo(1642.857, 3);
     expect(E.stribeckMaxLoad(1800, 9, 'ball')).toBe(1000);
   });
+  it('life factor for reliability (ISO 281)', () => {
+    expect(E.reliabilityFactor(90)).toBeCloseTo(1, 12);
+    // The ISO 281 table: 95 % → 0.64, 97 % → 0.47, 99 % → 0.25.
+    expect(E.reliabilityFactor(95)).toBeCloseTo(0.64, 2);
+    expect(E.reliabilityFactor(97)).toBeCloseTo(0.47, 2);
+    expect(E.reliabilityFactor(99)).toBeCloseTo(0.25, 2);
+    expect(() => E.reliabilityFactor(80)).toThrow();
+  });
   it('Hertz contact of rollers and balls', () => {
     // Two steel cylinders: b = √(8QR / (π·l·E′)), p0 = 2Q / (π·b·l).
     const Ep = 210000 / 0.91;

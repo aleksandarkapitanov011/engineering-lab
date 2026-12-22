@@ -19,6 +19,7 @@ import { P0_FATIGUE, stressModel } from '../src/mechanisms/bearing-unit/stress';
 import { mountedOf } from '../src/mechanisms/bearing-unit/mounting';
 import { NOMINAL as BORE } from '../src/mechanisms/bearing-unit/measure';
 import { failureTorques } from '../src/mechanisms/bearing-unit/overload';
+import { fatigueOf } from '../src/mechanisms/bearing-unit/fatigue';
 
 describe('bearing arrangement', () => {
   it('is registered in the bearings folder', () => {
@@ -263,6 +264,26 @@ describe('bearing arrangement', () => {
     const study = bearingUnit.overload!;
     const r = study.evaluate({ load: f.keys * 1.01 }, 0);
     expect(r.marks?.some((m) => m.partId === 'pinionKey')).toBe(true);
+  });
+
+  it('tires the bearings with no endurance limit and the shaft step only far past the model', () => {
+    const model = fatigueOf(P.J0, P.POWER_KW, 90);
+    expect(model.bearings.map((b) => Math.round(b.L10h / 100) * 100)).toEqual([31500, 60000]);
+    expect(model.bearings.every((b) => b.S > 1)).toBe(true);
+    expect(model.step.N).toBe(Infinity);
+    expect(model.step.S).toBeGreaterThan(3);
+    // 99 % reliability: a1 = 0.25 brings both bearings below the 20 000 h target.
+    const sure = fatigueOf(P.J0, P.POWER_KW, 99);
+    expect(sure.a1).toBeCloseTo(0.25, 2);
+    expect(sure.bearings.every((b) => b.S < 1 && b.Ln < P.LIFE_TARGET)).toBe(true);
+    // Twice the power: the life falls with the cube of the load, the shaft still lasts for ever.
+    const twice = fatigueOf(P.J0, 2 * P.POWER_KW, 90);
+    expect(twice.bearings[0].L10h / model.bearings[0].L10h).toBeCloseTo(1 / 8, 1);
+    expect(twice.step.N).toBe(Infinity);
+    // Five times the power breaks the step.
+    expect(Number.isFinite(fatigueOf(P.J0, 5 * P.POWER_KW, 90).step.N)).toBe(true);
+    const levels = bearingUnit.fatigue!.presets!.map((p) => bearingUnit.fatigue!.evaluate(p.values, 0).warnings[0].level);
+    expect(levels).toEqual(['ok', 'error', 'error', 'error']);
   });
 
   it('draws every sheet', () => {

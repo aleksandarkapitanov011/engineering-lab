@@ -176,6 +176,16 @@ export function hertzPointContact(Q: number, Rx: number, Ry: number, E = 210000,
   return { p0: Q > 0 ? (3 * Q) / (2 * Math.PI * a * b) : 0, a, b };
 }
 
+/**
+ * Life modification factor for reliability (ISO 281:2007, from the Weibull spread of bearing lives):
+ * a1 = 0.95·(ln(100/R) / ln(100/90))^(2/3) + 0.05 for a reliability R of 90…99.95 %; 1 at R = 90 % (the L10 life),
+ * 0.64 at 95 %, 0.25 at 99 %. The life that R per cent of the bearings outlive is Ln = a1·L10.
+ */
+export function reliabilityFactor(R: number): number {
+  if (!(R >= 90 && R <= 99.95)) throw new RangeError(`reliability ${R} % is outside 90…99.95 %`);
+  return 0.95 * (Math.log(100 / R) / Math.log(100 / 90)) ** (2 / 3) + 0.05;
+}
+
 /** Equivalent static load of a deep groove ball bearing (ISO 76): P0 = 0.6·Fr + 0.5·Fa, but never less than Fr. */
 export function deepGrooveStaticLoad(Fr: number, Fa: number): number {
   assertNonNegative('Fr', Fr);
