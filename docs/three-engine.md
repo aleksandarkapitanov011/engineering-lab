@@ -9,6 +9,7 @@
 | `lite.ts` | The default light look: physical materials become plain standard ones (cheap on phones); a woven finish (carbon) is kept. |
 | `geom.ts` → `weld` | Every part's geometry is stored with each vertex once (exact, nothing moves). Vertices are numbered anew in the scene: code that bends a part takes its rest positions from the scene's geometry, not while building (see `setHoseTravel`). |
 | `bundle.ts` | Fewer draw calls: pieces of one part in the same group, frame and look become one mesh (exact, nothing moves). Only pieces with a label name, with a colon (`radiator-pack:steel`), are joined. A mesh that code finds, moves or recolours by itself later needs a plain name or `userData.solo = true`. `MechanismScene.bundling = false` keeps the pieces apart for inspection. |
+| `partCopies.ts` | Built parts, kept and copied. `MechanismScene.light(mech, only?)` is the way to show a big model on any page: its parts are built once, and every scene gets copies that share geometry and textures but own their materials, positions and instance matrices. A mesh bent in place needs `userData.gives`, a redrawn display `userData.canvas`. |
 | `cinematic.ts` | The CINEMATIC button: studio environment, spotlight with soft shadows, dark floor, rim light, deep-gloss materials. |
 | `finish.ts` | Shader patch adding fine surface grain from the object position (no UVs), and the 2×2 twill of carbon fibre (`FINISHES.carbon`, projected on three axes). |
 | `post.ts` | Bloom on the brightest highlights (HDR half-float, multisampled). |

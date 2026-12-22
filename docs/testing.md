@@ -11,6 +11,7 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 | `fem2d.test.ts` | patch test and a cantilever against theory |
 | `weld.test.ts` | storing each vertex once changes no triangle; the brake hoses still give with the fork |
 | `bundle.test.ts` | joining a part's still pieces keeps every triangle, tells different looks apart and leaves alone what moves; the shock and its linkage pose as before |
+| `part-copies.test.ts` | copies of a built part share geometry and textures and own the rest; each part is built once |
 | `forces`, `stress`, `mounting`, `measure`, `closeup`, `slip` | gear panels against hand calculations |
 | `gearbox-mesh.test.ts` | the teeth of both gearbox stages never overlap in 3D while turning |
 | `helical-bevel`, `bevel-gear`, `drawings`, `gearbox-drawings` | models and drawings |

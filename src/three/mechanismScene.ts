@@ -9,7 +9,9 @@ import type { BodyPose, Mechanism, MotionDef, PartDef, Vec3 } from '../core/type
 import { speedFactors } from '../core/kinematics';
 import { createGhostKit, createMaterialKit, type MaterialKit } from './materials';
 import { bundle } from './bundle';
+import { createCinematicKit } from './cinematic';
 import { creased, merge, weld } from './geom';
+import { builtPart, copyPart } from './partCopies';
 import { srgbToLinear } from './colormap';
 
 interface MatState {
@@ -85,8 +87,11 @@ export class MechanismScene {
     smooth = true,
     /** Light look: plain standard materials instead of the studio's physical ones (see lite.ts). */
     lite = false,
+    /** Copies of the parts built once (see `light`), and which of them: all when not given. */
+    private readonly shared: { only?: string[] } | null = null,
   ) {
     const liteCache = new Map<THREE.Material, THREE.Material>();
+    const copies = new Map<THREE.Material, THREE.Material>();
     const factors = speedFactors(mech.kinematics);
     this.plane = new THREE.Plane(new THREE.Vector3(...mech.section.normal), mech.section.constant);
 
@@ -109,9 +114,15 @@ export class MechanismScene {
     this.maxOrder = Math.max(0, ...mech.parts.map((p) => Math.max(p.explode.order, p.explode.group?.order ?? 0)));
 
     for (const def of mech.parts) {
-      const content = new THREE.Group();
-      content.add(def.build({ materials: kit }));
-      if (lite) liten(content, liteCache);
+      if (shared?.only && !shared.only.includes(def.id)) continue;
+      const make = (): THREE.Group => {
+        const g = new THREE.Group();
+        g.add(def.build({ materials: kit }));
+        if (lite) liten(g, liteCache);
+        prepare(g, smooth);
+        return g;
+      };
+      const content = shared ? copyPart(builtPart(mech, def.id, make) as THREE.Group, copies) : make();
       const wrapper = new THREE.Group();
       wrapper.name = `part:${def.id}`;
       wrapper.userData.partId = def.id;
@@ -121,23 +132,7 @@ export class MechanismScene {
       if (!parent) throw new Error(`Part ${def.id} references unknown body ${def.body}`);
       parent.add(wrapper);
 
-      const all = (): THREE.Mesh[] => {
-        const list: THREE.Mesh[] = [];
-        content.traverse((o) => {
-          if ((o as THREE.Mesh).isMesh) list.push(o as THREE.Mesh);
-        });
-        return list;
-      };
-      for (const m of all()) {
-        // Extrusions and lathes come with one flat normal per facet: smooth across shallow angles.
-        if (smooth && !m.geometry.userData.smooth) {
-          m.geometry = creased(m.geometry, 34);
-          m.geometry.userData.smooth = true;
-        }
-        m.geometry = weld(m.geometry);
-      }
-      if (MechanismScene.bundling) bundle(content);
-      const meshes = all();
+      const meshes = meshesOf(content);
       const mats: MatState[] = [];
       const caps: THREE.Mesh[] = [];
       for (const m of meshes) {
@@ -186,6 +181,14 @@ export class MechanismScene {
       this.floorY = Math.min(this.floorY, p.minY0);
     }
     if (!Number.isFinite(this.floorY)) this.floorY = 0;
+  }
+
+  /**
+   * The mechanism in the light look, from parts that are built once and then only copied (partCopies.ts): the
+   * way to show a big model on another page without building it again. `only`: just these parts.
+   */
+  static light(mech: Mechanism, only?: string[]): MechanismScene {
+    return new MechanismScene(mech, createCinematicKit(), true, true, { only });
   }
 
   /** Bounding sphere of the assembled mechanism (for camera fitting). */
@@ -778,8 +781,13 @@ export class MechanismScene {
       opacity: 0.35,
       depthWrite: false,
     });
-    const content = new THREE.Group();
-    content.add(p.def.build({ materials: createGhostKit(mat) }));
+    const build = (): THREE.Group => new THREE.Group().add(p.def.build({ materials: createGhostKit(mat) }));
+    let content: THREE.Group;
+    if (this.shared) {
+      // The built part again, all in the ghost's material.
+      content = copyPart(builtPart(this.mech, id, build) as THREE.Group);
+      for (const m of meshesOf(content)) m.material = mat;
+    } else content = build();
     const obj = new THREE.Group();
     obj.add(content);
     obj.userData.ghostFor = id;
@@ -821,6 +829,27 @@ export class MechanismScene {
   get mechanism(): Mechanism {
     return this.mech;
   }
+}
+
+function meshesOf(root: THREE.Object3D): THREE.Mesh[] {
+  const list: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) list.push(o as THREE.Mesh);
+  });
+  return list;
+}
+
+/** Makes a part's geometry ready to draw: smooth across shallow angles, each vertex once, still pieces joined. */
+function prepare(content: THREE.Object3D, smooth: boolean): void {
+  for (const m of meshesOf(content)) {
+    // Extrusions and lathes come with one flat normal per facet: smooth across shallow angles.
+    if (smooth && !m.geometry.userData.smooth) {
+      m.geometry = creased(m.geometry, 34);
+      m.geometry.userData.smooth = true;
+    }
+    m.geometry = weld(m.geometry);
+  }
+  if (MechanismScene.bundling) bundle(content);
 }
 
 /** Curved arrow around the Z axis (counter-clockwise), radius r. */

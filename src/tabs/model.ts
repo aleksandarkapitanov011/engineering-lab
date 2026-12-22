@@ -1398,7 +1398,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       inputAngle = scene.inputAngle;
       scene.dispose();
     }
-    scene = new MechanismScene(mech, createCinematicKit(), true, !cinematic);
+    scene = cinematic ? new MechanismScene(mech, createCinematicKit()) : MechanismScene.light(mech);
     {
       // Printed labels and engraved plates would glow under the studio key light: tone them down.
       scene.root.traverse((o) => {

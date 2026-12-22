@@ -438,7 +438,8 @@ function createAssembleTab(mech: Mechanism, ctx: AppContext): TabView {
       }
       viewer = new Viewer(viewport, ctx.theme());
       viewer.setInsets(70, 0);
-      scene = new MechanismScene(mech);
+      // A big loaded model: the parts the Model tab has built already, in its light look.
+      scene = mech.preload ? MechanismScene.light(mech) : new MechanismScene(mech);
       viewer.scene.add(scene.root);
       const sphere = scene.boundingSphere();
       radius = sphere.radius * 0.95;

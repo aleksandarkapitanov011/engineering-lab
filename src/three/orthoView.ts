@@ -7,7 +7,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Mechanism } from '../core/types';
-import { createMaterialKit } from './materials';
 import { MechanismScene } from './mechanismScene';
 import { buildInk, type InkScene } from './inkView';
 import { ORTHO_AXES, type OrthoSpec } from './orthoAxes';
@@ -52,8 +51,7 @@ export function renderOrthoViews(mech: Mechanism, scaleMm: number, jobs: Job[]):
     const key = new THREE.DirectionalLight('#ffffff', 2.0);
     const fill = new THREE.DirectionalLight('#dfe8ff', 0.7);
     scene.add(key, fill, key.target, fill.target);
-    const kit = createMaterialKit();
-    const ms = new MechanismScene(mech, kit, true, true);
+    const ms = MechanismScene.light(mech);
     ms.update(0);
     // Model millimetres as they are: no lift onto the floor.
     ms.root.position.set(0, 0, 0);
