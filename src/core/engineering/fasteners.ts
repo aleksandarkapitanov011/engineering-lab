@@ -304,3 +304,32 @@ export function tiltBendingStress(E: number, d: number, alphaDeg: number, lk: nu
   assertPositive('lk', lk);
   return (E * d * ((alphaDeg * Math.PI) / 180)) / (2 * lk);
 }
+
+/**
+ * How the load is shared by the engaged turns of a nut on a bolt in tension, from the bearing face inward
+ * (an approximate exponential fall: share_i ∝ e^(−λ·i), λ = 0.35, which gives the handbook result that the
+ * first turn carries about a third). `turns` may be fractional (m / P); the last, partial turn counts in part.
+ * @example threadLoadShares(5.6)[0] ≈ 0.34
+ */
+export function threadLoadShares(turns: number, lambda = 0.35): number[] {
+  assertInRange('turns', turns, 1, 40);
+  assertInRange('lambda', lambda, 0, 3);
+  const n = Math.ceil(turns - 1e-9);
+  const w = Array.from({ length: n }, (_, i) => Math.exp(-lambda * i) * Math.min(1, turns - i));
+  const sum = w.reduce((a, b) => a + b, 0);
+  return w.map((x) => x / sum);
+}
+
+/**
+ * Mean pressure on the thread flanks: p = F / (π·d2·H1·m/P), MPa, with the flank overlap H1 = 0.5413·P
+ * (ISO 68-1) and m/P engaged turns.
+ * @example flankPressure(25984, 9.026, 1.5, 8.4) ≈ 201 MPa
+ */
+export function flankPressure(F: number, d2: number, pitch: number, engagedLength: number): number {
+  assertNonNegative('F', F);
+  assertPositive('d2', d2);
+  assertPositive('pitch', pitch);
+  assertPositive('engagedLength', engagedLength);
+  const H1 = 0.541266 * pitch;
+  return F / (Math.PI * d2 * H1 * (engagedLength / pitch));
+}

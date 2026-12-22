@@ -14,6 +14,7 @@ import { coverSketch } from './coverSketch';
 import { DEFAULT_CONFIG, analyse, type Joint } from './params';
 import { createLab } from './lab';
 import { createForces } from './forces';
+import { createCloseUp } from './closeup';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -64,6 +65,7 @@ export function mechanismFor(j: Joint): Mechanism {
     maxInputRpm: 60,
     coverSketch,
     forces: createForces(j),
+    closeUp: createCloseUp(j),
   };
 }
 

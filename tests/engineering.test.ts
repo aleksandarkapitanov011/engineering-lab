@@ -229,6 +229,18 @@ describe('optional component geometry', () => {
     expect(E.tiltBendingStress(210000, 10, 0, 34)).toBe(0);
   });
 
+  it('thread load shares and flank pressure', () => {
+    const q = E.threadLoadShares(5.6);
+    expect(q).toHaveLength(6);
+    expect(q.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
+    expect(q[0]).toBeGreaterThan(0.3); // the first turn carries about a third
+    expect(q[0]).toBeLessThan(0.38);
+    for (let i = 1; i < q.length; i++) expect(q[i]).toBeLessThan(q[i - 1]);
+    expect(E.threadLoadShares(4, 0)).toEqual([0.25, 0.25, 0.25, 0.25]); // a perfectly even share without λ
+    expect(E.flankPressure(25984, 9.026, 1.5, 8.4)).toBeCloseTo(25984 / (Math.PI * 9.026 * 0.541266 * 1.5 * 5.6), 6);
+    expect(E.flankPressure(25984, 9.026, 1.5, 8.4)).toBeCloseTo(201.5, 0);
+  });
+
   it('preload, VDI tightening torque and the joint diagram', () => {
     const As = E.stressArea(10, 1.5);
     const Fv = E.preloadFromYield(640, As);

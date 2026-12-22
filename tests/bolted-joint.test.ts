@@ -13,6 +13,7 @@ import { GDT_NOTES } from '../src/ui/gdt';
 import { createMaterialKit } from '../src/three/materials';
 import { boltedJoint } from '../src/mechanisms/bolted-joint';
 import * as P from '../src/mechanisms/bolted-joint/params';
+import { threadFacts } from '../src/mechanisms/bolted-joint/closeup';
 
 describe('bolted joint', () => {
   it('is registered in the bolts and threads folder', () => {
@@ -87,6 +88,16 @@ describe('bolted joint', () => {
     const slip = f.evaluate({ FA: 10000, FQ: 3000 }, 20);
     expect(slip.checks.find((c) => c.unit === 'kN')!.safety).toBeLessThan(1);
     expect(slip.arrows.some((a) => a.label.startsWith('FQ'))).toBe(true);
+  });
+
+  it('shows the thread up close: self-locking, about a third on the first turn', () => {
+    const f = threadFacts(P.analyse(P.DEFAULT_CONFIG));
+    expect(f.turns).toBeCloseTo(8.4 / 1.5, 9);
+    expect(f.selfLocking).toBe(true); // 3.03° < 7.89°
+    expect(f.shares[0]).toBeGreaterThan(0.3);
+    expect(f.pressure).toBeCloseTo(201.5, 0);
+    expect(boltedJoint.closeUp!.button?.en).toBe('Thread');
+    expect(boltedJoint.closeUp!.facts(20).length).toBeGreaterThan(5);
   });
 
   it('builds every part into a model of a sensible size', () => {
