@@ -281,7 +281,7 @@ export function wohlerPlot(label: LText, curves: WohlerCurve[], points: WohlerPo
       const n0 = 3;
       const n1 = 9;
       const lo = Math.min(...curves.map((c) => c.sigmaD), ...points.map((p) => p.sigmaA)) * 0.55;
-      const hi = Math.max(...curves.map((c) => c.sigmaMax), ...points.map((p) => p.sigmaA)) * 1.25;
+      const hi = Math.max(...curves.map((c) => c.sigmaMax), ...points.map((p) => p.sigmaA)) * (1.25 + 0.18 * curves.length);
       const X = (N: number): number => pad.l + ((Math.log10(N) - n0) / (n1 - n0)) * (w - pad.l - pad.r);
       const Y = (s: number): number => h - pad.b - ((Math.log10(s) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo))) * (h - pad.t - pad.b);
       ctx.clearRect(0, 0, w, h);
@@ -333,9 +333,10 @@ export function wohlerPlot(label: LText, curves: WohlerCurve[], points: WohlerPo
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.lineWidth = 1;
+        // Legend in the top right corner, where the falling curves leave room.
         ctx.fillStyle = c.color;
         ctx.textAlign = 'right';
-        ctx.fillText(`${lt(c.label)}: σD = ${nb(c.sigmaD, 0)} MPa`, w - pad.r, Y(c.sigmaD) + (i % 2 ? 14 : -5));
+        ctx.fillText(`${lt(c.label)}: σD = ${nb(c.sigmaD, 0)} MPa`, w - pad.r, pad.t - 10 + i * 14);
       });
       // Working points.
       for (const p of points) {

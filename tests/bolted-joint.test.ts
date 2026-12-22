@@ -14,6 +14,7 @@ import { createMaterialKit } from '../src/three/materials';
 import { boltedJoint } from '../src/mechanisms/bolted-joint';
 import * as P from '../src/mechanisms/bolted-joint/params';
 import { failureLoads } from '../src/mechanisms/bolted-joint/overload';
+import { boltCycle, threadLimit } from '../src/mechanisms/bolted-joint/fatigue';
 import { threadFacts } from '../src/mechanisms/bolted-joint/closeup';
 import { mountedOf } from '../src/mechanisms/bolted-joint/mounting';
 import { stretchOf } from '../src/mechanisms/bolted-joint/measure';
@@ -208,5 +209,20 @@ describe('bolted joint', () => {
     expect(past.marks?.find((m) => m.partId === 'plateTop')?.color).toBe('#3c9dff');
     expect(at(50).marks?.find((m) => m.partId === 'bolt')?.color).toBe('#ff5a3c');
     expect(past.checks.map((c) => c.limit)).toEqual([f.open, f.yield, f.fracture]);
+  });
+
+  it('fatigue: the clamped bolt lasts for ever, a half-tightened one breaks, rolling after hardening helps', () => {
+    const j = P.analyse(P.DEFAULT_CONFIG);
+    const model = boltCycle(j, P.FA, j.preload);
+    expect(model.opens).toBe(false);
+    expect(model.sigmaA).toBeCloseTo((j.phi * P.FA) / (2 * P.AS), 6);
+    const fat = boltedJoint.fatigue!;
+    expect(fat.evaluate({ FA: 10, preload: 100, after: 0 }, 0).warnings.map((w) => w.level)).toEqual(['ok']);
+    const half = fat.evaluate({ FA: 20, preload: 50, after: 0 }, 0);
+    expect(half.warnings.map((w) => w.level)).toEqual(['warn', 'error']);
+    expect(half.marks).toEqual([{ partId: 'bolt', color: '#ff5a3c' }]);
+    expect(threadLimit(j, j.preload / 2, true)).toBeGreaterThan(threadLimit(j, j.preload / 2, false));
+    const after = fat.evaluate({ FA: 20, preload: 50, after: 1 }, 0);
+    expect(after.checks[0].safety).toBeGreaterThan(half.checks[0].safety);
   });
 });
