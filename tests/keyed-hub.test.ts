@@ -13,6 +13,7 @@ import { GDT_NOTES } from '../src/ui/gdt';
 import { createMaterialKit } from '../src/three/materials';
 import { keyedHub } from '../src/mechanisms/keyed-hub';
 import * as P from '../src/mechanisms/keyed-hub/params';
+import { failureTorques } from '../src/mechanisms/keyed-hub/overload';
 
 describe('keyed shaft–hub joint', () => {
   it('is registered in the keys and splines folder', () => {
@@ -199,5 +200,16 @@ describe('keyed shaft–hub joint', () => {
 
   it('draws every sheet', () => {
     for (const d of keyedHub.drawings) expect(d.render()).toContain('<svg');
+  });
+
+  it('overloads the key: the hub keyway gives way first, the key shears last; a cast iron hub crumbles sooner', () => {
+    const f = failureTorques(P.analyse(P.DEFAULT_CONFIG));
+    expect(f.hub).toBeCloseTo(612, 0);
+    expect([f.hub, f.key, f.shaftFlank, f.shaftYield, f.keyShear, f.keyBreak]).toEqual([...[f.hub, f.key, f.shaftFlank, f.shaftYield, f.keyShear, f.keyBreak]].sort((a, b) => a - b));
+    const cast = failureTorques(P.analyse({ ...P.DEFAULT_CONFIG, hub: 'castIron' }));
+    expect(cast.hub).toBeLessThan(f.hub);
+    const ov = keyedHub.overload!.evaluate({ load: 850 }, 0);
+    expect(ov.marks?.find((m) => m.partId === 'pulley')?.color).toBe('#ffb020');
+    expect(ov.marks?.find((m) => m.partId === 'shaft')?.color).toBe('#ffe066');
   });
 });
