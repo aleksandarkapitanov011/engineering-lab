@@ -833,6 +833,10 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   };
   toolToggle.addEventListener('click', () => setToolMenu(!toolCol.classList.contains('menu-open')));
   toolList.addEventListener('click', (e) => {
+  // A touch anywhere else puts the list away.
+  el.addEventListener('pointerdown', (e) => {
+    if (toolCol.classList.contains('menu-open') && !toolCol.contains(e.target as Node)) setToolMenu(false);
+  });
     if ((e.target as Element).closest('.tool-btn')) setToolMenu(false);
   });
   // The toggle shows a dot while any tool is switched on.

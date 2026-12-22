@@ -3532,8 +3532,27 @@ input[type='range'] {
     gap: 0;
     padding: 0;
     width: 196px;
-    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    background: color-mix(in srgb, var(--bg) 96%, transparent);
     backdrop-filter: none;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* The open list lies over the speed panel, never under it, and scrolls where the screen is too low for it. */
+  .model-tab .tool-col.menu-open {
+    bottom: 8px;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .model-tab .tool-col.menu-open > * {
+    flex-shrink: 0;
+    pointer-events: auto;
+  }
+
+  .model-tab .tool-col.menu-open > .tool-rail {
+    flex-shrink: 1;
   }
 
   .tool-rail .tool-btn {
@@ -3895,6 +3914,7 @@ input[type='range'] {
     grid-auto-flow: column;
     grid-template-rows: repeat(5, auto);
     width: auto;
+    max-height: 100%;
   }
 
   .model-tab .tool-col.menu-open .tool-rail .tool-btn {
