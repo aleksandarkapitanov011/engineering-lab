@@ -14,6 +14,7 @@ import { createMaterialKit } from '../src/three/materials';
 import { keyedHub } from '../src/mechanisms/keyed-hub';
 import * as P from '../src/mechanisms/keyed-hub/params';
 import { failureTorques } from '../src/mechanisms/keyed-hub/overload';
+import { shaftFatigue } from '../src/mechanisms/keyed-hub/fatigue';
 
 describe('keyed shaft–hub joint', () => {
   it('is registered in the keys and splines folder', () => {
@@ -211,5 +212,17 @@ describe('keyed shaft–hub joint', () => {
     const ov = keyedHub.overload!.evaluate({ load: 850 }, 0);
     expect(ov.marks?.find((m) => m.partId === 'pulley')?.color).toBe('#ffb020');
     expect(ov.marks?.find((m) => m.partId === 'shaft')?.color).toBe('#ffe066');
+  });
+
+  it('fatigue: the bearing seat, not the keyway, is the dangerous spot of the overhung pulley', () => {
+    const f = shaftFatigue(P.analyse(P.DEFAULT_CONFIG), 15, 16);
+    expect(f.Fr).toBeCloseTo(4000, -1);
+    expect(f.bearing.sigmaA / f.keyway.sigmaA).toBeCloseTo(75 / 20, 6);
+    expect(f.bearing.S).toBeLessThan(f.keyway.S);
+    expect(f.bearing.N).toBe(Infinity);
+    expect(f.bearing.S).toBeCloseTo(1.3, 1);
+    const r = keyedHub.fatigue!.evaluate({ power: 22, Rz: 16 }, 0);
+    expect(r.warnings[0].level).toBe('error');
+    expect(r.marks).toEqual([{ partId: 'shaft', color: '#ff5a3c' }]);
   });
 });
