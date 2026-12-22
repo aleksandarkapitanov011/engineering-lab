@@ -15,6 +15,8 @@ import { boltedJoint } from '../src/mechanisms/bolted-joint';
 import * as P from '../src/mechanisms/bolted-joint/params';
 import { failureLoads } from '../src/mechanisms/bolted-joint/overload';
 import { boltCycle, threadLimit } from '../src/mechanisms/bolted-joint/fatigue';
+import { cycleAt, EXAGGERATION } from '../src/mechanisms/bolted-joint/motion';
+import { lt } from '../src/i18n';
 import { threadFacts } from '../src/mechanisms/bolted-joint/closeup';
 import { mountedOf } from '../src/mechanisms/bolted-joint/mounting';
 import { stretchOf } from '../src/mechanisms/bolted-joint/measure';
@@ -224,5 +226,25 @@ describe('bolted joint', () => {
     expect(threadLimit(j, j.preload / 2, true)).toBeGreaterThan(threadLimit(j, j.preload / 2, false));
     const after = fat.evaluate({ FA: 20, preload: 50, after: 1 }, 0);
     expect(after.checks[0].safety).toBeGreaterThan(half.checks[0].safety);
+  });
+
+  it('working cycle: tightened by a few degrees, the plates part only past 28 kN, back at rest at the end', () => {
+    const j = P.analyse(P.DEFAULT_CONFIG);
+    const rest = cycleAt(j, 0);
+    expect([rest.angle, rest.lift, rest.stretch, rest.gap]).toEqual([0, 0, 0, 0]);
+    expect((rest.theta * 180) / Math.PI).toBeCloseTo(15.5, 1);
+    const tight = cycleAt(j, 2);
+    expect(tight.stretch).toBeCloseTo(j.preload / j.cBolt, 9);
+    expect(tight.gap).toBe(0);
+    const peak = cycleAt(j, 5.5);
+    expect(peak.FA).toBeGreaterThan(j.preload / (1 - j.phi));
+    expect(peak.FK).toBe(0);
+    expect(peak.gap * EXAGGERATION).toBeGreaterThan(1);
+    expect(cycleAt(j, 4).gap).toBe(0);
+    const end = cycleAt(j, 15.999);
+    expect(Math.abs(end.lift)).toBeLessThan(1e-3);
+    expect(cycleAt(j, 12).lift).toBeLessThan(-4);
+    const m = boltedJoint.motions![0];
+    expect(lt(m.captionAt!(5.5))).toContain('плочите се разделят');
   });
 });
