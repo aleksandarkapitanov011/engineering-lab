@@ -8,7 +8,7 @@
 - Optional panels, shown when the mechanism defines them: Parameters (`lab`), Forces (`forces`), Mesh close-up
   (`closeUp`), FEM (`stress`), Mounting (`mounting`), Measuring (`measure`; panel `measurePanel.ts`, scale `ui/micrometer.ts`).
 - Motions (`motions`) as buttons in the VIEW panel, with a caption under the model while they play.
-- Toggles (fairings, covers), Colour (`paint`, remembered), CINEMATIC, the model credit line.
+- Toggles (fairings, covers), Colour (`paint`, remembered), CINEMATIC.
 
 ## 02 Assemble – `assemble.ts`
 

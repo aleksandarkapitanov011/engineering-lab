@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import '../src/mechanisms';
+import { getMechanism } from '../src/core/registry';
 
 const root = resolve(__dirname, '..');
 const pub = join(root, 'public');
@@ -37,6 +39,12 @@ describe('offline', () => {
   it('nothing is fetched or imported from another site at run time', () => {
     const remote = /(?:fetch\(|import\(|<script[^>]+src=|<link[^>]+rel="stylesheet"[^>]+href=|url\()\s*['"`]?https?:\/\//;
     for (const { p, text } of files) expect(remote.test(text), p).toBe(false);
+  });
+
+  it('the author of a model under CC BY is named in the app (Licences on the home screen)', () => {
+    const credit = getMechanism('superbike')!.credit!;
+    for (const text of [credit.text.bg, credit.text.en]) expect(text).toMatch(/ROY.*CC BY 4\.0/);
+    expect(readFileSync(join(pub, 'models', 'CREDITS.txt'), 'utf8')).toContain(credit.href);
   });
 
   it('every 3D file has a credit with a licence fit for a paid app', () => {

@@ -779,6 +779,19 @@ p {
   border-top: 1px solid var(--line);
   color: var(--text-dim);
 }
+.app-version .licences {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.app-version .licences:hover {
+  color: var(--text);
+}
 
 @media (max-width: 600px) {
   .home {
@@ -1053,21 +1066,6 @@ p {
   pointer-events: none;
   white-space: nowrap;
   transition: opacity 0.2s;
-}
-
-/* Author of a model taken from elsewhere (licence attribution). */
-.model-credit {
-  position: absolute;
-  left: 12px;
-  top: 58px;
-  max-width: 60%;
-  font-size: 11px;
-  color: var(--text-dim);
-  opacity: 0.8;
-  text-decoration: none;
-}
-.model-credit:hover {
-  text-decoration: underline;
 }
 
 .tap-hint.hidden {

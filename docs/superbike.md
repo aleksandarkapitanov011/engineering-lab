@@ -5,8 +5,8 @@ the clutch, 6th gear and the chain; the front wheel rolls with it. Featured on t
 
 ## Source model – `glb.ts`
 
-- A detailed GLB from Sketchfab under **CC BY 4.0** (author in `CREDIT`; the Model tab shows "3D model: … (Sketchfab),
-  CC BY 4.0, modified"). Compressed to `public/models/superbike.glb` (~3 MB).
+- A detailed GLB under **CC BY 4.0** (author and source in `CREDIT`). The licence asks for the author's name in the app:
+  it is under "Licences" at the bottom of the home screen, not on the model. Compressed to `public/models/superbike.glb` (~3 MB).
 - **The app does not build the bike on the phone**: it downloads the finished parts, `public/models/superbike.pack`
   (~4.7 MB), behind the loading screen, then keeps them cached. After any change to the model's code run
   `node scripts/bake-model.mjs superbike`; a test fails until then. The GLB is loaded only when the pack cannot be had.

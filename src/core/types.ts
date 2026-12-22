@@ -500,7 +500,7 @@ export interface Mechanism {
   preload?(onProgress?: (loaded: number, total: number) => void): Promise<void>;
   /** Short facts about the mechanism, shown while its model loads. */
   loadingTips?: LText[];
-  /** Author of a model taken from elsewhere (e.g. a CC BY licence): shown with a link in the Model tab. */
+  /** Author of a model taken from elsewhere (e.g. a CC BY licence): shown with a link under “Licences” on the home screen. */
   credit?: { text: LText; href: string };
   /** Optional forces & strength check for the Model tab. */
   forces?: ForcesDef;

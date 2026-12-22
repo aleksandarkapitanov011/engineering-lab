@@ -148,9 +148,18 @@ export class Shell {
       h('div', { class: 'grid-lines folders' }, ...open.map(({ cat, ready }) => this.folderCard(cat, ready))),
       inDev.length ? this.sectionHead(t('inDevTitle'), String(inDev.length)) : null,
       inDev.length ? h('div', { class: 'dev-list' }, ...inDev.map(({ cat }) => this.devFolder(cat))) : null,
-      h('footer', { class: 'app-version' }, h('span', null, t('appName')), h('span', null, __APP_VERSION__)),
+      h('footer', { class: 'app-version' }, h('span', null, t('appName')), h('button', { class: 'licences', onclick: () => this.showLicences() }, t('licences')), h('span', null, __APP_VERSION__)),
     );
     this.root.replaceChildren(page);
+  }
+
+  /** Whose work the app uses: a CC BY licence asks for the author's name in the app itself. */
+  private showLicences(): void {
+    const link = (text: string, href: string): HTMLElement => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+    const rows = catalogue()
+      .filter((e): e is Mechanism => e.kind === 'mechanism' && !!e.credit)
+      .map((m) => h('p', null, `${lt(m.title)}: `, link(lt(m.credit!.text), m.credit!.href)));
+    showDialog(t('licences'), h('div', null, ...rows, h('p', null, link(t('licencesAll'), `${import.meta.env.BASE_URL}models/CREDITS.txt`))), [{ label: t('ok'), primary: true }]);
   }
 
   /** The two parts of the home screen, side by side: the complex models and the basics. */
