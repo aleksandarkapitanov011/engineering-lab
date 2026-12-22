@@ -36,10 +36,13 @@ function shaft({ materials }: PartBuildContext) {
   return new THREE.Mesh(steppedShaft(segs, 1, keys).rotateZ(Math.PI / 2), materials.steel());
 }
 
-/** A parallel key: width along X, height along Y (radial, on top), length along Z. */
-const key = (k: { b: number; h: number; L: number }) => ({ materials }: PartBuildContext) =>
+/**
+ * A parallel key: width along X, height along Y (radial, on top), length along Z. Built at its height y over the
+ * shaft axis: the part sits on the axis, since a part of a turning body turns about its own position.
+ */
+const key = (k: { b: number; h: number; L: number }, y: number) => ({ materials }: PartBuildContext) =>
   // 0.1 mm smaller than the slot, only so that coincident faces do not flicker in the section view.
-  new THREE.Mesh(extrudeCentered(roundedRect(k.b - 0.1, k.h - 0.05, 0.4), k.L - 0.1, { bevel: 0.3, curveSegments: 4 }), materials.darkSteel());
+  new THREE.Mesh(extrudeCentered(roundedRect(k.b - 0.1, k.h - 0.05, 0.4), k.L - 0.1, { bevel: 0.3, curveSegments: 4 }).translate(0, y, 0), materials.darkSteel());
 
 /** Bearing 6207 on the shaft; the inner ring 0.2 mm wider than the seat only against flicker in the section view. */
 function bearing({ materials }: PartBuildContext) {
@@ -135,9 +138,9 @@ export const parts: PartDef[] = [
   {
     id: 'couplingKey',
     body: 'shaft',
-    position: [0, keyY(DIA.coupling, COUPLING_KEY), (Z.couplingKey0 + Z.couplingKey1) / 2],
+    position: [0, 0, (Z.couplingKey0 + Z.couplingKey1) / 2],
     explode: { offset: [0, 95, 0], order: 0 },
-    build: key(COUPLING_KEY),
+    build: key(COUPLING_KEY, keyY(DIA.coupling, COUPLING_KEY)),
     meta: {
       name: L('Шпонка B 8 × 7 × 32', 'Key B 8 × 7 × 32'),
       label: L('Шпонка на съединителя', 'Coupling key'),
@@ -166,9 +169,9 @@ export const parts: PartDef[] = [
   {
     id: 'gearKey',
     body: 'shaft',
-    position: [0, keyY(DIA.seat, GEAR_KEY), (Z.gearKey0 + Z.gearKey1) / 2],
+    position: [0, 0, (Z.gearKey0 + Z.gearKey1) / 2],
     explode: { offset: [0, 120, 0], order: 7 },
-    build: key(GEAR_KEY),
+    build: key(GEAR_KEY, keyY(DIA.seat, GEAR_KEY)),
     meta: {
       name: L('Шпонка B 12 × 8 × 24', 'Key B 12 × 8 × 24'),
       label: L('Шпонка на колелото', 'Gear key'),
