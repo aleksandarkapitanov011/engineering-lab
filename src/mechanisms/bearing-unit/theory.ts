@@ -4,10 +4,14 @@
  * locating and the floating bearing when the shaft warms up. Every number comes from params.ts.
  */
 import type { LText, TheoryPage } from '../../core/types';
-import { bearingL10h, deepGrooveLoad } from '../../core/engineering';
+import { bearingL10h, deepGrooveLoad, reliabilityFactor } from '../../core/engineering';
 import { animated, arrowDefs, label, makeRoot, svg } from '../../ui/illus';
 import { fmt, lt } from '../../i18n';
 import { plot, setLine } from '../common/plot';
+import { cyclesText } from '../common/study';
+import { ladderIllustration, wohlerIllustration } from '../common/studyPages';
+import { BETA_SHOULDER, C45, SHAFT_K, SHAFT_ND, fatigueOf } from './fatigue';
+import { failureTorques } from './overload';
 import { BEARING_A, BEARING_B, DELTA_T, J0, LIFE_TARGET, OVERHANG, PINION, RPM, SPAN, analyse, DEFAULT_CONFIG } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -206,6 +210,86 @@ function floatPage(host: HTMLElement) {
   });
 }
 
+// ------------------------------------------------------------------ 5. Overload, reliability and fatigue
+
+const FT = failureTorques(J0);
+const LADDER_MAX = Math.ceil((FT.tooth * 1.12) / 50) * 50;
+const MODEL = fatigueOf(J0, J0.cfg.power, 90);
+const SURE = fatigueOf(J0, J0.cfg.power, 99);
+const HARD = fatigueOf(J0, 5 * J0.cfg.power, 90);
+const HARD_HOURS = HARD.step.N / RPM / 60;
+/** Lives to the hundred, thousands grouped. */
+const h100 = (h: number): string => fmt(Math.round(h / 100) * 100);
+
+const overloadPage = ladderIllustration({
+  rungs: [
+    { label: L('Шпонките се смачкват', 'The keys crush'), at: FT.keys, kind: 'yield' },
+    { label: L('Каналите се смачкват', 'The keyways crush'), at: FT.keyways, kind: 'yield' },
+    { label: L('Стъпалото зад B се провлачва', 'The step behind B yields'), at: FT.stepYield, kind: 'yield' },
+    { label: L('Лагер A се вдлъбва (C0)', 'Bearing A dents (C0)'), at: FT.bearingA, kind: 'function' },
+    { label: L('Лагер B се вдлъбва (C0)', 'Bearing B dents (C0)'), at: FT.bearingB, kind: 'function' },
+    { label: L('Краят ø30 се усуква', 'The ø30 end twists'), at: FT.endYield, kind: 'yield' },
+    { label: L('Зъбът се чупи', 'A tooth breaks'), at: FT.tooth, kind: 'fracture' },
+  ],
+  nominal: J0.T,
+  max: LADDER_MAX,
+  unit: 'N·m',
+  caption: L('моментът расте – лентите светват една след друга', 'the torque grows – the bars light up one by one'),
+});
+
+/** The life that R per cent of the bearings reach, as R sweeps from 90 to 99 % and back. */
+function reliabilityPage(host: HTMLElement) {
+  const root = makeRoot(host, 400, 300);
+  const box = { l: 70, r: 380, t: 66, b: 236 };
+  const hMax = 70000;
+  const X = (hh: number): number => box.l + (Math.min(hh, hMax) / hMax) * (box.r - box.l);
+  for (let v = 0; v <= hMax; v += 10000) {
+    svg('line', { x1: X(v), y1: box.t - 6, x2: X(v), y2: box.b, stroke: 'var(--line)', 'stroke-width': 1 }, root);
+    label(root, X(v), box.b + 16, fmt(v / 1000), { size: 11, color: DIM });
+  }
+  label(root, box.r, box.b + 32, lt(L('живот, 1000 h', 'life, 1000 h')), { size: 12, anchor: 'end', weight: 600 });
+  const xT = X(LIFE_TARGET);
+  svg('line', { x1: xT, y1: box.t - 12, x2: xT, y2: box.b, stroke: RED, 'stroke-width': 1.4, 'stroke-dasharray': '6 4' }, root);
+  label(root, xT + 4, box.t - 8, lt(L(`цел ${fmt(LIFE_TARGET)} h`, `target ${fmt(LIFE_TARGET)} h`)), { size: 11, anchor: 'start', color: RED });
+  const rows = MODEL.bearings.map((b, i) => {
+    const y = box.t + 8 + i * 84;
+    label(root, box.l - 8, y + 14, `${b.name}`, { size: 16, anchor: 'end', weight: 700 });
+    label(root, box.l - 8, y + 30, b.kind === 'ball' ? '6208' : 'NU 208', { size: 10.5, anchor: 'end', color: DIM });
+    // The L10 life as a frame, the life with the reliability as the filled bar.
+    svg('rect', { x: box.l, y, width: X(b.L10h) - box.l, height: 34, fill: 'none', stroke: DIM, 'stroke-width': 1.2, 'stroke-dasharray': '4 3' }, root);
+    const bar = svg('rect', { x: box.l, y, width: 0, height: 34, fill: BLUE, opacity: 0.85 }, root);
+    const text = label(root, 0, y + 22, '', { size: 12, anchor: 'start', weight: 700 });
+    return { b, bar, text };
+  });
+  const head = label(root, box.l, 24, '', { size: 13, anchor: 'start', weight: 700, color: ACC });
+  return animated(root, (t) => {
+    const u = 0.5 - 0.5 * Math.cos((t / 6) * Math.PI);
+    const R = 90 + 9 * u;
+    const a1 = reliabilityFactor(R);
+    head.textContent = lt(L(`надеждност ${fmt(R, 1)} % → a1 = ${fmt(a1, 2)}`, `reliability ${fmt(R, 1)} % → a1 = ${fmt(a1, 2)}`));
+    for (const r of rows) {
+      const life = a1 * r.b.L10h;
+      const w = X(life) - box.l;
+      r.bar.setAttribute('width', String(w));
+      r.bar.setAttribute('fill', life >= LIFE_TARGET ? GREEN : RED);
+      r.text.setAttribute('x', String(Math.max(X(life), X(r.b.L10h)) + 6));
+      r.text.textContent = `${h100(life)} h`;
+    }
+  });
+}
+
+const fatiguePage = wohlerIllustration({
+  curves: [
+    { label: L('гладък образец', 'smooth specimen'), sigmaD: C45.sigmaBW, ND: SHAFT_ND, k: SHAFT_K, sigmaMax: C45.Re, color: '#8a96a3', dashed: true },
+    { label: L('стъпалото зад B', 'the step behind B'), sigmaD: MODEL.step.sigmaD, ND: SHAFT_ND, k: SHAFT_K, sigmaMax: C45.Re, color: BLUE },
+  ],
+  spots: [
+    { label: L(`${fmt(J0.cfg.power)} kW`, `${fmt(J0.cfg.power)} kW`), sigmaA: MODEL.step.sigmaA, color: GREEN, curve: 1 },
+    { label: L(`${fmt(5 * J0.cfg.power)} kW`, `${fmt(5 * J0.cfg.power)} kW`), sigmaA: HARD.step.sigmaA, color: RED, curve: 1 },
+  ],
+  caption: L('рамото, размерът и струговането свалят кривата', 'the shoulder, the size and the turning lower the curve'),
+});
+
 export const theory: TheoryPage[] = [
   {
     id: 'loads',
@@ -273,5 +357,56 @@ export const theory: TheoryPage[] = [
     },
     formula: 'ΔL = α · L · ΔT',
     illustration: floatPage,
+  },
+  {
+    id: 'overload',
+    title: L('Кое поддава първо', 'What gives way first'),
+    sentences: [
+      L(`Номиналният момент е ${fmt(J0.T, 1)} N·m. Първи отказват ==шпонките== – при ${fmt(FT.keys, 0)} N·m, близо ${fmt(Math.floor(FT.keys / J0.T))} пъти повече.`, `The nominal torque is ${fmt(J0.T, 1)} N·m. The ==keys== give way first – at ${fmt(FT.keys, 0)} N·m, nearly ${fmt(Math.floor(FT.keys / J0.T))} times as much.`),
+      L(`После каналите (${fmt(FT.keyways, 0)}) и стъпалото ø40/ø35 зад лагер B (${fmt(FT.stepYield, 0)} N·m): там моментът на конзолата среща по-тънкото сечение.`, `Then the keyways (${fmt(FT.keyways, 0)}) and the ø40/ø35 step behind bearing B (${fmt(FT.stepYield, 0)} N·m): there the moment of the overhang meets the thinner section.`),
+      L(`Лагерите не се чупят: при еквивалентен статичен товар **C0** търкалящите тела оставят вдлъбнатини – A при ${fmt(FT.bearingA, 0)}, B при ${fmt(FT.bearingB, 0)} N·m.`, `The bearings do not break: at a static equivalent load of **C0** the rolling elements leave dents – A at ${fmt(FT.bearingA, 0)}, B at ${fmt(FT.bearingB, 0)} N·m.`),
+      L('Последен се чупи циментираният зъб. Слабото звено е евтиното и лесно сменяемо: __шпонката__.', 'The case-hardened tooth breaks last. The weak link is the cheap one that is easy to replace: __the key__.'),
+    ],
+    annotations: {
+      caption: L('фиг. – синьо: спира да работи, оранжево: провлачва се, червено: чупи се', 'fig. – blue: stops working, orange: yields, red: breaks'),
+      formulaNote: L('вдлъбнатина при C0 ≈ 1/10 000 от диаметъра на тялото', 'a dent at C0 ≈ 1/10 000 of the element diameter'),
+      sticky: L('Инструментът **Претоварване** в Модел оцветява частите в 3D.', 'The **Overload** tool in Model colours the parts in 3D.'),
+    },
+    formula: 'S = T<sub>fail</sub> / T<sub>nom</sub>,  P<sub>0</sub> = C<sub>0</sub>',
+    illustration: overloadPage,
+  },
+  {
+    id: 'reliability',
+    title: L('Умора на пътищата и надеждност', 'Raceway fatigue and reliability'),
+    sentences: [
+      L('Пътищата в лагера се изронват от умора, но ==без трайна якост==: при всеки товар животът е краен и пада с (C/P)^p.', 'The raceways of a bearing flake from fatigue, but ==with no endurance limit==: at any load the life is finite and falls with (C/P)^p.'),
+      L('Животите на еднаквите лагери се разпръсват много: L10 е животът, който 90 % от тях надживяват – някои изкарват пет пъти повече.', 'The lives of identical bearings scatter widely: L10 is the life that 90 % of them outlive – some last five times as long.'),
+      L(`За по-голяма надеждност животът се умножава с **a1**: ${fmt(reliabilityFactor(95), 2)} при 95 %, ${fmt(reliabilityFactor(99), 2)} при 99 %.`, `For a higher reliability the life is multiplied by **a1**: ${fmt(reliabilityFactor(95), 2)} at 95 %, ${fmt(reliabilityFactor(99), 2)} at 99 %.`),
+      L(`В модела при 99 % лагер A стига само __${h100(SURE.bearings[0].Ln)} h__, B – ${h100(SURE.bearings[1].Ln)} h: и двата под целта ${fmt(LIFE_TARGET)} h.`, `In the model at 99 % bearing A reaches only __${h100(SURE.bearings[0].Ln)} h__, B ${h100(SURE.bearings[1].Ln)} h: both below the ${fmt(LIFE_TARGET)} h target.`),
+    ],
+    annotations: {
+      caption: L('фиг. – пунктир: L10, плътно: животът при дадената надеждност', 'fig. – dashed: L10, solid: the life at the given reliability'),
+      formulaNote: L('ISO 281: a1 от разпределението на Weibull', 'ISO 281: a1 from the Weibull spread'),
+      warning: L('За машини, чийто отказ е скъп, се смята с **95–99 %**, не с L10.', 'For machines whose failure is costly, reckon with **95–99 %**, not with L10.'),
+    },
+    formula: 'L<sub>n</sub> = a<sub>1</sub> · L<sub>10</sub>',
+    illustration: reliabilityPage,
+  },
+  {
+    id: 'fatigue',
+    title: L('Умората на вала', 'Fatigue of the shaft'),
+    sentences: [
+      L('Огъването от колелото стои, валът се върти през него: всяко влакно на стъпалото минава ==от опън в натиск== веднъж на оборот.', 'The bending from the pinion stands still and the shaft turns through it: every fibre of the step goes ==from tension to compression== once a turn.'),
+      L(`Гладкият образец от C45 издържа σbW = ${C45.sigmaBW} MPa. Рамото (βk = ${fmt(BETA_SHOULDER, 2)}), ø35 и струговането го свалят до σD ≈ ${fmt(MODEL.step.sigmaD, 0)} MPa.`, `A smooth C45 specimen takes σbW = ${C45.sigmaBW} MPa. The shoulder (βk = ${fmt(BETA_SHOULDER, 2)}), ø35 and the turning bring it down to σD ≈ ${fmt(MODEL.step.sigmaD, 0)} MPa.`),
+      L(`При ${fmt(J0.cfg.power)} kW σa = ${fmt(MODEL.step.sigmaA, 1)} MPa – S = ${fmt(MODEL.step.S, 1)}: под трайната якост валът живее **вечно**, сменят се лагерите.`, `At ${fmt(J0.cfg.power)} kW σa = ${fmt(MODEL.step.sigmaA, 1)} MPa – S = ${fmt(MODEL.step.S, 1)}: below the endurance limit the shaft lasts **for ever**, the bearings are replaced.`),
+      L(`При ${fmt(5 * J0.cfg.power)} kW стъпалото се чупи след ${lt(cyclesText(HARD.step.N))} оборота – __около ${fmt(Math.max(1, Math.round(HARD_HOURS)))} часа__.`, `At ${fmt(5 * J0.cfg.power)} kW the step breaks after ${lt(cyclesText(HARD.step.N))} turns – __about ${fmt(Math.max(1, Math.round(HARD_HOURS)))} hours__.`),
+    ],
+    annotations: {
+      caption: L('фиг. – пунктир: гладкият образец, плътно: стъпалото', 'fig. – dashed: the smooth specimen, solid: the step'),
+      formulaNote: L('DIN 743: концентратор, размер, повърхност', 'DIN 743: notch, size, surface'),
+      warning: L('По-голямо закръгление на рамото сваля βk и вдига трайната якост.', 'A larger fillet at the shoulder lowers βk and raises the endurance limit.'),
+    },
+    formula: 'σ<sub>D</sub> = σ<sub>bW</sub> / (β<sub>k</sub>/K<sub>2</sub> + 1/K<sub>F</sub> − 1)',
+    illustration: fatiguePage,
   },
 ];

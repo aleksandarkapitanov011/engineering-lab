@@ -10,6 +10,7 @@ import {
   bearingL10h,
   deepGrooveLoad,
   overhungPointLoad,
+  reliabilityFactor,
   requiredDynamicRating,
   thermalElongation,
   toothForces,
@@ -73,6 +74,11 @@ export const lesson: LessonDef = {
         'Every spot of a raceway is loaded each time a ball passes – millions of times. That is why bearings wear out by surface **fatigue** and their life is reckoned statistically: L10 = (C/P)^p million revolutions.',
         'engineer',
       ),
+      p(
+        'Пътищата нямат трайна якост: животът е краен при всеки товар. L10 е животът, който 90 % от лагерите надживяват; за 99 % той се умножава с a1 = 0,25 (ISO 281).',
+        'The raceways have no endurance limit: the life is finite at any load. L10 is the life that 90 % of the bearings outlive; for 99 % it is multiplied by a1 = 0.25 (ISO 281).',
+        'engineer',
+      ),
     ],
     sequence: [
       p('Външният пръстен на ролковия лагер в корпуса, капак B; сачменият лагер и вътрешният пръстен B на вала (загрети); валът в корпуса, пръстенът, капак A; втулката, колелото и шайбата.', 'The outer ring of the roller bearing into the housing, cover B; the ball bearing and the inner ring B onto the shaft (warmed); the shaft into the housing, the ring, cover A; the sleeve, the pinion and the end plate.'),
@@ -101,6 +107,11 @@ export const lesson: LessonDef = {
         'Две неподвижни опори на дълъг вал се натоварват осово от топлинното удължение – лагерите загряват, грестта изгаря и те блокират.',
         'Two locating supports on a long shaft are loaded axially by the thermal growth – the bearings heat up, the grease burns and they seize.',
         'engineer',
+      ),
+      p(
+        'При удар или заклинване първи се смачкват шпонките (в модела при близо шест пъти номиналния момент); лагерите получават вдлъбнатини, когато статичният им товар стигне C0 – оттам нататък шумят и се изронват бързо.',
+        'At a shock or a jam the keys are crushed first (in the model at nearly six times the nominal torque); the bearings are dented when their static load reaches C0 – from then on they are noisy and flake fast.',
+        'intermediate',
       ),
     ],
     diagnostics: [
@@ -176,6 +187,17 @@ export const lesson: LessonDef = {
       ],
       level: 'engineer',
       source: 'ISO 76',
+    },
+    {
+      id: 'reliability',
+      name: L('Живот с надеждност', 'Life with a reliability'),
+      expression: 'Ln = a1 · L10;  a1 = 0,95 · (ln(100/R) / ln(100/90))^(2/3) + 0,05',
+      symbols: [
+        { symbol: 'R', meaning: L('надеждност – колко % от лагерите надживяват Ln', 'reliability – how many % of the bearings outlive Ln'), unit: '%' },
+        { symbol: 'a1', meaning: L('1 при 90 %, 0,64 при 95 %, 0,25 при 99 %', '1 at 90 %, 0.64 at 95 %, 0.25 at 99 %'), unit: '–' },
+      ],
+      level: 'engineer',
+      source: 'ISO 281',
     },
     {
       id: 'rating',
@@ -325,6 +347,22 @@ export const lesson: LessonDef = {
       answer: { symbol: 'ΔL', value: 0.0345, unit: 'mm' },
       compute: (g) => thermalElongation(g['α'], g.L, g['ΔT']),
     },
+    {
+      id: 'reliability-model',
+      title: L('Живот на лагер A при 99 % надеждност', 'Life of bearing A at 99 % reliability'),
+      level: 'engineer',
+      given: [
+        { symbol: 'L10h', value: 31548, unit: 'h' },
+        { symbol: 'R', value: 99, unit: '%' },
+      ],
+      steps: [
+        L('a1 = 0,95 · (ln(100/99) / ln(100/90))^(2/3) + 0,05 = 0,95 · 0,0954^(2/3) + 0,05 = 0,248.', 'a1 = 0.95 · (ln(100/99) / ln(100/90))^(2/3) + 0.05 = 0.95 · 0.0954^(2/3) + 0.05 = 0.248.'),
+        L('L1h = 0,248 · 31 548 = 7 830 h.', 'L1h = 0.248 · 31,548 = 7,830 h.'),
+        L('При 90 % лагерът е над целта 20 000 h, при 99 % – далеч под нея. Надеждността струва скъпо: за 99 % трябва C с 59 % по-голямо.', 'At 90 % the bearing is above the 20,000 h target, at 99 % far below it. Reliability is dear: 99 % needs a C 59 % larger.'),
+      ],
+      answer: { symbol: 'L1h', value: 7834, unit: 'h' },
+      compute: (g) => reliabilityFactor(g.R) * g.L10h,
+    },
   ],
   exercises: [
     {
@@ -397,6 +435,19 @@ export const lesson: LessonDef = {
       explain: L('11,5·10⁻⁶ · 400 · 40 = 0,184 mm – много повече от хлабината на един лагер.', '11.5·10⁻⁶ · 400 · 40 = 0.184 mm – far more than the clearance of a bearing.'),
       solve: (g) => thermalElongation(g['α'], g.L, g['ΔT']),
     },
+    {
+      id: 'reliability-95',
+      level: 'engineer',
+      prompt: L('Лагер има L10h = 60 000 h. Колко часа ще надживеят 95 % от такива лагери?', 'A bearing has L10h = 60,000 h. How many hours will 95 % of such bearings outlive?'),
+      given: [
+        { symbol: 'L10h', value: 60000, unit: 'h' },
+        { symbol: 'R', value: 95, unit: '%' },
+      ],
+      answer: { symbol: 'L5h', unit: 'h' },
+      hint: L('Ln = a1 · L10, a1 при 95 % ≈ 0,64', 'Ln = a1 · L10, a1 at 95 % ≈ 0.64'),
+      explain: L('a1 = 0,64 → L5h ≈ 38 300 h: за лагер B на модела това е над целта.', 'a1 = 0.64 → L5h ≈ 38,300 h: for bearing B of the model that is above the target.'),
+      solve: (g) => reliabilityFactor(g.R) * g.L10h,
+    },
   ],
   quiz: [
     {
@@ -461,6 +512,41 @@ export const lesson: LessonDef = {
       options: [L('90 % от еднаквите лагери изкарват поне толкова', '90 % of identical bearings last at least that long'), L('Всеки лагер изкарва точно толкова', 'Every bearing lasts exactly that long'), L('Лагерът се сменя на 10 % от това време', 'The bearing is replaced at 10 % of that time')],
       correct: 0,
       explain: L('Животът от умора е разпръснат; L10 е 10-процентната граница на отказите.', 'Fatigue life scatters; L10 is the 10 per cent failure point.'),
+    },
+    {
+      level: 'beginner',
+      q: L('Моментът расте над номиналния. Кое поддава първо в лагерния възел?', 'The torque grows past the nominal one. What gives way first in the bearing arrangement?'),
+      options: [L('Шпонките', 'The keys'), L('Лагер B', 'Bearing B'), L('Зъбът на колелото', 'A tooth of the pinion')],
+      correct: 0,
+      explain: L('Шпонките се смачкват при около 640 N·m, близо шест пъти номиналния момент – слабото звено е евтиното и лесно сменяемо.', 'The keys crush at about 640 N·m, nearly six times the nominal torque – the weak link is the cheap one that is easy to replace.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Какво става с лагер, чийто статичен товар стигне C0?', 'What happens to a bearing whose static load reaches C0?'),
+      options: [L('Търкалящите тела оставят трайни вдлъбнатини в пътищата', 'The rolling elements leave lasting dents in the raceways'), L('Пръстенът се пука на две', 'The ring cracks in two'), L('Нищо – C0 е само за изчисления', 'Nothing – C0 is only for calculations')],
+      correct: 0,
+      explain: L('При C0 трайната деформация е около 1/10 000 от диаметъра на тялото – лагерът продължава, но шуми и се изронва бързо.', 'At C0 the lasting deformation is about 1/10 000 of the element diameter – the bearing goes on, but it is noisy and flakes fast.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Има ли търкалящият лагер трайна якост като вала?', 'Does a rolling bearing have an endurance limit like the shaft?'),
+      options: [L('Не – по ISO 281 животът е краен при всеки товар', 'No – after ISO 281 the life is finite at any load'), L('Да – под C лагерът живее вечно', 'Yes – below C the bearing lasts for ever'), L('Да – под C0 лагерът живее вечно', 'Yes – below C0 the bearing lasts for ever')],
+      correct: 0,
+      explain: L('L10 = (C/P)^p пада по права линия в логаритмичен мащаб без коляно. Валът под трайната си якост издържа вечно – затова се сменят лагерите.', 'L10 = (C/P)^p falls along a straight line on a log scale with no knee. The shaft below its endurance limit lasts for ever – that is why the bearings are replaced.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Искаме 99 % от лагерите да изкарат 20 000 h. Колко трябва да е L10h?', 'We want 99 % of the bearings to last 20,000 h. What must L10h be?'),
+      options: [L('Около 80 000 h', 'About 80,000 h'), L('22 000 h', '22,000 h'), L('20 000 h', '20,000 h')],
+      correct: 0,
+      explain: L('a1 = 0,25 при 99 %: L10h = 20 000 / 0,25 ≈ 80 000 h.', 'a1 = 0.25 at 99 %: L10h = 20,000 / 0.25 ≈ 80,000 h.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Валът загрява и се удължава. Какво се плъзга в ролковия лагер NU 208?', 'The shaft warms up and grows. What slides in the NU 208 roller bearing?'),
+      options: [L('Вътрешният пръстен под ролките', 'The inner ring under the rollers'), L('Външният пръстен в корпуса', 'The outer ring in the housing'), L('Нищо – лагерът се натоварва осово', 'Nothing – the bearing is loaded axially')],
+      correct: 0,
+      explain: L('Вътрешният пръстен на NU няма бордове – ролките и външният пръстен стоят, а валът се плъзга с вътрешния пръстен.', 'The inner ring of an NU has no lips – the rollers and the outer ring stay put while the shaft slides with the inner ring.'),
     },
   ],
 };
