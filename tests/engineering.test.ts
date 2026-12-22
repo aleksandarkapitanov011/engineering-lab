@@ -299,6 +299,19 @@ describe('optional component geometry', () => {
     // 2.048e10 / (3 · 210 000 · π·35⁴/64 · 120 = 5.5688e12) = 0.0036776 mm
     expect(E.pointLoadDeflection(2000, 40, 120, 210000, 35)).toBeCloseTo(0.0036776, 6);
     expect(E.criticalSpeed(0.01)).toBeCloseTo(9458.1, 1); // 30/π · √(9810/0.01)
+    // The elastic line: the deflection under the force, its mirror image, straight overhangs, and the slopes.
+    const y0 = E.pointLoadDeflection(2000, 40, 120, 210000, 35);
+    expect(E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, 40)).toBeCloseTo(y0, 12);
+    expect(E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, 0)).toBe(0);
+    expect(E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, 120)).toBeCloseTo(0, 12);
+    expect(E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, 100)).toBeCloseTo(E.pointLoadDeflectionAt(2000, 80, 120, 210000, 35, 20), 12);
+    const sl = E.pointLoadSlopes(2000, 40, 120, 210000, 35);
+    expect(sl.A).toBeCloseTo(1.1493e-4, 7); // 2000·80·(120² − 80²) / (6·E·I·120)
+    expect(sl.B).toBeCloseTo(0.9194e-4, 7);
+    const h = 1e-4;
+    expect((E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, h) - 0) / h).toBeCloseTo(sl.A, 7);
+    expect(E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, -10)).toBeCloseTo(-10 * sl.A, 12);
+    expect(E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, 130)).toBeCloseTo(-10 * sl.B, 12);
     // ∛(32 · √(56 450² + 0.75 · 99 470²) / (π · 60)) = 25.95 mm
     expect(E.minShaftDiameterBendingTorsion(56.45, 99.47, 60)).toBeCloseTo(25.955, 2);
     expect(E.minShaftDiameterBendingTorsion(0, 100, 40 * Math.sqrt(3))).toBeCloseTo(E.minShaftDiameterTorsion(100, 40), 6); // pure torsion: same as τ = σ/√3

@@ -109,6 +109,43 @@ export function pointLoadDeflection(F: number, a: number, L: number, E: number, 
 }
 
 /**
+ * Elastic line of a uniform shaft of diameter d on two supports (span L) with a force F at a from A: the deflection
+ * at x (mm from A; 0 ≤ x ≤ L), y = F·b·x·(L² − b² − x²) / (6·E·I·L) left of the force and the mirror image right of
+ * it. Outside the supports the line goes on straight with the slope at the support (an unloaded overhang).
+ * @param F N @param a mm @param L mm @param E MPa @param d mm @returns mm
+ * @example pointLoadDeflectionAt(2000, 40, 120, 210000, 35, 40) = pointLoadDeflection(2000, 40, 120, 210000, 35)
+ */
+export function pointLoadDeflectionAt(F: number, a: number, L: number, E: number, d: number, x: number): number {
+  assertNonNegative('F', F);
+  assertPositive('L', L);
+  assertInRange('a', a, 0, L);
+  assertPositive('E', E);
+  const I = (Math.PI * d ** 4) / 64;
+  const b = L - a;
+  const slopes = pointLoadSlopes(F, a, L, E, d);
+  if (x < 0) return slopes.A * x; // the overhangs bend the other way
+  if (x > L) return -slopes.B * (x - L);
+  if (x <= a) return (F * b * x * (L * L - b * b - x * x)) / (6 * E * I * L);
+  const u = L - x;
+  return (F * a * u * (L * L - a * a - u * u)) / (6 * E * I * L);
+}
+
+/**
+ * Slopes of the elastic line at the supports (rad), which the bearings must allow:
+ * θA = F·b·(L² − b²) / (6·E·I·L), θB = F·a·(L² − a²) / (6·E·I·L).
+ * @example pointLoadSlopes(2000, 40, 120, 210000, 35) → A ≈ 1.149e-4, B ≈ 0.919e-4 rad
+ */
+export function pointLoadSlopes(F: number, a: number, L: number, E: number, d: number): { A: number; B: number } {
+  assertNonNegative('F', F);
+  assertPositive('L', L);
+  assertInRange('a', a, 0, L);
+  assertPositive('E', E);
+  const I = (Math.PI * d ** 4) / 64;
+  const b = L - a;
+  return { A: (F * b * (L * L - b * b)) / (6 * E * I * L), B: (F * a * (L * L - a * a)) / (6 * E * I * L) };
+}
+
+/**
  * First critical (whirling) speed of a shaft carrying one mass, from the static deflection y that the weight of
  * that mass would cause: n_cr = (30/π)·√(g / y), min⁻¹ (g = 9810 mm/s²).
  * @example criticalSpeed(0.01) ≈ 9458 min⁻¹
