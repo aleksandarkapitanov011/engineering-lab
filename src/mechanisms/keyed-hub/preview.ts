@@ -23,12 +23,12 @@ export const keysPreview: Preview3D = {
     // A loose key and a Woodruff key on the table.
     const loose = new THREE.Mesh(extrudeCentered(roundedRect(40, 10, 4.5), 8, { bevel: 0.4, curveSegments: 12 }), kit.darkSteel());
     loose.rotation.x = -Math.PI / 2;
-    loose.position.set(-30, 4, 30);
+    loose.position.set(-44, 4, 40);
     const half = new THREE.Shape();
     half.absarc(0, 0, 14, Math.PI, 2 * Math.PI, false);
     half.lineTo(-14, 0);
     const woodruff = new THREE.Mesh(extrudeCentered(half, 5, { bevel: 0.3, curveSegments: 24 }), kit.darkSteel());
-    woodruff.position.set(8, 14, 32);
+    woodruff.position.set(14, 14, 44);
     // Splined shaft with its hub slid half on.
     const spec = { teeth: 6, rootD: 26, tipD: 30, toothWidth: 6, length: 70 };
     const sp = buildSplinedShaft(spec, kit);
