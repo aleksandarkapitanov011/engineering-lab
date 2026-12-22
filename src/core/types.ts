@@ -341,6 +341,11 @@ export interface ForcesDef {
   evaluate(values: Record<string, number>, inputRpm: number): ForcesResult;
   /** Size of the arrows and their labels (1 by default; more for a big model such as a whole bike). */
   arrowScale?: number;
+  /**
+   * The arrows are drawn on the model at rest (every body at angle 0), e.g. on a key that turns with its shaft:
+   * the model stops there while the panel is open.
+   */
+  still?: boolean;
 }
 
 /** Overlay drawn on top of the model in the close-up view, synced with the rotation. */

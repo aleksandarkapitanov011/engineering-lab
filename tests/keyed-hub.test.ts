@@ -83,6 +83,25 @@ describe('keyed shaft–hub joint', () => {
     }
   });
 
+  it('balances the forces on the key and the torque of the belts', () => {
+    const fd = keyedHub.forces!;
+    expect(fd.still).toBe(true); // drawn on the model at rest, the key on top
+    const r = fd.evaluate({ power: 15, KA: 1 }, 0);
+    const torqueX = (a: (typeof r.arrows)[number]) => {
+      const n = Math.hypot(...a.dir);
+      const F = a.dir.map((d) => (d / n) * a.magnitude);
+      return a.at[1] * F[2] - a.at[2] * F[1]; // (r × F)·x
+    };
+    const belts = r.arrows.filter((a) => a.group === 'belt' && a.label.startsWith('F'));
+    // The belts turn the pulley about +X with the torque T (N·mm).
+    expect(belts.reduce((s, a) => s + torqueX(a), 0)).toBeCloseTo(P.TORQUE * 1000, 0);
+    const key = r.arrows.filter((a) => a.group === 'key');
+    expect(key[0].magnitude).toBeCloseTo((2 * P.TORQUE * 1000) / P.D, 6);
+    expect(key[0].dir[2] + key[1].dir[2]).toBe(0); // the hub and the shaft push from opposite sides
+    expect(r.warnings.map((w) => w.level)).toEqual(['ok']);
+    expect(fd.evaluate({ power: 15, KA: 1.5 }, 0).warnings[0].level).toBe('error'); // shocks crush the keyway
+  });
+
   it('turns the key with the shaft about the shaft axis (the key part sits on the axis)', () => {
     const key = keyedHub.parts.find((p) => p.id === 'key')!;
     expect(key.position[0]).toBe(0);

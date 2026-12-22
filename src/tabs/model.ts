@@ -676,7 +676,7 @@ function createMountPanel(
 type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure' | 'color';
 
 /** Panels that show a static state: the animation is paused while they are open. */
-const isStatic = (p: Panel): boolean => p === 'stress' || p === 'measure';
+const isStaticPanel = (p: Panel): boolean => p === 'stress' || p === 'measure';
 /** Panels that zoom in on the working zone. */
 const isZoomed = (p: Panel): boolean => p === 'closeup' || p === 'mount' || p === 'measure';
 
@@ -845,6 +845,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   }).observe(toolList, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
   let measureOverlay: MeasureOverlay | null = null;
   let playingBeforeStress = true;
+  /** Static views; the forces view too when the model's forces stand on its home pose (e.g. a key on a turning shaft). */
+  const isStatic = (p: Panel): boolean => isStaticPanel(p) || (p === 'forces' && !!base.forces?.still);
   let overlay: CloseUpOverlay | null = null;
   let mountOverlay: MountingOverlay | null = null;
   let mountResult: MountingResult | null = null;
@@ -1242,6 +1244,13 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const openForces = (): void => {
     if (!base.forces || !forcesPanel) return;
     clearSelection();
+    if (base.forces.still) {
+      // The arrows stand on the home pose: stop the model there.
+      if (!isStatic(panel)) playingBeforeStress = playing;
+      playing = false;
+      if (scene) scene.inputAngle = 0;
+      viewer?.requestRender();
+    }
     setPanel('forces');
     forcesPanel.refresh();
     sheet.open(lt(base.forces.title), forcesPanel.el, { kicker: lt(base.title) });
