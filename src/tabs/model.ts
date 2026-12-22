@@ -462,12 +462,16 @@ function createStudyPanel(
   getRpm: () => number,
   onResult: (r: StudyResult) => void,
 ): { el: HTMLElement; refresh(): void } {
-  const first = getDef()!;
   const values: Record<string, number> = {};
-  for (const p of first.params) values[p.id] = p.default;
   let plotIndex = 0;
   let last: StudyResult | null = null;
   let timer = 0;
+  /** Parameters and presets of the study shown: rebuilt when another configuration brings other ranges. */
+  let shown = '';
+  const introEl = h('p', { class: 'lab-intro' });
+  const controlsEl = h('div');
+  const plotsTitleEl = h('div', { class: 'info-label', style: 'margin-top:12px' });
+  const noteEl = h('p', { class: 'lab-hint' });
   const warningsEl = h('ul', { class: 'lab-warnings', 'aria-live': 'polite' });
   const checksEl = h('ul', { class: 'chk-list' });
   const valuesEl = h('dl', { class: 'lab-values' });
@@ -492,9 +496,41 @@ function createStudyPanel(
     last.plots[Math.min(plotIndex, last.plots.length - 1)].draw(translateCtx(ctx), w, hgt, colourFn);
   };
 
+  /** Shows the parameters, presets and texts of `def`, back at its defaults. */
+  const build = (def: StudyDef): void => {
+    for (const k of Object.keys(values)) delete values[k];
+    for (const p of def.params) values[p.id] = p.default;
+    const controls = paramControls(def.params, values, (immediate) => {
+      window.clearTimeout(timer);
+      if (immediate) refresh();
+      else timer = window.setTimeout(refresh, 60);
+    });
+    const presets = def.presets?.length
+      ? h(
+          'div',
+          { class: 'lab-presets' },
+          ...def.presets.map((pr) =>
+            h('button', { class: 'chip', onclick: () => { Object.assign(values, pr.values); controls.sync(); refresh(); } }, lt(pr.label)),
+          ),
+        )
+      : null;
+    introEl.textContent = lt(def.intro);
+    controlsEl.replaceChildren(...[presets, ...controls.els].filter((x): x is HTMLElement => !!x));
+    plotsTitleEl.textContent = def.plotsTitle ? lt(def.plotsTitle) : t('studyPlots');
+    noteEl.textContent = def.note ? lt(def.note) : '';
+    noteEl.hidden = !def.note;
+  };
+  const signature = (def: StudyDef): string =>
+    JSON.stringify([def.params.map((p) => [p.id, p.min, p.max, p.step, p.default, p.options]), def.presets?.map((pr) => pr.values)]);
+
   const refresh = (): void => {
     const def = getDef();
     if (!def) return;
+    const sig = signature(def);
+    if (sig !== shown) {
+      shown = sig;
+      build(def);
+    }
     const r = def.evaluate({ ...values }, getRpm());
     last = r;
     warningsEl.replaceChildren(...warningList(r.warnings));
@@ -510,37 +546,27 @@ function createStudyPanel(
     drawPlot();
     onResult(r);
   };
-  const controls = paramControls(first.params, values, (immediate) => {
-    window.clearTimeout(timer);
-    if (immediate) refresh();
-    else timer = window.setTimeout(refresh, 60);
-  });
-  const presets = first.presets?.length
-    ? h(
-        'div',
-        { class: 'lab-presets' },
-        ...first.presets.map((pr) =>
-          h('button', { class: 'chip', onclick: () => { Object.assign(values, pr.values); controls.sync(); refresh(); } }, lt(pr.label)),
-        ),
-      )
-    : null;
   const checksHead = h('div', { class: 'info-label', style: 'margin-top:12px' }, t('studyChecks'));
   const el = h(
     'div',
     { class: 'lab' },
-    h('p', { class: 'lab-intro' }, lt(first.intro)),
-    presets,
-    ...controls.els,
+    introEl,
+    controlsEl,
     warningsEl,
-    h('div', { class: 'info-label', style: 'margin-top:12px' }, first.plotsTitle ? lt(first.plotsTitle) : t('studyPlots')),
+    plotsTitleEl,
     plotChips,
     canvas,
-    first.note ? h('p', { class: 'lab-hint' }, lt(first.note)) : null,
+    noteEl,
     checksHead,
     checksEl,
     h('div', { class: 'info-label', style: 'margin-top:12px' }, t('studyValues')),
     valuesEl,
   );
+  const first = getDef();
+  if (first) {
+    shown = signature(first);
+    build(first);
+  }
   return { el, refresh };
 }
 
