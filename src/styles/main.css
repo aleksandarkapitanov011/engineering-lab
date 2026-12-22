@@ -774,6 +774,7 @@ p {
 .app-version {
   display: flex;
   justify-content: space-between;
+  gap: 14px;
   margin-top: 64px;
   padding-top: 18px;
   border-top: 1px solid var(--line);

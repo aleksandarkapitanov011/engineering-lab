@@ -2,7 +2,7 @@
 
 | File | Role |
 |---|---|
-| `viewer.ts` | Renderer, camera, touch orbit controls, lights, floor with shadows, camera tweens, tap detection, on-demand rendering. Quality steps: starts at the step this device managed last time and steps down by itself when the frame rate drops; phones never go below 1.5× resolution, animate at 30 fps and update shadows at half rate. `viewFrom(dir, target, dist, animate)`. |
+| `viewer.ts` | Renderer, camera, touch orbit controls, lights, floor with shadows, camera tweens, tap detection, on-demand rendering. Quality steps: starts at the step this device managed last time and steps down by itself when the frame rate drops; phones never go below 1.5× resolution and draw at an even pace (`pace.ts`). The shadow map is renewed only when parts move, not when the view turns. `viewFrom(dir, target, dist, animate)`. |
 | `mechanismScene.ts` | Turns a `Mechanism` into a live scene graph: kinematic bodies, exploded view, highlight, section caps, ghosts and install animations for the game, motion rigs, `setBodyPose`. Nothing mechanism-specific. |
 | `materials.ts` | `MaterialKit` (steel, chrome, paint, translucent…). Every call returns a new material, so highlighting one part never affects another. In the assembly game the kit is a ghost kit: every call returns one shared material. |
 | `geom.ts` | Procedural helpers in mm, axis +Z: stepped keyed shaft, keyed bore, ball bearing, extrusions, `merge`. |
@@ -19,7 +19,8 @@
 | `pictures.ts` | Hands the decoded pictures of a loading model to the viewer made ahead (`Viewer.prepare`, called by the loading screen, or by the home screen for a model kept on the device), which uploads them. A tab gets its viewer from `Viewer.take`. |
 | `cinematic.ts` | The CINEMATIC button: studio environment, spotlight with soft shadows, dark floor, rim light, deep-gloss materials. |
 | `finish.ts` | Shader patch adding fine surface grain from the object position (no UVs), and the 2×2 twill of carbon fibre (`FINISHES.carbon`, projected on three axes). |
-| `post.ts` | Bloom on the brightest highlights (HDR half-float, multisampled). |
+| `post.ts` | Bloom on the brightest highlights (HDR half-float, multisampled). The scene is drawn once; the glow, tone mapping and colour space are one last pass. |
+| `pace.ts` | When a phone draws the next frame: a steady 30 a second in the light view; in the studio view 60 while the phone keeps up, else a steady 30. |
 | `decals.ts` | Nameplates, cast lettering, stickers (canvas texture on a thin plane, polygon offset). |
 | `forceArrows.ts` | Force vectors with labels. |
 | `colormap.ts` | Turbo colour scale for stresses (over 100 % → magenta). |
