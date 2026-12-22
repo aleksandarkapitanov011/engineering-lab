@@ -1420,7 +1420,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     }
     colorPanel?.apply(scene);
     scene.inputAngle = inputAngle;
-    viewer.scene.add(scene.root);
+    scene.addTo(viewer.scene);
     // Development only: lets the scene be inspected from the browser console.
     if (import.meta.env.DEV) (window as unknown as { __lab?: object }).__lab = { viewer, scene };
     const sphere = scene.boundingSphere();

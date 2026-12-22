@@ -9,6 +9,7 @@ import type { BodyPose, Mechanism, MotionDef, PartDef, Vec3 } from '../core/type
 import { speedFactors } from '../core/kinematics';
 import { createGhostKit, createMaterialKit, type MaterialKit } from './materials';
 import { merge } from './geom';
+import { PartBatch } from './batch';
 import { copyPart, lightPart } from './partCopies';
 import { meshesOf, prepare } from './prepare';
 import { srgbToLinear } from './colormap';
@@ -25,7 +26,8 @@ interface PartInstance {
   wrapper: THREE.Group;
   content: THREE.Group;
   meshes: THREE.Mesh[];
-  caps: THREE.Mesh[];
+  /** Cut faces, made when the section is first switched on. */
+  caps: THREE.Mesh[] | null;
   mats: MatState[];
   base: THREE.Vector3;
   offset: THREE.Vector3;
@@ -132,31 +134,18 @@ export class MechanismScene {
 
       const meshes = meshesOf(content);
       const mats: MatState[] = [];
-      const caps: THREE.Mesh[] = [];
       for (const m of meshes) {
         const mat = m.material as THREE.MeshStandardMaterial;
         mats.push({ mat, opacity: mat.opacity, transparent: mat.transparent, depthWrite: mat.depthWrite });
         m.castShadow = def.castShadow !== false && !mat.transparent;
         m.receiveShadow = true;
-        // Back faces rendered flat: under a clipping plane they read as a solid cut surface.
-        const cap = new THREE.Mesh(
-          m.geometry,
-          new THREE.MeshBasicMaterial({ color: CAP_COLOR, side: THREE.BackSide, clippingPlanes: [this.plane] }),
-        );
-        cap.visible = false;
-        cap.raycast = () => undefined;
-        cap.userData.isCap = true;
-        // See-through parts, and thin-shell models (no inside to show), get no cut face.
-        if (mat.transparent || mat.userData.noCap) cap.userData.skip = true;
-        m.add(cap);
-        caps.push(cap);
       }
       this.parts.set(def.id, {
         def,
         wrapper,
         content,
         meshes,
-        caps,
+        caps: null,
         mats,
         base: wrapper.position.clone(),
         offset: new THREE.Vector3(...def.explode.offset),
@@ -187,6 +176,16 @@ export class MechanismScene {
    */
   static light(mech: Mechanism, only?: string[]): MechanismScene {
     return new MechanismScene(mech, createMaterialKit(), true, true, { only });
+  }
+
+  private batch: PartBatch | null = null;
+
+  /** Puts the mechanism in a scene that is drawn over and over: one of many pieces is drawn in batches (batch.ts). */
+  addTo(scene: THREE.Scene): void {
+    scene.add(this.root);
+    const meshes = [...this.parts.values()].flatMap((p) => p.meshes);
+    this.batch?.dispose();
+    this.batch = this.shared && meshes.length >= 150 ? new PartBatch(scene, meshes) : null;
   }
 
   /** Bounding sphere of the assembled mechanism (for camera fitting). */
@@ -258,6 +257,9 @@ export class MechanismScene {
     return this.motion?.def.id ?? null;
   }
 
+  private posedAt = NaN;
+  private stillFor = 0;
+
   /** Per-frame update. Returns true while something is still animating. */
   update(dt: number): boolean {
     let animating = false;
@@ -294,7 +296,11 @@ export class MechanismScene {
       this.ghost.mat.opacity = 0.28 + 0.18 * Math.sin(this.ghost.t * 5);
       animating = true;
     }
-    this.applyPose();
+    // Standing still (a paused model): nothing to place, once the parts that follow with a delay have settled.
+    const same = !animating && this.inputAngle === this.posedAt && this.explode === 0;
+    this.stillFor = same ? this.stillFor + dt : 0;
+    this.posedAt = this.inputAngle;
+    if (this.stillFor < 2) this.applyPose();
     return animating;
   }
 
@@ -404,8 +410,26 @@ export class MechanismScene {
         s.mat.clipShadows = true;
         s.mat.needsUpdate = true;
       }
-      for (const c of p.caps) c.visible = on && !c.userData.skip;
+      if (on) p.caps ??= this.cutFaces(p);
+      for (const c of p.caps ?? []) c.visible = on;
     }
+  }
+
+  /** Back faces rendered flat: under a clipping plane they read as a solid cut surface. */
+  private cutFaces(p: PartInstance): THREE.Mesh[] {
+    const out: THREE.Mesh[] = [];
+    p.meshes.forEach((m, i) => {
+      const { mat, transparent } = p.mats[i];
+      // See-through parts, and thin-shell models (no inside to show), get no cut face.
+      const own = mat.userData.own as { transparent: boolean } | undefined;
+      if ((own?.transparent ?? transparent) || mat.userData.noCap) return;
+      const cap = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: CAP_COLOR, side: THREE.BackSide, clippingPlanes: [this.plane] }));
+      cap.raycast = () => undefined;
+      cap.userData.isCap = true;
+      m.add(cap);
+      out.push(cap);
+    });
+    return out;
   }
 
   /** Moves the cutting plane (scene units): it keeps the side where normal·p + constant ≥ 0. */
@@ -428,6 +452,8 @@ export class MechanismScene {
     }
   }
 
+  /** Meshes painted by a stress field, with the geometry they had. */
+  private unpainted = new Map<THREE.Mesh, THREE.BufferGeometry>();
   private stressSaved = new Map<THREE.MeshStandardMaterial, { color: THREE.Color; metalness: number; roughness: number; envMapIntensity: number }>();
 
   /**
@@ -440,7 +466,8 @@ export class MechanismScene {
     // Restore first.
     for (const p of this.parts.values()) {
       for (const m of p.meshes) {
-        if (m.geometry.getAttribute('color')) m.geometry.deleteAttribute('color');
+        const own = this.unpainted.get(m);
+        if (own) m.geometry = own;
       }
       for (const s of p.mats) {
         const saved = this.stressSaved.get(s.mat);
@@ -450,7 +477,7 @@ export class MechanismScene {
           s.mat.roughness = saved.roughness;
           s.mat.envMapIntensity = saved.envMapIntensity;
         }
-        s.mat.vertexColors = false;
+        s.mat.vertexColors = (s.mat.userData.colored as boolean | undefined) ?? s.mat.vertexColors;
         s.mat.toneMapped = true;
         s.mat.opacity = s.opacity;
         s.mat.transparent = s.transparent;
@@ -460,6 +487,7 @@ export class MechanismScene {
       }
     }
     this.stressSaved.clear();
+    this.unpainted.clear();
     if (!fields) return;
 
     this.root.updateMatrixWorld(true);
@@ -488,7 +516,13 @@ export class MechanismScene {
           colors[3 * i + 1] = srgbToLinear(c[1]);
           colors[3 * i + 2] = srgbToLinear(c[2]);
         }
-        mesh.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        // The colours go on a geometry of this mesh's own: the built one is shared by every scene of the model.
+        const painted = new THREE.BufferGeometry().setIndex(mesh.geometry.index);
+        for (const [name, a] of Object.entries(mesh.geometry.attributes)) painted.setAttribute(name, a);
+        painted.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        painted.userData = { ...mesh.geometry.userData };
+        this.unpainted.set(mesh, mesh.geometry);
+        mesh.geometry = painted;
       }
       for (const s of p.mats) {
         this.stressSaved.set(s.mat, {
@@ -497,6 +531,7 @@ export class MechanismScene {
           roughness: s.mat.roughness,
           envMapIntensity: s.mat.envMapIntensity,
         });
+        s.mat.userData.colored ??= s.mat.vertexColors;
         s.mat.vertexColors = true;
         s.mat.toneMapped = false;
         // Matte and slightly dimmed, so lit faces don't clip to white and the colours stay saturated.
@@ -510,6 +545,11 @@ export class MechanismScene {
         s.mat.needsUpdate = true;
       }
     }
+  }
+
+  /** The solid pieces of a part cast shadows, as built (its glass and decals never do). */
+  private castShadows(p: PartInstance, on: boolean): void {
+    p.meshes.forEach((m, i) => (m.castShadow = on && p.def.castShadow !== false && !p.mats[i].transparent));
   }
 
   /**
@@ -528,7 +568,7 @@ export class MechanismScene {
         s.transparent = ghost || own.transparent;
         s.depthWrite = ghost ? false : own.depthWrite;
       }
-      for (const m of p.meshes) m.castShadow = p.def.castShadow !== false && state === 'shown' && !p.mats[0]?.transparent;
+      this.castShadows(p, state === 'shown');
     }
     if (this.highlighted) this.highlight(this.highlighted);
     else this.focus(this.focusIds);
@@ -547,7 +587,7 @@ export class MechanismScene {
         (s.mat.emissive as THREE.Color | undefined)?.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
         s.mat.needsUpdate = true;
       }
-      for (const m of p.meshes) m.castShadow = p.def.castShadow !== false && keep && !p.mats[0]?.transparent;
+      this.castShadows(p, keep);
     }
   }
 
@@ -574,7 +614,7 @@ export class MechanismScene {
         }
         s.mat.needsUpdate = true;
       }
-      for (const m of p.meshes) m.castShadow = p.def.castShadow !== false && (id === null || pid === id) && !p.mats[0]?.transparent;
+      this.castShadows(p, id === null || pid === id);
     }
   }
 
@@ -810,6 +850,8 @@ export class MechanismScene {
   }
 
   dispose(): void {
+    this.batch?.dispose();
+    this.batch = null;
     this.showGhost(null);
     this.idTarget?.dispose();
     this.idMats.forEach((m) => m.dispose());

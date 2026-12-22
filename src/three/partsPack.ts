@@ -28,7 +28,6 @@ export interface PackAttribute {
 export interface PackGeometry {
   attributes: Record<string, PackAttribute>;
   index: View;
-  groups?: { start: number; count: number; materialIndex?: number }[];
   tags: Record<string, unknown>;
 }
 export interface PackTexture {
@@ -116,7 +115,6 @@ function readGeometry(g: PackGeometry, bin: Uint8Array): THREE.BufferGeometry {
   const bytes = new Uint8Array(count * stride);
   MeshoptDecoder.decodeIndexBuffer(bytes, count, stride, raw(g.index));
   out.setIndex(new THREE.BufferAttribute(stride === 2 ? new Uint16Array(bytes.buffer) : new Uint32Array(bytes.buffer), 1));
-  for (const x of g.groups ?? []) out.addGroup(x.start, x.count, x.materialIndex);
   out.userData = unpackTags(g.tags);
   return out;
 }

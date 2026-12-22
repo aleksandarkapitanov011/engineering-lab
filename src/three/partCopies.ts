@@ -9,7 +9,7 @@ import type { Mechanism, PartDef } from '../core/types';
 import { createCinematicKit } from './cinematic';
 import { liten } from './lite';
 import type { MaterialKit } from './materials';
-import { prepare } from './prepare';
+import { meshesOf, prepare } from './prepare';
 
 /** Values kept in userData: vectors and matrices are copied, everything else is taken as it is. */
 function copyTags(tags: Record<string, unknown>): Record<string, unknown> {
@@ -56,7 +56,7 @@ function ownCanvas(mesh: THREE.Mesh): void {
   canvas.height = src.height;
   canvas.getContext('2d')!.drawImage(src, 0, 0);
   const map = mat.map.clone();
-  map.source = new THREE.Source(canvas); // (a cloned texture shares the picture)
+  map.source = new THREE.TextureSource(canvas); // (a cloned texture shares the picture)
   map.needsUpdate = true;
   mat.map = map;
   mesh.userData.canvas = canvas;
@@ -105,6 +105,9 @@ export function lightPart(mech: Mechanism, def: PartDef): THREE.Object3D {
     const g = new THREE.Group().add(def.build({ materials: look.kit }));
     liten(g, look.light);
     prepare(g, true, true);
+    // A see-through surface with two sides is drawn twice by three, and its shader looked up again both times, in
+    // every frame. Once is enough for decals, meshes and faded parts.
+    for (const m of meshesOf(g)) (m.material as THREE.Material).forceSinglePass = true;
     return g;
   });
 }

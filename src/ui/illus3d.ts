@@ -16,6 +16,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { IllustrationHandle } from '../core/types';
 import { gearOutline, type OutlineOptions } from '../core/involute';
 import { t as tx } from '../i18n';
+import { isMobileDevice } from '../three/cinematic';
 import { createMaterialKit, type MaterialKit } from '../three/materials';
 import { circlePath, creased, extrudeCentered, shapeFromPoints } from '../three/geom';
 import { icons } from './icons';
@@ -106,6 +107,7 @@ function figureLoop(host: HTMLElement, draw: (t: number, dt: number, ctx2d: Canv
   btn.type = 'button';
   wrap.appendChild(btn);
 
+  const mobile = isMobileDevice();
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   let wanted = false; // the notebook shows this figure
   let running = false;
@@ -115,11 +117,13 @@ function figureLoop(host: HTMLElement, draw: (t: number, dt: number, ctx2d: Canv
   const frame = (dt: number): void => draw(t, dt, ctx2d, canvas);
   const loop = (now: number): void => {
     if (!running) return;
+    raf = requestAnimationFrame(loop);
+    // Phones: 30 frames a second, as in the Model tab.
+    if (mobile && last && now - last < 30) return;
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now;
     t += dt;
     frame(dt);
-    raf = requestAnimationFrame(loop);
   };
   const sync = (): void => {
     const should = wanted && !paused && !reduce;

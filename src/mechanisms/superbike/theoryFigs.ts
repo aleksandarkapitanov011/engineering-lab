@@ -86,7 +86,7 @@ export const P = (x: number, y: number, z = 0): THREE.Vector3 => new THREE.Vecto
 export function bike(c: Fig3DContext, keep?: string[]): MechanismScene {
   const s = MechanismScene.light(superbike, keep);
   s.update(0);
-  c.scene.add(s.root);
+  s.addTo(c.scene);
   return s;
 }
 

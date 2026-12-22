@@ -76,13 +76,9 @@ export async function writePack(parts: Map<string, THREE.Object3D>, sources: str
     const count = g.attributes.position.count;
     let index: Uint32Array = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: count }, (_, i) => i);
     if (index.length % 3 || g.morphAttributes.position || g.drawRange.start || Number.isFinite(g.drawRange.count)) throw new Error('a geometry the pack cannot hold');
-    // Vertices in the order the triangles use them: smaller, and faster to draw. Groups need their order.
-    let used = count;
-    let remap: Uint32Array | null = null;
-    if (g.groups.length < 2) {
-      index = withoutFlat(index, g.attributes.position);
-      [remap, used] = MeshoptEncoder.reorderMesh(index, true, true);
-    }
+    // Vertices in the order the triangles use them: smaller, and faster to draw. (Groups are for several materials.)
+    index = withoutFlat(index, g.attributes.position);
+    const [remap, used] = MeshoptEncoder.reorderMesh(index, true, true);
     const attributes: Record<string, PackAttribute> = {};
     for (const [name, a] of Object.entries(g.attributes)) {
       if (name.startsWith('uv') && !mapped.has(g)) continue;
@@ -99,7 +95,7 @@ export async function writePack(parts: Map<string, THREE.Object3D>, sources: str
         const src = new Float32Array(used * 4);
         const v = new THREE.Vector3();
         for (let i = 0; i < count; i++) {
-          const to = remap ? remap[i] : i;
+          const to = remap[i];
           if (to === 0xffffffff) continue;
           v.set(at(i, 0), at(i, 1), at(i, 2)).normalize();
           src.set([v.x, v.y, v.z, 0], to * 4);
@@ -119,7 +115,7 @@ export async function writePack(parts: Map<string, THREE.Object3D>, sources: str
           const top = name === 'position' ? Math.min(65535, Math.max(1, Math.ceil((hi - lo) / step))) : 65535;
           levels.push(top);
           for (let i = 0; i < count; i++) {
-            const to = remap ? remap[i] : i;
+            const to = remap[i];
             if (to !== 0xffffffff) q[to * words + c] = hi > lo ? Math.round(((at(i, c) - lo) / (hi - lo)) * top) : 0;
           }
         }
@@ -131,7 +127,6 @@ export async function writePack(parts: Map<string, THREE.Object3D>, sources: str
     const wide = used < 65535 ? 2 : 4;
     const ib = new Uint8Array((wide === 2 ? Uint16Array.from(index) : index).buffer);
     const out: PackGeometry = { attributes, index: [...put(MeshoptEncoder.encodeIndexBuffer(ib, index.length, wide)), index.length, wide], tags: packValue(g.userData) as Record<string, unknown> };
-    if (g.groups.length > 1) out.groups = g.groups;
     header.geometries.push(out);
     geometryIds.set(g, header.geometries.length - 1);
     return header.geometries.length - 1;
