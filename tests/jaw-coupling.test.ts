@@ -171,6 +171,25 @@ describe('jaw coupling', () => {
     expect(jawCoupling.closeUp!.facts(1450).length).toBeGreaterThan(5);
   });
 
+  it('the stress view checks every link the torque passes', async () => {
+    const S = await import('../src/mechanisms/jaw-coupling/stress');
+    const m = S.stressModel(P.J0, 7.5, 1, 0);
+    const use = Object.fromEntries(m.links.map((l) => [l.name.en, l.value / l.limit]));
+    // As the intro says: the thin pump shaft key is used more than the spider, the jaws hardly at all.
+    expect(use['key B']).toBeGreaterThan(use.spider);
+    expect(use['jaws A']).toBeLessThan(0.15);
+    expect(m.pMax).toBeCloseTo(P.J0.p, 6);
+    // An offset bends both shafts and swings the leg pressure.
+    const off = S.stressModel(P.J0, 7.5, 1, 0.3);
+    expect(off.motorShaft.peak).toBeGreaterThan(m.motorShaft.peak);
+    expect(off.pumpShaft.peak).toBeGreaterThan(m.pumpShaft.peak);
+    expect(off.pMax).toBeGreaterThan(m.pMax);
+    const r = jawCoupling.stress!.evaluate({ power: 22, KA: 1, radial: 0 }, 1450, { motor: 0.3, spider: 0.3, pump: 0.3 });
+    expect(r.fields.map((f) => f.partId).sort()).toEqual(['hubA', 'hubB', 'keyA', 'keyB', 'motorShaft', 'pumpShaft', 'spider']);
+    expect(r.warnings.some((w) => w.level === 'error' && (w.text.en ?? '').startsWith('Key B'))).toBe(true);
+    for (const f of r.fields) expect(Number.isFinite(f.stress([10, 20, 0]))).toBe(true);
+  });
+
   it('draws every sheet', () => {
     for (const d of jawCoupling.drawings) expect(d.render()).toContain('<svg');
   });
