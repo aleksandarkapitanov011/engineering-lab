@@ -102,6 +102,14 @@ describe('keyed shaft–hub joint', () => {
     expect(fd.evaluate({ power: 15, KA: 1.5 }, 0).warnings[0].level).toBe('error'); // shocks crush the keyway
   });
 
+  it('shows the key up close: the two loaded flanks and their pressures', () => {
+    const cu = keyedHub.closeUp!;
+    expect(cu.button!.en).toBe('Key');
+    const facts = cu.facts(0).map((f) => f.value);
+    expect(facts).toContain('82,9 MPa'); // the hub side, h − t1 = 3 mm high
+    expect(facts).toContain('62,2 MPa'); // the shaft side, t1 = 4 mm high
+  });
+
   it('turns the key with the shaft about the shaft axis (the key part sits on the axis)', () => {
     const key = keyedHub.parts.find((p) => p.id === 'key')!;
     expect(key.position[0]).toBe(0);
