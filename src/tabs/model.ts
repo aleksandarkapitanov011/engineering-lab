@@ -893,6 +893,11 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     scene?.playMotion(def);
     hint.textContent = def?.caption ? lt(def.caption) : t('tapHint');
     hint.classList.toggle('wrap', !!def);
+    if (def?.view && viewer) {
+      updateInsets();
+      viewer.viewFrom(def.view.dir, def.view.target, def.view.radius, true);
+      markView(null);
+    }
     viewer?.requestRender();
   };
   const applyToggles = (): void => {
