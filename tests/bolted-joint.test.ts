@@ -48,6 +48,34 @@ describe('bolted joint', () => {
     expect(P.Y.threadEnd).toBeGreaterThan(P.Y.nutTop);
   });
 
+  it('has a parameter lab that rebuilds the joint and checks the tightening', () => {
+    const lab = boltedJoint.lab!;
+    const at = (values: Record<string, number>) => {
+      const v = Object.fromEntries(lab.params.map((p) => [p.id, p.default]));
+      return lab.evaluate({ ...v, ...values });
+    };
+    const levels = (r: ReturnType<typeof at>) => r.warnings.map((w) => w.level);
+    // The model itself: tightened to 70 % of Re by the equivalent stress’s yardstick, nothing wrong.
+    const base = at({});
+    expect(levels(base)[0]).toBe('ok');
+    expect(P.analyse({ ...P.DEFAULT_CONFIG }).preload).toBeCloseTo(P.PRELOAD, 6);
+    // Every preset builds a model; the M8 with the torque of an M10 yields, the greased M10 comes close.
+    for (const pr of lab.presets) expect(at(pr.values).mechanism.parts.length, pr.label.bg).toBe(6);
+    expect(levels(at({ d: 8 }))).toContain('error');
+    expect(levels(at({ mu: 0.08 }))).toContain('error');
+    expect(levels(at({ torque: 8 }))).toContain('error'); // too loose: the plates separate under FA
+    // A larger bolt comes with its own nut, washers and holes.
+    const m12 = at({ d: 12 }).mechanism;
+    expect(m12.parts.find((p) => p.id === 'nut')!.meta.name.bg).toContain('M12');
+    expect(P.geometryFor(12).hole).toBe(13.5);
+    for (const d of P.BOLT_SIZES) {
+      const g = P.geometryFor(d);
+      expect(g.y.nutBottom - g.y.tip, `M${d}`).toBeGreaterThan(2 * g.bolt.pitch); // sticks out of the nut
+      expect(g.y.threadEnd, `M${d}`).toBeGreaterThan(g.y.nutTop); // the thread reaches into the clamp
+      expect(g.y.threadEnd, `M${d}`).toBeLessThan(g.y.plateTop);
+    }
+  });
+
   it('builds every part into a model of a sensible size', () => {
     const kit = createMaterialKit();
     const all = new THREE.Box3();

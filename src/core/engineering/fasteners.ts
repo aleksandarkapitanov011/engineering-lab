@@ -229,3 +229,78 @@ export function boltedJointForces(preload: number, FA: number, phi: number): { F
   const FK = preload - (1 - phi) * FA;
   return { FSA, FS: preload + FSA, FK, opens: FK <= 0 };
 }
+
+/**
+ * Preload reached with a tightening torque (the inverse of tighteningTorqueVdi), N.
+ * @param T tightening torque, N·m
+ * @example preloadFromTorque(41.6, 1.5, 9.026, 0.12, 0.12, 13.25) ≈ 25 000 N
+ */
+export function preloadFromTorque(T: number, pitch: number, d2: number, muThread: number, muHead: number, DKm: number): number {
+  assertPositive('T', T);
+  const perNewton = tighteningTorqueVdi(1, pitch, d2, muThread, muHead, DKm); // N·m for 1 N
+  return T / perNewton;
+}
+
+/**
+ * Stresses in the bolt right after tightening (VDI 2230): tension σM = Fv / As, torsion from the thread torque
+ * MG = Fv·(0.16·P + 0.58·μG·d2) on the stress diameter ds = d − 0.9382·P (Wp = π·ds³ / 16) and the equivalent
+ * stress σred = √(σM² + 3·τ²). Units: N, mm, MPa.
+ * @example tighteningStresses(25984, 10, 1.5, 9.026, 0.12) → σM ≈ 448, τ ≈ 181, σred ≈ 547
+ */
+export function tighteningStresses(Fv: number, d: number, pitch: number, d2: number, muThread: number): { sigma: number; tau: number; sigmaRed: number } {
+  assertPositive('Fv', Fv);
+  assertInRange('muThread', muThread, 0.02, 0.5);
+  const ds = d - 0.9382 * pitch;
+  const sigma = Fv / stressArea(d, pitch);
+  const MG = Fv * (0.16 * pitch + 0.58 * muThread * d2);
+  const tau = MG / ((Math.PI * ds ** 3) / 16);
+  return { sigma, tau, sigmaRed: Math.sqrt(sigma * sigma + 3 * tau * tau) };
+}
+
+/**
+ * Endurance limit (stress amplitude) of a thread rolled before heat treatment, VDI 2230:
+ * σASV = 0.85·(150 / d + 45) MPa, for d up to about 40 mm. It hardly depends on the property class.
+ * @example threadFatigueLimit(10) ≈ 51 MPa
+ */
+export function threadFatigueLimit(d: number): number {
+  assertInRange('d', d, 3, 40);
+  return 0.85 * (150 / d + 45);
+}
+
+/**
+ * Surface pressure under a bearing face (a washer, a head or a nut): p = F / (π/4·(dw² − dh²)), MPa.
+ * dw: outer diameter of the bearing face, dh: the hole.
+ * @example bearingPressure(26000, 20, 11) ≈ 118 MPa
+ */
+export function bearingPressure(F: number, dw: number, dh: number): number {
+  assertNonNegative('F', F);
+  assertPositive('dw', dw);
+  assertNonNegative('dh', dh);
+  if (dh >= dw) throw new RangeError(`hole ${dh} must be smaller than the bearing face ${dw}`);
+  return F / ((Math.PI / 4) * (dw * dw - dh * dh));
+}
+
+/**
+ * Preload lost when the surfaces of the joint settle (embedding, VDI 2230): ΔFz = fz·cB·cP / (cB + cP), N.
+ * fz: total embedding, mm (a few micrometres for each pair of faces).
+ * @example preloadLossFromEmbedding(0.011, 400000, 2000000) ≈ 3667 N
+ */
+export function preloadLossFromEmbedding(fz: number, cBolt: number, cParts: number): number {
+  assertNonNegative('fz', fz);
+  assertPositive('cBolt', cBolt);
+  assertPositive('cParts', cParts);
+  return (fz * cBolt * cParts) / (cBolt + cParts);
+}
+
+/**
+ * Bending stress in a bolt whose bearing face is tilted by an angle α: the bolt is forced to bend by α over its
+ * clamp length lk, σb = E·d·α / (2·lk) (an upper estimate: the clamped parts are taken as rigid). α in degrees.
+ * @example tiltBendingStress(210000, 10, 0.5, 34) ≈ 270 MPa
+ */
+export function tiltBendingStress(E: number, d: number, alphaDeg: number, lk: number): number {
+  assertPositive('E', E);
+  assertPositive('d', d);
+  assertNonNegative('alphaDeg', alphaDeg);
+  assertPositive('lk', lk);
+  return (E * d * ((alphaDeg * Math.PI) / 180)) / (2 * lk);
+}

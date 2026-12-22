@@ -211,6 +211,24 @@ describe('optional component geometry', () => {
     expect(E.threadFrictionAngle(0.1, 0)).toBeCloseTo(5.71, 2); // flat thread: plain friction angle
   });
 
+  it('tightening stresses, fatigue limit, surface pressure, embedding and tilt bending', () => {
+    // Preload from a torque is the inverse of the VDI torque.
+    const T = E.tighteningTorqueVdi(25000, 1.5, 9.026, 0.12, 0.12, 13.25);
+    expect(E.preloadFromTorque(T, 1.5, 9.026, 0.12, 0.12, 13.25)).toBeCloseTo(25000, 6);
+    // M10 at 70 % of Re of 8.8: σM = 25984 / 57.99, MG = 25984·(0.24 + 0.58·0.12·9.026), Wp = π·8.5927³/16.
+    const s = E.tighteningStresses(25984, 10, 1.5, 9.026, 0.12);
+    expect(s.sigma).toBeCloseTo(448.08, 1);
+    expect(s.tau).toBeCloseTo(181.1, 1);
+    expect(s.sigmaRed).toBeCloseTo(546.96, 1);
+    expect(E.threadFatigueLimit(10)).toBeCloseTo(51, 6); // 0.85·(15 + 45)
+    expect(E.threadFatigueLimit(12)).toBeCloseTo(48.875, 6);
+    expect(E.bearingPressure(26000, 20, 11)).toBeCloseTo(118.65, 2);
+    expect(() => E.bearingPressure(1000, 10, 11)).toThrow();
+    expect(E.preloadLossFromEmbedding(0.011, 400000, 2000000)).toBeCloseTo(3666.67, 1);
+    expect(E.tiltBendingStress(210000, 10, 0.5, 34)).toBeCloseTo(269.5, 1);
+    expect(E.tiltBendingStress(210000, 10, 0, 34)).toBe(0);
+  });
+
   it('preload, VDI tightening torque and the joint diagram', () => {
     const As = E.stressArea(10, 1.5);
     const Fv = E.preloadFromYield(640, As);
