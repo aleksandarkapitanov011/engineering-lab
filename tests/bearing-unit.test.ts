@@ -15,6 +15,7 @@ import { bearingUnit } from '../src/mechanisms/bearing-unit';
 import * as P from '../src/mechanisms/bearing-unit/params';
 import { loadForLife } from '../src/mechanisms/bearing-unit/forces';
 import { bearingRows, elementAngles, loadsAt, peakLoad } from '../src/mechanisms/bearing-unit/closeup';
+import { P0_FATIGUE, stressModel } from '../src/mechanisms/bearing-unit/stress';
 
 describe('bearing arrangement', () => {
   it('is registered in the bearings folder', () => {
@@ -170,6 +171,34 @@ describe('bearing arrangement', () => {
     expect(Math.sin(A.loadAngle)).toBeLessThan(0);
     // Fourteen rollers spread the larger load: the most loaded roller of B carries less than 2 × the top ball of A.
     expect(peakLoad(B) / peakLoad(A)).toBeLessThan(2);
+  });
+
+  it('finds the critical section behind bearing B and the Hertz pressure in the bearings', () => {
+    const m = stressModel(P.J0, P.POWER_KW, 1);
+    // The moment is largest over bearing B and nothing at bearing A or beyond the pinion.
+    expect(m.moment(P.SPAN) / 1000).toBeCloseTo(P.J0.MB, 6);
+    expect(m.moment(0)).toBe(0);
+    expect(m.moment(P.Z.pinion1 + 1)).toBe(0);
+    expect(m.moment(P.SPAN / 2)).toBeCloseTo(m.moment(P.SPAN) / 2, 6);
+    // The thinner step ø40/ø35 just behind B is the most loaded place of the shaft.
+    expect(m.stepAt).toBeGreaterThan(P.Z.step5 - 2);
+    expect(m.stepAt).toBeLessThan(P.Z.step5 + 2);
+    expect(m.stepPeak).toBe(m.shaftPeak);
+    // Rollers on a line carry the larger reaction at a lower pressure than the balls of A; a 6208 at B would not.
+    const [A, B] = m.bearings;
+    expect(B.Q).toBeGreaterThan(A.Q);
+    expect(B.inner).toBeLessThan(P0_FATIGUE);
+    expect(A.inner).toBeGreaterThan(P0_FATIGUE);
+    const ball = stressModel(P.analyse({ ...P.DEFAULT_CONFIG, bearingB: 'ball' }), P.POWER_KW, 1).bearings[1];
+    expect(ball.inner).toBeGreaterThan(2 * B.inner);
+    // The inner raceway is more curved: it is pressed harder than the outer one.
+    for (const b of m.bearings) expect(b.inner).toBeGreaterThan(b.outer);
+    const r = bearingUnit.stress!.evaluate({ power: P.POWER_KW, KA: 1 }, P.RPM, {});
+    expect(r.warnings[0].level).toBe('ok');
+    expect(r.fields.map((f) => f.partId)).toEqual(['shaft', 'bearingA', 'bearingB', 'innerB', 'pinionKey', 'couplingKey']);
+    // KA = 2: the step goes over the allowed stress, the raceways still hold.
+    const shock = bearingUnit.stress!.evaluate({ power: P.POWER_KW, KA: 2 }, P.RPM, {});
+    expect(shock.warnings.filter((w) => w.level === 'error').map((w) => (w.text.en ?? '').split(':')[0])).toEqual(['The shaft at its steps']);
   });
 
   it('draws every sheet', () => {

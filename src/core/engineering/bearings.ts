@@ -140,6 +140,42 @@ export function stribeckMaxLoad(Fr: number, Z: number, kind: BearingSpec['kind']
   return ((kind === 'ball' ? 5 : 4.6) * Fr) / Z;
 }
 
+/**
+ * Hertz line contact of two parallel cylinders (a roller on a raceway), both steel unless E and ν are given. `R1`
+ * and `R2` are the radii (mm), a negative one for a concave surface (the outer raceway); `l` is the length that
+ * carries (mm). Returns the largest pressure p0 = √(Q·E′ / (2π·l·R)) with 1/R = 1/R1 + 1/R2 and the half-width b of
+ * the contact band (mm), where E′ = E / (1 − ν²).
+ */
+export function hertzLineContact(Q: number, l: number, R1: number, R2: number, E = 210000, nu = 0.3): { p0: number; b: number } {
+  assertNonNegative('Q', Q);
+  assertPositive('l', l);
+  const R = 1 / (1 / R1 + 1 / R2);
+  if (!(R > 0 && Number.isFinite(R))) throw new RangeError(`the contact must close: R = ${R}`);
+  const Ep = E / (1 - nu * nu);
+  const b = Math.sqrt((8 * Q * R) / (Math.PI * l * Ep));
+  return { p0: (2 * Q) / (Math.PI * b * l), b };
+}
+
+/**
+ * Hertz point contact of a ball on a raceway, both steel unless given otherwise, with the approximation of Hamrock
+ * and Brewe for the ellipse (within a few per cent of the exact elliptic integrals). `Rx` is the reduced radius in
+ * the rolling direction and `Ry` across it, 1/R = 1/r_ball + 1/r_race with a negative radius for a concave groove.
+ * Returns the largest pressure p0 = 3Q / (2π·a·b) and the half-axes a (across) and b (along the rolling), mm.
+ */
+export function hertzPointContact(Q: number, Rx: number, Ry: number, E = 210000, nu = 0.3): { p0: number; a: number; b: number } {
+  assertNonNegative('Q', Q);
+  assertPositive('Rx', Rx);
+  assertPositive('Ry', Ry);
+  const Ep = E / (1 - nu * nu);
+  const ratio = Ry / Rx;
+  const k = 1.0339 * ratio ** 0.636;
+  const Ell = 1.0003 + 0.5968 / ratio;
+  const R = 1 / (1 / Rx + 1 / Ry);
+  const a = ((6 * k * k * Ell * Q * R) / (Math.PI * Ep)) ** (1 / 3);
+  const b = ((6 * Ell * Q * R) / (Math.PI * k * Ep)) ** (1 / 3);
+  return { p0: Q > 0 ? (3 * Q) / (2 * Math.PI * a * b) : 0, a, b };
+}
+
 /** Equivalent static load of a deep groove ball bearing (ISO 76): P0 = 0.6·Fr + 0.5·Fa, but never less than Fr. */
 export function deepGrooveStaticLoad(Fr: number, Fa: number): number {
   assertNonNegative('Fr', Fr);

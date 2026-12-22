@@ -159,6 +159,26 @@ describe('bearings', () => {
     expect(E.stribeckMaxLoad(5000, 14, 'roller')).toBeCloseTo(1642.857, 3);
     expect(E.stribeckMaxLoad(1800, 9, 'ball')).toBe(1000);
   });
+  it('Hertz contact of rollers and balls', () => {
+    // Two steel cylinders: b = √(8QR / (π·l·E′)), p0 = 2Q / (π·b·l).
+    const Ep = 210000 / 0.91;
+    const line = E.hertzLineContact(1570, 10, 5.5, 25);
+    const R = 1 / (1 / 5.5 + 1 / 25);
+    expect(line.b).toBeCloseTo(Math.sqrt((8 * 1570 * R) / (Math.PI * 10 * Ep)), 9);
+    expect(line.p0).toBeCloseTo(Math.sqrt((1570 * Ep) / (2 * Math.PI * 10 * R)), 6);
+    // The pressure grows with the square root of the load on a line, the cube root on a point.
+    expect(E.hertzLineContact(4 * 1570, 10, 5.5, 25).p0 / line.p0).toBeCloseTo(2, 9);
+    const ball = E.hertzPointContact(960, 5, 160);
+    expect(E.hertzPointContact(8 * 960, 5, 160).p0 / ball.p0).toBeCloseTo(2, 9);
+    // Two equal balls: the exact circle a = (3QR / (2E′))^(1/3) with 1/R = 2/r; the approximation is within 3 %.
+    const r = 10;
+    const exact = ((3 * 1000 * (r / 2)) / (2 * Ep)) ** (1 / 3);
+    const sphere = E.hertzPointContact(1000, r / 2, r / 2);
+    expect(Math.abs(sphere.a / exact - 1)).toBeLessThan(0.03);
+    expect(Math.abs(sphere.b / exact - 1)).toBeLessThan(0.03);
+    expect(sphere.p0).toBeCloseTo((3 * 1000) / (2 * Math.PI * sphere.a * sphere.b), 9);
+    expect(() => E.hertzLineContact(100, 10, 5, -5)).toThrow();
+  });
   it('rating for a life, cage speed and the outer race pass frequency', () => {
     expect(E.requiredDynamicRating(1000, 16666.667, 'ball', 1000)).toBeCloseTo(10000, 1);
     const C = E.requiredDynamicRating(5000, 20000, 'roller', 960);
