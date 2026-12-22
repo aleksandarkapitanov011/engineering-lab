@@ -276,6 +276,30 @@ describe('jaw coupling', () => {
     expect(r.plots).toHaveLength(3);
   });
 
+  it('the working motion twists the spider with the torque and puts everything back at rest', async () => {
+    const M = await import('../src/mechanisms/jaw-coupling/motion');
+    const j = P.J0;
+    const def = jawCoupling.motions![0];
+    // The start pulls the most, the shock comes next, running is the nominal twist, rest is none.
+    const peak = (t0: number, t1: number) => Math.max(...Array.from({ length: 201 }, (_, i) => M.cycleAt(t0 + ((t1 - t0) * i) / 200).torque));
+    expect(peak(0, 2.5)).toBeCloseTo(P.START_RATIO, 2);
+    expect(peak(6, 7.2)).toBeCloseTo(M.SHOCK, 2);
+    expect(M.twistAt(j, 4)).toBeCloseTo(j.twist, 9);
+    expect(M.cycleAt(def.duration - 0.01)).toEqual({ speed: 0, torque: 0 });
+    // The pose: the pump lags by the drawn twist, the spider by half; at t = 0 nothing is turned and the guard is back.
+    const rigs = new Map([['pump', { rotation: { x: 0 } }], ['spider', { rotation: { x: 0 } }]]);
+    const guard = { visible: true };
+    const rig = (id: string) => rigs.get(id) as never;
+    def.pose(4, rig, (id) => (id === 'guard' ? (guard as never) : undefined));
+    expect(rigs.get('pump')!.rotation.x).toBeCloseTo(-M.EXAGGERATION * j.twist, 9);
+    expect(rigs.get('spider')!.rotation.x).toBeCloseTo((-M.EXAGGERATION * j.twist) / 2, 9);
+    expect(guard.visible).toBe(false);
+    def.pose(0, rig, (id) => (id === 'guard' ? (guard as never) : undefined));
+    expect(rigs.get('pump')!.rotation.x).toBeCloseTo(0, 12);
+    expect(guard.visible).toBe(true);
+    expect(def.captionAt!(6.6).en).toContain('shock');
+  });
+
   it('draws every sheet', () => {
     for (const d of jawCoupling.drawings) expect(d.render()).toContain('<svg');
   });

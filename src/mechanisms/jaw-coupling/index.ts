@@ -21,6 +21,7 @@ import { createMounting } from './mounting';
 import { createMeasure } from './measure';
 import { createOverload } from './overload';
 import { createFatigue } from './fatigue';
+import { createMotion } from './motion';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -88,6 +89,7 @@ export function mechanismFor(j: CouplingJoint): Mechanism {
     measure: createMeasure(),
     overload: createOverload(j),
     fatigue: createFatigue(j),
+    motions: [createMotion(j)],
     toggles: [{ id: 'guard', label: L('Предпазител', 'Guard'), parts: ['guard'] }],
   };
 }
