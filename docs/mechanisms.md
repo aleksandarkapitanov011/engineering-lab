@@ -31,6 +31,20 @@ graph, joint diagram, self-locking), a lesson at three levels (`lesson.ts`: form
 problems, the quiz) and 3 drawings (assembly in section with parts list, the bolt, the thread profile 20:1).
 `preview.ts` builds the folder's picture (a set of fasteners).
 
+The Model tab has the full analysis panel, every tool built from the joint of one configuration (`params.ts`:
+`geometryFor(size)` and `analyse(config)`, so M8, M10 and M12 each get their own nut, washers and holes):
+
+- `lab.ts` – Parameters: size, property class, friction and torque rebuild the model; preload from the torque,
+  tightening stresses against Re, the torque for 70 % Re, how little of the torque stretches the bolt.
+- `forces.ts` – Forces: a working load FA and a shear load FQ; the joint diagram in 3D arrows (bolt, plates) and
+  four checks (yield, fatigue of the rolled thread, crushing under the washer, slipping).
+- `closeup.ts` – Thread: a section through the nut over the model, the loaded flanks and the share of each turn.
+- `stress.ts` – FEM: an analytical stress field (stated as such) on every part with notch peaks, the stress along
+  the bolt and the joint diagram as plots.
+- `mounting.ts` – Mounting: scatter of four tightening methods, settling, a tilted bearing face (the nut tilts in
+  3D, exaggerated) and a missing washer.
+- `measure.ts` – Measuring: the preload checked by the bolt's stretch with a micrometer along its axis.
+
 ## Keyed shaft–hub joint – `keyed-hub/` (Learn basics → Keys and splines)
 
 A ø30 shaft in a bearing pedestal (ball bearing 6206) carries a two-groove SPZ V-belt pulley on a parallel key
