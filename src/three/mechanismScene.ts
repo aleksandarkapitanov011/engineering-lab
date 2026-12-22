@@ -807,6 +807,17 @@ export class MechanismScene {
     this.applyPose();
   }
 
+  /** The same for many parts at once, without the move. */
+  setInstalledAll(ids: string[], installed: (id: string) => boolean): void {
+    for (const id of ids) {
+      const p = this.parts.get(id);
+      if (!p) continue;
+      p.wrapper.visible = installed(id);
+      p.away = p.awayTarget = 0;
+    }
+    this.applyPose();
+  }
+
   /** Assembly game: translucent pulsing preview of where a part goes. */
   showGhost(id: string | null): THREE.Object3D | null {
     if (this.ghost) {

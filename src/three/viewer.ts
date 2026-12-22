@@ -10,6 +10,7 @@ import type { Theme } from '../core/storage';
 import { compileScene } from './batch';
 import { isMobileDevice, studioEnvironment, studioFloor } from './cinematic';
 import { StudioPost } from './post';
+import { breathe } from './slices';
 
 /**
  * Quality steps of the studio view, best first. The viewer starts at the step this device managed last time
@@ -88,7 +89,7 @@ export class Viewer {
     null;
   private readonly ro: ResizeObserver;
   private grid: THREE.GridHelper | null = null;
-  private envTex: THREE.Texture;
+  private envTex: THREE.Texture | null = null;
   private down: { x: number; y: number; time: number; id: number } | null = null;
   private multiTouch = false;
   private disposed = false;
@@ -148,10 +149,6 @@ export class Viewer {
     this.controls.addEventListener('start', () => (this.interacting = true));
     this.controls.addEventListener('end', () => (this.interacting = false));
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
-    this.scene.environment = this.envTex;
     this.scene.environmentIntensity = 0.85;
 
     this.setupLights();
@@ -167,6 +164,15 @@ export class Viewer {
     this.canvas.addEventListener('touchstart', this.onTouch, { passive: true });
 
     this.raf = requestAnimationFrame(this.loop);
+  }
+
+  /** The reflections of the light view (made in `warmUp`: they take a while). */
+  private roomLight(): THREE.Texture {
+    if (this.envTex) return this.envTex;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    return this.envTex;
   }
 
   private setupLights(): void {
@@ -268,7 +274,7 @@ export class Viewer {
     } else {
       this.cinema = false;
       this.frameTimes = [];
-      this.scene.environment = this.envTex;
+      this.scene.environment = this.roomLight();
       this.scene.environmentIntensity = 0.85;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.05;
@@ -687,7 +693,7 @@ export class Viewer {
     // Phones: the running animation is drawn at 30 fps (a frame every other refresh); the view still follows
     // the finger at full rate, and a single change (a tap, a colour) is drawn at once.
     const capped = this.mobile && active && !this.interacting && !this.needsRender && now - this.lastDraw < 30;
-    if ((active || this.needsRender) && !capped && !this.warming) {
+    if ((active || this.needsRender) && !capped && this.ready && !this.warming) {
       this.needsRender = false;
       // Phones: the shadow (the whole model drawn again from the light) is renewed every other frame; it only
       // changes with the moving parts, and the camera does not move the light.
@@ -706,19 +712,30 @@ export class Viewer {
 
   /** While the shaders of a new scene compile (warmUp), nothing is drawn: the page stays responsive. */
   private warming: Promise<void> | null = null;
+  /** Warmed up once; nothing is drawn before that. */
+  private ready = false;
 
   /**
-   * Compiles the shaders of everything in the scene without blocking the page (in parallel where the GPU driver
-   * offers it), then draws. Call after a model is built: the first frame then comes without the long stall of
-   * compiling dozens of programs in one go.
+   * Prepares the light, the shaders and the pictures of everything in the scene without blocking the page, then
+   * draws. Call after a model is built, always the first time: the first frame then comes without a long stall.
    */
   warmUp(): Promise<void> {
     if (this.warming) return this.warming;
     const done = (): void => {
       this.warming = null;
+      this.ready = true;
       this.requestRender();
     };
-    this.warming = compileScene(this.renderer, this.scene, this.camera, this.post?.sceneTarget).then(done, done);
+    const alive = (): boolean => !this.disposed;
+    const work = async (): Promise<void> => {
+      if (!this.cinema && !this.envTex) {
+        await breathe();
+        if (alive()) this.scene.environment = this.roomLight();
+        await breathe();
+      }
+      if (alive()) await compileScene(this.renderer, this.scene, this.camera, this.post?.sceneTarget, alive, 50);
+    };
+    this.warming = work().then(done, done);
     return this.warming;
   }
 
@@ -742,7 +759,7 @@ export class Viewer {
     this.post?.dispose();
     this.studioEnv?.dispose();
     this.floorFinish?.dispose();
-    this.envTex.dispose();
+    this.envTex?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.canvas.remove();

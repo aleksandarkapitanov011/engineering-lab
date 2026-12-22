@@ -21,7 +21,7 @@ import { createBackdrop } from '../ui/backdrop';
 import { downloadButton } from './download';
 import { packKept } from '../three/keep';
 import { createLoadingScreen } from './loading';
-import { theoryTab } from '../tabs/theory';
+import { loadHandwriting, theoryTab } from '../tabs/theory';
 
 const TABS: TabSpec[] = [modelTab, assembleTab, drawingTab, theoryTab];
 
@@ -523,6 +523,7 @@ export class Shell {
       const root = h('div', { class: 'mech' }, header, content, tabbar);
       this.root.replaceChildren(root);
       this.current = { mechId: mech.id, views: new Map(), active: null, root };
+      window.setTimeout(loadHandwriting, tab === 'theory' ? 0 : 1000);
     }
     const cur = this.current!;
     if (cur.active === tab) return;

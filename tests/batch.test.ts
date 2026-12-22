@@ -1,8 +1,9 @@
 /** Batches (src/three/batch.ts): like pieces are drawn together, and only while they look like the rest. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { FINISHES, withFinish } from '../src/three/finish';
 import { PartBatch, compileScene } from '../src/three/batch';
+import { inSlices } from '../src/three/slices';
 
 const shape = new THREE.BoxGeometry(1, 2, 3);
 const steel = (o: THREE.MeshStandardMaterialParameters = {}): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> =>
@@ -110,26 +111,99 @@ describe('PartBatch', () => {
   });
 });
 
+describe('a batch with nothing to draw', () => {
+  it('is left out, so that its shader and pictures are not loaded', () => {
+    const m = [steel(), steel()];
+    const { scene, batched } = setup(m);
+    const seen = (): boolean => {
+      scene.updateMatrixWorld();
+      scene.onBeforeRender(null!, scene, null!, null!, null!, null!);
+      const { visible } = batched[0];
+      scene.onAfterRender(null!, scene, null!, null!, null!, null!);
+      return visible;
+    };
+    expect(seen()).toBe(true);
+    m.forEach((x) => (x.visible = false));
+    expect(seen()).toBe(false);
+    m[1].visible = true;
+    expect(seen()).toBe(true);
+  });
+});
+
 describe('compileScene', () => {
+  /** A renderer that only notes what it is asked for. */
+  const recorder = () => {
+    let into: unknown = null;
+    const compiled: THREE.Object3D[] = [];
+    const compiledFor = new Set<unknown>();
+    const pictures: THREE.Texture[] = [];
+    let asked = 0;
+    const renderer = {
+      getRenderTarget: () => into,
+      setRenderTarget: (t: unknown) => (into = t),
+      compileAsync: (o: THREE.Object3D) => (o.traverse((x) => compiled.push(x)), compiledFor.add(into), Promise.resolve()),
+      initTexture: (t: THREE.Texture) => pictures.push(t),
+      info: { programs: [{ getUniforms: () => asked++ }] },
+    } as unknown as THREE.WebGLRenderer;
+    return { renderer, compiled, compiledFor, pictures, into: () => into, asked: () => asked };
+  };
+  const picture = (): THREE.Texture => {
+    const t = new THREE.Texture({ width: 1, height: 1 } as unknown as HTMLImageElement);
+    t.needsUpdate = true;
+    return t;
+  };
+
   it('compiles only what draws itself, and leaves the materials in place', async () => {
     const m = [steel(), steel(), steel({ side: THREE.DoubleSide })];
     const { scene } = setup(m);
     const mats = m.map((x) => x.material);
-    let seen: boolean[] = [];
-    let into: unknown = null;
-    const compiledFor: unknown[] = [];
-    const renderer = {
-      getRenderTarget: () => into,
-      setRenderTarget: (t: unknown) => (into = t),
-      compileAsync: () => ((seen = m.map((x) => !!x.material)), compiledFor.push(into), Promise.resolve()),
-    } as unknown as THREE.WebGLRenderer;
-    await compileScene(renderer, scene, new THREE.PerspectiveCamera());
-    expect(seen).toEqual([false, false, true]);
+    const r = recorder();
+    await compileScene(r.renderer, scene, new THREE.PerspectiveCamera());
+    expect(m.map((x) => r.compiled.includes(x))).toEqual([false, false, true]);
     expect(m.map((x) => x.material)).toEqual(mats);
+    expect(r.asked()).toBe(1);
     // What is drawn into a buffer first (the studio's bloom) needs shaders made for it.
     const target = {} as THREE.WebGLRenderTarget;
-    await compileScene(renderer, scene, new THREE.PerspectiveCamera(), target);
-    expect(compiledFor).toEqual([null, target]);
-    expect(into).toBeNull();
+    const s = recorder();
+    await compileScene(s.renderer, scene, new THREE.PerspectiveCamera(), target);
+    expect([...s.compiledFor]).toEqual([target]);
+    expect(s.into()).toBeNull();
+  });
+
+  it('takes what is shown first, with its pictures; hidden parts follow later', async () => {
+    const [near, far] = [picture(), picture()];
+    const shown = steel({ side: THREE.DoubleSide, map: near });
+    const away = steel({ side: THREE.BackSide, map: far });
+    const { scene } = setup([shown, away]);
+    away.visible = false;
+    const r = recorder();
+    await compileScene(r.renderer, scene, new THREE.PerspectiveCamera());
+    expect(r.compiled).toContain(shown);
+    expect(r.compiled).not.toContain(away);
+    expect(r.pictures).toEqual([near]);
+    await vi.waitFor(() => expect(r.pictures).toEqual([near, far]));
+    expect(r.compiled).toContain(away);
+  });
+
+  it('stops when the scene is gone', async () => {
+    const { scene } = setup([steel({ side: THREE.DoubleSide, map: picture() })]);
+    const r = recorder();
+    await compileScene(r.renderer, scene, new THREE.PerspectiveCamera(), null, () => false);
+    expect([r.compiled.length, r.pictures.length, r.asked()]).toEqual([0, 0, 0]);
+  });
+});
+
+describe('inSlices', () => {
+  it('does everything in order, with a turn for the browser after each stretch of work', async () => {
+    const done: number[] = [];
+    let turns = 0;
+    const tick = setInterval(() => turns++, 0);
+    await inSlices([1, 2, 3, 4], (n) => {
+      done.push(n);
+      for (const t = performance.now(); performance.now() - t < 6; );
+    }, undefined, 5);
+    clearInterval(tick);
+    expect(done).toEqual([1, 2, 3, 4]);
+    expect(turns).toBeGreaterThan(0);
   });
 });

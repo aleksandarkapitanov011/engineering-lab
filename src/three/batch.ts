@@ -10,24 +10,30 @@
  */
 import * as THREE from 'three';
 import { lookOf, usesUv } from './bundle';
+import { breathe, inSlices } from './slices';
 
 type Mat = THREE.MeshStandardMaterial;
 
 /** The look of a material apart from what each piece keeps for itself in the batch; null: it has to draw itself. */
-function commonLook(m: THREE.Mesh, seen: Map<object, number>): string | null {
+function commonLook(m: THREE.Mesh, seen: Map<object, number>, looks: Map<Mat, string | null>): string | null {
   const mat = m.material as Mat;
   // See-through pieces are drawn back to front, one by one; only those with an order of their own (decals) go together.
   if (mat.transparent && (mat.depthWrite || !m.renderOrder)) return null;
   if (!mat.isMeshStandardMaterial || mat.vertexColors || mat.alphaTest) return null;
+  let look = looks.get(mat);
+  if (look === undefined) looks.set(mat, (look = plainLook(mat, seen)));
+  const uv = usesUv(mat) ? Object.keys(m.geometry.attributes).filter((n) => n.startsWith('uv')).sort().join() : '';
+  return look && [look, uv, m.castShadow, m.receiveShadow, m.renderOrder].join('|');
+}
+/** `lookOf` the material without its colour, roughness and metalness. */
+function plainLook(mat: Mat, seen: Map<object, number>): string | null {
   const { name, color, roughness, metalness, userData } = mat;
   mat.name = '';
   mat.color = WHITE;
   mat.roughness = mat.metalness = 1;
   mat.userData = userData.finish ? { finish: userData.finish } : {};
   try {
-    const uv = usesUv(mat) ? Object.keys(m.geometry.attributes).filter((n) => n.startsWith('uv')).sort().join() : '';
-    const look = lookOf(mat, seen); // (null: a shader of its own, other than a surface finish)
-    return look && [look, uv, m.castShadow, m.receiveShadow, m.renderOrder].join('|');
+    return lookOf(mat, seen); // (null: a shader of its own, other than a surface finish)
   } finally {
     Object.assign(mat, { name, color, roughness, metalness, userData });
   }
@@ -121,11 +127,12 @@ export class PartBatch {
     meshes: THREE.Mesh[],
   ) {
     const seen = new Map<object, number>();
+    const looks = new Map<Mat, string | null>();
     const alike = new Map<string, THREE.Mesh[]>();
     for (const m of meshes) {
       const g = m.geometry;
       if ((m as THREE.InstancedMesh).isInstancedMesh || m.userData.gives || !g.index || !g.attributes.normal) continue;
-      const look = commonLook(m, seen);
+      const look = commonLook(m, seen, looks);
       if (look) alike.set(look, [...(alike.get(look) ?? []), m]);
     }
     for (const list of alike.values()) {
@@ -205,7 +212,7 @@ export class PartBatch {
       }
       this.chooseLook(b);
       for (const p of b.pieces) this.place(b, p);
-      b.mesh.visible = true;
+      b.mesh.visible = b.pieces.some((p) => p.shown); // (an empty one would still load its shader and pictures)
     }
   }
 
@@ -251,6 +258,11 @@ export class PartBatch {
     };
   }
 
+  /** Whether a batch has something to draw now; undefined for every other object. */
+  shows(o: THREE.Object3D): boolean | undefined {
+    return this.batches.find((b) => b.mesh === o)?.pieces.some((p) => p.shown);
+  }
+
   dispose(): void {
     this.after();
     batches.delete(this.scene);
@@ -265,19 +277,69 @@ export class PartBatch {
 
 const batches = new WeakMap<THREE.Scene, PartBatch>();
 
+/** A few objects for `renderer.compile`, without their children; the lights are those of the scene. */
+const some = (list: THREE.Object3D[]): THREE.Object3D => ({ traverse: (each: (o: THREE.Object3D) => void) => list.forEach(each), traverseVisible: () => undefined }) as unknown as THREE.Object3D;
+
 /**
- * Compiles the shaders of a scene without blocking the page, where the GPU driver can. Pieces that a batch draws are
- * left out: their own shaders are needed only once they stand out. `target`: what the scene will be drawn into, when not
- * the screen (the shaders differ).
+ * Gets a scene ready for its first frame without blocking the page: its shaders (compiled by the GPU driver in the
+ * background, where it can) and its pictures, piece by piece. Pieces that a batch draws are left out: their own shaders
+ * are needed only once they stand out. What is hidden (a part not mounted yet) follows after the promise is kept.
+ * `target`: what the scene will be drawn into, when not the screen (the shaders differ). `alive`: false once the scene
+ * is gone. `ms`: how long the pieces are (longer ones are ready sooner, when nobody is reading the page meanwhile).
  */
-export function compileScene(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null = null): Promise<unknown> {
-  const back = batches.get(scene)?.setAside();
-  const was = renderer.getRenderTarget();
-  renderer.setRenderTarget(target);
-  try {
-    return renderer.compileAsync(scene, camera);
-  } finally {
-    renderer.setRenderTarget(was);
-    back?.();
-  }
+export async function compileScene(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  target: THREE.WebGLRenderTarget | null = null,
+  alive: () => boolean = () => true,
+  ms = 12,
+): Promise<void> {
+  const batch = batches.get(scene);
+  const back = batch?.setAside();
+  const objects = new Map<string, THREE.Object3D>();
+  const hidden = new Map<string, THREE.Object3D>();
+  const collect = (o: THREE.Object3D, shown: boolean): void => {
+    const seen = batch?.shows(o) ?? (shown && o.visible);
+    const m = o as THREE.InstancedMesh & THREE.BatchedMesh;
+    for (const mat of [m.material ?? []].flat()) {
+      // (The shader depends on these too.)
+      const key = [mat.id, m.isInstancedMesh, m.isBatchedMesh, !!m.instanceColor, m.receiveShadow, Object.keys(m.geometry?.attributes ?? {})].join('|');
+      if (seen) objects.set(key, m);
+      else hidden.set(key, m);
+    }
+    for (const c of o.children) collect(c, seen);
+  };
+  collect(scene, true);
+  back?.();
+  for (const key of objects.keys()) hidden.delete(key);
+
+  const prepare = async (list: THREE.Object3D[]): Promise<void> => {
+    const compiled: Promise<unknown>[] = [];
+    const pairs = Array.from({ length: Math.ceil(list.length / 2) }, (_, i) => list.slice(2 * i, 2 * i + 2));
+    await inSlices(
+      pairs,
+      (few) => {
+        const was = renderer.getRenderTarget();
+        renderer.setRenderTarget(target);
+        try {
+          compiled.push(renderer.compileAsync(some(few), camera, scene));
+        } finally {
+          renderer.setRenderTarget(was);
+        }
+      },
+      alive,
+      ms,
+    );
+    const pictures = new Set<THREE.Texture>();
+    for (const o of list)
+      for (const mat of [(o as THREE.Mesh).material].flat())
+        for (const v of Object.values(mat)) if ((v as THREE.Texture | null)?.isTexture && !v.isRenderTargetTexture && v.version > 0 && v.image) pictures.add(v);
+    await inSlices(pictures, (t) => renderer.initTexture(t), alive, ms);
+    await Promise.all(compiled);
+  };
+  await prepare([...objects.values()]);
+  // The first use of a shader asks the graphics card for the list of its inputs: for all of them in the first frame.
+  await inSlices(alive() ? [...(renderer.info.programs ?? [])] : [], (p) => void p.getUniforms(), alive, ms);
+  if (hidden.size) void breathe().then(() => prepare([...hidden.values()])).catch(() => undefined);
 }
