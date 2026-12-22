@@ -97,6 +97,11 @@
   visibility: hidden;
 }
 
+/* Not laid out yet (theory.ts): its text is set later, page by page. */
+.nb-leaf.waiting .nb-front {
+  content-visibility: hidden;
+}
+
 .nb-leaf.turning {
   will-change: transform;
 }

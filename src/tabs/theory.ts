@@ -49,6 +49,12 @@ function snapToLines(paper: HTMLElement): void {
   });
 }
 
+/**
+ * About how tall a page with so many characters is in a book this wide, on a phone (within 5 % on the notebooks measured): the figure, the
+ * title and the gaps, and the lines, more of them on a narrow page. Only until the pages are set and measured.
+ */
+const guessPageHeight = (chars: number, width: number): number => 365 + (456 * chars) / Math.max(120, width - 36);
+
 interface Leaf {
   el: HTMLElement;
   paper: HTMLElement | null;
@@ -303,7 +309,9 @@ function createTheoryTab(mech: Mechanism): TabView {
     snapQuiz();
   };
   function snapQuiz(): void {
-    requestAnimationFrame(() => snapToLines(quizPaper));
+    requestAnimationFrame(() => {
+      if (![...waiting].some((leaf) => leaf.paper === quizPaper)) snapToLines(quizPaper);
+    });
   }
   renderQuestion();
 
@@ -344,13 +352,44 @@ function createTheoryTab(mech: Mechanism): TabView {
     book.classList.add('at-rest');
   };
 
+  // ----- Laying the pages out -----
+  // Setting a page's text in the handwriting is slow on a phone, and a notebook has a dozen pages. So the cover is shown
+  // alone; the pages wait (`content-visibility`) and are set one by one while nothing moves, or when a turn uncovers them.
+  const waiting = new Set(leaves.filter((leaf) => leaf.paper));
+  waiting.forEach((leaf) => leaf.el.classList.add('waiting'));
+  const wake = (leaf: Leaf | undefined): boolean => {
+    if (!leaf || !waiting.delete(leaf)) return false;
+    leaf.el.classList.remove('waiting');
+    return true;
+  };
+  /** Puts the blocks of a page on the ruled lines; on a phone the book grows if the page needs it. */
+  const settlePage = (leaf: Leaf): void => {
+    if (!leaf.paper) return;
+    snapToLines(leaf.paper);
+    if (phone.matches && cur > 0 && leaf.paper.scrollHeight > bookWrap.clientHeight) bookWrap.style.height = `${Math.ceil(leaf.paper.scrollHeight)}px`;
+  };
+  let queue = 0;
+  const layNext = (): void => {
+    queue = window.setTimeout(() => {
+      const [leaf] = waiting;
+      if (!leaf) return fitOnce();
+      if (!anim && !drag && document.fonts?.status !== 'loading' && wake(leaf)) settlePage(leaf);
+      layNext();
+    }, 120);
+  };
+  /** Once all the pages are set, the exact height takes the place of the guess (not while the cover is in view). */
+  const fitOnce = (): void => {
+    if (cur > 0 && !waiting.size && !exact) fitHeight();
+  };
+
   const ensureIllus = (leafIndex: number): IllustrationHandle | null => {
     const leaf = leaves[leafIndex];
     if (!leaf || leaf.theoryIndex === null) return null;
     const ti = leaf.theoryIndex;
+    if (wake(leaf)) settlePage(leaf);
     if (!handles[ti]) {
       handles[ti] = pages[ti].illustration(leaf.illusHost!);
-      requestAnimationFrame(() => leaf.paper && snapToLines(leaf.paper));
+      requestAnimationFrame(() => settlePage(leaf));
       // The figure grows the page once drawn: the phone layout must take the new height.
       if (active) ro.observe(leaf.illusHost!);
     }
@@ -360,6 +399,7 @@ function createTheoryTab(mech: Mechanism): TabView {
   const onSettled = (): void => {
     if (phone.matches && desk.scrollTop > 0) desk.scrollTo({ top: 0 });
     handles.forEach((hd) => hd?.stop());
+    fitOnce();
     ensureIllus(cur + 1);
     const hd = ensureIllus(cur);
     if (active) hd?.start();
@@ -388,7 +428,9 @@ function createTheoryTab(mech: Mechanism): TabView {
     book.classList.remove('at-rest');
     leaf.el.classList.remove('gone');
     leaf.el.classList.add('turning');
-    // Make sure the page revealed underneath is already drawn.
+    // Make sure the page revealed underneath is already set and drawn.
+    const shown = dir === 1 ? under : leaf;
+    if (shown && wake(shown)) settlePage(shown);
     ensureIllus(dir === 1 ? cur + 1 : cur - 1);
     return { dir, leaf, under, p: 0 };
   };
@@ -568,23 +610,46 @@ function createTheoryTab(mech: Mechanism): TabView {
   // mobile browsers); instead the book is as tall as its longest page and the whole desk scrolls.
   const phone = window.matchMedia('(max-width: 720px)');
   const bookWrap = desk.firstElementChild as HTMLElement;
+  /** The width the height was found for, and whether from all the pages set (else partly guessed from their text). */
+  let fitFor = 0;
+  let exact = false;
   const fitHeight = (): void => {
     if (!phone.matches) {
       if (bookWrap.style.height) bookWrap.style.height = '';
+      fitFor = 0;
       return;
     }
+    // The drawings on the cover are placed by its height: it stays as it is while the reader looks at it.
+    if (cur === 0 && fitFor === book.clientWidth) return;
+    fitFor = book.clientWidth;
+    exact = !waiting.size;
     bookWrap.style.height = '';
     let hmax = bookWrap.clientHeight;
-    for (const leaf of leaves) if (leaf.paper) hmax = Math.max(hmax, leaf.paper.scrollHeight);
+    if (!exact) hmax = Math.max(hmax, guessPageHeight(Math.max(...leaves.map((leaf) => (leaf.theoryIndex === null ? 0 : leaf.paper!.textContent!.length))), fitFor));
+    for (const leaf of leaves) if (leaf.paper && !waiting.has(leaf)) hmax = Math.max(hmax, leaf.paper.scrollHeight);
     bookWrap.style.height = `${Math.ceil(hmax)}px`;
   };
   phone.addEventListener?.('change', () => fitHeight());
 
   const snapAll = (): void => {
-    for (const leaf of leaves) if (leaf.paper) snapToLines(leaf.paper);
+    for (const leaf of leaves) if (leaf.paper && !waiting.has(leaf)) snapToLines(leaf.paper);
+    exact = false;
     fitHeight();
   };
-  const ro = new ResizeObserver(() => snapAll());
+  /** The width the pages are set for; 0 = to be set again. */
+  let setFor = 0;
+  const ro = new ResizeObserver((entries) => {
+    if (book.clientWidth !== setFor) {
+      setFor = book.clientWidth;
+      snapAll();
+    } else for (const leaf of leaves) if (!waiting.has(leaf) && entries.some((e) => e.target === leaf.illusHost)) settlePage(leaf);
+  });
+  /** The handwriting has come in: the text takes other room than in the font that stood in for it. */
+  const onFonts = (): void => {
+    if (active) snapAll();
+    else setFor = 0;
+  };
+  document.fonts?.addEventListener('loadingdone', onFonts);
 
   layout();
 
@@ -594,16 +659,19 @@ function createTheoryTab(mech: Mechanism): TabView {
       active = true;
       ro.observe(book);
       for (const leaf of leaves) if (leaf.illusHost) ro.observe(leaf.illusHost);
-      void document.fonts?.ready.then(snapAll);
       onSettled();
+      layNext();
     },
     deactivate() {
       active = false;
+      window.clearTimeout(queue);
       ro.disconnect();
       handles.forEach((hd) => hd?.stop());
     },
     dispose() {
       cancelAnimationFrame(anim);
+      window.clearTimeout(queue);
+      document.fonts?.removeEventListener('loadingdone', onFonts);
       handles.forEach((hd) => hd?.dispose());
     },
   };
@@ -681,6 +749,11 @@ function coverPhoto(mech: Mechanism): HTMLElement {
     img,
     h('figcaption', null, t('nbPhoto')),
   );
+}
+
+/** Fetches the notebook's handwriting ahead: a text set before it comes has to be set a second time. */
+export function loadHandwriting(): void {
+  for (const weight of [400, 700]) void document.fonts?.load(`${weight} 23px Caveat`, 'Теория theory 1').catch(() => undefined);
 }
 
 export const theoryTab: TabSpec = {
