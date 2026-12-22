@@ -8,7 +8,7 @@
  *   opening behind the tank, through which the frame shows;
  * - the belly pan is black, with the pinstripes along its top and the chequer fading towards the back;
  * - a black stripe with gold edges runs over the tank and the tail, where it ends in a point;
- * - a 7 on an angled black board on the nose, and on both sides of the tail.
+ * - a plain white 7 on a black board that tapers with the nose, and a 7 with a gold shadow on both sides of the tail.
  *
  * Each sticker is drawn on a canvas and projected onto the part's paint (DecalGeometry): it follows the
  * curves of the panel like a real decal and moves, fades and comes off with its part. It is printed under
@@ -208,8 +208,8 @@ function stripe(len: number, across: number, point: boolean): THREE.Texture | nu
 
 /**
  * The race 7, drawn (not set in a font, so it looks the same everywhere): a sharp italic 7 with a chamfered
- * top bar, its stem split by a slanted cut. `h` mm tall, its middle at (cx, cy). The outline in a box 0.74 × 1
- * of the height, before the slant.
+ * top bar. `h` mm tall, its middle at (cx, cy), leaning by `slant`. The outline in a box 0.74 × 1 of the height,
+ * before the slant.
  */
 const SEVEN: [number, number][] = [
   [0.08, 0],
@@ -220,10 +220,10 @@ const SEVEN: [number, number][] = [
   [0.44, 0.215],
   [0, 0.215],
 ];
-function seven(ctx: CanvasRenderingContext2D, cx: number, cy: number, h: number, fill: string, line: string | null, lineW = 0.06): void {
+function seven(ctx: CanvasRenderingContext2D, cx: number, cy: number, h: number, fill: string, line: string | null, lineW = 0.06, slant = 0.26): void {
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.transform(1, 0, -0.26, 1, 0, 0); // a racing slant
+  ctx.transform(1, 0, -slant, 1, 0, 0);
   const pts = SEVEN.map(([x, y]): [number, number] => [(x - 0.37) * h, (y - 0.5) * h]);
   poly(ctx, pts);
   if (line) {
@@ -253,73 +253,31 @@ function splitSeven(ctx: CanvasRenderingContext2D, cx: number, cy: number, h: nu
   ctx.restore();
 }
 
-/** Three speed stripes raking back from the leading edge: red, white, red, tapering. */
-function speedStripes(ctx: CanvasRenderingContext2D, x: number, y: number, len: number, h: number): void {
-  [['#c8102e', 0], [WHITE, 1], ['#c8102e', 2]].forEach(([c, i]) => {
-    const t = (i as number) * h * 0.42;
-    const l = len * (1 - (i as number) * 0.22);
-    poly(ctx, [
-      [x + t * 0.55, y + t],
-      [x + t * 0.55 + l, y + t],
-      [x + t * 0.55 + l - h * 0.55, y + t + h * 0.3],
-      [x + t * 0.55 - h * 0.18, y + t + h * 0.3],
-    ]);
-    ctx.fillStyle = c as string;
+/**
+ * The nose's board (mm): black, wide at the screen and narrower towards the tip, as the nose itself, with a gold
+ * edge. Only the 7 on it, white and as tall as the board allows: it must read from the side of the track.
+ */
+function noseBoard(w: number, h: number): THREE.Texture | null {
+  return sheet(w, h, (ctx) => {
+    const edge = (i: number): [number, number][] => [[i, i], [w - i, i], [w - i, h * 0.34], [w * 0.77 - i * 0.6, h - i], [w * 0.23 + i * 0.6, h - i], [i, h * 0.34]];
+    poly(ctx, edge(0.5));
+    ctx.fillStyle = BLACK;
     ctx.fill();
+    poly(ctx, edge(3));
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = GOLD;
+    ctx.stroke();
+    seven(ctx, w / 2, h / 2, h * 0.76, WHITE, null, 0, 0.14);
   });
 }
 
-/**
- * The 7 on a raked black board (nose): a gold edge and a thin red line inside it, speed stripes behind the
- * number, the 7 white with a red keyline over a gold drop shadow, its stem split. On the tail, alone: white with
- * a black keyline over the gold shadow, split the same way.
- */
-function numberBoard(w: number, h: number, board: boolean): THREE.Texture | null {
+/** The 7 on the tail, straight on the paint: white with a black keyline over a gold shadow, its stem split. */
+function tailNumber(w: number, h: number): THREE.Texture | null {
   return sheet(w, h, (ctx) => {
-    if (board) {
-      const k = h * 0.42;
-      const edge: [number, number][] = [[k + 2, 2], [w - 2, 2], [w - k - 2, h - 2], [2, h - 2]];
-      poly(ctx, edge);
-      ctx.fillStyle = BLACK;
-      ctx.fill();
-      ctx.lineWidth = 2.2;
-      ctx.strokeStyle = GOLD;
-      ctx.stroke();
-      // The red line inside the gold one.
-      const i = 4.2;
-      poly(ctx, [[k + i + 1.4, i], [w - i, i], [w - k - i - 1.4, h - i], [i, h - i]]);
-      ctx.lineWidth = 0.9;
-      ctx.strokeStyle = '#c8102e';
-      ctx.stroke();
-      ctx.save();
-      poly(ctx, edge);
-      ctx.clip();
-      speedStripes(ctx, w * 0.1, h * 0.58, w * 0.42, h * 0.2);
-      ctx.restore();
-      const n = h * 0.8;
-      seven(ctx, w / 2 + 2.6 + n * 0.04, h / 2 + n * 0.04, n, GOLD, GOLD, 0.05);
-      seven(ctx, w / 2 + 2.6, h / 2, n, WHITE, '#c8102e', 0.05);
-      // The cut, filled with the board's black.
-      ctx.save();
-      ctx.translate(w / 2 + 2.6, h / 2);
-      ctx.transform(1, 0, -0.26, 1, 0, 0);
-      poly(ctx, [
-        [-0.36 * n, 0.13 * n],
-        [0.36 * n, -0.02 * n],
-        [0.36 * n, 0.03 * n],
-        [-0.36 * n, 0.18 * n],
-      ]);
-      ctx.clip();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = BLACK;
-      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-      ctx.restore();
-    } else {
-      const n = h * 0.9;
-      seven(ctx, w / 2 + n * 0.05, h / 2 + n * 0.04, n, GOLD, GOLD, 0.07);
-      seven(ctx, w / 2, h / 2, n, WHITE, BLACK, 0.07);
-      splitSeven(ctx, w / 2, h / 2, n);
-    }
+    const n = h * 0.9;
+    seven(ctx, w / 2 + n * 0.05, h / 2 + n * 0.04, n, GOLD, GOLD, 0.07);
+    seven(ctx, w / 2, h / 2, n, WHITE, BLACK, 0.07);
+    splitSeven(ctx, w / 2, h / 2, n);
   });
 }
 
@@ -369,9 +327,9 @@ const STICKERS: Record<string, Sticker[]> = {
   tank: [{ tex: () => stripe(640, 84, false), at: [800, 960, 0], size: [640, 84, 200], dir: Y, u: neg(X), minFacing: 0.45 }],
   tail: [
     { tex: () => stripe(400, 84, true), at: [120, 1000, 0], size: [400, 84, 220], dir: Y, u: neg(X), minFacing: 0.45 },
-    ...([-1, 1] as const).map((s) => ({ tex: () => numberBoard(110, 92, false), at: [222, 912, s * 130] as [number, number, number], size: [110, 92, 120] as [number, number, number], dir: s < 0 ? neg(Z) : Z, u: s < 0 ? neg(X) : X, minFacing: 0.35 })),
+    ...([-1, 1] as const).map((s) => ({ tex: () => tailNumber(110, 92), at: [222, 912, s * 130] as [number, number, number], size: [110, 92, 120] as [number, number, number], dir: s < 0 ? neg(Z) : Z, u: s < 0 ? neg(X) : X, minFacing: 0.35 })),
   ],
-  nose: [{ tex: () => numberBoard(110, 64, true), at: [1500, 812, 0], size: [110, 64, 220], dir: X, u: neg(Z), minFacing: 0.4 }],
+  nose: [{ tex: () => noseBoard(136, 84), at: [1500, 804, 0], size: [136, 84, 220], dir: X, u: neg(Z), minFacing: 0.4 }],
 };
 
 /** The painted shell of each part the stickers go on. */
