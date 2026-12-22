@@ -8,7 +8,12 @@ import { leadAngle, threadFrictionAngle, tighteningTorqueVdi } from '../../core/
 import { animated, arrowDefs, label, makeRoot, svg } from '../../ui/illus';
 import { fmt, lt } from '../../i18n';
 import { plot, setLine } from '../common/plot';
-import { BOLT, DKM, FA, MU, PHI, PRELOAD, THREAD, TORQUE } from './params';
+import { BOLT, DKM, FA, MU, PHI, PRELOAD, THREAD, TORQUE, analyse, DEFAULT_CONFIG } from './params';
+import { failureLoads } from './overload';
+import { BOLT_K, BOLT_ND, boltCycle, threadLimit } from './fatigue';
+import { wohlerLife } from '../../core/engineering';
+import { ladderIllustration, wohlerIllustration } from '../common/studyPages';
+import { cyclesText } from '../common/study';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const INK = 'var(--text)';
@@ -190,6 +195,48 @@ function lockingPage(host: HTMLElement) {
 
 // ------------------------------------------------------------------ Pages
 
+// ------------------------------------------------------------------ 5–6. Overload and fatigue
+
+const J = analyse(DEFAULT_CONFIG);
+const FL = failureLoads(J);
+/** The bolt of the model under FA, clamped, and the same bolt left loose (no preload). */
+const CLAMPED = boltCycle(J, FA, J.preload);
+const LOOSE = boltCycle(J, FA, 0);
+const SIGMA_ASV = threadLimit(J, J.preload, false);
+const SIGMA_ASG = threadLimit(J, J.preload, true);
+const LOOSE_LIFE = wohlerLife(LOOSE.sigmaA, SIGMA_ASV, BOLT_ND, BOLT_K);
+
+const overloadPage = ladderIllustration({
+  rungs: [
+    { label: L('Плочите се разделят', 'The plates part'), at: FL.open, kind: 'function' },
+    { label: L('Болтът се провлачва', 'The bolt yields'), at: FL.yield, kind: 'yield' },
+    { label: L('Болтът се къса', 'The bolt breaks'), at: FL.fracture, kind: 'fracture' },
+  ],
+  nominal: FA / 1000,
+  max: Math.ceil((FL.fracture * 1.15) / 5) * 5,
+  unit: 'kN',
+  decimals: 1,
+  caption: L('фиг. 5 – работната сила FA расте; всяка лента светва, когато бъде достигната', 'fig. 5 – the working load FA grows; each bar lights up once it is reached'),
+});
+
+const fatiguePage = wohlerIllustration({
+  curves: [
+    {
+      label: L('резба M10', 'M10 thread'),
+      sigmaD: SIGMA_ASV,
+      ND: BOLT_ND,
+      k: BOLT_K,
+      sigmaMax: Math.max(1.2 * SIGMA_ASV, LOOSE.sigmaA * 1.1),
+      color: BLUE,
+    },
+  ],
+  spots: [
+    { label: L('стегнат', 'clamped'), sigmaA: CLAMPED.sigmaA, color: GREEN, curve: 0 },
+    { label: L('хлабав', 'loose'), sigmaA: LOOSE.sigmaA, color: '#d24a3a', curve: 0 },
+  ],
+  caption: L(`фиг. 6 – един и същ болт при FA = ${kN(FA, 0)} kN: стегнат и хлабав`, `fig. 6 – the same bolt under FA = ${kN(FA, 0)} kN: clamped and loose`),
+});
+
 export const theory: TheoryPage[] = [
   {
     id: 'thread',
@@ -257,5 +304,39 @@ export const theory: TheoryPage[] = [
     },
     formula: 'tg φ = P / (π · d<sub>2</sub>)',
     illustration: lockingPage,
+  },
+  {
+    id: 'overload',
+    title: L('Кое поддава първо', 'What gives way first'),
+    sentences: [
+      L('Увеличавай работната сила FA, докато нещо поддаде – това е ==изпитването на претоварване==.', 'Raise the working load FA until something gives way – that is the ==overload test==.'),
+      L(`Първо, при ${kN(FL.open * 1000)} kN, **плочите се разделят**: болтът е цял, но вече носи целия товар и фугата не държи.`, `First, at ${kN(FL.open * 1000)} kN, **the plates part**: the bolt is whole, but it now carries all the load and the joint no longer seals.`),
+      L(`После болтът ==се провлачва== при ${kN(FL.yield * 1000)} kN и **се къса** при ${kN(FL.fracture * 1000)} kN.`, `Then the bolt ==yields== at ${kN(FL.yield * 1000)} kN and **breaks** at ${kN(FL.fracture * 1000)} kN.`),
+      L('Добре проектираното съединение отказва първо __по функция__, а не със счупване – така предупреждава навреме.', 'A well-designed joint fails first __in function__, not by breaking – so it gives a warning in time.'),
+    ],
+    annotations: {
+      caption: L('фиг. 5 – синьо: спира да работи, оранжево: провлачва се, червено: чупи се', 'fig. 5 – blue: stops working, orange: yields, red: breaks'),
+      formulaNote: L('силата, при която плочите се разделят', 'the force at which the plates part'),
+      sticky: L('Инструментът **Претоварване** в Модел показва същото в 3D.', 'The **Overload** tool in Model shows the same in 3D.'),
+    },
+    formula: 'F<sub>A</sub> = F<sub>v</sub> / (1 − Φ)',
+    illustration: overloadPage,
+  },
+  {
+    id: 'fatigue',
+    title: L('Умората на болта', 'Fatigue of the bolt'),
+    sentences: [
+      L('Болтът се уморява не от силата, а от нейната ==промяна==: от амплитудата σa при всеки цикъл.', 'A bolt is worn out not by the force but by its ==change==: by the amplitude σa of every cycle.'),
+      L(`Стегнат, той усеща само Φ·FA: σa = ${fmt(CLAMPED.sigmaA, 1)} MPa – далеч под трайната якост на резбата σASV = ${fmt(SIGMA_ASV, 0)} MPa.`, `Clamped, it feels only Φ·FA: σa = ${fmt(CLAMPED.sigmaA, 1)} MPa – far below the endurance limit of the thread σASV = ${fmt(SIGMA_ASV, 0)} MPa.`),
+      L(`Хлабав, болтът поема **целия** FA: σa = ${fmt(LOOSE.sigmaA, 0)} MPa и се чупи след около ${lt(cyclesText(LOOSE_LIFE))} цикъла.`, `Loose, the bolt takes **all** of FA: σa = ${fmt(LOOSE.sigmaA, 0)} MPa and it breaks after about ${lt(cyclesText(LOOSE_LIFE))} cycles.`),
+      L(`Резба, __накатана след закаляване__, е по-издръжлива: σASG = ${fmt(SIGMA_ASG, 0)} MPa при тази затегнатост.`, `A thread __rolled after hardening__ lasts longer: σASG = ${fmt(SIGMA_ASG, 0)} MPa at this preload.`),
+    ],
+    annotations: {
+      caption: L('фиг. 6 – кривата на Wöhler: под коляното при 2·10⁶ цикъла болтът живее вечно', 'fig. 6 – the Wöhler curve: below the knee at 2·10⁶ cycles the bolt lasts for ever'),
+      formulaNote: L('докато плочите са стегнати', 'while the plates stay clamped'),
+      warning: L('Хлабав болт под пулсираща сила е **най-честата** причина за счупен болт.', 'A loose bolt under a pulsating load is the **most common** cause of a broken bolt.'),
+    },
+    formula: 'σ<sub>a</sub> = Φ · F<sub>A</sub> / (2 · A<sub>s</sub>)',
+    illustration: fatiguePage,
   },
 ];

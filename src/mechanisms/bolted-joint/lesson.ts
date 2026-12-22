@@ -11,6 +11,8 @@ import {
   stressArea,
   tighteningTorque,
   tighteningTorqueVdi,
+  threadFatigueLimit,
+  wohlerLife,
 } from '../../core/engineering';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -119,6 +121,16 @@ export const lesson: LessonDef = {
         'Embedding: the surface roughness of the bearing faces flattens after tightening and the preload drops by a few per cent – more with many interfaces and soft materials.',
         'engineer',
       ),
+      p(
+        'При претоварване съединението от модела отказва по ред: първо плочите се разделят (28,4 kN), после болтът се провлачва (36,0 kN) и накрая се къса (46,4 kN). Първият отказ е функционален – той предупреждава преди счупването.',
+        'Under overload the joint of the model gives way in order: first the plates part (28.4 kN), then the bolt yields (36.0 kN) and at last it breaks (46.4 kN). The first failure is one of function – it warns before the fracture.',
+        'intermediate',
+      ),
+      p(
+        'Болт се уморява от амплитудата на силата, не от големината ѝ. Стегнатият болт усеща само Φ·FA; ако предварителната сила се изгуби, той поема целия FA и амплитудата нараства над десет пъти.',
+        'A bolt fatigues from the amplitude of the force, not from its size. A clamped bolt feels only Φ·FA; once the preload is lost it takes the whole FA and the amplitude grows more than tenfold.',
+        'intermediate',
+      ),
     ],
     diagnostics: [
       p('Белег с маркер през гайката и болта показва дали гайката се е завъртяла.', 'A marker line across the nut and the bolt shows whether the nut has turned.'),
@@ -216,6 +228,30 @@ export const lesson: LessonDef = {
       ],
       level: 'engineer',
     },
+    {
+      id: 'amplitude',
+      name: L('Амплитуда на напрежението в болта', 'Stress amplitude in the bolt'),
+      expression: 'σa = Φ·FA / (2·As)  (стегнат);  σa = FA / (2·As)  (отворен)',
+      symbols: [
+        { symbol: 'σa', meaning: L('амплитуда на напрежението', 'stress amplitude'), unit: 'MPa' },
+        { symbol: 'FA', meaning: L('работна сила, която идва и си отива (0 → FA → 0)', 'working load going on and off (0 → FA → 0)'), unit: 'N' },
+        { symbol: 'As', meaning: L('напрегнато сечение', 'stress area'), unit: 'mm²' },
+      ],
+      level: 'intermediate',
+      source: 'VDI 2230-1',
+    },
+    {
+      id: 'wohler',
+      name: L('Трайна якост на резбата и живот', 'Endurance limit of the thread and life'),
+      expression: 'σASV = 0,85·(150/d + 45);  N = ND·(σASV/σa)^k,  ND = 2·10⁶,  k = 3',
+      symbols: [
+        { symbol: 'σASV', meaning: L('трайна якост на резба, накатана преди закаляване', 'endurance limit of a thread rolled before hardening'), unit: 'MPa' },
+        { symbol: 'd', meaning: L('номинален диаметър', 'nominal diameter'), unit: 'mm' },
+        { symbol: 'N', meaning: L('цикли до счупване (безкрайно, ако σa ≤ σASV)', 'cycles to fracture (infinite if σa ≤ σASV)'), unit: '–' },
+      ],
+      level: 'engineer',
+      source: 'VDI 2230-1',
+    },
   ],
   examples: [
     {
@@ -303,6 +339,24 @@ export const lesson: LessonDef = {
       answer: { symbol: 'FK', value: 16860, unit: 'N' },
       compute: (g) => boltedJointForces(g.Fv, g.FA, g['Φ']).FK,
     },
+    {
+      id: 'loose-life',
+      title: L('Живот на хлабав болт', 'Life of a loose bolt'),
+      level: 'engineer',
+      given: [
+        { symbol: 'σa', value: 86.2, unit: 'MPa' },
+        { symbol: 'σASV', value: 51, unit: 'MPa' },
+        { symbol: 'ND', value: 2e6, unit: '–' },
+        { symbol: 'k', value: 3, unit: '–' },
+      ],
+      steps: [
+        L('Хлабав M10 под FA = 10 kN поема цялата сила: σa = 10 000 / (2 · 58) = 86,2 MPa.', 'A loose M10 under FA = 10 kN takes the whole force: σa = 10,000 / (2 · 58) = 86.2 MPa.'),
+        L('σa > σASV = 51 MPa – болтът е на наклонената част на кривата на Wöhler.', 'σa > σASV = 51 MPa – the bolt is on the sloped part of the Wöhler curve.'),
+        L('N = 2·10⁶ · (51 / 86,2)³ ≈ 414 200 цикъла.', 'N = 2·10⁶ · (51 / 86.2)³ ≈ 414,200 cycles.'),
+      ],
+      answer: { symbol: 'N', value: 414200, unit: '–' },
+      compute: (g) => wohlerLife(g['σa'], g['σASV'], g.ND, g.k),
+    },
   ],
   exercises: [
     {
@@ -358,6 +412,30 @@ export const lesson: LessonDef = {
       hint: L('FK = Fv − (1 − Φ)·FA = 0', 'FK = Fv − (1 − Φ)·FA = 0'),
       explain: L('FA = Fv / (1 − Φ) = 20 000 / 0,9 = 22 222 N – повече от самата предварителна сила.', 'FA = Fv / (1 − Φ) = 20,000 / 0.9 = 22,222 N – more than the preload itself.'),
       solve: (g) => g.Fv / (1 - g['Φ']),
+    },
+    {
+      id: 'amplitude-clamped',
+      level: 'intermediate',
+      prompt: L('Каква е амплитудата на напрежението в стегнатия болт, когато FA идва и си отива?', 'What is the stress amplitude in the clamped bolt when FA goes on and off?'),
+      given: [
+        { symbol: 'Φ', value: 0.086, unit: '–' },
+        { symbol: 'FA', value: 10000, unit: 'N' },
+        { symbol: 'As', value: 58, unit: 'mm²' },
+      ],
+      answer: { symbol: 'σa', unit: 'MPa' },
+      hint: L('σa = Φ·FA / (2·As)', 'σa = Φ·FA / (2·As)'),
+      explain: L('0,086 · 10 000 / (2 · 58) = 7,4 MPa – около седем пъти под трайната якост на резбата.', '0.086 · 10,000 / (2 · 58) = 7.4 MPa – about seven times below the endurance limit of the thread.'),
+      solve: (g) => (g['Φ'] * g.FA) / (2 * g.As),
+    },
+    {
+      id: 'thread-limit',
+      level: 'engineer',
+      prompt: L('Каква е трайната якост σASV на резба M16, накатана преди закаляване?', 'What is the endurance limit σASV of an M16 thread rolled before hardening?'),
+      given: [{ symbol: 'd', value: 16, unit: 'mm' }],
+      answer: { symbol: 'σASV', unit: 'MPa' },
+      hint: L('σASV = 0,85·(150/d + 45)', 'σASV = 0.85·(150/d + 45)'),
+      explain: L('0,85 · (150/16 + 45) = 46,2 MPa – по-дебелите болтове имат по-ниска трайна якост.', '0.85 · (150/16 + 45) = 46.2 MPa – thicker bolts have a lower endurance limit.'),
+      solve: (g) => threadFatigueLimit(g.d),
     },
   ],
   quiz: [
@@ -423,6 +501,27 @@ export const lesson: LessonDef = {
       options: [L('В първия навит зъб в гайката', 'At the first engaged thread in the nut'), L('По средата на гладкото стебло', 'In the middle of the plain shank'), L('В главата', 'In the head')],
       correct: 0,
       explain: L('Там товарът на резбата е най-голям и дъното на зъба концентрира напрежението.', 'The thread load is highest there and the thread root concentrates the stress.'),
+    },
+    {
+      level: 'beginner',
+      q: L('Работната сила расте. Какво се случва първо в съединението от модела?', 'The working load grows. What happens first in the joint of the model?'),
+      options: [L('Плочите се разделят', 'The plates part'), L('Болтът се къса', 'The bolt breaks'), L('Гайката се развива', 'The nut comes undone')],
+      correct: 0,
+      explain: L('При 28,4 kN плочите се разделят – болтът е още цял; провлачва се чак при 36,0 kN и се къса при 46,4 kN.', 'At 28.4 kN the plates part – the bolt is still whole; it yields only at 36.0 kN and breaks at 46.4 kN.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('От какво се уморява болтът?', 'What wears a bolt out by fatigue?'),
+      options: [L('От промяната на силата – амплитудата σa', 'The change of the force – the amplitude σa'), L('От голямата предварителна сила', 'The large preload'), L('От броя на затяганията', 'The number of times it is tightened')],
+      correct: 0,
+      explain: L('Постоянната сила не уморява; всеки цикъл с амплитуда над трайната якост изяжда част от живота.', 'A steady force does not fatigue it; every cycle with an amplitude above the endurance limit uses up part of its life.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Предварителната сила се губи и болтът остава хлабав при същата пулсираща FA. Какво става?', 'The preload is lost and the bolt is loose under the same pulsating FA. What happens?'),
+      options: [L('Амплитудата расте над десет пъти и болтът се чупи от умора', 'The amplitude grows more than tenfold and the bolt breaks in fatigue'), L('Нищо – силата в болта намалява', 'Nothing – the force in the bolt drops'), L('Болтът става по-корав', 'The bolt becomes stiffer')],
+      correct: 0,
+      explain: L('Без стягане болтът поема целия FA вместо Φ·FA: σa скача от 7,4 на 86 MPa и животът пада до около 4·10⁵ цикъла.', 'Without the preload the bolt takes the whole FA instead of Φ·FA: σa jumps from 7.4 to 86 MPa and the life falls to about 4·10⁵ cycles.'),
     },
   ],
 };
