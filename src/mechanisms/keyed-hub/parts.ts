@@ -9,38 +9,13 @@
 import * as THREE from 'three';
 import type { LText, PartBuildContext, PartDef } from '../../core/types';
 import { buildWasher } from '../../components3d';
-import { ballBearing, circlePath, extrudeCentered, hexBolt, keyedBorePath, merge, revolve, roundedRect, steppedShaft, threadedRod } from '../../three/geom';
+import { extrudeCentered, hexBolt, keyedBorePath, merge, revolve, roundedRect, steppedShaft, threadedRod } from '../../three/geom';
+import { buildPedestal } from '../common/pedestal';
 import { BEARING, D, END_BOLT, END_WASHER, KEY, PEDESTAL, PULLEY, SHOULDER_D, Z } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const PEDESTAL_COLOR = '#4f6f8f';
 const PULLEY_COLOR = '#8d99a6';
-
-/** The pedestal outline in its own plane (u across the shaft, v up), extruded along the shaft. */
-function pedestal({ materials }: PartBuildContext) {
-  const g = new THREE.Group();
-  const { R, width, baseW, baseT, axisH } = PEDESTAL;
-  const s = new THREE.Shape();
-  s.moveTo(-baseW / 2, -axisH);
-  s.lineTo(baseW / 2, -axisH);
-  s.lineTo(baseW / 2, -axisH + baseT);
-  s.lineTo(R, -axisH + baseT);
-  s.lineTo(R, 0);
-  s.absarc(0, 0, R, 0, Math.PI, false);
-  s.lineTo(-R, -axisH + baseT);
-  s.lineTo(-baseW / 2, -axisH + baseT);
-  s.lineTo(-baseW / 2, -axisH);
-  s.holes.push(circlePath(BEARING.D / 2));
-  for (const u of [-55, 55]) s.holes.push(circlePath(6.5, u, -axisH + baseT / 2));
-  const geo = extrudeCentered(s, width, { bevel: 1, curveSegments: 48 });
-  geo.rotateY(Math.PI / 2);
-  g.add(new THREE.Mesh(geo, materials.paint(PEDESTAL_COLOR, 0.25, 0.6)));
-  // The inner ring drawn 0.2 mm wider than the shaft, only so that the faces do not flicker in the section view.
-  const brg = ballBearing(BEARING.d + 0.2, BEARING.D, BEARING.B, BEARING.balls, BEARING.ballD, { ring: () => materials.steel(), ball: () => materials.steel() });
-  brg.rotation.y = Math.PI / 2;
-  g.add(brg);
-  return g;
-}
 
 function shaft({ materials }: PartBuildContext) {
   const r = D / 2;
@@ -106,7 +81,7 @@ export const parts: PartDef[] = [
     fixed: true,
     position: [Z.bearing, 0, 0],
     explode: { offset: [0, -30, 0], order: 5 },
-    build: pedestal,
+    build: buildPedestal({ ...PEDESTAL, bearing: BEARING, color: PEDESTAL_COLOR }),
     meta: {
       name: L('Лагерна опора с лагер 6206', 'Bearing pedestal with bearing 6206'),
       label: L('Лагерна опора', 'Pedestal'),

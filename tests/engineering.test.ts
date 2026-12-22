@@ -251,6 +251,23 @@ describe('optional component geometry', () => {
     expect(() => E.keyBearingPressure(100, 30, 7, 4, 40, 3)).toThrow(/1 or 2/);
   });
 
+  it('shaft on two supports: reactions, moment, deflection, critical speed and diameter', () => {
+    const r = E.simplySupportedPointLoad(2000, 40, 120); // RA = 2000·80/120, Mmax = 2000·40·80/120 N·mm
+    expect(r.RA).toBeCloseTo(1333.33, 2);
+    expect(r.RB).toBeCloseTo(666.67, 2);
+    expect(r.Mmax).toBeCloseTo(53.333, 3);
+    expect(r.RA + r.RB).toBeCloseTo(2000, 9);
+    expect(E.simplySupportedPointLoad(1000, 60, 120).Mmax).toBeCloseTo(30, 9); // F·L/4 in the middle
+    // 2.048e10 / (3 · 210 000 · π·35⁴/64 · 120 = 5.5688e12) = 0.0036776 mm
+    expect(E.pointLoadDeflection(2000, 40, 120, 210000, 35)).toBeCloseTo(0.0036776, 6);
+    expect(E.criticalSpeed(0.01)).toBeCloseTo(9458.1, 1); // 30/π · √(9810/0.01)
+    // ∛(32 · √(56 450² + 0.75 · 99 470²) / (π · 60)) = 25.95 mm
+    expect(E.minShaftDiameterBendingTorsion(56.45, 99.47, 60)).toBeCloseTo(25.955, 2);
+    expect(E.minShaftDiameterBendingTorsion(0, 100, 40 * Math.sqrt(3))).toBeCloseTo(E.minShaftDiameterTorsion(100, 40), 6); // pure torsion: same as τ = σ/√3
+    expect(() => E.simplySupportedPointLoad(100, 130, 120)).toThrow();
+    expect(() => E.criticalSpeed(0)).toThrow();
+  });
+
   it('straight-sided spline: bearing pressure on the teeth', () => {
     // 6 × 26 × 30, c = 0.3: dm = 28, h′ = 1.4; 298 400 / (28 · 1.4 · 40 · 6 · 0.75) = 42.3 MPa
     expect(E.splineBearingPressure(149.2, 26, 30, 40, 6, 0.3)).toBeCloseTo(42.29, 2);

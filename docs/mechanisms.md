@@ -40,6 +40,17 @@ T = 149 N·m, key pressure 82.9 MPa (S = 1.21 for a steel hub), the length a cas
 6 × 26 × 30 spline for comparison (42 MPa). 4 theory pages, a lesson at three levels, 3 drawings (assembly with
 section A–A, the shaft with its keyway, the key with the ISO/R 773 table and the keyway fits).
 
+## Shaft on two bearings – `gear-shaft/` (Learn basics → Shafts)
+
+A stepped C45 shaft (ø30 / ø35 / ø44 collar / ø40 / ø35) turns in two 6207 ball bearings in two split pedestals
+120 mm apart and carries a spur gear m 3, z 27 40 mm from bearing A; a key at the left end stands for the coupling.
+The axial chain is collar → gear → sleeve → bearing B → retaining ring; pedestal A is the locating support, B the
+floating one. Numbers from `core/engineering/shafts.ts` (reactions and moment of a beam on two supports, deflection,
+critical speed, the diameter for bending and torsion together): 7.5 kW at 720 min⁻¹ → T = 99.5 N·m, tooth force
+2.6 kN, RA 1.74 kN, M = 69.7 N·m, σv = 17.6 MPa at ø40 (the strength alone would need ø26.6). The lower pedestal
+halves are fixed, the caps go on last. 4 theory pages, a lesson at three levels, 3 drawings (assembly with
+section A–A, the shaft with sections C–C and D–D, the design sheet with the Q, M and T diagrams and the results).
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
@@ -48,7 +59,8 @@ The featured model and current focus: [superbike.md](superbike.md).
 
 `discMicrometer.ts` (3D disc micrometer), `sketch.ts` (hand-drawn sketch pen), `tools.ts` (standard ways to mount
 and remove parts), `drafting.ts` (shared drawing helpers: bilingual notes, balloons, parts list, data tables, extra
-hatch patterns), `plot.ts` (axes and curves for the notebook graphs).
+hatch patterns), `plot.ts` (axes and curves for the notebook graphs), `pedestal.ts` (a bearing pedestal, whole or split into a
+lower half and a cap, for the shaft models).
 
 ## Teasers
 

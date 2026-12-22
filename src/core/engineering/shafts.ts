@@ -2,7 +2,7 @@
  * Round shafts in torsion and bending (elementary beam theory, linear elastic, no notch factors).
  * Units: mm, N·m, MPa, rad. Pure logic.
  */
-import { assertFinite, assertNonNegative, assertPositive, nmToNmm } from './units';
+import { assertFinite, assertInRange, assertNonNegative, assertPositive, nmmToNm, nmToNmm } from './units';
 
 /** Polar section modulus of a solid round section: Wp = π·d³/16, mm³. */
 export function polarSectionModulus(d: number): number {
@@ -78,4 +78,55 @@ export function safetyFactor(limit: number, stress: number): number {
   assertPositive('limit', limit);
   assertNonNegative('stress', stress);
   return stress === 0 ? Infinity : limit / stress;
+}
+
+/**
+ * A shaft on two supports A and B (span L) with one radial force F at distance a from A (b = L − a from B):
+ * reactions RA = F·b/L, RB = F·a/L and the largest bending moment, under the force, Mmax = F·a·b/L.
+ * @param F N @param a mm @param L mm @returns RA, RB in N, Mmax in N·m
+ * @example simplySupportedPointLoad(2000, 40, 120) → RA ≈ 1333 N, RB ≈ 667 N, Mmax ≈ 53.3 N·m
+ */
+export function simplySupportedPointLoad(F: number, a: number, L: number): { RA: number; RB: number; Mmax: number } {
+  assertNonNegative('F', F);
+  assertPositive('L', L);
+  assertInRange('a', a, 0, L);
+  const b = L - a;
+  return { RA: (F * b) / L, RB: (F * a) / L, Mmax: nmmToNm((F * a * b) / L) };
+}
+
+/**
+ * Deflection under the force of a uniform shaft of diameter d on two supports: y = F·a²·b² / (3·E·I·L), mm.
+ * @param F N @param a mm @param L mm @param E MPa @param d mm
+ */
+export function pointLoadDeflection(F: number, a: number, L: number, E: number, d: number): number {
+  assertNonNegative('F', F);
+  assertPositive('L', L);
+  assertInRange('a', a, 0, L);
+  assertPositive('E', E);
+  const I = (Math.PI * d ** 4) / 64;
+  const b = L - a;
+  return (F * a * a * b * b) / (3 * E * I * L);
+}
+
+/**
+ * First critical (whirling) speed of a shaft carrying one mass, from the static deflection y that the weight of
+ * that mass would cause: n_cr = (30/π)·√(g / y), min⁻¹ (g = 9810 mm/s²).
+ * @example criticalSpeed(0.01) ≈ 9458 min⁻¹
+ */
+export function criticalSpeed(yStatic: number): number {
+  assertPositive('yStatic', yStatic);
+  return (30 / Math.PI) * Math.sqrt(9810 / yStatic);
+}
+
+/**
+ * Smallest solid diameter for bending M and torsion T together (von Mises): d = ∛(32·√(M² + 0.75·T²) / (π·σallow)).
+ * @param momentNm N·m @param torqueNm N·m @param sigmaAllow MPa @returns mm
+ * @example minShaftDiameterBendingTorsion(56.45, 99.47, 60) ≈ 25.95 mm
+ */
+export function minShaftDiameterBendingTorsion(momentNm: number, torqueNm: number, sigmaAllow: number): number {
+  assertNonNegative('momentNm', momentNm);
+  assertNonNegative('torqueNm', torqueNm);
+  assertPositive('sigmaAllow', sigmaAllow);
+  const Mv = Math.sqrt(nmToNmm(momentNm) ** 2 + 0.75 * nmToNmm(torqueNm) ** 2);
+  return Math.cbrt((32 * Mv) / (Math.PI * sigmaAllow));
 }

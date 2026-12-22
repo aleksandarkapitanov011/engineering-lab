@@ -14,6 +14,8 @@ import { boltedJoint } from './bolted-joint';
 import { fastenersPreview } from './bolted-joint/preview';
 import { keyedHub } from './keyed-hub';
 import { keysPreview } from './keyed-hub/preview';
+import { gearShaft } from './gear-shaft';
+import { shaftsPreview } from './gear-shaft/preview';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -97,6 +99,20 @@ registerCategory({
   preview: keysPreview,
 });
 
+registerCategory({
+  id: 'shafts',
+  title: { bg: 'Валове', en: 'Shafts' },
+  subtitle: {
+    bg: 'Вал на две опори: товари, реакции, огъване и усукване, диаметър, коравина',
+    en: 'A shaft on two bearings: loads, reactions, bending and torsion, diameter, stiffness',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
+    <path ${line} d="M10 36 H110 V44 H10 Z"/><path ${line} d="M44 20 H58 V60 H44 Z"/>
+    <path ${line} d="M24 44 L18 56 H30 Z"/><path ${line} d="M96 44 L90 56 H102 Z"/>
+  </svg>`,
+  preview: shaftsPreview,
+});
+
 
 // ---------------------------------------------------------------- Models
 
@@ -105,4 +121,5 @@ registerEntry(bevelGearPair);
 registerEntry(helicalBevel);
 registerEntry(boltedJoint);
 registerEntry(keyedHub);
+registerEntry(gearShaft);
 registerEntry(superbike);

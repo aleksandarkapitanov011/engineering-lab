@@ -1,0 +1,96 @@
+/**
+ * Shaft on two bearings (Learn basics → shafts): data checks with English inline everywhere, the lesson checks
+ * (every worked problem recomputed), the numbers of the model against hand-worked values, the axial chain of the
+ * parts, every part builds, and every sheet draws.
+ */
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import '../src/mechanisms';
+import { getMechanism } from '../src/core/registry';
+import { checkMechanism } from '../src/core/quality';
+import { checkLesson, lessonAt } from '../src/core/education';
+import { GDT_NOTES } from '../src/ui/gdt';
+import { createMaterialKit } from '../src/three/materials';
+import { gearShaft } from '../src/mechanisms/gear-shaft';
+import * as P from '../src/mechanisms/gear-shaft/params';
+
+describe('shaft on two bearings', () => {
+  it('is registered in the shafts folder', () => {
+    expect(getMechanism('gear-shaft')?.category).toBe('shafts');
+  });
+
+  it('passes the data checks, English inline included', () => {
+    const r = checkMechanism(gearShaft, { inlineEnglish: true, sharedNotes: Object.keys(GDT_NOTES) });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('has a lesson whose printed answers match the engineering library', () => {
+    expect(checkLesson(gearShaft.lesson!)).toEqual([]);
+    const at = (l: 'beginner' | 'intermediate' | 'engineer') => lessonAt(gearShaft.lesson!, l);
+    expect(at('beginner').formulas.length).toBeLessThan(at('intermediate').formulas.length);
+    expect(at('intermediate').examples.length).toBeLessThan(at('engineer').examples.length);
+    expect(gearShaft.quiz).toBe(gearShaft.lesson!.quiz);
+  });
+
+  it('works out the loads and the checks of the shaft', () => {
+    expect(P.TORQUE).toBeCloseTo(99.47, 2); // 9549.3 · 7.5 / 720
+    expect(P.GEAR_D).toBe(81);
+    expect(P.TOOTH.Ft).toBeCloseTo(2456.1, 1); // 2 · 99 472 / 81
+    expect(P.F).toBeCloseTo(2613.7, 1); // √(Ft² + (Ft · tan 20°)²)
+    expect(P.BEAM.RA).toBeCloseTo((P.F * 80) / 120, 6);
+    expect(P.BEAM.RA + P.BEAM.RB).toBeCloseTo(P.F, 6);
+    expect(P.BEAM.Mmax).toBeCloseTo(69.70, 2); // 2613.7 · 40 · 80 / 120 N·mm
+    expect(P.SIGMA_V).toBeCloseTo(17.64, 2);
+    expect(P.D_MIN).toBeCloseTo(26.6, 1);
+    expect(P.D_MIN).toBeLessThan(P.DIA.seat); // strength does not decide the diameter
+    expect(P.DEFLECTION).toBeLessThan(P.DEFLECTION_ADM);
+    expect(P.N_CRIT).toBeGreaterThan(10 * P.RPM);
+    expect(P.COUPLING_KEY).toMatchObject({ b: 8, h: 7, t1: 4, L: 32 });
+    expect(P.GEAR_KEY).toMatchObject({ b: 12, h: 8, t1: 5, L: 24 });
+    expect(Math.max(P.COUPLING_KEY_P, P.GEAR_KEY_P)).toBeLessThan(100);
+  });
+
+  it('closes the axial chain: collar, gear, sleeve, bearing B, ring', () => {
+    const Z = P.Z;
+    expect(Z.bearingA + P.BEARING.B / 2).toBe(Z.collar0); // bearing A against the collar
+    expect(Z.gear0).toBe(Z.collar1); // the gear against the other face
+    expect(Z.gear1 - Z.gear0).toBe(P.GEAR.b);
+    expect(Z.gear1 + P.SLEEVE.length).toBe(Z.step4); // the sleeve fills the gap to bearing B
+    expect(Z.bearingB - P.BEARING.B / 2).toBe(Z.step4);
+    expect(Z.bearingB + P.BEARING.B / 2).toBe(Z.groove0); // the ring right behind bearing B
+    expect(Z.gearKey0).toBeGreaterThan(Z.gear0);
+    expect(Z.gearKey1).toBeLessThan(Z.gear1);
+    expect(Z.couplingKey0).toBeGreaterThan(Z.shaftStart);
+    expect(Z.couplingKey1).toBeLessThan(Z.step1);
+    // The gear clears the pedestals.
+    expect(Z.gear0).toBeGreaterThan(Z.bearingA + P.PEDESTAL.width / 2);
+    expect(Z.gear1).toBeLessThan(Z.bearingB - P.PEDESTAL.width / 2);
+    expect((P.GEAR_D + 2 * P.GEAR.m) / 2).toBeLessThan(P.PEDESTAL.axisH);
+  });
+
+  it('builds every part into a model of a sensible size', () => {
+    const kit = createMaterialKit();
+    const all = new THREE.Box3();
+    for (const p of gearShaft.parts) {
+      const o = p.build({ materials: kit });
+      o.position.set(...p.position);
+      const pivot = new THREE.Group();
+      const body = gearShaft.kinematics.bodies.find((b) => b.id === p.body);
+      if (body) pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...body.axis));
+      pivot.add(o);
+      pivot.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(pivot);
+      expect(b.isEmpty(), p.id).toBe(false);
+      all.union(b);
+    }
+    const size = all.getSize(new THREE.Vector3());
+    expect(size.x).toBeCloseTo(P.Z.bearingB + P.PEDESTAL.width / 2 - P.Z.shaftStart, -1); // the shaft end to pedestal B
+    expect(size.y).toBeCloseTo(P.PEDESTAL.axisH + P.PEDESTAL.R, -1); // base to the top of the caps
+    expect(size.z).toBeCloseTo(P.PEDESTAL.baseW, -1);
+  });
+
+  it('draws every sheet', () => {
+    for (const d of gearShaft.drawings) expect(d.render()).toContain('<svg');
+  });
+});
