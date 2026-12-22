@@ -108,6 +108,31 @@ describe('jaw coupling', () => {
     expect(spider.max.x).toBeLessThanOrEqual(P.COUPLING.jawRo);
   });
 
+  it('the lab rebuilds the drive and finds what limits it', () => {
+    const lab = jawCoupling.lab!;
+    const at = (i: number) => lab.evaluate(lab.presets[i].values);
+    const errorsOf = (i: number) => at(i).warnings.filter((w) => w.level === 'error').map((w) => w.text.en ?? '');
+    expect(at(0).warnings[0].level).toBe('ok');
+    // A crusher at 60 °C needs more than the rated torque of the 92 Shore A spider.
+    expect(errorsOf(1).some((t) => t.startsWith('T·KA·St'))).toBe(true);
+    // 0.3 mm out of line: too much, and 450 N on the bearings.
+    expect(errorsOf(2).some((t) => t.includes('450 N'))).toBe(true);
+    // At 2900 min⁻¹ the spider takes less offset.
+    const fast = P.analyse({ ...P.DEFAULT_CONFIG, rpm: 2900 });
+    expect(fast.allowRadial).toBeLessThan(P.J0.allowRadial);
+    expect(errorsOf(3).some((t) => t.startsWith('The axes'))).toBe(true);
+    // 22 kW with the harder spider: the spider holds, the pump key does not.
+    expect(errorsOf(4).some((t) => t.startsWith('The pressure on the pump key'))).toBe(true);
+    expect(errorsOf(4).some((t) => t.startsWith('T·KA·St'))).toBe(false);
+    const hard = P.analyse({ ...P.DEFAULT_CONFIG, shore: 98 });
+    expect(hard.CT).toBeGreaterThan(1.5 * P.J0.CT);
+    expect(hard.safety).toBeGreaterThan(P.J0.safety);
+    // The rebuilt model follows the configuration.
+    const m = at(4).mechanism!;
+    expect(m.parts.find((p) => p.id === 'spider')!.meta.name.en).toContain('98 Shore A');
+    expect(m.maxInputRpm).toBe(1450);
+  });
+
   it('draws every sheet', () => {
     for (const d of jawCoupling.drawings) expect(d.render()).toContain('<svg');
   });

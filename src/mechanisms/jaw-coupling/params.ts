@@ -78,6 +78,37 @@ export const ALLOW = { radial: 0.17, angularDeg: 0.9, axial: 1.6 };
 /** Radial stiffness of the coupling (estimated): the force on the bearings per mm of offset, N/mm. */
 export const C_RADIAL = 1500;
 
+/** Spider hardness: the model's 92 Shore A, or 98 Shore A (stiffer, carries more, damps less). */
+export type Shore = 92 | 98;
+export interface SpiderGrade {
+  /** Compression modulus, MPa. */
+  E: number;
+  /** Rated and maximum torque of the size with this spider, N·m. */
+  TKN: number;
+  TKmax: number;
+  /** Radial stiffness, N/mm. */
+  Cr: number;
+  /** Misalignment taken at 1500 min⁻¹: radial mm, angular °. */
+  radial: number;
+  angularDeg: number;
+  color: string;
+}
+/** The two spiders of the size (estimated, typical catalogue ratios: 98 Shore A carries about 1.7 times as much). */
+export const SPIDER_GRADES: Record<Shore, SpiderGrade> = {
+  92: { E: SPIDER.E, TKN: COUPLING.TKN, TKmax: COUPLING.TKmax, Cr: C_RADIAL, radial: ALLOW.radial, angularDeg: ALLOW.angularDeg, color: '#d9542f' },
+  98: { E: 62, TKN: 320, TKmax: 640, Cr: 2700, radial: 0.12, angularDeg: 0.8, color: '#9c2a3a' },
+};
+/** Speeds of the lab: a six-, a four- and a two-pole motor. */
+export const RPMS = [960, 1450, 2900];
+/** Operating factors of the lab: smooth (fan) to heavy shocks (crusher). */
+export const KAS = [1, 1.25, 1.5, 1.75, 2];
+
+/**
+ * The misalignment the coupling takes falls with the speed – the legs flex once a turn and warm up. Catalogue
+ * tables give about 1.4 at 750 min⁻¹, 1.0 at 1500 and 0.7 at 3000 times the value for 1500 min⁻¹, close to √(1500/n).
+ */
+export const misalignmentSpeedFactor = (rpm: number): number => Math.min(1.4, Math.sqrt(1500 / rpm));
+
 /** Bores: the motor shaft ø38 and the pump shaft ø32, both k6 in H7 hubs. */
 export const BORE = { motor: 38, pump: 32 };
 /** Parallel keys form A, as long as the hub allows. */
@@ -157,9 +188,11 @@ export interface CouplingConfig {
   tempC: number;
   /** Radial offset of the two shafts, mm. */
   radial: number;
+  /** Hardness of the spider. */
+  shore: Shore;
 }
 
-export const DEFAULT_CONFIG: CouplingConfig = { power: POWER_KW, rpm: RPM, KA: KA_PUMP, tempC: TEMP_C, radial: 0 };
+export const DEFAULT_CONFIG: CouplingConfig = { power: POWER_KW, rpm: RPM, KA: KA_PUMP, tempC: TEMP_C, radial: 0, shore: 92 };
 
 /** Mean radius, radial height and overlap of the jaws, and the width of a leg on the mean radius. */
 export const RM = (COUPLING.jawRi + COUPLING.jawRo) / 2;
@@ -174,23 +207,25 @@ export function analyse(cfg: CouplingConfig) {
   const Treq = requiredCouplingTorque(T, cfg.KA, St);
   const Tstart = START_RATIO * T;
   const z = COUPLING.jaws;
-  const CT = legTorsionalStiffness(SPIDER.E, JAW_H, OVERLAP, LEG_W, z, RM);
+  const grade = SPIDER_GRADES[cfg.shore];
+  const CT = legTorsionalStiffness(grade.E, JAW_H, OVERLAP, LEG_W, z, RM);
   const twist = couplingTwist(T, CT);
   const lwA = keyEffectiveLength(KEY_MOTOR.L, KEY_MOTOR.b, 'A');
   const lwB = keyEffectiveLength(KEY_PUMP.L, KEY_PUMP.b, 'A');
   return {
     cfg,
+    grade,
     T,
     St,
     Treq,
     Tstart,
     /** The rated torque against the torque needed, and the maximum against the start with the temperature. */
-    safety: COUPLING.TKN / Treq,
-    startSafety: COUPLING.TKmax / (Tstart * St),
+    safety: grade.TKN / Treq,
+    startSafety: grade.TKmax / (Tstart * St),
     legF: spiderLegForce(T, z, RM),
     p: spiderPressure(T, z, RM, JAW_H, OVERLAP),
-    /** Pressure on the legs at the rated torque: what the 92 Shore A spider is made for. */
-    pRated: spiderPressure(COUPLING.TKN, z, RM, JAW_H, OVERLAP),
+    /** Pressure on the legs at the rated torque: what the spider is made for. */
+    pRated: spiderPressure(grade.TKN, z, RM, JAW_H, OVERLAP),
     CT,
     twist,
     /** How far each loaded leg is squeezed, mm. */
@@ -200,7 +235,10 @@ export function analyse(cfg: CouplingConfig) {
     /** Peripheral speed of the jaws, m/s. */
     v: tangentialSpeed(COUPLING.D, cfg.rpm),
     /** Force the radial offset puts on the bearings of the motor and the pump, N. */
-    Fmis: misalignmentForce(C_RADIAL, cfg.radial),
+    Fmis: misalignmentForce(grade.Cr, cfg.radial),
+    /** The radial and angular offset the spider takes at this speed. */
+    allowRadial: grade.radial * misalignmentSpeedFactor(cfg.rpm),
+    allowAngularDeg: grade.angularDeg * misalignmentSpeedFactor(cfg.rpm),
   };
 }
 

@@ -23,9 +23,7 @@ import {
   KEY_PUMP,
   LEG_W,
   MOTOR,
-  POWER_KW,
   PUMP,
-  RPM,
   SET_SCREW,
   SPIDER,
   X,
@@ -39,6 +37,8 @@ const PUMP_COLOR = '#2f5d8a';
 const BASE_COLOR = '#3a3f45';
 const GUARD_COLOR = '#e8b23a';
 export const SPIDER_COLOR = '#d9542f';
+/** How many poles a motor of this speed has (50 Hz). */
+const poles = (rpm: number): LText => (rpm > 2000 ? L('Двуполюсен', 'two-pole') : rpm > 1200 ? L('Четириполюсен', 'four-pole') : L('Шестполюсен', 'six-pole'));
 const deg = Math.PI / 180;
 
 /** Angles (rad, in the body frame) of the jaw centres of hub A and hub B, and of the spider legs. */
@@ -207,15 +207,15 @@ const hub = (bore: number, k: { b: number; t2: number }, side: 1 | -1, jaws: num
 };
 
 /** The spider: a ring in the middle and six legs between the jaws, preloaded – the legs fill the gaps. */
-function spider({ materials }: PartBuildContext) {
+const spider = (color: string) => ({ materials }: PartBuildContext) => {
   const span = (LEG_W / ((COUPLING.jawRi + COUPLING.jawRo) / 2)) - 0.004;
   const legs = LEGS.map((a) => sector(COUPLING.jawRi + 0.4, COUPLING.jawRo - 0.4, a, span, X.spider0, X.spider1, 1));
   const ring = new THREE.Shape();
   ring.absarc(0, 0, SPIDER.ringRo + 0.6, 0, Math.PI * 2, false);
   ring.holes.push(circlePath(SPIDER.ringRi));
   const r = extrudeCentered(ring, 16, { bevel: 0.8, curveSegments: 48 });
-  return new THREE.Mesh(merge([...legs, r]), materials.paint(SPIDER_COLOR, 0, 0.75));
-}
+  return new THREE.Mesh(merge([...legs, r]), materials.paint(color, 0, 0.75));
+};
 
 // ------------------------------------------------------------------ Part list
 
@@ -281,8 +281,8 @@ export function makeParts(j: CouplingJoint = J0): PartDef[] {
         label: L('Двигател', 'Motor'),
         material: L('Корпус от чугун или алуминий, IEC габарит 132', 'Cast iron or aluminium frame, IEC frame 132'),
         func: L(
-          `Четириполюсен двигател ${nb(POWER_KW, 1)} kW при ${RPM} min⁻¹: дава T = ${nb(j.T, 1)} N·m, а при пускане около ${nb(j.Tstart, 0)} N·m.`,
-          `A four-pole motor of ${POWER_KW.toFixed(1)} kW at ${RPM} min⁻¹: it gives T = ${j.T.toFixed(1)} N·m, and about ${j.Tstart.toFixed(0)} N·m when it starts.`,
+          `${poles(j.cfg.rpm).bg} двигател ${nb(j.cfg.power, 1)} kW при ${j.cfg.rpm} min⁻¹: дава T = ${nb(j.T, 1)} N·m, а при пускане около ${nb(j.Tstart, 0)} N·m.`,
+          `A ${poles(j.cfg.rpm).en} motor of ${j.cfg.power.toFixed(1)} kW at ${j.cfg.rpm} min⁻¹: it gives T = ${j.T.toFixed(1)} N·m, and about ${j.Tstart.toFixed(0)} N·m when it starts.`,
         ),
         dims: [
           { label: L('Височина на оста', 'Shaft height'), value: `${AXIS_H} mm` },
@@ -349,18 +349,18 @@ export function makeParts(j: CouplingJoint = J0): PartDef[] {
       position: [0, 0, 0],
       explode: { offset: [0, 210, 0], order: 5 },
       approach: [0, 0, 90],
-      build: spider,
+      build: spider(j.grade.color),
       meta: {
-        name: L('Еластична звезда, полиуретан 92 Shore A', 'Elastic spider, polyurethane 92 Shore A'),
+        name: L(`Еластична звезда, полиуретан ${j.cfg.shore} Shore A`, `Elastic spider, polyurethane ${j.cfg.shore} Shore A`),
         label: L('Звезда', 'Spider'),
-        material: L('Полиуретан 92 Shore A', 'Polyurethane 92 Shore A'),
+        material: L(`Полиуретан ${j.cfg.shore} Shore A`, `Polyurethane ${j.cfg.shore} Shore A`),
         func: L(
           `Шестте крака стоят между гърбиците; в едната посока натиск поемат трите. При ${nb(j.T, 1)} N·m натискът по тях е ${nb(j.p, 2)} MPa и звездата се усуква с ${nb((j.twist * 180) / Math.PI, 2)}°. Гаси ударите и позволява малка несъосност.`,
           `The six legs stand between the jaws; in one direction three of them take the pressure. At ${j.T.toFixed(1)} N·m the pressure on them is ${j.p.toFixed(2)} MPa and the spider twists by ${((j.twist * 180) / Math.PI).toFixed(2)}°. It damps shocks and allows a small misalignment.`,
         ),
         dims: [
           { label: L('Крака', 'Legs'), value: '6' },
-          { label: L('Твърдост', 'Hardness'), value: `${SPIDER.shore} Shore A` },
+          { label: L('Твърдост', 'Hardness'), value: `${j.cfg.shore} Shore A` },
         ],
       },
     },
