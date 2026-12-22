@@ -570,7 +570,7 @@ function tigWeld(curve: THREE.Curve<THREE.Vector3>, u: number, r: number, base: 
     u - (BEAD * 1.15) / L,
     u + (BEAD * 1.15) / L,
     r,
-    12,
+    6, // across the 6 mm: its roundness and ripples are in the normals and the colours
     RIPPLES * 3,
     (s, th) => {
       const half = 1 + 0.08 * width(th); // the bead's width wanders a little
@@ -593,8 +593,8 @@ function tigWeld(curve: THREE.Curve<THREE.Vector3>, u: number, r: number, base: 
       from,
       to,
       r,
-      14,
-      72,
+      8,
+      56,
       (s) => 0.3 - 0.22 * Math.max(0, sign * s) ** 3,
       (s, th) => {
         const away = ((sign * s + 1) / 2) * (to - from) * L; // mm from the bead

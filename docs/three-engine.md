@@ -7,6 +7,7 @@
 | `materials.ts` | `MaterialKit` (steel, chrome, paint, translucent…). Every call returns a new material, so highlighting one part never affects another. In the assembly game the kit is a ghost kit: every call returns one shared material. |
 | `geom.ts` | Procedural helpers in mm, axis +Z: stepped keyed shaft, keyed bore, ball bearing, extrusions, `merge`. |
 | `lite.ts` | The default light look: physical materials become plain standard ones (cheap on phones); a woven finish (carbon) is kept. |
+| `geom.ts` → `weld` | Every part's geometry is stored with each vertex once (exact, nothing moves). Vertices are numbered anew in the scene: code that bends a part takes its rest positions from the scene's geometry, not while building (see `setHoseTravel`). |
 | `cinematic.ts` | The CINEMATIC button: studio environment, spotlight with soft shadows, dark floor, rim light, deep-gloss materials. |
 | `finish.ts` | Shader patch adding fine surface grain from the object position (no UVs), and the 2×2 twill of carbon fibre (`FINISHES.carbon`, projected on three axes). |
 | `post.ts` | Bloom on the brightest highlights (HDR half-float, multisampled). |

@@ -569,14 +569,26 @@ function hoses(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh {
 
 /** Marks a mesh whose points stay put the higher they are up the legs as the fork moves (see setHoseTravel). */
 function giving(m: THREE.Mesh): THREE.Mesh {
-  const p = m.geometry.attributes.position;
+  m.userData.gives = true;
+  return m;
+}
+
+/**
+ * The points of a giving geometry at rest and each one's share w. Taken when the fork first moves, not when the
+ * part is built: the scene stores each vertex once (weld), which numbers them anew.
+ */
+const resting = new WeakMap<THREE.BufferGeometry, { base: Float32Array; w: Float32Array }>();
+function restOf(geo: THREE.BufferGeometry): { base: Float32Array; w: Float32Array } {
+  let rest = resting.get(geo);
+  if (rest) return rest;
+  const p = geo.attributes.position;
   const inv = LEG.clone().invert();
   const v = new THREE.Vector3();
   const w = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) w[i] = THREE.MathUtils.smoothstep(v.fromBufferAttribute(p, i).applyMatrix4(inv).y, 300, 560);
-  m.userData.base = Float32Array.from(p.array as ArrayLike<number>);
-  m.userData.give = w;
-  return m;
+  rest = { base: Float32Array.from(p.array as ArrayLike<number>), w };
+  resting.set(geo, rest);
+  return rest;
 }
 
 /**
@@ -588,9 +600,8 @@ export function setHoseTravel(obj: THREE.Object3D, travel: number): void {
   const a = new THREE.Vector3().setFromMatrixColumn(LEG, 1); // up the legs
   obj.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || !m.userData.give) return;
-    const base = m.userData.base as Float32Array;
-    const w = m.userData.give as Float32Array;
+    if (!m.isMesh || !m.userData.gives) return;
+    const { base, w } = restOf(m.geometry);
     const p = m.geometry.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const d = travel * w[i];

@@ -9,6 +9,7 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 | `kinematics.test.ts` | n₂ = n₁·z₁/z₂, directions, idler and internal meshes, inconsistent loops, involute gears mesh without overlap |
 | `assembly.test.ts` | order rules, completion, scoring, step validation |
 | `fem2d.test.ts` | patch test and a cantilever against theory |
+| `weld.test.ts` | storing each vertex once changes no triangle; the brake hoses still give with the fork |
 | `forces`, `stress`, `mounting`, `measure`, `closeup`, `slip` | gear panels against hand calculations |
 | `gearbox-mesh.test.ts` | the teeth of both gearbox stages never overlap in 3D while turning |
 | `helical-bevel`, `bevel-gear`, `drawings`, `gearbox-drawings` | models and drawings |

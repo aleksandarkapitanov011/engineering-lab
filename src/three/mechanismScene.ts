@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { BodyPose, Mechanism, MotionDef, PartDef, Vec3 } from '../core/types';
 import { speedFactors } from '../core/kinematics';
 import { createGhostKit, createMaterialKit, type MaterialKit } from './materials';
-import { creased, merge } from './geom';
+import { creased, merge, weld } from './geom';
 import { srgbToLinear } from './colormap';
 
 interface MatState {
@@ -130,6 +130,7 @@ export class MechanismScene {
           m.geometry = creased(m.geometry, 34);
           m.geometry.userData.smooth = true;
         }
+        m.geometry = weld(m.geometry);
         const mat = m.material as THREE.MeshStandardMaterial;
         mats.push({ mat, opacity: mat.opacity, transparent: mat.transparent, depthWrite: mat.depthWrite });
         m.castShadow = def.castShadow !== false && !mat.transparent;
