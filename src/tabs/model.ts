@@ -685,7 +685,10 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
 
   // State survives deactivate/activate (the WebGL resources do not).
   let mech = base; // the lab may replace it with a regenerated variant
-  let rpm = Math.round(base.maxInputRpm / 3);
+  // Slider step: 50 min⁻¹ for the fast machines, a finer round step for the slow ones (a bolt turns at a few dozen
+  // min⁻¹), so that the slider always has enough positions. The start speed sits on a step, where the thumb can be.
+  const rpmStep = base.maxInputRpm >= 1000 ? 50 : ([1, 2, 5, 10, 20].filter((s) => s <= base.maxInputRpm / 40).pop() ?? 1);
+  let rpm = Math.round(base.maxInputRpm / 3 / rpmStep) * rpmStep;
   let playing = true;
   let exploded = false;
   /** Cinematic: the studio look (reflections, soft shadows, glow) as a showcase; otherwise the light view. */
@@ -849,7 +852,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     type: 'range',
     min: '0',
     max: String(base.maxInputRpm),
-    step: '50',
+    step: String(rpmStep),
     value: String(rpm),
     'aria-label': base.inputDisplay ? lt(base.inputDisplay.label) : t('inputSpeed'),
   }) as HTMLInputElement;
