@@ -18,6 +18,7 @@ import { bearingRows, elementAngles, loadsAt, peakLoad } from '../src/mechanisms
 import { P0_FATIGUE, stressModel } from '../src/mechanisms/bearing-unit/stress';
 import { mountedOf } from '../src/mechanisms/bearing-unit/mounting';
 import { NOMINAL as BORE } from '../src/mechanisms/bearing-unit/measure';
+import { failureTorques } from '../src/mechanisms/bearing-unit/overload';
 
 describe('bearing arrangement', () => {
   it('is registered in the bearings folder', () => {
@@ -246,6 +247,22 @@ describe('bearing arrangement', () => {
         expect(Math.abs(b.actual * 100 - Math.round(b.actual * 100))).toBeLessThan(1e-9);
       }
     }
+  });
+
+  it('overloads in the right order: the keys first, a 6208 at B or a long overhang move the bearings ahead', () => {
+    const f = failureTorques(P.J0);
+    const order = (x: ReturnType<typeof failureTorques>) =>
+      (['keys', 'keyways', 'bearingA', 'bearingB', 'stepYield', 'endYield', 'tooth'] as const).slice().sort((a, b) => x[a] - x[b]);
+    expect(order(f)).toEqual(['keys', 'keyways', 'stepYield', 'bearingA', 'bearingB', 'endYield', 'tooth']);
+    expect(f.keys / P.J0.T).toBeGreaterThan(5);
+    // Bearing B dents exactly when its radial load reaches C0.
+    const k = f.bearingB / P.J0.T;
+    expect(k * P.J0.RB).toBeCloseTo(P.BEARING_B.C0, 6);
+    expect(order(failureTorques(P.analyse({ ...P.DEFAULT_CONFIG, bearingB: 'ball' })))[0]).toBe('bearingB');
+    expect(order(failureTorques(P.analyse({ ...P.DEFAULT_CONFIG, c: 100 })))[0]).toBe('bearingA');
+    const study = bearingUnit.overload!;
+    const r = study.evaluate({ load: f.keys * 1.01 }, 0);
+    expect(r.marks?.some((m) => m.partId === 'pinionKey')).toBe(true);
   });
 
   it('draws every sheet', () => {
