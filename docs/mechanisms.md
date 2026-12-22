@@ -50,6 +50,8 @@ The Model tab has the full analysis panel, every tool built from the joint of on
   clamped bolt lasts for ever, a half-tightened one breaks, a thread rolled after hardening lies higher.
 - `motion.ts` – Working: tightened by 15.5° past the touch (the bolt stretches 59 µm), FA on and off with the
   plates parting past 28.4 kN, loosened, run off and on; stretch and gap ×100.
+- Theory pages `overload` and `fatigue` (illustrations from `common/studyPages.ts`); the lesson has their
+  formulas, a worked example, exercises and a question per level.
 
 ## Keyed shaft–hub joint – `keyed-hub/` (Learn basics → Keys and splines)
 
@@ -82,6 +84,8 @@ one configuration (`params.ts`: `analyse(config)` – power, speed, key length a
   the dangerous spot of the overhung pulley.
 - `motion.ts` – Working: start, run, stop; the belt pull tilts the turning parts over the bearing (×40) and a
   point by the bearing turns red on top and blue below – the rotating bending.
+- Theory pages `overload` and `fatigue` (illustrations from `common/studyPages.ts`); the lesson has their
+  formulas, a worked example, exercises and a question per level.
 
 ## Shaft on two bearings – `gear-shaft/` (Learn basics → Shafts)
 
@@ -117,6 +121,8 @@ key. The Model tab has the full analysis panel, each tool built from one configu
   (`core/engineering/fatigue.ts`), the power and the surface as parameters.
 - `motion.ts` – Working: start, warm-up by 40 K, the shaft grows 55 µm from the locating bearing A and the
   floating bearing B slides out (×100), stop, cool-down.
+- Theory pages `overload` and `fatigue` (illustrations from `common/studyPages.ts`); the lesson has their
+  formulas, a worked example, exercises and a question per level.
 
 ## Superbike – `superbike/`
 
