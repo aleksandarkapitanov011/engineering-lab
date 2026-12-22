@@ -133,6 +133,24 @@ describe('jaw coupling', () => {
     expect(m.maxInputRpm).toBe(1450);
   });
 
+  it('the forces carry the torque across on three legs and two keys', () => {
+    const f = jawCoupling.forces!;
+    const base = f.evaluate({ power: 7.5, KA: 1, radial: 0 }, 0);
+    expect(base.warnings[0].level).toBe('ok');
+    const legs = base.arrows.filter((a) => a.group === 'legs');
+    expect(legs).toHaveLength(6);
+    // Three legs on the mean radius carry the whole torque.
+    expect((3 * legs[0].magnitude * P.RM) / 1000).toBeCloseTo(P.J0.T, 3);
+    expect(base.arrows.some((a) => a.group === 'misalign')).toBe(false);
+    const off = f.evaluate({ power: 7.5, KA: 1, radial: 0.3 }, 0);
+    expect(off.arrows.filter((a) => a.group === 'misalign')).toHaveLength(2);
+    expect(off.checks.find((c) => c.unit === 'mm')!.safety).toBeLessThan(1);
+    expect(off.warnings.some((w) => w.level === 'error')).toBe(true);
+    const crusher = f.evaluate({ power: 7.5, KA: 2.5, radial: 0 }, 0);
+    expect(crusher.checks[0].safety).toBeLessThan(base.checks[0].safety);
+    expect(f.evaluate({ power: 0, KA: 1, radial: 0 }, 0).arrows).toHaveLength(0);
+  });
+
   it('draws every sheet', () => {
     for (const d of jawCoupling.drawings) expect(d.render()).toContain('<svg');
   });

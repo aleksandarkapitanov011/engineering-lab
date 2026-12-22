@@ -13,6 +13,7 @@ import { drawings } from './drawings';
 import { coverSketch } from './coverSketch';
 import { J0, X, type CouplingJoint } from './params';
 import { createLab } from './lab';
+import { createForces } from './forces';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -72,6 +73,7 @@ export function mechanismFor(j: CouplingJoint): Mechanism {
     section: { normal: [0, 0, -1], constant: 0 },
     maxInputRpm: j.cfg.rpm,
     coverSketch,
+    forces: createForces(j),
     toggles: [{ id: 'guard', label: L('Предпазител', 'Guard'), parts: ['guard'] }],
   };
 }
