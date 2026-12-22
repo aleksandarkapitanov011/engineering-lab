@@ -151,6 +151,26 @@ describe('jaw coupling', () => {
     expect(f.evaluate({ power: 0, KA: 1, radial: 0 }, 0).arrows).toHaveLength(0);
   });
 
+  it('the close-up loads each leg once per turn with an offset', async () => {
+    const C = await import('../src/mechanisms/jaw-coupling/closeup');
+    const j = P.J0;
+    // Without an offset the three driving legs carry the leg force, the other three nothing.
+    const still = C.legLoads(j, 0, 0.7);
+    still.forEach((q, i) => expect(q).toBeCloseTo(C.isDriving(i) ? j.legF : 0, 6));
+    // With an offset the driving legs still carry the torque together, but swing by ±k·e.
+    const e = 0.2;
+    for (const angle of [0, 0.4, 1.3, 2.9]) {
+      const q = C.legLoads(j, e, angle);
+      expect(((q[0] + q[2] + q[4]) * P.RM) / 1000).toBeCloseTo(j.T, 6);
+    }
+    const r = C.legRange(j, e);
+    expect(r.max - j.legF).toBeCloseTo(C.legStiffness(j) * e, 6);
+    // An offset larger than the squeeze lifts a leg off its jaw.
+    expect(C.legRange(j, j.squeeze * 1.2).min).toBe(0);
+    expect(C.offsetOf(j)).toBe(C.SHOWN_OFFSET);
+    expect(jawCoupling.closeUp!.facts(1450).length).toBeGreaterThan(5);
+  });
+
   it('draws every sheet', () => {
     for (const d of jawCoupling.drawings) expect(d.render()).toContain('<svg');
   });
