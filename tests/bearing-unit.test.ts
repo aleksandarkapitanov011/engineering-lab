@@ -20,6 +20,7 @@ import { mountedOf } from '../src/mechanisms/bearing-unit/mounting';
 import { NOMINAL as BORE } from '../src/mechanisms/bearing-unit/measure';
 import { failureTorques } from '../src/mechanisms/bearing-unit/overload';
 import { fatigueOf } from '../src/mechanisms/bearing-unit/fatigue';
+import { EXAGGERATION, cycleAt, growthAt, outerRingOffset, stretchAt } from '../src/mechanisms/bearing-unit/motion';
 
 describe('bearing arrangement', () => {
   it('is registered in the bearings folder', () => {
@@ -284,6 +285,20 @@ describe('bearing arrangement', () => {
     expect(Number.isFinite(fatigueOf(P.J0, 5 * P.POWER_KW, 90).step.N)).toBe(true);
     const levels = bearingUnit.fatigue!.presets!.map((p) => bearingUnit.fatigue!.evaluate(p.values, 0).warnings[0].level);
     expect(levels).toEqual(['ok', 'error', 'error', 'error']);
+  });
+
+  it('grows the shaft from bearing A while the outer ring of the NU 208 stays in the housing', () => {
+    expect(cycleAt(0)).toEqual({ speed: 0, dT: 0 });
+    expect(cycleAt(10).dT).toBe(P.DELTA_T);
+    expect(growthAt(P.DELTA_T)).toBeCloseTo(P.J0.growth, 9);
+    const k = stretchAt(10);
+    expect((k - 1) * P.SPAN).toBeCloseTo(P.J0.growth * EXAGGERATION, 9);
+    // The counter-offset keeps the outer ring at SPAN in the stretched rig.
+    expect(k * (P.SPAN + outerRingOffset(k))).toBeCloseTo(P.SPAN, 9);
+    expect(outerRingOffset(stretchAt(0))).toBe(0);
+    // The true growth stays far inside the axial play of the roller bearing.
+    expect(P.J0.growth).toBeLessThan(P.BEARING_B.axialPlay / 10);
+    expect(bearingUnit.motions?.map((m) => m.id)).toEqual(['work']);
   });
 
   it('draws every sheet', () => {
