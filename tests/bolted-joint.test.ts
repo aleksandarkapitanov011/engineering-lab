@@ -76,6 +76,19 @@ describe('bolted joint', () => {
     }
   });
 
+  it('splits the working load by the joint diagram and checks the joint in service', () => {
+    const f = boltedJoint.forces!;
+    const ok = f.evaluate({ FA: 10000, FQ: 0 }, 20);
+    expect(ok.warnings.map((w) => w.level)).toEqual(['ok']);
+    const fs = P.JOINT.FS;
+    expect(ok.arrows[0].magnitude).toBeCloseTo(fs, 6); // the bolt force of the lesson’s joint diagram
+    // Beyond Fv / (1 − Φ) ≈ 28 kN the plates separate; a shear load above FK·μ makes them slip.
+    expect(f.evaluate({ FA: 30000, FQ: 0 }, 20).warnings[0].level).toBe('error');
+    const slip = f.evaluate({ FA: 10000, FQ: 3000 }, 20);
+    expect(slip.checks.find((c) => c.unit === 'kN')!.safety).toBeLessThan(1);
+    expect(slip.arrows.some((a) => a.label.startsWith('FQ'))).toBe(true);
+  });
+
   it('builds every part into a model of a sensible size', () => {
     const kit = createMaterialKit();
     const all = new THREE.Box3();

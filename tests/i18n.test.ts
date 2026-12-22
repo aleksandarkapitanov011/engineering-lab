@@ -39,12 +39,20 @@ function textCtx(out: string[]): CanvasRenderingContext2D {
   ) as unknown as CanvasRenderingContext2D;
 }
 
+/** The defaults of a tool's parameters, and all of them at their lowest and at their highest. */
+function paramCases(params: { id: string; default: number; min?: number; max?: number; options?: number[] }[]): Record<string, number>[] {
+  const at = (pick: (p: (typeof params)[number]) => number): Record<string, number> => Object.fromEntries(params.map((p) => [p.id, pick(p)]));
+  return [at((p) => p.default), at((p) => p.min ?? p.options?.[0] ?? p.default), at((p) => p.max ?? p.options?.at(-1) ?? p.default)];
+}
+
 function exercise(m: Mechanism, out: string[]): void {
   walk(m, out);
   for (const r of m.readouts) out.push(r.value(new Map([['s1', 1000], ['s2', -500]])));
   for (const d of m.drawings) out.push(d.render().replace(/<[^>]+>/g, ' '));
   if (m.forces) {
-    for (const [v, n] of [[{ P: 2, KA: 1.25 }, 1000], [{ P: 15, KA: 1.75 }, 1000], [{ P: 0.3, KA: 1 }, 1000], [{ P: 2, KA: 1.25 }, 3000], [{ P: 2, KA: 1.25 }, 100], [{ P: 0.5, KA: 1 }, 2500]] as [Record<string, number>, number][]) {
+    const gearCases = [[{ P: 2, KA: 1.25 }, 1000], [{ P: 15, KA: 1.75 }, 1000], [{ P: 0.3, KA: 1 }, 1000], [{ P: 2, KA: 1.25 }, 3000], [{ P: 2, KA: 1.25 }, 100], [{ P: 0.5, KA: 1 }, 2500]] as [Record<string, number>, number][];
+    const own = m.forces.params.some((p) => p.id === 'P') ? gearCases : paramCases(m.forces.params).map((v) => [v, 30] as [Record<string, number>, number]);
+    for (const [v, n] of own) {
       const r = m.forces.evaluate(v, n);
       walk(r, out);
       for (const a of r.arrows) out.push(tr(a.label));
@@ -53,7 +61,9 @@ function exercise(m: Mechanism, out: string[]): void {
   }
   if (m.closeUp) walk(m.closeUp.facts(1000), out);
   if (m.stress) {
-    for (const [v, n] of [[{ P: 2, KA: 1.25 }, 1000], [{ P: 8, KA: 1.75 }, 1000], [{ P: 0.3, KA: 1 }, 3000], [{ P: 4, KA: 1.5 }, 100]] as [Record<string, number>, number][]) {
+    const gearCases = [[{ P: 2, KA: 1.25 }, 1000], [{ P: 8, KA: 1.75 }, 1000], [{ P: 0.3, KA: 1 }, 3000], [{ P: 4, KA: 1.5 }, 100]] as [Record<string, number>, number][];
+    const own = m.stress.params.some((p) => p.id === 'P') ? gearCases : paramCases(m.stress.params).map((v) => [v, 30] as [Record<string, number>, number]);
+    for (const [v, n] of own) {
       const r = m.stress.evaluate(v, n, { s1: 0, s2: 0 });
       walk(r, out);
       for (const p of r.plots) p.draw(textCtx(out), 320, 260, () => '#000');

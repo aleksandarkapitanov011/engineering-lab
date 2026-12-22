@@ -13,6 +13,7 @@ import { drawings } from './drawings';
 import { coverSketch } from './coverSketch';
 import { DEFAULT_CONFIG, analyse, type Joint } from './params';
 import { createLab } from './lab';
+import { createForces } from './forces';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -62,6 +63,7 @@ export function mechanismFor(j: Joint): Mechanism {
     section: { normal: [0, 0, -1], constant: 0 },
     maxInputRpm: 60,
     coverSketch,
+    forces: createForces(j),
   };
 }
 
