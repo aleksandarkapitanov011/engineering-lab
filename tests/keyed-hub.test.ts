@@ -152,6 +152,22 @@ describe('keyed shaft–hub joint', () => {
     expect(right.axis).toEqual([1, 0, 0]);
   });
 
+  it('measures the keyway depth across the shaft: good, shallow (rework) and too deep (scrap)', () => {
+    const md = keyedHub.measure!;
+    expect(md.spec).toEqual({ nominal: 26, es: 0, ei: -0.2 });
+    let seed = 11;
+    const rng = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const s = md.samples(5, rng);
+    expect(s[0]).toMatchObject({ actual: 26, verdict: 'ok' }); // the model’s own shaft: t1 = 4
+    expect(new Set(s.map((x) => x.verdict))).toEqual(new Set(['ok', 'rework', 'scrap']));
+    for (const x of s) {
+      expect(x.actual).toBeGreaterThanOrEqual(md.range[0]);
+      expect(Math.round(x.actual * 100) / 100).toBe(x.actual);
+      const want = x.actual > 26 ? 'rework' : x.actual < 25.8 ? 'scrap' : 'ok';
+      expect(x.verdict).toBe(want);
+    }
+  });
+
   it('turns the key with the shaft about the shaft axis (the key part sits on the axis)', () => {
     const key = keyedHub.parts.find((p) => p.id === 'key')!;
     expect(key.position[0]).toBe(0);
