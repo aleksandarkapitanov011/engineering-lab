@@ -9,7 +9,11 @@ import { keyBearingPressure, splineBearingPressure } from '../../core/engineerin
 import { animated, arcPath, arrowDefs, label, makeRoot, svg } from '../../ui/illus';
 import { fmt, lt } from '../../i18n';
 import { plot } from '../common/plot';
-import { D, KEY, KEY_LW, KEY_PRESSURE, KEY_SHEAR, LW_CAST, LW_STEEL, P_ALLOW, SPLINE, SPLINE_PRESSURE, TORQUE } from './params';
+import { D, KEY, KEY_LW, KEY_PRESSURE, KEY_SHEAR, LW_CAST, LW_STEEL, P_ALLOW, SPLINE, SPLINE_PRESSURE, TORQUE, analyse, DEFAULT_CONFIG, POWER_KW, RPM } from './params';
+import { failureTorques } from './overload';
+import { BETA, shaftFatigue } from './fatigue';
+import { ladderIllustration, wohlerIllustration } from '../common/studyPages';
+import { cyclesText } from '../common/study';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const INK = 'var(--text)';
@@ -187,6 +191,43 @@ function splinePage(host: HTMLElement) {
   });
 }
 
+// ------------------------------------------------------------------ Overload and fatigue
+
+const J = analyse(DEFAULT_CONFIG);
+const FT = failureTorques(J);
+/** The shaft at the model's power (turned surface, Rz 16) and at 22 kW. */
+const FAT = shaftFatigue(J, POWER_KW, 16);
+const OVER = shaftFatigue(J, 22, 16);
+const C45_RE = 430;
+const HOURS_22 = OVER.bearing.N / RPM / 60;
+
+const overloadPage = ladderIllustration({
+  rungs: [
+    { label: L('Каналът в главината се смачква', 'The hub keyway crushes'), at: FT.hub, kind: 'function' },
+    { label: L('Шпонката се смачква', 'The key crushes'), at: FT.key, kind: 'function' },
+    { label: L('Каналът във вала се смачква', 'The shaft keyway crushes'), at: FT.shaftFlank, kind: 'function' },
+    { label: L('Валът се провлачва', 'The shaft yields'), at: FT.shaftYield, kind: 'yield' },
+    { label: L('Шпонката се срязва', 'The key shears'), at: FT.keyShear, kind: 'fracture' },
+  ],
+  nominal: TORQUE,
+  max: 1500,
+  unit: 'N·m',
+  caption: L('фиг. – моментът расте от нула до 1500 N·m и обратно', 'fig. – the torque grows from zero to 1500 N·m and back'),
+});
+
+const fatiguePage = wohlerIllustration({
+  curves: [
+    { label: L('седло на лагера', 'bearing seat'), sigmaD: FAT.bearing.sigmaD, ND: 1e6, k: 5, sigmaMax: C45_RE, color: BLUE },
+    { label: L('край на канала', 'keyway end'), sigmaD: FAT.keyway.sigmaD, ND: 1e6, k: 5, sigmaMax: C45_RE, color: '#9a6bd8', dashed: true },
+  ],
+  spots: [
+    { label: L(`седло, ${fmt(POWER_KW, 0)} kW`, `seat, ${fmt(POWER_KW, 0)} kW`), sigmaA: FAT.bearing.sigmaA, color: GREEN, curve: 0 },
+    { label: L('седло, 22 kW', 'seat, 22 kW'), sigmaA: OVER.bearing.sigmaA, color: '#d24a3a', curve: 0 },
+    { label: L('канал', 'keyway'), sigmaA: FAT.keyway.sigmaA, color: '#9a6bd8', curve: 1 },
+  ],
+  caption: L('фиг. – двете опасни места на вала по кривата на Wöhler', 'fig. – the two dangerous spots of the shaft on the Wöhler curve'),
+});
+
 export const theory: TheoryPage[] = [
   {
     id: 'transfer',
@@ -253,5 +294,39 @@ export const theory: TheoryPage[] = [
     },
     formula: 'p = 2·T / (d<sub>m</sub> · h′ · L · z · 0,75)',
     illustration: splinePage,
+  },
+  {
+    id: 'overload',
+    title: L('Кое поддава първо', 'What gives way first'),
+    sentences: [
+      L(`Моментът расте, докато нещо поддаде. Първа ==се смачква стената на канала в главината== – при ${fmt(FT.hub, 0)} N·m, ${fmt(FT.hub / TORQUE, 1)} пъти над номиналния.`, `The torque grows until something gives way. First ==the wall of the hub keyway crushes== – at ${fmt(FT.hub, 0)} N·m, ${fmt(FT.hub / TORQUE, 1)} times the nominal one.`),
+      L(`Следват шпонката (${fmt(FT.key, 0)} N·m) и каналът във вала (${fmt(FT.shaftFlank, 0)} N·m); валът се провлачва при ${fmt(FT.shaftYield, 0)} N·m.`, `Then the key (${fmt(FT.key, 0)} N·m) and the shaft keyway (${fmt(FT.shaftFlank, 0)} N·m); the shaft yields at ${fmt(FT.shaftYield, 0)} N·m.`),
+      L(`Шпонката се срязва чак при ${fmt(FT.keyShear, 0)} N·m – затова тя се проверява на **смачкване**, не на срязване.`, `The key shears only at ${fmt(FT.keyShear, 0)} N·m – that is why it is checked for **crushing**, not for shear.`),
+      L('Смачканият канал разхлабва главината и тя започва да __чука__ при всяко потегляне.', 'A crushed keyway loosens the hub, and it starts to __knock__ at every start.'),
+    ],
+    annotations: {
+      caption: L('фиг. – синьо: спира да работи, оранжево: провлачва се, червено: чупи се', 'fig. – blue: stops working, orange: yields, red: breaks'),
+      formulaNote: L('k = h − t₁ – колко стърчи шпонката в главината', 'k = h − t₁ – how far the key stands into the hub'),
+      sticky: L('Инструментът **Претоварване** в Модел оцветява частите в 3D.', 'The **Overload** tool in Model colours the parts in 3D.'),
+    },
+    formula: 'T = p · k · l · d / 2',
+    illustration: overloadPage,
+  },
+  {
+    id: 'fatigue',
+    title: L('Умората на вала', 'Fatigue of the shaft'),
+    sentences: [
+      L(`Ремъците дърпат шайбата с Fr = ${fmt(FAT.Fr / 1000, 1)} kN, а валът се върти през огъването: ==въртящо се огъване==, един цикъл на оборот.`, `The belts pull the pulley with Fr = ${fmt(FAT.Fr / 1000, 1)} kN, and the shaft turns through the bending: ==rotating bending==, one cycle a turn.`),
+      L(`Моментът расте към лагера: в седлото σa = ${fmt(FAT.bearing.sigmaA, 0)} MPa, а в края на канала – само ${fmt(FAT.keyway.sigmaA, 0)} MPa.`, `The moment grows towards the bearing: at the seat σa = ${fmt(FAT.bearing.sigmaA, 0)} MPa, at the keyway end only ${fmt(FAT.keyway.sigmaA, 0)} MPa.`),
+      L(`Пресованият пръстен на лагера е концентратор (βk ≈ ${fmt(BETA.pressFit, 1)}): σD = ${fmt(FAT.bearing.sigmaD, 0)} MPa и S = ${fmt(FAT.bearing.S, 2)} – **под** нужните 1,5.`, `The pressed-on bearing ring is a stress raiser (βk ≈ ${fmt(BETA.pressFit, 1)}): σD = ${fmt(FAT.bearing.sigmaD, 0)} MPa and S = ${fmt(FAT.bearing.S, 2)} – **below** the required 1.5.`),
+      L(`При 22 kW σa надхвърля σD: валът се чупи след ${lt(cyclesText(OVER.bearing.N))} оборота – __под ${fmt(Math.ceil(HOURS_22), 0)} часа__ работа.`, `At 22 kW σa exceeds σD: the shaft breaks after ${lt(cyclesText(OVER.bearing.N))} turns – __under ${fmt(Math.ceil(HOURS_22), 0)} hours__ of running.`),
+    ],
+    annotations: {
+      caption: L('фиг. – наклонената част: всеки цикъл над σD изяжда част от живота', 'fig. – the sloped part: every cycle above σD uses up part of the life'),
+      formulaNote: L('ND = 10⁶, k = 5 за детайл с концентратор', 'ND = 10⁶, k = 5 for a notched part'),
+      warning: L('Опасното място е там, където **моментът** е голям, не непременно там, където е каналът.', 'The dangerous spot is where the **moment** is large, not necessarily where the keyway is.'),
+    },
+    formula: 'N = N<sub>D</sub> · (σ<sub>D</sub> / σ<sub>a</sub>)<sup>k</sup>',
+    illustration: fatiguePage,
   },
 ];

@@ -13,6 +13,8 @@ import {
   requiredKeyLength,
   splineBearingPressure,
   torqueFromPower,
+  partEnduranceLimit,
+  wohlerLife,
 } from '../../core/engineering';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -82,6 +84,16 @@ export const lesson: LessonDef = {
         'При хлабина и реверсивен момент шпонката удря напред-назад и каналите се „разбиват“ – превъртането идва бавно, после изведнъж.',
         'With play and a reversing torque the key knocks back and forth and the slots wallow out – slipping comes slowly, then all at once.',
         'intermediate',
+      ),
+      p(
+        'При претоварване първа се смачква стената на канала в главината (612 N·m, четири пъти над номиналния момент), после шпонката и каналът във вала; срязването на шпонката идва най-накрая.',
+        'Under overload the wall of the hub keyway crushes first (612 N·m, four times the nominal torque), then the key and the shaft keyway; the key shears last of all.',
+        'intermediate',
+      ),
+      p(
+        'Умора: валът се върти през огъването от ремъците и всяка точка минава от опън в натиск веднъж на оборот. В модела опасното място е седлото на лагера – там моментът е най-голям и пресованият пръстен концентрира напрежението.',
+        'Fatigue: the shaft turns through the bending from the belts and every point goes from tension to compression once a turn. In the model the dangerous spot is the bearing seat – the moment is largest there and the pressed-on ring concentrates the stress.',
+        'engineer',
       ),
     ],
     diagnostics: [
@@ -161,6 +173,31 @@ export const lesson: LessonDef = {
       ],
       level: 'engineer',
       source: 'ISO 14',
+    },
+    {
+      id: 'wohler',
+      name: L('Живот по кривата на Wöhler', 'Life from the Wöhler curve'),
+      expression: 'N = ND·(σD/σa)^k  (σa > σD);  N = ∞  (σa ≤ σD)',
+      symbols: [
+        { symbol: 'σa', meaning: L('амплитуда на напрежението', 'stress amplitude'), unit: 'MPa' },
+        { symbol: 'σD', meaning: L('трайна якост на мястото', 'endurance limit of the spot'), unit: 'MPa' },
+        { symbol: 'ND, k', meaning: L('коляно и наклон на кривата (10⁶ и 5 за детайл с концентратор)', 'knee and slope of the curve (10⁶ and 5 for a notched part)'), unit: '–' },
+      ],
+      level: 'intermediate',
+      source: 'FKM',
+    },
+    {
+      id: 'endurance',
+      name: L('Трайна якост на детайла', 'Endurance limit of the part'),
+      expression: 'σD = σbW / (βk/K2 + 1/KF − 1)',
+      symbols: [
+        { symbol: 'σbW', meaning: L('граница на умора на гладък полиран образец при огъване', 'bending fatigue limit of a smooth polished specimen'), unit: 'MPa' },
+        { symbol: 'βk', meaning: L('ефективен коефициент на концентрация', 'fatigue notch factor'), unit: '–' },
+        { symbol: 'K2', meaning: L('фактор на размера', 'size factor'), unit: '–' },
+        { symbol: 'KF', meaning: L('фактор на повърхността', 'surface factor'), unit: '–' },
+      ],
+      level: 'engineer',
+      source: 'DIN 743',
     },
   ],
   examples: [
@@ -261,6 +298,24 @@ export const lesson: LessonDef = {
       answer: { symbol: 'p', value: 42.3, unit: 'MPa' },
       compute: (g) => splineBearingPressure(g.T, g.d, g.D, g.L, g.z, g.c),
     },
+    {
+      id: 'seat-endurance',
+      title: L('Трайна якост на седлото на лагера', 'Endurance limit of the bearing seat'),
+      level: 'engineer',
+      given: [
+        { symbol: 'σbW', value: 350, unit: 'MPa' },
+        { symbol: 'βk', value: 2.0, unit: '–' },
+        { symbol: 'K2', value: 0.907, unit: '–' },
+        { symbol: 'KF', value: 0.856, unit: '–' },
+      ],
+      steps: [
+        L('Гладкият образец от C45 издържа σbW = 350 MPa при огъване с въртене.', 'A smooth C45 specimen withstands σbW = 350 MPa in rotating bending.'),
+        L('Пресованият пръстен (βk = 2,0), диаметърът 30 mm (K2 = 0,907) и струговането (KF = 0,856) свалят тази стойност.', 'The pressed-on ring (βk = 2.0), the diameter of 30 mm (K2 = 0.907) and the turned surface (KF = 0.856) lower it.'),
+        L('σD = 350 / (2,0/0,907 + 1/0,856 − 1) = 147,5 MPa – по-малко от половината.', 'σD = 350 / (2.0/0.907 + 1/0.856 − 1) = 147.5 MPa – less than half.'),
+      ],
+      answer: { symbol: 'σD', value: 147.5, unit: 'MPa' },
+      compute: (g) => partEnduranceLimit(g['σbW'], g['βk'], g.K2, g.KF),
+    },
   ],
   exercises: [
     {
@@ -317,6 +372,36 @@ export const lesson: LessonDef = {
       hint: L('lw = 2·T / (d · (h − t1) · p_adm)', 'lw = 2·T / (d · (h − t1) · p_adm)'),
       explain: L('800 000 / (45 · 3,5 · 100) = 50,8 mm; за форма A L = 50,8 + 14 → 70 mm от редицата.', '800,000 / (45 · 3.5 · 100) = 50.8 mm; for form A L = 50.8 + 14 → 70 mm from the series.'),
       solve: (g) => requiredKeyLength(g.T, g.d, g.h, g.t1, g['p_adm']),
+    },
+    {
+      id: 'seat-bending',
+      level: 'intermediate',
+      prompt: L('Шайбата виси на a = 75 mm пред лагера и ремъците я дърпат с Fr = 4000 N. Колко е напрежението от огъване в седлото на вала ø30?', 'The pulley hangs a = 75 mm out from the bearing and the belts pull it with Fr = 4000 N. What is the bending stress at the ø30 shaft seat?'),
+      given: [
+        { symbol: 'Fr', value: 4000, unit: 'N' },
+        { symbol: 'a', value: 75, unit: 'mm' },
+        { symbol: 'd', value: 30, unit: 'mm' },
+      ],
+      answer: { symbol: 'σ', unit: 'MPa' },
+      hint: L('σ = M / W, M = Fr·a, W = π·d³/32', 'σ = M / W, M = Fr·a, W = π·d³/32'),
+      explain: L('M = 4000 · 75 = 300 000 N·mm, W = π·30³/32 = 2651 mm³, σ = 113 MPa – и при въртене тя сменя знака всеки оборот.', 'M = 4000 · 75 = 300,000 N·mm, W = π·30³/32 = 2651 mm³, σ = 113 MPa – and as the shaft turns it changes sign every turn.'),
+      solve: (g) => (32 * g.Fr * g.a) / (Math.PI * g.d ** 3),
+    },
+    {
+      id: 'shaft-life',
+      level: 'engineer',
+      prompt: L('При 22 kW амплитудата в седлото е 166 MPa, а трайната му якост – 147,5 MPa. След колко оборота се очаква счупване?', 'At 22 kW the amplitude at the seat is 166 MPa and its endurance limit 147.5 MPa. After how many turns is fracture expected?'),
+      given: [
+        { symbol: 'σa', value: 166, unit: 'MPa' },
+        { symbol: 'σD', value: 147.5, unit: 'MPa' },
+        { symbol: 'ND', value: 1e6, unit: '–' },
+        { symbol: 'k', value: 5, unit: '–' },
+      ],
+      answer: { symbol: 'N', unit: '–' },
+      tolerance: 0.03,
+      hint: L('N = ND·(σD/σa)^k', 'N = ND·(σD/σa)^k'),
+      explain: L('N = 10⁶ · (147,5/166)⁵ ≈ 5,5·10⁵ оборота – при 960 min⁻¹ под 10 часа работа.', 'N = 10⁶ · (147.5/166)⁵ ≈ 5.5·10⁵ turns – under 10 hours of running at 960 rpm.'),
+      solve: (g) => wohlerLife(g['σa'], g['σD'], g.ND, g.k),
     },
   ],
   quiz: [
@@ -379,9 +464,30 @@ export const lesson: LessonDef = {
     {
       level: 'engineer',
       q: L('Къде обикновено се пука вал с шпонков канал?', 'Where does a shaft with a keyway usually crack?'),
-      options: [L('В края на канала, където сечението се променя рязко', 'At the end of the keyway, where the section changes sharply'), L('В средата на канала', 'In the middle of the keyway'), L('Под лагера', 'Under the bearing')],
+      options: [L('В края на канала, където сечението се променя рязко', 'At the end of the keyway, where the section changes sharply'), L('В средата на канала', 'In the middle of the keyway'), L('В самата шпонка', 'In the key itself')],
       correct: 0,
       explain: L('Краят на канала е концентратор на напрежения; при огъване с въртене там започва умората.', 'The end of the keyway is a stress raiser; under rotating bending fatigue starts there.'),
+    },
+    {
+      level: 'beginner',
+      q: L('Моментът расте над номиналния. Кое поддава първо в съединението от модела?', 'The torque grows past the nominal one. What gives way first in the joint of the model?'),
+      options: [L('Стената на канала в главината се смачква', 'The wall of the hub keyway crushes'), L('Шпонката се срязва', 'The key shears'), L('Валът се скъсва', 'The shaft breaks')],
+      correct: 0,
+      explain: L('Главината е от по-мек материал и се смачква при 612 N·m; шпонката се срязва чак при 1364 N·m.', 'The hub is of a softer material and crushes at 612 N·m; the key shears only at 1364 N·m.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Защо въртящ се вал се уморява дори при постоянно опъване на ремъците?', 'Why does a turning shaft fatigue even though the belt pull is steady?'),
+      options: [L('Всяка точка минава от опън в натиск веднъж на оборот', 'Every point goes from tension to compression once a turn'), L('Ремъците вибрират', 'The belts vibrate'), L('Шпонката удря при всеки оборот', 'The key knocks at every turn')],
+      correct: 0,
+      explain: L('Огъването стои на място, валът се върти през него – това е въртящото се огъване, един цикъл на оборот.', 'The bending stands still and the shaft turns through it – rotating bending, one cycle a turn.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Кое място на вала в модела е най-опасно за умора?', 'Which spot of the shaft in the model is the most dangerous for fatigue?'),
+      options: [L('Седлото на лагера – моментът е най-голям, пръстенът е концентратор', 'The bearing seat – the moment is largest, the ring is a stress raiser'), L('Краят на шпонковия канал', 'The end of the keyway'), L('Челото на вала под болта', 'The shaft end under the bolt')],
+      correct: 0,
+      explain: L('В края на канала βk е по-голям, но моментът там е почти четири пъти по-малък: σa = 30 срещу 113 MPa.', 'The notch factor is larger at the keyway end, but the moment there is almost four times smaller: σa = 30 against 113 MPa.'),
     },
   ],
 };
