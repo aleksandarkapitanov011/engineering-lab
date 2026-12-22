@@ -432,6 +432,7 @@ export class MechanismScene {
       }
       // Cut faces go back to the plain section colour.
       for (const c of p.caps) {
+        c.visible = this.sectionOn && !c.userData.skip;
         const cm = c.material as THREE.MeshBasicMaterial;
         cm.vertexColors = false;
         cm.color.set(CAP_COLOR);
@@ -468,6 +469,8 @@ export class MechanismScene {
           s.mat.depthWrite = false;
           s.mat.needsUpdate = true;
         }
+        // A faded part shows no cut face either.
+        for (const c of p.caps) c.visible = false;
         continue;
       }
       const frameInv = p.def.body ? this.bodies.get(p.def.body)!.pivot.matrixWorld.clone().invert() : new THREE.Matrix4();
