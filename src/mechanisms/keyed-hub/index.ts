@@ -15,6 +15,7 @@ import { DEFAULT_CONFIG, RPM, analyse, type KeyJoint } from './params';
 import { createLab } from './lab';
 import { createForces } from './forces';
 import { createCloseUp } from './closeup';
+import { createStress } from './stress';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -69,6 +70,7 @@ export function mechanismFor(j: KeyJoint): Mechanism {
     coverSketch,
     forces: createForces(j),
     closeUp: createCloseUp(j),
+    stress: createStress(j),
   };
 }
 

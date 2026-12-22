@@ -110,6 +110,28 @@ describe('keyed shaft–hub joint', () => {
     expect(facts).toContain('62,2 MPa'); // the shaft side, t1 = 4 mm high
   });
 
+  it('paints the stresses: the key bears most towards the shoulder, whatever the angle of the shaft', () => {
+    const sd = keyedHub.stress!;
+    const at = (angle: number) => sd.evaluate({ power: 15, KA: 1 }, 0, { shaft: angle, hub: angle });
+    const r0 = at(0);
+    expect(r0.warnings.map((w) => w.level)).toEqual(['ok']);
+    expect(r0.plots).toHaveLength(2);
+    const key = (r: typeof r0) => r.fields.find((f) => f.partId === 'key')!;
+    const { z0, z1 } = P.keywayFor(P.KEY.L);
+    // On the hub flank (+x in the material frame, above the shaft surface), near each end of the key.
+    const yHub = P.D / 2 + 1.5;
+    const nearShoulder = key(r0).stress([P.KEY.b / 2, yHub, z0 + 1]);
+    const nearEnd = key(r0).stress([P.KEY.b / 2, yHub, z1 - 1]);
+    expect(nearShoulder).toBeGreaterThan(1.3 * P.KEY_PRESSURE);
+    expect(nearEnd).toBeLessThan(P.KEY_PRESSURE);
+    // Turned by 90°, the same material point lies elsewhere in the frame the scene gives: the field follows it.
+    const a = Math.PI / 2;
+    const turned = (p: [number, number, number]): [number, number, number] => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a), p[2]];
+    expect(key(at(a)).stress(turned([P.KEY.b / 2, yHub, z0 + 1]))).toBeCloseTo(nearShoulder, 9);
+    // More power: the key in the hub fails first.
+    expect(sd.evaluate({ power: 15, KA: 1.5 }, 0, {}).warnings[0].level).toBe('error');
+  });
+
   it('turns the key with the shaft about the shaft axis (the key part sits on the axis)', () => {
     const key = keyedHub.parts.find((p) => p.id === 'key')!;
     expect(key.position[0]).toBe(0);

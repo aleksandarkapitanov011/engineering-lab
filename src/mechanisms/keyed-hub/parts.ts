@@ -27,7 +27,8 @@ const shaft = (j: KeyJoint) => ({ materials }: PartBuildContext) => {
     { z0: Z.shoulder1, z1: Z.shaftEnd, r },
   ];
   // The keyway is cut on +X; turned to +Y so that it is on top when the shaft stands still (as on the drawings).
-  const geo = steppedShaft(segs, 1, { z0: j.keyway.z0, z1: j.keyway.z1, b: KEY.b, t1: KEY.t1 }).rotateZ(Math.PI / 2);
+  // Rings every 2.5 mm along the shaft, so that the stress view shows the peaks at the keyway and the shoulder.
+  const geo = steppedShaft(segs, 1, { z0: j.keyway.z0, z1: j.keyway.z1, b: KEY.b, t1: KEY.t1 }, 2.5).rotateZ(Math.PI / 2);
   return new THREE.Mesh(geo, materials.steel());
 };
 
@@ -40,6 +41,11 @@ function keyPlan(b: number, L: number, form: 'A' | 'B' | 'C'): THREE.Shape {
   const y1 = L / 2;
   const roundLow = form === 'A';
   const roundHigh = form === 'A' || form === 'C';
+  /** A long side in steps of 2 mm (vertices along the key, for the stress view). */
+  const side = (x: number, ya: number, yb: number): void => {
+    const n = Math.max(1, Math.ceil(Math.abs(yb - ya) / 2));
+    for (let k = 1; k <= n; k++) s.lineTo(x, ya + ((yb - ya) * k) / n);
+  };
   if (roundLow) {
     s.moveTo(r, y0 + r);
     s.absarc(0, y0 + r, r, 0, -Math.PI, true);
@@ -49,17 +55,18 @@ function keyPlan(b: number, L: number, form: 'A' | 'B' | 'C'): THREE.Shape {
     s.quadraticCurveTo(r, y0, r, y0 + c);
   }
   if (roundHigh) {
-    s.lineTo(r, y1 - r);
+    side(r, y0 + (roundLow ? r : c), y1 - r);
     s.absarc(0, y1 - r, r, 0, Math.PI, false);
   } else {
-    s.lineTo(r, y1 - c);
+    side(r, y0 + (roundLow ? r : c), y1 - c);
     s.quadraticCurveTo(r, y1, r - c, y1);
     s.lineTo(-r + c, y1);
     s.quadraticCurveTo(-r, y1, -r, y1 - c);
   }
-  if (roundLow) s.lineTo(-r, y0 + r);
+  const yTop = y1 - (roundHigh ? r : c);
+  if (roundLow) side(-r, yTop, y0 + r);
   else {
-    s.lineTo(-r, y0 + c);
+    side(-r, yTop, y0 + c);
     s.quadraticCurveTo(-r, y0, -r + c, y0);
   }
   return s;
@@ -68,7 +75,7 @@ function keyPlan(b: number, L: number, form: 'A' | 'B' | 'C'): THREE.Shape {
 /** The key: width along X, height along Y (radial, on top), length along Z, built about the shaft axis. */
 const key = (j: KeyJoint) => ({ materials }: PartBuildContext) => {
   // 0.1 mm narrower than the slot, only so that coincident faces do not flicker in the section view.
-  const geo = extrudeCentered(keyPlan(KEY.b - 0.1, j.cfg.L - 0.1, j.cfg.form), KEY.h - 0.05, { bevel: 0.3, curveSegments: 12 });
+  const geo = extrudeCentered(keyPlan(KEY.b - 0.1, j.cfg.L - 0.1, j.cfg.form), KEY.h - 0.05, { bevel: 0.3, curveSegments: 12, steps: 6 });
   geo.rotateX(Math.PI / 2).translate(0, KEY_Y, 0);
   return new THREE.Mesh(geo, materials.darkSteel());
 };
@@ -79,7 +86,7 @@ const pulley = (j: KeyJoint) => ({ materials }: PartBuildContext) => {
   hub.absarc(0, 0, PULLEY.hubD / 2, 0, Math.PI * 2, false);
   // 0.1 mm more than the shaft and the key, only so that coincident faces do not flicker in the section view.
   hub.holes.push(keyedBorePath(D / 2 + 0.1, KEY.b + 0.2, KEY.t2 + 0.2));
-  const hubGeo = extrudeCentered(hub, PULLEY.hubL, { bevel: 0.8, curveSegments: 64 }).rotateZ(Math.PI / 2);
+  const hubGeo = extrudeCentered(hub, PULLEY.hubL, { bevel: 0.8, curveSegments: 64, steps: 20 }).rotateZ(Math.PI / 2);
   // Rim and web, relative to the middle of the hub.
   const R = PULLEY.outerD / 2;
   const ri = PULLEY.rimInnerD / 2;

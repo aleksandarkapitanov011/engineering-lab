@@ -32,7 +32,7 @@ export function creased(geo: THREE.BufferGeometry, angleDeg = 35): THREE.BufferG
  * plane (solid on the left). Each edge becomes its own lathe so steps and shoulders keep hard edges.
  * `skip(i)` lets the caller leave out edge i (e.g. where a keyway extrusion replaces it).
  */
-export function revolve(profile: Pt[], segments = 48, skip?: (i: number) => boolean): THREE.BufferGeometry {
+export function revolve(profile: Pt[], segments = 48, skip?: (i: number) => boolean, maxEdge = Infinity): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < profile.length - 1; i++) {
     const [r0, z0] = profile[i];
@@ -40,7 +40,10 @@ export function revolve(profile: Pt[], segments = 48, skip?: (i: number) => bool
     if (r0 < 1e-6 && r1 < 1e-6) continue;
     if (Math.abs(r0 - r1) < 1e-9 && Math.abs(z0 - z1) < 1e-9) continue;
     if (skip?.(i)) continue;
-    const g = new THREE.LatheGeometry([new THREE.Vector2(r0, z0), new THREE.Vector2(r1, z1)], segments);
+    // Long edges get rings every `maxEdge` mm (e.g. so that a stress field painted per vertex shows its peaks).
+    const n = Number.isFinite(maxEdge) ? Math.max(1, Math.ceil(Math.hypot(r1 - r0, z1 - z0) / maxEdge)) : 1;
+    const pts = Array.from({ length: n + 1 }, (_, k) => new THREE.Vector2(r0 + ((r1 - r0) * k) / n, z0 + ((z1 - z0) * k) / n));
+    const g = new THREE.LatheGeometry(pts, segments);
     g.rotateX(Math.PI / 2);
     parts.push(g);
   }
@@ -65,6 +68,8 @@ export function ringProfile(ri: number, ro: number, z0: number, z1: number, c = 
 export interface ExtrudeOpts {
   bevel?: number;
   curveSegments?: number;
+  /** Divisions along the extrusion (1 by default). */
+  steps?: number;
 }
 
 /** Extrudes a shape along +Z, centred on z = 0, total thickness `width` (bevel included). */
@@ -78,7 +83,7 @@ export function extrudeCentered(shape: THREE.Shape, width: number, o: ExtrudeOpt
     bevelOffset: -bevel,
     bevelSegments: 1,
     curveSegments: o.curveSegments ?? 48,
-    steps: 1,
+    steps: o.steps ?? 1,
   });
   g.translate(0, 0, -(width - 2 * bevel) / 2);
   return g;
@@ -140,7 +145,7 @@ function sidesOnly(g: THREE.ExtrudeGeometry): THREE.BufferGeometry {
  * Stepped shaft along Z from segments of constant radius, with end chamfers and an optional
  * flat-ended (form B) keyway on the +X side. Segments must be contiguous and sorted.
  */
-export function steppedShaft(segs: ShaftSegment[], chamfer: number, key?: ShaftKeyway | ShaftKeyway[]): THREE.BufferGeometry {
+export function steppedShaft(segs: ShaftSegment[], chamfer: number, key?: ShaftKeyway | ShaftKeyway[], maxEdge = Infinity): THREE.BufferGeometry {
   const keys = (Array.isArray(key) ? key : key ? [key] : []).slice().sort((p, q) => p.z0 - q.z0);
   const first = segs[0];
   const last = segs[segs.length - 1];
@@ -164,7 +169,7 @@ export function steppedShaft(segs: ShaftSegment[], chamfer: number, key?: ShaftK
     }
   });
   prof.push([last.r, last.z1 - chamfer], [last.r - chamfer, last.z1], [0, last.z1]);
-  const parts = [revolve(prof, 48, (i) => keyEdges.has(i))];
+  const parts = [revolve(prof, 48, (i) => keyEdges.has(i), maxEdge)];
 
   for (const k of keys) {
     const seg = segs.find((s) => k.z0 >= s.z0 && k.z1 <= s.z1);
@@ -179,7 +184,8 @@ export function steppedShaft(segs: ShaftSegment[], chamfer: number, key?: ShaftK
     cs.lineTo(r - k.t1, -k.b / 2);
     cs.lineTo(r - k.t1, k.b / 2);
     cs.lineTo(xc, k.b / 2);
-    const ex = sidesOnly(new THREE.ExtrudeGeometry(cs, { depth: k.z1 - k.z0, bevelEnabled: false, curveSegments: 48 }));
+    const steps = Number.isFinite(maxEdge) ? Math.max(1, Math.ceil((k.z1 - k.z0) / maxEdge)) : 1;
+    const ex = sidesOnly(new THREE.ExtrudeGeometry(cs, { depth: k.z1 - k.z0, bevelEnabled: false, curveSegments: 48, steps }));
     ex.translate(0, 0, k.z0);
     parts.push(creased(ex, 30));
     // End walls of the keyway.
