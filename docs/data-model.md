@@ -21,7 +21,7 @@
 | `mounting` | Mounting errors: body poses, a plot, live markers; `button`, `patternTitle`, `patternNote` and `patternLegend` describe a plot that is not a gear contact pattern |
 | `measure` | Measuring exercise with a micrometer; `piece` names the workpiece (“Gear” by default) |
 | `overload`, `fatigue` | Extra studies (`StudyDef`, one panel kind): parameters and presets, warnings, plots, checks, numbers, and `marks` that colour parts in 3D (the rest fades); `view` turns the camera, `section` opens the model cut. `mechanisms/common/study.ts` builds a whole overload study from failure modes (`overloadStudy`: a load slider, the ladder of failures, a check each, parts coloured by what happened to them) and draws a Wöhler curve (`wohlerPlot`) |
-| `motions` | Motions the Model tab can play ([superbike-motions.md](superbike-motions.md)) |
+| `motions` | Motions the Model tab can play ([superbike-motions.md](superbike-motions.md)); `captionAt(t)` narrates a working cycle stage by stage, `view` turns the camera to it when it starts |
 | `toggles` | Buttons that hide groups of parts (e.g. fairings) |
 | `paint` | Colour panel that repaints the named materials |
 | `preload`, `loadingTips` | Download a model before building; tips while it loads |
