@@ -8,7 +8,7 @@
  *   opening behind the tank, through which the frame shows;
  * - the belly pan is black, with the pinstripes along its top and the chequer fading towards the back;
  * - a black stripe with gold edges runs over the tank and the tail, where it ends in a point;
- * - a plain white 7 on a black board that tapers with the nose, and a 7 with a gold shadow on both sides of the tail.
+ * - a plain white 7 on a black board that tapers with the nose, and the same 7 on both sides of the tail.
  *
  * Each sticker is drawn on a canvas and projected onto the part's paint (DecalGeometry): it follows the
  * curves of the panel like a real decal and moves, fades and comes off with its part. It is printed under
@@ -47,8 +47,8 @@ function poly(ctx: CanvasRenderingContext2D, pts: [number, number][]): void {
 
 // ---- Side fairings and belly ---------------------------------------------------------------------------
 
-/** The side sticker covers x 620…1420 mm, y 370…910 mm of the fairing. */
-const SIDE = { x0: 1420, x1: 620, y0: 910, y1: 370, z: 175, depth: 210 };
+/** The side sticker covers x 620…1420 mm, y 345…910 mm of the fairing: down past its bottom edge. */
+const SIDE = { x0: 1420, x1: 620, y0: 910, y1: 345, z: 175, depth: 210 };
 const SW = SIDE.x0 - SIDE.x1;
 const SH = SIDE.y0 - SIDE.y1;
 
@@ -180,11 +180,12 @@ function bellySticker(mirror: boolean): THREE.Texture | null {
 
 // ---- Tank and tail stripe -----------------------------------------------------------------------------
 
-/** A black stripe down the middle, edged in gold with a thin white line outside: `len` mm long. */
-function stripe(len: number, across: number, point: boolean): THREE.Texture | null {
+/** A black stripe down the middle, edged in gold with a thin white line outside: `len` mm long, `half` mm to each side. */
+function stripe(len: number, across: number, half: number, point: boolean): THREE.Texture | null {
   return sheet(len, across, (ctx, _X, w, h) => {
     const mid = h / 2;
-    const band = (z0: number, z1: number, colour: string): void => {
+    const band = (r0: number, r1: number, colour: string): void => {
+      const [z0, z1] = [(r0 * half) / 40, (r1 * half) / 40];
       ctx.fillStyle = colour;
       ctx.fillRect(0, mid - z1, w, z1 - z0);
       if (z0 > 0) ctx.fillRect(0, mid + z0, w, z1 - z0);
@@ -195,9 +196,9 @@ function stripe(len: number, across: number, point: boolean): THREE.Texture | nu
     band(31, 34, GOLD);
     band(0, 28, BLACK);
     if (point) {
-      // The stripe ends in a point at the back of the tail.
+      // The stripe ends in a point at the back of the tail, before the hump folds down into the lights.
       ctx.globalCompositeOperation = 'destination-out';
-      poly(ctx, [[w - 110, 0], [w, 0], [w, h], [w - 110, h], [w - 20, mid]]);
+      poly(ctx, [[w - 190, 0], [w, 0], [w, h], [w - 190, h], [w - 45, mid]]);
       ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
     }
@@ -220,7 +221,7 @@ const SEVEN: [number, number][] = [
   [0.44, 0.215],
   [0, 0.215],
 ];
-function seven(ctx: CanvasRenderingContext2D, cx: number, cy: number, h: number, fill: string, line: string | null, lineW = 0.06, slant = 0.26): void {
+function seven(ctx: CanvasRenderingContext2D, cx: number, cy: number, h: number, fill: string, line: string | null, lineW: number, slant: number): void {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.transform(1, 0, -slant, 1, 0, 0);
@@ -233,22 +234,6 @@ function seven(ctx: CanvasRenderingContext2D, cx: number, cy: number, h: number,
     ctx.stroke();
   }
   ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.restore();
-}
-
-/** The cut through the 7's stem (and its shadow): what is under the sticker shows through it. */
-function splitSeven(ctx: CanvasRenderingContext2D, cx: number, cy: number, h: number): void {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.transform(1, 0, -0.26, 1, 0, 0);
-  ctx.globalCompositeOperation = 'destination-out';
-  poly(ctx, [
-    [-0.36 * h, 0.13 * h],
-    [0.36 * h, -0.02 * h],
-    [0.36 * h, 0.03 * h],
-    [-0.36 * h, 0.18 * h],
-  ]);
   ctx.fill();
   ctx.restore();
 }
@@ -271,14 +256,9 @@ function noseBoard(w: number, h: number): THREE.Texture | null {
   });
 }
 
-/** The 7 on the tail, straight on the paint: white with a black keyline over a gold shadow, its stem split. */
+/** The 7 on the tail, the nose's one straight on the paint: white with a black keyline. */
 function tailNumber(w: number, h: number): THREE.Texture | null {
-  return sheet(w, h, (ctx) => {
-    const n = h * 0.9;
-    seven(ctx, w / 2 + n * 0.05, h / 2 + n * 0.04, n, GOLD, GOLD, 0.07);
-    seven(ctx, w / 2, h / 2, n, WHITE, BLACK, 0.07);
-    splitSeven(ctx, w / 2, h / 2, n);
-  });
+  return sheet(w, h, (ctx) => seven(ctx, w / 2, h / 2, h * 0.88, WHITE, BLACK, 0.09, 0.14));
 }
 
 // ---- Projection ---------------------------------------------------------------------------------------
@@ -298,6 +278,11 @@ interface Sticker {
    * the undersides, which the sticker must not reach.
    */
   eitherWay?: boolean;
+  /**
+   * Where the sticker is one plain colour (bike mm): there every face takes it, however steep – there is nothing
+   * to smear, and a fold of the panel left bare would show as a red patch in the black.
+   */
+  plain?: (x: number, y: number) => boolean;
 }
 
 const X = new THREE.Vector3(1, 0, 0);
@@ -306,7 +291,7 @@ const Z = new THREE.Vector3(0, 0, 1);
 const neg = (v: THREE.Vector3): THREE.Vector3 => v.clone().negate();
 
 /** A sticker on one side of the bike (−1 left, 1 right), drawn front to back (mirrored on the right). */
-function onSide(side: -1 | 1, tex: (mirror: boolean) => THREE.Texture | null, box: { x0: number; x1: number; y0: number; y1: number; z: number; depth: number }): Sticker {
+function onSide(side: -1 | 1, tex: (mirror: boolean) => THREE.Texture | null, box: { x0: number; x1: number; y0: number; y1: number; z: number; depth: number }, plain: (x: number, y: number) => boolean): Sticker {
   const left = side < 0;
   return {
     tex: () => tex(!left),
@@ -317,23 +302,37 @@ function onSide(side: -1 | 1, tex: (mirror: boolean) => THREE.Texture | null, bo
     // Low: the black and the blade are plain colour, so even steep faces (round the vents) take them cleanly.
     minFacing: 0.1,
     eitherWay: true,
+    plain,
   };
 }
 
+/** Below the dip line the side is plain black; so is the belly under its pinstripes. */
+const sidePlain = (x: number, y: number): boolean => y < dipAt(x);
+const bellyPlain = (_x: number, y: number): boolean => y < 380;
+
 const STICKERS: Record<string, Sticker[]> = {
-  sideL: [onSide(-1, sideSticker, SIDE)],
-  sideR: [onSide(1, sideSticker, SIDE)],
-  belly: [onSide(-1, bellySticker, BELLY), onSide(1, bellySticker, BELLY)],
-  tank: [{ tex: () => stripe(640, 84, false), at: [800, 960, 0], size: [640, 84, 200], dir: Y, u: neg(X), minFacing: 0.45 }],
+  sideL: [onSide(-1, sideSticker, SIDE, sidePlain)],
+  sideR: [onSide(1, sideSticker, SIDE, sidePlain)],
+  belly: [onSide(-1, bellySticker, BELLY, bellyPlain), onSide(1, bellySticker, BELLY, bellyPlain)],
+  tank: [{ tex: () => stripe(640, 84, 40, false), at: [800, 960, 0], size: [640, 84, 200], dir: Y, u: neg(X), minFacing: 0.45 }],
   tail: [
-    { tex: () => stripe(400, 84, true), at: [120, 1000, 0], size: [400, 84, 220], dir: Y, u: neg(X), minFacing: 0.45 },
+    // Narrower than the tank's: all on top of the hump, clear of the crease along its sides (31 … 36 mm out).
+    { tex: () => stripe(400, 84, 23, true), at: [120, 1000, 0], size: [400, 84, 220], dir: Y, u: neg(X), minFacing: 0.15 },
     ...([-1, 1] as const).map((s) => ({ tex: () => tailNumber(110, 92), at: [222, 912, s * 130] as [number, number, number], size: [110, 92, 120] as [number, number, number], dir: s < 0 ? neg(Z) : Z, u: s < 0 ? neg(X) : X, minFacing: 0.35 })),
   ],
   nose: [{ tex: () => noseBoard(136, 84), at: [1500, 804, 0], size: [136, 84, 220], dir: X, u: neg(Z), minFacing: 0.4 }],
 };
 
-/** The painted shell of each part the stickers go on. */
-const PAINTED: Record<string, string> = { sideL: 'body_red_paint', sideR: 'body_red_paint', belly: 'body_red_paint', tank: 'body_red_paint.005', tail: 'body_red_paint', nose: 'body_red_paint' };
+/** The painted shells of each part the stickers go on (the side panels have an insert by the vent of their own). */
+const SIDE_PAINT = ['body_red_paint', 'body_red_paint.002'];
+const PAINTED: Record<string, string[]> = {
+  sideL: SIDE_PAINT,
+  sideR: SIDE_PAINT,
+  belly: ['body_red_paint'],
+  tank: ['body_red_paint.005'],
+  tail: ['body_red_paint'],
+  nose: ['body_red_paint'],
+};
 
 function stickerMaterial(tex: THREE.Texture): THREE.MeshPhysicalMaterial {
   const m = new THREE.MeshPhysicalMaterial({
@@ -357,9 +356,9 @@ function stickerMaterial(tex: THREE.Texture): THREE.MeshPhysicalMaterial {
 
 /**
  * Leaves out the triangles of a decal turned further than `min` (cosine) from the projector's direction (or,
- * `eitherWay`, from its line).
+ * `eitherWay`, from its line), except those wholly in its `plain` area.
  */
-function facing(geo: THREE.BufferGeometry, dir: THREE.Vector3, min: number, eitherWay: boolean): THREE.BufferGeometry {
+function facing(geo: THREE.BufferGeometry, { dir, minFacing: min = 0.3, eitherWay = false, plain }: Sticker): THREE.BufferGeometry {
   const pos = geo.attributes.position;
   const nor = geo.attributes.normal;
   const uv = geo.attributes.uv;
@@ -369,7 +368,8 @@ function facing(geo: THREE.BufferGeometry, dir: THREE.Vector3, min: number, eith
     n.set(0, 0, 0);
     for (let j = 0; j < 3; j++) n.add(new THREE.Vector3().fromBufferAttribute(nor, t + j));
     const d = n.normalize().dot(dir);
-    if ((eitherWay ? Math.abs(d) : d) >= min) keep.push(t, t + 1, t + 2);
+    const inPlain = plain && [t, t + 1, t + 2].every((i) => plain(pos.getX(i) / S, pos.getY(i) / S));
+    if (inPlain || (eitherWay ? Math.abs(d) : d) >= min) keep.push(t, t + 1, t + 2);
   }
   const out = new THREE.BufferGeometry();
   const pick = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, size: number): THREE.BufferAttribute => {
@@ -386,30 +386,32 @@ function facing(geo: THREE.BufferGeometry, dir: THREE.Vector3, min: number, eith
 }
 
 /**
- * Lays the part's stickers on its paint (the mesh `${id}:${paint}` of a part built by bikePart) and returns
+ * Lays the part's stickers on its paint (the meshes `${id}:${paint}` of a part built by bikePart) and returns
  * the part. The ghost kit of the assembly game and the tests (no canvas) get the bare part.
  */
 export function withLivery(id: string, part: THREE.Object3D, k: MaterialKit): THREE.Object3D {
   const list = STICKERS[id];
   if (!list || k.steel() === k.steel()) return part;
-  const shell = part.children.find((c) => c.name === `${id}:${PAINTED[id]}`) as THREE.Mesh | undefined;
-  if (!shell) return part;
-  const target = new THREE.Mesh(shell.geometry);
-  target.matrixWorld.copy(shell.matrix);
-  for (const s of list) {
+  const shells = part.children.filter((c) => PAINTED[id].some((p) => c.name === `${id}:${p}`)) as THREE.Mesh[];
+  for (const s of shells.length ? list : []) {
     const tex = s.tex();
     if (!tex) continue;
+    const material = stickerMaterial(tex);
     // Canvas x along u, canvas up along v = dir × u, projected along −dir: the decal frame is (u, v, dir).
     const frame = new THREE.Matrix4().makeBasis(s.u, s.dir.clone().cross(s.u), s.dir);
     const at = new THREE.Vector3(...s.at).multiplyScalar(S);
     const size = new THREE.Vector3(...s.size).multiplyScalar(S);
-    const geo = facing(new DecalGeometry(target, at, new THREE.Euler().setFromRotationMatrix(frame), size), s.dir, s.minFacing ?? 0.3, s.eitherWay ?? false);
-    if (!geo.attributes.position.count) continue;
-    const m = new THREE.Mesh(geo, stickerMaterial(tex));
-    m.name = `${id}:livery`;
-    m.renderOrder = 2;
-    m.matrixAutoUpdate = false; // the decal is already where the shell is (DecalGeometry works in its frame)
-    part.add(m);
+    for (const shell of shells) {
+      const target = new THREE.Mesh(shell.geometry);
+      target.matrixWorld.copy(shell.matrix);
+      const geo = facing(new DecalGeometry(target, at, new THREE.Euler().setFromRotationMatrix(frame), size), s);
+      if (!geo.attributes.position.count) continue;
+      const m = new THREE.Mesh(geo, material);
+      m.name = `${id}:livery`;
+      m.renderOrder = 2;
+      m.matrixAutoUpdate = false; // the decal is already where the shell is (DecalGeometry works in its frame)
+      part.add(m);
+    }
   }
   return part;
 }
