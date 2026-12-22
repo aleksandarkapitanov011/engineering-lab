@@ -5,7 +5,11 @@
  * changes: positions, materials, instance matrices, and the few things redrawn or bent in place.
  */
 import * as THREE from 'three';
-import type { Mechanism } from '../core/types';
+import type { Mechanism, PartDef } from '../core/types';
+import { createCinematicKit } from './cinematic';
+import { liten } from './lite';
+import type { MaterialKit } from './materials';
+import { prepare } from './prepare';
 
 /** Values kept in userData: vectors and matrices are copied, everything else is taken as it is. */
 function copyTags(tags: Record<string, unknown>): Record<string, unknown> {
@@ -74,13 +78,38 @@ export function copyPart<T extends THREE.Object3D>(src: T, materials = new Map<T
   return out;
 }
 
+type Parts = Map<string, THREE.Object3D>;
 /** The parts of the mechanism opened last, as built: never shown or posed themselves, only copied. */
-let kept: { mech: Mechanism; parts: Map<string, THREE.Object3D> } | null = null;
+let kept: { mech: Mechanism; parts: Parts } | null = null;
+/** Mechanisms whose finished parts came in a file (partsPack.ts): they stay, there is nothing to build them from. */
+const ready = new WeakMap<Mechanism, Parts>();
 
-/** The built part from the store; `build` makes it the first time. Another mechanism empties the store. */
+export const keepParts = (mech: Mechanism, parts: Parts): void => void ready.set(mech, parts);
+
+/** The part from the store; `build` makes it the first time. Another mechanism empties the store. */
 export function builtPart(mech: Mechanism, id: string, build: () => THREE.Object3D): THREE.Object3D {
+  const done = ready.get(mech)?.get(id);
+  if (done) return done;
   if (kept?.mech !== mech) kept = { mech, parts: new Map() };
   let part = kept.parts.get(id);
   if (!part) kept.parts.set(id, (part = build()));
   return part;
+}
+
+let look: { kit: MaterialKit; light: Map<THREE.Material, THREE.Material> } | null = null;
+
+/** A part in the light look, finished: built once, or from the mechanism's file. Copy it, never show it itself. */
+export function lightPart(mech: Mechanism, def: PartDef): THREE.Object3D {
+  return builtPart(mech, def.id, () => {
+    look ??= { kit: createCinematicKit(), light: new Map() };
+    const g = new THREE.Group().add(def.build({ materials: look.kit }));
+    liten(g, look.light);
+    prepare(g, true, true);
+    return g;
+  });
+}
+
+/** A part for a small picture of it: a copy of the finished one for a loaded model, else built with `kit`. */
+export function picturePart(mech: Mechanism, def: PartDef, kit: MaterialKit): THREE.Object3D {
+  return mech.preload ? copyPart(lightPart(mech, def)) : def.build({ materials: kit });
 }

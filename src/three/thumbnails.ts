@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Mechanism } from '../core/types';
 import { createMaterialKit } from './materials';
+import { picturePart } from './partCopies';
 
 const cache = new Map<string, string>();
 
@@ -51,7 +52,7 @@ export async function renderThumbnails(
   for (const id of todo) {
     const def = mech.parts.find((p) => p.id === id);
     if (!def) continue;
-    const obj = def.build({ materials: kit });
+    const obj = picturePart(mech, def, kit);
     // Show axial parts lying horizontally (axis left-right), like on a workbench.
     if (def.body) obj.rotation.y = Math.PI / 2;
     const holder = new THREE.Group();

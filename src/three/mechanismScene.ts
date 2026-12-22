@@ -8,10 +8,9 @@ import * as THREE from 'three';
 import type { BodyPose, Mechanism, MotionDef, PartDef, Vec3 } from '../core/types';
 import { speedFactors } from '../core/kinematics';
 import { createGhostKit, createMaterialKit, type MaterialKit } from './materials';
-import { bundle } from './bundle';
-import { createCinematicKit } from './cinematic';
-import { creased, merge, weld } from './geom';
-import { builtPart, copyPart } from './partCopies';
+import { merge } from './geom';
+import { copyPart, lightPart } from './partCopies';
+import { meshesOf, prepare } from './prepare';
 import { srgbToLinear } from './colormap';
 
 interface MatState {
@@ -115,14 +114,13 @@ export class MechanismScene {
 
     for (const def of mech.parts) {
       if (shared?.only && !shared.only.includes(def.id)) continue;
-      const make = (): THREE.Group => {
-        const g = new THREE.Group();
-        g.add(def.build({ materials: kit }));
-        if (lite) liten(g, liteCache);
-        prepare(g, smooth);
-        return g;
-      };
-      const content = shared ? copyPart(builtPart(mech, def.id, make) as THREE.Group, copies) : make();
+      let content: THREE.Group;
+      if (shared) content = copyPart(lightPart(mech, def) as THREE.Group, copies);
+      else {
+        content = new THREE.Group().add(def.build({ materials: kit }));
+        if (lite) liten(content, liteCache);
+        prepare(content, smooth, MechanismScene.bundling);
+      }
       const wrapper = new THREE.Group();
       wrapper.name = `part:${def.id}`;
       wrapper.userData.partId = def.id;
@@ -188,7 +186,7 @@ export class MechanismScene {
    * way to show a big model on another page without building it again. `only`: just these parts.
    */
   static light(mech: Mechanism, only?: string[]): MechanismScene {
-    return new MechanismScene(mech, createCinematicKit(), true, true, { only });
+    return new MechanismScene(mech, createMaterialKit(), true, true, { only });
   }
 
   /** Bounding sphere of the assembled mechanism (for camera fitting). */
@@ -781,13 +779,12 @@ export class MechanismScene {
       opacity: 0.35,
       depthWrite: false,
     });
-    const build = (): THREE.Group => new THREE.Group().add(p.def.build({ materials: createGhostKit(mat) }));
-    let content: THREE.Group;
+    let content: THREE.Object3D;
     if (this.shared) {
       // The built part again, all in the ghost's material.
-      content = copyPart(builtPart(this.mech, id, build) as THREE.Group);
+      content = copyPart(lightPart(this.mech, p.def));
       for (const m of meshesOf(content)) m.material = mat;
-    } else content = build();
+    } else content = new THREE.Group().add(p.def.build({ materials: createGhostKit(mat) }));
     const obj = new THREE.Group();
     obj.add(content);
     obj.userData.ghostFor = id;
@@ -829,27 +826,6 @@ export class MechanismScene {
   get mechanism(): Mechanism {
     return this.mech;
   }
-}
-
-function meshesOf(root: THREE.Object3D): THREE.Mesh[] {
-  const list: THREE.Mesh[] = [];
-  root.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) list.push(o as THREE.Mesh);
-  });
-  return list;
-}
-
-/** Makes a part's geometry ready to draw: smooth across shallow angles, each vertex once, still pieces joined. */
-function prepare(content: THREE.Object3D, smooth: boolean): void {
-  for (const m of meshesOf(content)) {
-    // Extrusions and lathes come with one flat normal per facet: smooth across shallow angles.
-    if (smooth && !m.geometry.userData.smooth) {
-      m.geometry = creased(m.geometry, 34);
-      m.geometry.userData.smooth = true;
-    }
-    m.geometry = weld(m.geometry);
-  }
-  if (MechanismScene.bundling) bundle(content);
 }
 
 /** Curved arrow around the Z axis (counter-clockwise), radius r. */

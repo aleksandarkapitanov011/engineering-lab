@@ -1,0 +1,86 @@
+/** Finished models (public/models/*.pack): what is written is what is read, and the shipped file is up to date. */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import '../src/mechanisms';
+import { getMechanism } from '../src/core/registry';
+import { PACKS, modulesOf, sourcesHash } from '../scripts/model-sources.mjs';
+import { writePack } from '../scripts/packWriter';
+import { FINISHES, withFinish } from '../src/three/finish';
+import { readHeader, readPack, unzip } from '../src/three/partsPack';
+
+const noPicture = (): never => {
+  throw new Error('no textures here');
+};
+const buffer = (b: Uint8Array): ArrayBuffer => b.slice().buffer as ArrayBuffer;
+const pack = async (o: THREE.Object3D): Promise<THREE.Object3D> => (await readPack(buffer(await writePack(new Map([['p', o]]), 'x', noPicture, 0.001)))).get('p')!;
+
+describe('model pack', () => {
+  it('gives the same objects back', async () => {
+    const mat = withFinish(new THREE.MeshStandardMaterial({ name: 'steel', color: '#8090a0', roughness: 0.3, metalness: 1, side: THREE.DoubleSide }), FINISHES.carbon, 2);
+    mat.userData.glow = new THREE.Color('#ff2200');
+    mat.userData.liteOf = new THREE.MeshPhysicalMaterial(); // (never written)
+    const root = new THREE.Group();
+    const valve = new THREE.Mesh(new THREE.SphereGeometry(2, 24, 16), mat);
+    valve.name = 'valve0';
+    valve.position.set(1, 2, 3);
+    valve.rotation.set(0.1, 0.2, 0.3);
+    valve.userData.rest = new THREE.Vector3(4, 5, 6);
+    valve.renderOrder = 3;
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(1, 2, 3), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false }));
+    rim.matrixAutoUpdate = false;
+    rim.matrix.makeTranslation(7, 8, 9);
+    rim.visible = false;
+    const links = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, 2);
+    links.setMatrixAt(1, new THREE.Matrix4().makeTranslation(0, 5, 0));
+    root.add(valve, rim, links);
+
+    const out = await pack(root);
+    const [v, r, l] = out.children as [THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>, THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>, THREE.InstancedMesh];
+    expect(v.name).toBe('valve0');
+    expect(v.position.toArray()).toEqual([1, 2, 3]);
+    expect(v.quaternion.angleTo(valve.quaternion)).toBeLessThan(1e-6);
+    expect(v.userData.rest).toEqual(new THREE.Vector3(4, 5, 6));
+    expect(v.renderOrder).toBe(3);
+    expect(v.material.name).toBe('steel');
+    expect(v.material.color.getHexString()).toBe('8090a0');
+    expect([v.material.roughness, v.material.metalness, v.material.side]).toEqual([0.3, 1, THREE.DoubleSide]);
+    expect(v.material.userData.glow).toBeInstanceOf(THREE.Color);
+    expect(v.material.userData.liteOf).toBeUndefined();
+    expect(v.material.customProgramCacheKey()).toBe(mat.customProgramCacheKey());
+    expect(l.material).toBe(v.material); // still shared
+    expect([r.visible, r.matrixAutoUpdate, r.matrix.elements[12], r.material.opacity, r.material.depthWrite]).toEqual([false, false, 7, 0.4, false]);
+    expect(l.count).toBe(2);
+    expect(l.instanceMatrix.array[16 + 13]).toBe(5);
+
+    // The surface: every vertex on the sphere, normals pointing out, no area lost.
+    const { position: p, normal: n } = v.geometry.attributes;
+    for (let i = 0; i < p.count; i++) {
+      const at = new THREE.Vector3().fromBufferAttribute(p, i);
+      const out = new THREE.Vector3().fromBufferAttribute(n, i);
+      expect(Math.abs(at.length() - 2)).toBeLessThan(0.002);
+      expect(out.dot(at.normalize())).toBeGreaterThan(0.999);
+    }
+    expect(v.geometry.index!.count).toBe(valve.geometry.index!.count);
+  });
+
+  it('refuses what it cannot hold', async () => {
+    await expect(pack(new THREE.Group().add(new THREE.Line()))).rejects.toThrow('groups and meshes');
+    await expect(pack(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhysicalMaterial()))).rejects.toThrow('light look');
+  });
+});
+
+describe('shipped models', () => {
+  for (const id of Object.keys(PACKS)) {
+    it(`${id}.pack holds every part and is made from the code as it is now`, async () => {
+      const { header } = readHeader(await unzip(buffer(readFileSync(`public/models/${id}.pack`))));
+      expect(Object.keys(header.parts).sort()).toEqual(getMechanism(id)!.parts.map((p) => p.id).sort());
+      expect(header.sources, `the model's code has changed: run "node scripts/bake-model.mjs ${id}"`).toBe(sourcesHash(id));
+    });
+  }
+
+  it('follow every module the builders use', () => {
+    const files = modulesOf([PACKS.superbike.parts]);
+    for (const f of ['glb', 'engine', 'livery', 'tyres']) expect(files).toContain(`src/mechanisms/superbike/${f}.ts`);
+  });
+});

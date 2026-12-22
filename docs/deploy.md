@@ -26,4 +26,5 @@ APK: `android/app/build/outputs/apk/debug/app-debug.apk`. iOS can be added later
 
 `npm run model:superbike` runs `scripts/compress-model.mjs`: the source GLB in `assets-src/` (not in git) →
 `public/models/superbike.glb` (meshopt, simplified to about a third of the triangles, node names kept because
-the app finds its parts by them).
+the app finds its parts by them). Then `node scripts/bake-model.mjs superbike` builds the parts from it into
+`public/models/superbike.pack`, the file phones download.
