@@ -214,6 +214,24 @@ describe('jaw coupling', () => {
     expect(poses.motor).toBeUndefined();
   });
 
+  it('the measuring exercise checks the gap E between the hubs', () => {
+    const meas = jawCoupling.measure!;
+    expect(meas.inside).toBe(true);
+    let seed = 7;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const batch = meas.samples(5, rng);
+    expect(batch).toHaveLength(5);
+    expect(batch[0]).toMatchObject({ actual: P.COUPLING.E, verdict: 'ok' });
+    for (const k of ['ok', 'small', 'large']) expect(batch.some((x) => x.verdict === k)).toBe(true);
+    for (const x of batch) {
+      expect(Math.abs(x.actual * 100 - Math.round(x.actual * 100))).toBeLessThan(1e-9);
+      const off = x.actual - meas.spec.nominal;
+      expect(x.verdict).toBe(off > meas.spec.es + 1e-9 ? 'large' : off < meas.spec.ei - 1e-9 ? 'small' : 'ok');
+      expect(x.actual).toBeGreaterThan(meas.range[0]);
+      expect(x.actual).toBeLessThan(meas.range[1]);
+    }
+  });
+
   it('draws every sheet', () => {
     for (const d of jawCoupling.drawings) expect(d.render()).toContain('<svg');
   });
