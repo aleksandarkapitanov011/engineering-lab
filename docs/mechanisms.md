@@ -82,6 +82,24 @@ critical speed, the diameter for bending and torsion together): 7.5 kW at 720 mi
 halves are fixed, the caps go on last. 4 theory pages, a lesson at three levels, 3 drawings (assembly with
 section A–A, the shaft with sections C–C and D–D, the design sheet with the Q, M and T diagrams and the results).
 
+The gear is a body of its own (`gear`), coupled to the shaft, so that the mounting view can slide it along its
+key. The Model tab has the full analysis panel, each tool built from one configuration (`params.ts`:
+`analyse(config)` – power, speed, the diameter of the gear seat, the gear position between the bearings):
+
+- `lab.ts` – Parameters: rebuilds the steps, the gear key and the sleeve; checks the strength at the gear, the sag
+  under it, the slopes in the bearings, the torsion-only ø30 end and the two keys. Here the end and the keys limit
+  the drive long before the bending does.
+- `forces.ts` – Forces: the mating gear sits behind the shaft, so Ft points down and Fr towards the axis; the
+  reactions RA and RB, the torque coming in at the coupling end, the nominal life of the bearings.
+- `closeup.ts` – Bending: the elastic line (`pointLoadDeflectionAt`, `pointLoadSlopes`) drawn a round number of
+  times larger, the slopes in the bearings, and a point on the seat that turns through the still bending line –
+  the live number is the bending stress in it.
+- `stress.ts` – FEM: an analytical field (beam theory with notch factors at the steps and keyway ends), the tooth
+  root of the loaded tooth, the keys; plots of the M and T diagrams and of the stress along the surface.
+- `mounting.ts` – Mounting: pedestal B set lower (the shaft and the gear tilt), a short sleeve or a forgotten
+  retaining ring (the gear walks), two locating supports (no room for the thermal growth).
+- `measure.ts` – Measuring: the bearing journal ø35 k6 – on a 0.01 scale only 35.01 is good, 35.00 is too small.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
