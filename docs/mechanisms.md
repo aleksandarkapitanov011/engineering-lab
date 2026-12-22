@@ -44,6 +44,10 @@ The Model tab has the full analysis panel, every tool built from the joint of on
 - `mounting.ts` – Mounting: scatter of four tightening methods, settling, a tilted bearing face (the nut tilts in
   3D, exaggerated) and a missing washer.
 - `measure.ts` – Measuring: the preload checked by the bolt's stretch with a micrometer along its axis.
+- `overload.ts` – Overload: FA grows until the plates part (28.4 kN), the bolt yields (36) and breaks (46.4); past
+  the parting the bolt takes the whole of FA.
+- `fatigue.ts` – Fatigue: FA on and off, the bolt's amplitude on the Wöhler curve of the thread (VDI 2230); the
+  clamped bolt lasts for ever, a half-tightened one breaks, a thread rolled after hardening lies higher.
 
 ## Keyed shaft–hub joint – `keyed-hub/` (Learn basics → Keys and splines)
 
@@ -70,6 +74,10 @@ one configuration (`params.ts`: `analyse(config)` – power, speed, key length a
 - `mounting.ts` – Mounting: a worn key (play, the key bearing on two edges), a loose hub, a loose end bolt, a key
   with no gap on top.
 - `measure.ts` – Measuring: the keyway depth across the shaft, d − t1 = 26 (0 / −0.2).
+- `overload.ts` – Overload: the torque grows until the keyway flank of the hub is crushed (612 N·m; a cast iron
+  hub crumbles sooner), then the key, the shaft keyway, the shaft in torsion; the key shears last.
+- `fatigue.ts` – Fatigue: rotating bending from the belt pull – the bearing seat (S = 1.3), not the keyway end, is
+  the dangerous spot of the overhung pulley.
 
 ## Shaft on two bearings – `gear-shaft/` (Learn basics → Shafts)
 
@@ -99,6 +107,10 @@ key. The Model tab has the full analysis panel, each tool built from one configu
 - `mounting.ts` – Mounting: pedestal B set lower (the shaft and the gear tilt), a short sleeve or a forgotten
   retaining ring (the gear walks), two locating supports (no room for the thermal growth).
 - `measure.ts` – Measuring: the bearing journal ø35 k6 – on a 0.01 scale only 35.01 is good, 35.00 is too small.
+- `overload.ts` – Overload: the keys go first (706 N·m), then the shaft keyways, bearing A (C0), the ø30 end in
+  torsion and a tooth; the shaft bends under the gear only at about 2400 N·m.
+- `fatigue.ts` – Fatigue: rotating bending at the gear seat with its keyway, endurance limit after DIN 743
+  (`core/engineering/fatigue.ts`), the power and the surface as parameters.
 
 ## Superbike – `superbike/`
 
