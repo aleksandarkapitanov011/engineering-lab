@@ -17,6 +17,7 @@ import { loadOf } from '../src/mechanisms/gear-shaft/forces';
 import { elasticLine } from '../src/mechanisms/gear-shaft/closeup';
 import { stressModel } from '../src/mechanisms/gear-shaft/stress';
 import { failureTorques } from '../src/mechanisms/gear-shaft/overload';
+import { seatFatigue } from '../src/mechanisms/gear-shaft/fatigue';
 
 describe('shaft on two bearings', () => {
   it('is registered in the shafts folder', () => {
@@ -229,5 +230,19 @@ describe('shaft on two bearings', () => {
     expect(r.marks?.find((m) => m.partId === 'bearingA')?.color).toBe('#ffb020');
     expect(r.marks?.find((m) => m.partId === 'bearingB')?.color).toBe('#5fbf7f');
     expect(r.marks?.find((m) => m.partId === 'gear')?.color).toBe('#5fbf7f');
+  });
+
+  it('fatigue: the gear seat lasts for ever at 7.5 kW and breaks at the end of its keyway at ten times the power', () => {
+    const j = P.analyse(P.DEFAULT_CONFIG);
+    const model = seatFatigue(j, 7.5, 16);
+    expect(model.sigmaA).toBeCloseTo(j.sigmaB, 6);
+    expect(model.N).toBe(Infinity);
+    expect(model.sigmaD).toBeGreaterThan(100);
+    expect(model.sigmaD).toBeLessThan(120);
+    expect(seatFatigue(j, 75, 63).N).toBeLessThan(1e6);
+    expect(seatFatigue(j, 75, 4).S).toBeGreaterThan(seatFatigue(j, 75, 63).S);
+    const r = gearShaft.fatigue!.evaluate({ power: 75, Rz: 63 }, 0);
+    expect(r.warnings[0].level).toBe('error');
+    expect(r.marks).toEqual([{ partId: 'shaft', color: '#ff5a3c' }]);
   });
 });
