@@ -204,4 +204,18 @@ describe('shaft on two bearings', () => {
     expect(both.warnings[0].level).toBe('error');
     expect(both.values[4].value).toBe('55 µm');
   });
+
+  it('measures the bearing journal ø35 k6: only 35.01 is good, the nominal 35.00 is too small', () => {
+    const md = gearShaft.measure!;
+    expect(md.spec).toEqual({ nominal: 35, es: 0.018, ei: 0.002 });
+    let seed = 7;
+    const rng = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const s = md.samples(5, rng);
+    expect(s[0]).toMatchObject({ actual: 35.01, verdict: 'ok' }); // the model’s own shaft
+    expect(new Set(s.map((x) => x.verdict))).toEqual(new Set(['ok', 'rework', 'scrap']));
+    const nominal = s.find((x) => x.actual === 35);
+    expect(nominal?.verdict).toBe('scrap');
+    expect(nominal?.explain.en).toContain('nominal');
+    for (const x of s) expect(x.verdict).toBe(x.actual > 35.018 ? 'rework' : x.actual < 35.002 ? 'scrap' : 'ok');
+  });
 });
