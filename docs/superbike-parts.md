@@ -15,7 +15,7 @@ The source model is mostly an outer shell. These modules add or replace parts (a
 | `rearBrake.ts` | The whole rear hydraulics and the brake pedal – see [superbike-rear-brake-and-gear-lever.md](superbike-rear-brake-and-gear-lever.md). Also exports shared helpers: `between`, `hexAt`, `hoseAlong`, `mergeAll`, `takeOut`. |
 | `gearLever.ts` | Gear lever and its rod to the selector shaft. |
 | `wiring.ts` | Two-way connector and gear position sensor on the crankcase. |
-| `cockpit.ts` | Clip-ons, grips, switch blocks, radial masters with pots, levers, live TFT dash (rpm, speed, gear). |
+| `cockpit.ts` | Clip-ons, grips, switch blocks, radial masters with pots, levers, live TFT dash (rpm, speed, gear) on a stay bolted to the steering head, which also holds the air duct's rear rim. |
 | `radiator.ts` | Main and lower radiators: flat-tube cores with folded fins (normal map), racing mesh guards, blue silicone hoses. |
 | `silencer.ts` | Right-hand slip-on silencer. |
 | `frameArms.ts` | The front frame's rear arms as clean cast box sections. |
