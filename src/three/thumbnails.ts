@@ -7,6 +7,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { Mechanism } from '../core/types';
 import { createMaterialKit } from './materials';
 import { picturePart } from './partCopies';
+import { shippedPicture, trayPicture } from './shipped';
 
 const cache = new Map<string, string>();
 
@@ -20,6 +21,10 @@ export async function renderThumbnails(
   partIds: string[],
   onEach: (partId: string, url: string) => void,
 ): Promise<void> {
+  for (const id of partIds) {
+    const file = shippedPicture(trayPicture(mech.id, id));
+    if (file) cache.set(`${mech.id}:${id}`, file);
+  }
   const todo = partIds.filter((id) => !cache.has(`${mech.id}:${id}`));
   for (const id of partIds) {
     const url = cache.get(`${mech.id}:${id}`);

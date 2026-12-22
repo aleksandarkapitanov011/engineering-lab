@@ -6,6 +6,8 @@ import '../src/mechanisms';
 import { getMechanism } from '../src/core/registry';
 import { PACKS, modulesOf, sourcesHash } from '../scripts/model-sources.mjs';
 import { writePack } from '../scripts/packWriter';
+import { setLang } from '../src/i18n';
+import { shippedPicture, trayPicture, viewPicture } from '../src/three/shipped';
 import { FINISHES, withFinish } from '../src/three/finish';
 import { readHeader, readPack, unzip } from '../src/three/partsPack';
 
@@ -78,6 +80,25 @@ describe('shipped models', () => {
       expect(header.sources, `the model's code has changed: run "node scripts/bake-model.mjs ${id}"`).toBe(sourcesHash(id));
     });
   }
+
+  it('come with the pictures of their other pages', () => {
+    for (const id of Object.keys(PACKS)) {
+      const mech = getMechanism(id)!;
+      const missing = mech.assembly.steps.filter((s) => !shippedPicture(trayPicture(id, s.partId))).map((s) => s.partId);
+      let views = 0;
+      for (const l of ['bg', 'en'] as const) {
+        setLang(l);
+        for (const d of mech.drawings)
+          for (const m of d.render().matchAll(/data-view3d="([^"]+)"/g)) {
+            views++;
+            if (!shippedPicture(viewPicture(`${id}:${m[1]}`))) missing.push(decodeURIComponent(m[1]).slice(0, 80));
+          }
+      }
+      setLang('bg');
+      expect(views).toBeGreaterThan(0);
+      expect(missing, `run "node scripts/bake-model.mjs ${id}"`).toEqual([]);
+    }
+  });
 
   it('follow every module the builders use', () => {
     const files = modulesOf([PACKS.superbike.parts]);

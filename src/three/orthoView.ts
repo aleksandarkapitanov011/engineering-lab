@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Mechanism } from '../core/types';
+import { shippedPicture, viewPicture } from './shipped';
 import { MechanismScene } from './mechanismScene';
 import { buildInk, type InkScene } from './inkView';
 import { ORTHO_AXES, type OrthoSpec } from './orthoAxes';
@@ -27,7 +28,7 @@ interface Job {
 export function renderOrthoViews(mech: Mechanism, scaleMm: number, jobs: Job[]): void {
   const todo: Job[] = [];
   for (const j of jobs) {
-    const m = memory.get(j.key);
+    const m = memory.get(j.key) ?? shippedPicture(viewPicture(j.key));
     if (m) j.done(m);
     else todo.push(j);
   }
