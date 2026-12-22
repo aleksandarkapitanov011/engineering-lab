@@ -60,7 +60,11 @@ export function ladderIllustration(o: { rungs: LadderRung[]; nominal: number; ma
       if (Number.isFinite(r.at) && r.at <= o.max) {
         const e = X(r.at);
         svg('path', { d: `M${e - 4} ${y + 15}L${e + 4} ${y + 23}M${e + 4} ${y + 15}L${e - 4} ${y + 23}`, stroke: c, 'stroke-width': 2 }, root);
-        label(root, e + (e > 300 ? -8 : 8), y + 10, `${fmt(r.at, d)} ${o.unit}`, { size: 11, anchor: e > 300 ? 'end' : 'start', color: c, weight: 600 });
+        // Right of the cross, but never over the name of the bar.
+        const text = `${fmt(r.at, d)} ${o.unit}`;
+        const x = Math.max(e + 8, box.l + lt(r.label).length * 6.4 + 12);
+        const end = x + text.length * 6.2 > box.r;
+        label(root, end ? box.r : x, y + 10, text, { size: 11, anchor: end ? 'end' : 'start', color: c, weight: 600 });
       } else label(root, box.r, y + 10, `> ${fmt(o.max, d)} ${o.unit}`, { size: 11, anchor: 'end', color: DIM });
       return { r, bar, name, c };
     });
@@ -121,6 +125,7 @@ export function wohlerIllustration(o: { curves: WohlerCurve[]; spots: WohlerSpot
     label(root, box.x + 4, box.y - 10, lt({ bg: 'σa, MPa', en: 'σa, MPa' }), { size: 12, anchor: 'start', weight: 600 });
     label(root, box.x + box.w, box.y + box.h + 30, lt({ bg: 'цикли до счупване N', en: 'cycles to fracture N' }), { size: 12, anchor: 'end', weight: 600 });
     const lifeOf = (c: WohlerCurve, s: number): number => (s <= c.sigmaD ? Infinity : s >= c.sigmaMax ? c.ND * (c.sigmaD / c.sigmaMax) ** c.k : c.ND * (c.sigmaD / s) ** c.k);
+    const used: number[] = [];
     o.curves.forEach((c) => {
       const Nstat = c.ND * (c.sigmaD / c.sigmaMax) ** c.k;
       const pts: [number, number][] = [
@@ -131,7 +136,11 @@ export function wohlerIllustration(o: { curves: WohlerCurve[]; spots: WohlerSpot
       ];
       const d = pts.map(([N, s], k) => `${k ? 'L' : 'M'}${X(N).toFixed(1)} ${Y(s).toFixed(1)}`).join('');
       svg('path', { d, fill: 'none', stroke: c.color, 'stroke-width': 2.4, ...(c.dashed ? { 'stroke-dasharray': '6 4' } : {}) }, root);
-      label(root, box.x + box.w - 2, Y(c.sigmaD) - 5, lt(c.label), { size: 11, anchor: 'end', color: c.color, weight: 600 });
+      // Above its flat end, or below it when another curve's name is already there.
+      const above = Y(c.sigmaD) - 5;
+      const y = used.some((u) => Math.abs(u - above) < 13) ? Y(c.sigmaD) + 13 : above;
+      used.push(y);
+      label(root, box.x + box.w - 2, y, lt(c.label), { size: 11, anchor: 'end', color: c.color, weight: 600 });
     });
     for (const p of o.spots) {
       const c = o.curves[p.curve];
@@ -139,8 +148,11 @@ export function wohlerIllustration(o: { curves: WohlerCurve[]; spots: WohlerSpot
       const x = Number.isFinite(N) ? X(Math.max(10 ** n0, N)) : box.x + box.w - 8;
       svg('line', { x1: box.x, y1: Y(p.sigmaA), x2: x, y2: Y(p.sigmaA), stroke: p.color, 'stroke-width': 1.2, 'stroke-dasharray': '3 3' }, root);
       svg('circle', { cx: x, cy: Y(p.sigmaA), r: 5, fill: p.color, stroke: 'var(--surface)', 'stroke-width': 1.5 }, root);
+      // Named at the axis end of its line, out of the way of the curves.
       const text = `${lt(p.label)} · ${fmt(p.sigmaA, 0)} MPa${Number.isFinite(N) ? '' : ' · ∞'}`;
-      label(root, Math.min(x, 300) - 6, Y(p.sigmaA) - 8, text, { size: 11, anchor: 'end', color: p.color, weight: 600 });
+      // Above its line, or below it when the flat top of a curve runs just above.
+      const crowded = o.curves.some((k) => Y(k.sigmaMax) < Y(p.sigmaA) && Y(p.sigmaA) - Y(k.sigmaMax) < 16);
+      label(root, box.x + 6, Y(p.sigmaA) + (crowded ? 13 : -5), text, { size: 11, anchor: 'start', color: p.color, weight: 600 });
     }
     // A dot running down the slope of the first solid curve: its life drops onto the cycles axis.
     const run = o.curves.find((c) => !c.dashed) ?? o.curves[0];

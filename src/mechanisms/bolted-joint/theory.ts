@@ -216,7 +216,7 @@ const overloadPage = ladderIllustration({
   max: Math.ceil((FL.fracture * 1.15) / 5) * 5,
   unit: 'kN',
   decimals: 1,
-  caption: L('фиг. 5 – работната сила FA расте; всяка лента светва, когато бъде достигната', 'fig. 5 – the working load FA grows; each bar lights up once it is reached'),
+  caption: L('FA расте – лентите светват една след друга', 'FA grows – the bars light up one by one'),
 });
 
 const fatiguePage = wohlerIllustration({
@@ -234,7 +234,7 @@ const fatiguePage = wohlerIllustration({
     { label: L('стегнат', 'clamped'), sigmaA: CLAMPED.sigmaA, color: GREEN, curve: 0 },
     { label: L('хлабав', 'loose'), sigmaA: LOOSE.sigmaA, color: '#d24a3a', curve: 0 },
   ],
-  caption: L(`фиг. 6 – един и същ болт при FA = ${kN(FA, 0)} kN: стегнат и хлабав`, `fig. 6 – the same bolt under FA = ${kN(FA, 0)} kN: clamped and loose`),
+  caption: L(`един болт при FA = ${kN(FA, 0)} kN: стегнат и хлабав`, `one bolt under FA = ${kN(FA, 0)} kN: clamped and loose`),
 });
 
 export const theory: TheoryPage[] = [

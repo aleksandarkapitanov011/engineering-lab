@@ -212,7 +212,7 @@ const overloadPage = ladderIllustration({
   nominal: TORQUE,
   max: 1500,
   unit: 'N·m',
-  caption: L('фиг. – моментът расте от нула до 1500 N·m и обратно', 'fig. – the torque grows from zero to 1500 N·m and back'),
+  caption: L('моментът расте – лентите светват една след друга', 'the torque grows – the bars light up one by one'),
 });
 
 const fatiguePage = wohlerIllustration({
@@ -225,7 +225,7 @@ const fatiguePage = wohlerIllustration({
     { label: L('седло, 22 kW', 'seat, 22 kW'), sigmaA: OVER.bearing.sigmaA, color: '#d24a3a', curve: 0 },
     { label: L('канал', 'keyway'), sigmaA: FAT.keyway.sigmaA, color: '#9a6bd8', curve: 1 },
   ],
-  caption: L('фиг. – двете опасни места на вала по кривата на Wöhler', 'fig. – the two dangerous spots of the shaft on the Wöhler curve'),
+  caption: L('двете опасни места на вала', 'the two dangerous spots of the shaft'),
 });
 
 export const theory: TheoryPage[] = [
