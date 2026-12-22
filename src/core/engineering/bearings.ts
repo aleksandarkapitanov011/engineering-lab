@@ -40,6 +40,83 @@ export function equivalentLoad(Fr: number, Fa: number, X = 1, Y = 0): number {
   return X * Fr + Y * Fa;
 }
 
+/**
+ * ISO 281 factors of a deep groove ball bearing (normal clearance) for the ratio Fa/C0, interpolated linearly:
+ * Fa/C0 → e, Y. With Fa/Fr ≤ e the axial load does not count (X = 1, Y = 0); above it X = 0.56.
+ */
+const DEEP_GROOVE_XY: readonly (readonly [number, number, number])[] = [
+  [0.014, 0.19, 2.3],
+  [0.028, 0.22, 1.99],
+  [0.056, 0.26, 1.71],
+  [0.084, 0.28, 1.55],
+  [0.11, 0.3, 1.45],
+  [0.17, 0.34, 1.31],
+  [0.28, 0.38, 1.15],
+  [0.42, 0.42, 1.04],
+  [0.56, 0.44, 1.0],
+];
+
+/**
+ * Equivalent dynamic load of a deep groove ball bearing under a radial Fr and an axial Fa (N): the limit e and the
+ * factor Y from the ISO 281 table for Fa/C0, then P = X·Fr + Y·Fa.
+ * @example deepGrooveLoad(2000, 860, 19000) → e ≈ 0.245, X = 0.56, Y ≈ 1.80, P ≈ 2670 N
+ */
+export function deepGrooveLoad(Fr: number, Fa: number, C0: number): { e: number; X: number; Y: number; P: number } {
+  assertNonNegative('Fr', Fr);
+  assertNonNegative('Fa', Fa);
+  assertPositive('C0', C0);
+  const t = DEEP_GROOVE_XY;
+  const q = Math.min(Math.max(Fa / C0, t[0][0]), t[t.length - 1][0]);
+  let e = t[0][1];
+  let Yt = t[0][2];
+  for (let i = 1; i < t.length; i++) {
+    if (q <= t[i][0]) {
+      const u = (q - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
+      e = t[i - 1][1] + u * (t[i][1] - t[i - 1][1]);
+      Yt = t[i - 1][2] + u * (t[i][2] - t[i - 1][2]);
+      break;
+    }
+  }
+  if (Fa === 0 || Fa <= e * Fr) return { e, X: 1, Y: 0, P: Fr };
+  return { e, X: 0.56, Y: Yt, P: 0.56 * Fr + Yt * Fa };
+}
+
+/**
+ * The basic dynamic load rating a bearing needs for a life of L10h hours at n min⁻¹ under P:
+ * C = P · (60·n·L10h / 10⁶)^(1/p).
+ * @example requiredDynamicRating(1000, 16667, 'ball', 1000) ≈ 10 000 N
+ */
+export function requiredDynamicRating(P: number, L10h: number, kind: BearingSpec['kind'], rpm: number): number {
+  assertPositive('P', P);
+  assertPositive('L10h', L10h);
+  assertPositive('rpm', rpm);
+  return P * ((60 * rpm * L10h) / 1e6) ** (1 / lifeExponent(kind));
+}
+
+/**
+ * Speed of the cage (and of the rolling elements round the bearing) as a share of the inner ring's speed, outer
+ * ring standing: f = ½·(1 − Dw/Dpw · cos α). A little under one half.
+ * @param Dw rolling element diameter, mm @param Dpw pitch diameter, mm @param contactDeg contact angle
+ * @example cageSpeedRatio(12.7, 60) ≈ 0.394
+ */
+export function cageSpeedRatio(Dw: number, Dpw: number, contactDeg = 0): number {
+  assertPositive('Dw', Dw);
+  assertPositive('Dpw', Dpw);
+  if (Dw >= Dpw) throw new RangeError(`Dw ${Dw} must be smaller than Dpw ${Dpw}`);
+  return 0.5 * (1 - (Dw / Dpw) * Math.cos((contactDeg * Math.PI) / 180));
+}
+
+/**
+ * Ball pass frequency over the outer ring (Hz): how often a rolling element runs over a fixed spot of the outer
+ * raceway, BPFO = Z · n/60 · f. A damaged spot there shows in the vibration at this frequency.
+ * @example outerRacePassFrequency(9, 12.7, 60, 960) ≈ 56.7 Hz
+ */
+export function outerRacePassFrequency(Z: number, Dw: number, Dpw: number, rpm: number, contactDeg = 0): number {
+  assertPositive('Z', Z);
+  assertPositive('rpm', rpm);
+  return (Z * rpm * cageSpeedRatio(Dw, Dpw, contactDeg)) / 60;
+}
+
 /** Static safety factor s0 = C0 / P0. */
 export function staticSafety(C0: number, P0: number): number {
   assertPositive('C0', C0);

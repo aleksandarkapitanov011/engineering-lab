@@ -95,6 +95,20 @@ export function simplySupportedPointLoad(F: number, a: number, L: number): { RA:
 }
 
 /**
+ * A shaft on two supports A and B (span L) with one radial force F on an overhang, c beyond B: the support next to
+ * the force carries more than the force, RB = F·(L + c)/L, the far one is pulled the other way, RA = F·c/L, and the
+ * largest bending moment is over support B, Mmax = F·c.
+ * @param F N @param c mm @param L mm @returns RA (acting against F), RB in N, Mmax in N·m
+ * @example overhungPointLoad(3000, 60, 100) → RA = 1800 N, RB = 4800 N, Mmax = 180 N·m
+ */
+export function overhungPointLoad(F: number, c: number, L: number): { RA: number; RB: number; Mmax: number } {
+  assertNonNegative('F', F);
+  assertNonNegative('c', c);
+  assertPositive('L', L);
+  return { RA: (F * c) / L, RB: (F * (L + c)) / L, Mmax: nmmToNm(F * c) };
+}
+
+/**
  * Deflection under the force of a uniform shaft of diameter d on two supports: y = F·a²·b² / (3·E·I·L), mm.
  * @param F N @param a mm @param L mm @param E MPa @param d mm
  */

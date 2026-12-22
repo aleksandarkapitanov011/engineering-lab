@@ -126,6 +126,28 @@ describe('bearings', () => {
     expect(E.equivalentLoad(1000, 500, 0.56, 1.8)).toBeCloseTo(1460, 9);
     expect(E.staticSafety(5000, 2500)).toBe(2);
   });
+  it('deep groove ball bearing under radial and axial load', () => {
+    // Fa/Fr below e: the axial load does not count.
+    expect(E.deepGrooveLoad(2000, 300, 19000)).toMatchObject({ X: 1, Y: 0, P: 2000 });
+    expect(E.deepGrooveLoad(2000, 0, 19000).P).toBe(2000);
+    // Fa/C0 = 0.0453 lies between 0.028 and 0.056: e and Y interpolated.
+    const r = E.deepGrooveLoad(2000, 860, 19000);
+    const u = (860 / 19000 - 0.028) / 0.028;
+    expect(r.e).toBeCloseTo(0.22 + u * 0.04, 9);
+    expect(r.Y).toBeCloseTo(1.99 - u * 0.28, 9);
+    expect(r.P).toBeCloseTo(0.56 * 2000 + r.Y * 860, 9);
+    // Outside the table the ends hold.
+    expect(E.deepGrooveLoad(100, 5000, 1000).Y).toBe(1);
+  });
+  it('rating for a life, cage speed and the outer race pass frequency', () => {
+    expect(E.requiredDynamicRating(1000, 16666.667, 'ball', 1000)).toBeCloseTo(10000, 1);
+    const C = E.requiredDynamicRating(5000, 20000, 'roller', 960);
+    expect(E.bearingL10h(C, 5000, 'roller', 960)).toBeCloseTo(20000, 6);
+    expect(E.cageSpeedRatio(12.7, 60)).toBeCloseTo(0.39417, 5);
+    expect(E.cageSpeedRatio(10, 50, 40)).toBeCloseTo(0.5 * (1 - 0.2 * Math.cos(Math.PI * 40 / 180)), 12);
+    expect(() => E.cageSpeedRatio(60, 60)).toThrow();
+    expect(E.outerRacePassFrequency(9, 12.7, 60, 960)).toBeCloseTo((9 * 16 * 0.39417), 2);
+  });
 });
 
 describe('springs', () => {
@@ -319,6 +341,10 @@ describe('optional component geometry', () => {
     expect(r.Mmax).toBeCloseTo(53.333, 3);
     expect(r.RA + r.RB).toBeCloseTo(2000, 9);
     expect(E.simplySupportedPointLoad(1000, 60, 120).Mmax).toBeCloseTo(30, 9); // F·L/4 in the middle
+    // Overhung force: the near support carries more than the force, the far one is pulled the other way.
+    const o = E.overhungPointLoad(3000, 60, 100);
+    expect(o).toEqual({ RA: 1800, RB: 4800, Mmax: 180 });
+    expect(o.RB - o.RA).toBeCloseTo(3000, 9);
     // 2.048e10 / (3 · 210 000 · π·35⁴/64 · 120 = 5.5688e12) = 0.0036776 mm
     expect(E.pointLoadDeflection(2000, 40, 120, 210000, 35)).toBeCloseTo(0.0036776, 6);
     expect(E.criticalSpeed(0.01)).toBeCloseTo(9458.1, 1); // 30/π · √(9810/0.01)
