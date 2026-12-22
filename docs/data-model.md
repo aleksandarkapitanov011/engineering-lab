@@ -19,7 +19,7 @@
 | `closeUp` | Camera flies into the working zone; a live overlay; `button` and `countLabel` name the tool and its live count (default: the gear mesh) |
 | `stress` | Colours parts by stress (FEM / beam theory / Hertz); optional `note` explains its plots and `plotsTitle` heads them (default: the gear tooth models). Points of a body part come in the body frame turned with the body: a field that follows the material turns them back by `bodyAngles` |
 | `mounting` | Mounting errors: body poses, a plot, live markers; `button`, `patternTitle`, `patternNote` and `patternLegend` describe a plot that is not a gear contact pattern |
-| `measure` | Measuring exercise with a micrometer; `piece` names the workpiece (“Gear” by default) |
+| `measure` | Measuring exercise with a micrometer; `piece` names the workpiece (“Gear” by default), `inside` makes it an inside micrometer that opens onto a bore |
 | `overload`, `fatigue` | Extra studies (`StudyDef`, one panel kind): parameters and presets, warnings, plots, checks, numbers, and `marks` that colour parts in 3D (the rest fades); `view` turns the camera, `section` opens the model cut. `mechanisms/common/study.ts` builds a whole overload study from failure modes (`overloadStudy`: a load slider, the ladder of failures, a check each, parts coloured by what happened to them) and draws a Wöhler curve (`wohlerPlot`) |
 | `motions` | Motions the Model tab can play ([superbike-motions.md](superbike-motions.md)); `captionAt(t)` narrates a working cycle stage by stage, `view` turns the camera to it when it starts |
 | `toggles` | Buttons that hide groups of parts (e.g. fairings) |

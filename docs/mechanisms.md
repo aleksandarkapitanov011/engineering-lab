@@ -147,6 +147,30 @@ drawings (assembly section with the simplified bearings of ISO 8826 and the part
 axis A–B, coaxiality and cylindricity of the bores, the design sheet with both planes, the moment diagram and the
 bearing table).
 
+The pinion is a body of its own (`pinion`), coupled to the shaft. The Model tab has the analysis panel, each tool
+built from one configuration (`params.ts`: `analyse(config)` – power, speed, the overhang c of the pinion, and
+bearing B as the NU 208 or a second 6208; `zFor(c)` moves the sleeve, the pinion and the shaft end):
+
+- `lab.ts` – Parameters: the lives of both bearings against 20 000 h, their static safety, the slope in B, the
+  shaft, its ø30 end and the keys; a 6208 at B both falls short of the life and makes both supports locate.
+- `forces.ts` – Forces: Ft, Fr and Fa at the bottom of the pinion, the reactions in both planes, the path of Fa
+  through the collar, bearing A and cover A, the torque at the coupling end; each bearing's load against the load
+  for exactly 20 000 h (`loadForLife`).
+- `closeup.ts` – Rolling elements: a bar at every ball and roller shows its load (`rollingElementLoads`, Stribeck
+  and Palmgren: Q = Qmax·cos^e ψ, only the half on the load side carries); the bars run round with the cage and the
+  marked roller of B shows its load rising and falling. Facts against `stribeckMaxLoad`, the cage speed and the
+  outer race pass frequency.
+- `stress.ts` – FEM: the shaft from beam theory with notch factors (the moment of the overhang is largest over B,
+  the ø40/ø35 step behind B is the critical section), the bearings with the Hertz pressure of the most loaded
+  element (`hertzPointContact`, after Hamrock and Brewe, and `hertzLineContact`) – 1870 MPa on the balls of A,
+  1130 MPa on the rollers of B, 2610 MPa for a 6208 there; plots of M and T, of σv along the surface and of p0
+  round the inner ring against Pu = 1500 MPa (ISO 281); the checks against 4200 / 4000 MPa at C0 (ISO 76).
+- `mounting.ts` – Mounting: bore B out of line (the NU 208 reaches its 1 mrad at about 0.07 mm), the inner rings on
+  g6 (they creep), pressed on through the outer ring (the k5 force through the balls, `shrinkFitPressure` and
+  `pressFitForce`), a gap under cover A, a forgotten retaining ring (only the friction of the fit holds the shaft).
+- `measure.ts` – Measuring: the housing bore ø80 H7 with an inside micrometer (`MeasureDef.inside`) – the hole
+  basis, so 80.00 itself is good.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
