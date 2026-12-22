@@ -15,6 +15,7 @@ import { gearShaft } from '../src/mechanisms/gear-shaft';
 import * as P from '../src/mechanisms/gear-shaft/params';
 import { loadOf } from '../src/mechanisms/gear-shaft/forces';
 import { elasticLine } from '../src/mechanisms/gear-shaft/closeup';
+import { stressModel } from '../src/mechanisms/gear-shaft/stress';
 
 describe('shaft on two bearings', () => {
   it('is registered in the shafts folder', () => {
@@ -155,5 +156,28 @@ describe('shaft on two bearings', () => {
     expect(e.dir.z).toBeGreaterThan(0);
     const facts = gearShaft.closeUp!.facts(720).map((f) => f.value);
     expect(facts[0]).toBe('2,8 / 30 µm');
+  });
+
+  it('stress view: the bending stays in the plane of the force, the torque between the keys, the thin end decides', () => {
+    const j = P.analyse(P.DEFAULT_CONFIG);
+    const m = stressModel(j, P.POWER_KW, 1);
+    // The diagrams: M peaks under the gear, nothing over the ends; T only between the keys.
+    expect(m.moment(j.cfg.a) / 1000).toBeCloseTo(P.BEAM.Mmax, 6);
+    expect(m.moment(-30)).toBe(0);
+    expect(m.moment(125)).toBe(0);
+    expect(m.torque(0) / 1000).toBeCloseTo(P.TORQUE, 6);
+    expect(m.torque(P.Z.shaftEnd)).toBe(0);
+    expect(m.couplingKeywayPeak).toBeGreaterThan(m.gearKeywayPeak);
+    const r = gearShaft.stress!.evaluate({ power: P.POWER_KW, KA: 1 }, 720, { shaft: 0, gear: 0 });
+    const shaft = r.fields.find((f) => f.partId === 'shaft')!;
+    // Under the gear, away from the keyway (the keyway is on top at angle 0): the fibre on the side of the force
+    // (down, a little forwards) is loaded more than the one across it, and it stays so while the shaft turns.
+    const R = j.cfg.d / 2;
+    const down: [number, number, number] = [0, -R, j.cfg.a];
+    const side: [number, number, number] = [R, 0, j.cfg.a];
+    expect(shaft.stress(down)).toBeGreaterThan(shaft.stress(side) * 1.5);
+    const turned = gearShaft.stress!.evaluate({ power: P.POWER_KW, KA: 1 }, 720, { shaft: 1, gear: 1 });
+    expect(turned.fields.find((f) => f.partId === 'shaft')!.stress(down)).toBeCloseTo(shaft.stress(down), 6);
+    expect(r.warnings[0].level).toBe('ok');
   });
 });
