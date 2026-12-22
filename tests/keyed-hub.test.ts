@@ -59,6 +59,38 @@ describe('keyed shaft–hub joint', () => {
     expect(P.Z.shaftEnd - tip).toBeLessThanOrEqual(16);
   });
 
+  it('has a parameter lab that rebuilds the joint and checks the key pressure', () => {
+    const lab = keyedHub.lab!;
+    const levels = (i: number) => lab.evaluate(lab.presets![i].values).warnings.map((w) => w.level);
+    expect(levels(0)).toContain('ok'); // the model: 15 kW, B 40, steel hub
+    expect(levels(1)).toContain('error'); // the same in a cast iron hub
+    expect(levels(2)).toContain('ok'); // cast iron at half the power
+    expect(levels(3)).toContain('error'); // form A: lw = L − b
+    expect(levels(4)).toContain('error');
+    const j = P.analyse({ ...P.DEFAULT_CONFIG, form: 'A' });
+    expect(j.lw).toBe(32);
+    expect(j.p).toBeCloseTo((2 * P.TORQUE * 1000) / (30 * 3 * 32), 9);
+    expect(j.Lreq).toBeCloseTo(j.lwReq + 8, 9);
+    // The variant is a whole model with its own key.
+    const m = lab.evaluate({ ...lab.presets![4].values }).mechanism!;
+    expect(m.parts.find((p) => p.id === 'key')!.meta.name.en).toContain('B 8 × 7 × 25');
+    // Every key length fits in the hub seat, clear of the shoulder and of the chamfer at the shaft end.
+    for (const L of P.KEY_LENGTHS) {
+      const k = P.keywayFor(L);
+      expect(k.z1 - k.z0).toBe(L);
+      expect(k.z0).toBeGreaterThanOrEqual(P.Z.shoulder1);
+      expect(k.z1).toBeLessThanOrEqual(P.Z.shaftEnd - 1);
+    }
+  });
+
+  it('turns the key with the shaft about the shaft axis (the key part sits on the axis)', () => {
+    const key = keyedHub.parts.find((p) => p.id === 'key')!;
+    expect(key.position[0]).toBe(0);
+    expect(key.position[1]).toBe(0);
+    const box = new THREE.Box3().setFromObject(key.build({ materials: createMaterialKit() }));
+    expect((box.min.y + box.max.y) / 2).toBeCloseTo(P.D / 2 - P.KEY.t1 + P.KEY.h / 2, 1);
+  });
+
   it('builds every part into a model of a sensible size', () => {
     const kit = createMaterialKit();
     const all = new THREE.Box3();

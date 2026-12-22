@@ -33,7 +33,7 @@ const PULLEY_MOUNT: ToolChoice[] = [
   ),
   bad(
     L('Удари с чук по джантата на шайбата', 'Hammer blows on the pulley’s rim'),
-    L('Чугунената джанта се пука от удари. Ако шайбата не влиза, каналът не е срещу шпонката или има заусенци.', 'The cast iron rim cracks under blows. If the pulley does not go on, the keyway is not in line with the key or there are burrs.'),
+    L('Ударите огъват джантата и разбиват лагера (чугунена джанта направо се пука). Ако шайбата не влиза, каналът не е срещу шпонката или има заусенци.', 'Blows bend the rim and damage the bearing (a cast iron rim simply cracks). If the pulley does not go on, the keyway is not in line with the key or there are burrs.'),
   ),
 ];
 

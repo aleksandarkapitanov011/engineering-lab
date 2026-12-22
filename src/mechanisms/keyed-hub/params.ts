@@ -72,3 +72,67 @@ export const LW_CAST = requiredKeyLength(TORQUE, D, KEY.h, KEY.t1, P_ALLOW.castI
 /** For comparison: a straight-sided spline 6 × 26 × 30 (ISO 14, light series) of the same length. */
 export const SPLINE = { z: 6, d: 26, D: 30, b: 6, c: 0.3 };
 export const SPLINE_PRESSURE = splineBearingPressure(TORQUE, SPLINE.d, SPLINE.D, KEY.L, SPLINE.z, SPLINE.c);
+
+/** Key lengths of the standard series that fit in the hub seat (mm). */
+export const KEY_LENGTHS = [20, 25, 28, 32, 36, 40, 45];
+/** Forms of the key as lab codes: 1 = A (both ends round), 2 = B (square), 3 = C (one end round). */
+export const FORMS = ['A', 'B', 'C'] as const;
+export type KeyForm = (typeof FORMS)[number];
+/** Hub materials as lab codes: 1 = steel, 2 = cast iron. */
+export type HubMaterial = 'steel' | 'castIron';
+
+/** Pitch diameter of the pulley (SPZ: the outer diameter less 2·2 mm) and the belt tension ratio F1/F2. */
+export const BELT = { dw: PULLEY.outerD - 4, ratio: 5 };
+
+/** One configuration of the joint the lab can build. */
+export interface KeyConfig {
+  power: number;
+  rpm: number;
+  L: number;
+  form: KeyForm;
+  hub: HubMaterial;
+}
+
+export const DEFAULT_CONFIG: KeyConfig = { power: POWER_KW, rpm: RPM, L: KEY.L, form: KEY.form, hub: 'steel' };
+
+/** Where a key of length L lies along the shaft: centred in the hub, but never into the chamfer of the shaft end. */
+export function keywayFor(L: number): { z0: number; z1: number } {
+  const mid = Math.min((Z.keyway0 + Z.keyway1) / 2, Z.shaftEnd - 1.5 - L / 2);
+  return { z0: mid - L / 2, z1: mid + L / 2 };
+}
+
+/** Everything the model and its tools need for one configuration. */
+export function analyse(cfg: KeyConfig) {
+  const key = { ...KEY, L: cfg.L, form: cfg.form };
+  const T = torqueFromPower(cfg.power, cfg.rpm);
+  const lw = keyEffectiveLength(cfg.L, KEY.b, cfg.form);
+  const pAllow = P_ALLOW[cfg.hub];
+  const p = keyBearingPressure(T, D, KEY.h, KEY.t1, lw);
+  /** In the shaft the key bears over its lower part t1, in the stronger steel. */
+  const pShaft = (2 * T * 1000) / (D * KEY.t1 * lw);
+  const tau = keyShearStress(T, D, KEY.b, lw);
+  const lwReq = requiredKeyLength(T, D, KEY.h, KEY.t1, pAllow);
+  const ends = cfg.form === 'A' ? KEY.b : cfg.form === 'C' ? KEY.b / 2 : 0;
+  return {
+    cfg,
+    key,
+    keyway: keywayFor(cfg.L),
+    T,
+    /** Force on the key flank, at the shaft surface: F = 2·T / d (N). */
+    F: (2 * T * 1000) / D,
+    lw,
+    p,
+    pShaft,
+    pAllow,
+    safety: pAllow / p,
+    tau,
+    lwReq,
+    /** Overall length a key of this form needs. */
+    Lreq: lwReq + ends,
+    splineP: splineBearingPressure(T, SPLINE.d, SPLINE.D, cfg.L, SPLINE.z, SPLINE.c),
+    /** Nominal torsional stress of the shaft, τt = 16·T / (π·d³) (MPa). */
+    shaftTau: (16 * T * 1000) / (Math.PI * D ** 3),
+  };
+}
+
+export type KeyJoint = ReturnType<typeof analyse>;
