@@ -26,6 +26,8 @@ describe('mechanics', () => {
   it('torque and power', () => {
     // T = 1000 W / (2π·1000/60 rad/s) = 9.5493 N·m
     expect(E.torqueFromPower(1, 1000)).toBeCloseTo(9.5493, 4);
+    expect(E.thermalElongation(11.5e-6, 100, 30)).toBeCloseTo(0.0345, 12);
+    expect(E.thermalElongation(11.5e-6, 100, -10)).toBeCloseTo(-0.0115, 12); // cooling shrinks
     // P = 100 N·m · 314.159 rad/s = 31.416 kW
     expect(E.powerFromTorque(100, 3000)).toBeCloseTo(31.416, 3);
     expect(E.powerFromTorque(E.torqueFromPower(7.5, 1450), 1450)).toBeCloseTo(7.5, 10);
@@ -138,6 +140,8 @@ describe('bearings', () => {
     expect(r.P).toBeCloseTo(0.56 * 2000 + r.Y * 860, 9);
     // Outside the table the ends hold.
     expect(E.deepGrooveLoad(100, 5000, 1000).Y).toBe(1);
+    expect(E.deepGrooveStaticLoad(2000, 860)).toBe(2000);
+    expect(E.deepGrooveStaticLoad(1000, 2000)).toBe(1600);
   });
   it('rating for a life, cage speed and the outer race pass frequency', () => {
     expect(E.requiredDynamicRating(1000, 16666.667, 'ball', 1000)).toBeCloseTo(10000, 1);
@@ -345,6 +349,11 @@ describe('optional component geometry', () => {
     const o = E.overhungPointLoad(3000, 60, 100);
     expect(o).toEqual({ RA: 1800, RB: 4800, Mmax: 180 });
     expect(o.RB - o.RA).toBeCloseTo(3000, 9);
+    // 3000 · 60² · 160 / (3 · 210 000 · π·40⁴/64 = 7.9168e10) = 0.021827 mm; the slope at B twice that at A.
+    const oy = E.overhangDeflection(3000, 60, 100, 210000, 40);
+    expect(oy.y).toBeCloseTo(0.021827, 5);
+    expect(oy.slopeB).toBeCloseTo(2 * oy.slopeA, 12);
+    expect(oy.slopeB).toBeCloseTo((3000 * 60 * 100) / (3 * 210000 * Math.PI * 40 ** 4 / 64), 12);
     // 2.048e10 / (3 · 210 000 · π·35⁴/64 · 120 = 5.5688e12) = 0.0036776 mm
     expect(E.pointLoadDeflection(2000, 40, 120, 210000, 35)).toBeCloseTo(0.0036776, 6);
     expect(E.criticalSpeed(0.01)).toBeCloseTo(9458.1, 1); // 30/π · √(9810/0.01)

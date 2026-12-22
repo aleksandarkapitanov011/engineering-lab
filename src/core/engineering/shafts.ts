@@ -109,6 +109,22 @@ export function overhungPointLoad(F: number, c: number, L: number): { RA: number
 }
 
 /**
+ * Elastic line of a uniform shaft of diameter d with a force F on an overhang c beyond support B (span L, rigid
+ * supports): the deflection under the force y = F·c²·(L + c) / (3·E·I) and the slopes at the supports, which the
+ * bearings must allow: θA = F·c·L / (6·E·I), θB = F·c·L / (3·E·I).
+ * @param F N @param c mm @param L mm @param E MPa @param d mm @returns y in mm, slopes in rad
+ */
+export function overhangDeflection(F: number, c: number, L: number, E: number, d: number): { y: number; slopeA: number; slopeB: number } {
+  assertNonNegative('F', F);
+  assertNonNegative('c', c);
+  assertPositive('L', L);
+  assertPositive('E', E);
+  assertPositive('d', d);
+  const EI = (E * Math.PI * d ** 4) / 64;
+  return { y: (F * c * c * (L + c)) / (3 * EI), slopeA: (F * c * L) / (6 * EI), slopeB: (F * c * L) / (3 * EI) };
+}
+
+/**
  * Deflection under the force of a uniform shaft of diameter d on two supports: y = F·a²·b² / (3·E·I·L), mm.
  * @param F N @param a mm @param L mm @param E MPa @param d mm
  */

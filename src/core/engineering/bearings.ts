@@ -117,6 +117,13 @@ export function outerRacePassFrequency(Z: number, Dw: number, Dpw: number, rpm: 
   return (Z * rpm * cageSpeedRatio(Dw, Dpw, contactDeg)) / 60;
 }
 
+/** Equivalent static load of a deep groove ball bearing (ISO 76): P0 = 0.6·Fr + 0.5·Fa, but never less than Fr. */
+export function deepGrooveStaticLoad(Fr: number, Fa: number): number {
+  assertNonNegative('Fr', Fr);
+  assertNonNegative('Fa', Fa);
+  return Math.max(Fr, 0.6 * Fr + 0.5 * Fa);
+}
+
 /** Static safety factor s0 = C0 / P0. */
 export function staticSafety(C0: number, P0: number): number {
   assertPositive('C0', C0);

@@ -17,7 +17,7 @@
 - `registerCategory({ id, title, subtitle, thumbnail, preview, section })`; `section` is `'complex'` or
   `'basics'` (the default). Folders in order: `vehicles` (complex: the track bike), `gears` (basics: the
   spur and bevel pairs and the helical-bevel gearbox) and the machine element folders of basics: `fasteners`
-  (bolts and threads), `shaft-hub` (keys and splines) and `shafts`. `categoriesIn(section)` and `sectionOf(folderId)` read them.
+  (bolts and threads), `shaft-hub` (keys and splines), `shafts` and `bearings`. `categoriesIn(section)` and `sectionOf(folderId)` read them.
 - The catalogue lists only models that can be opened (the planned ones and their folders were taken out).
 - `registerEntry(mechanism | teaser)`. Teasers (entries with a 3D picture and "coming soon") are still
   supported by the shell, but none are registered now.

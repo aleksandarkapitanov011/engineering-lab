@@ -12,7 +12,7 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 | `forces`, `stress`, `mounting`, `measure`, `closeup`, `slip` | gear panels against hand calculations |
 | `gearbox-mesh.test.ts` | the teeth of both gearbox stages never overlap in 3D while turning |
 | `helical-bevel`, `bevel-gear`, `drawings`, `gearbox-drawings` | models and drawings |
-| `bolted-joint`, `keyed-hub`, `gear-shaft`, `lesson-view` | the machine element models (data, lesson, numbers, parts, sheets); number input and format of the lesson view |
+| `bolted-joint`, `keyed-hub`, `gear-shaft`, `bearing-unit`, `lesson-view` | the machine element models (data, lesson, numbers, parts, sheets); number input and format of the lesson view |
 | `i18n.test.ts` | no Cyrillic in English mode |
 | `catalogue`, `previews`, `lab`, `cinematic` | catalogue, pictures, parameter lab, cinematic look |
 | `superbike-motion.test.ts` | bump, braking (pads, dive, brake light, caption), gear change (drum, dog rings), steering, rear brake pushrod stroke and pedal, gear lever and shift arm |

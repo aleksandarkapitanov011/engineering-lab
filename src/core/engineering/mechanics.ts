@@ -97,3 +97,14 @@ export function seriesEfficiency(etas: readonly number[]): number {
     return acc * eta;
   }, 1);
 }
+
+/**
+ * Thermal growth of a length L warmed by ΔT: ΔL = α·L·ΔT, in the unit of L.
+ * @param alphaPerK expansion coefficient, 1/K (steel ≈ 11.5·10⁻⁶) @param length mm @param deltaT K
+ * @example thermalElongation(11.5e-6, 100, 30) = 0.0345 mm
+ */
+export function thermalElongation(alphaPerK: number, length: number, deltaT: number): number {
+  assertPositive('alphaPerK', alphaPerK);
+  assertNonNegative('length', length);
+  return alphaPerK * length * deltaT;
+}

@@ -1,0 +1,102 @@
+/**
+ * Bearing arrangement (Learn basics → bearings): data checks with English inline everywhere, the lesson checks
+ * (every worked problem recomputed), the loads and lives of the model against hand-worked values, the axial chain
+ * of the parts, every part builds, and every sheet draws.
+ */
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import '../src/mechanisms';
+import { getMechanism } from '../src/core/registry';
+import { checkMechanism } from '../src/core/quality';
+import { checkLesson, lessonAt } from '../src/core/education';
+import { GDT_NOTES } from '../src/ui/gdt';
+import { createMaterialKit } from '../src/three/materials';
+import { bearingUnit } from '../src/mechanisms/bearing-unit';
+import * as P from '../src/mechanisms/bearing-unit/params';
+
+describe('bearing arrangement', () => {
+  it('is registered in the bearings folder', () => {
+    expect(getMechanism('bearing-unit')?.category).toBe('bearings');
+  });
+
+  it('passes the data checks, English inline included', () => {
+    const r = checkMechanism(bearingUnit, { inlineEnglish: true, sharedNotes: Object.keys(GDT_NOTES) });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('has a lesson whose printed answers match the engineering library', () => {
+    expect(checkLesson(bearingUnit.lesson!)).toEqual([]);
+    const at = (l: 'beginner' | 'intermediate' | 'engineer') => lessonAt(bearingUnit.lesson!, l);
+    expect(at('beginner').formulas.length).toBeLessThan(at('intermediate').formulas.length);
+    expect(at('intermediate').examples.length).toBeLessThan(at('engineer').examples.length);
+    expect(bearingUnit.quiz).toBe(bearingUnit.lesson!.quiz);
+  });
+
+  it('works out the loads and the lives of the two bearings', () => {
+    const j = P.J0;
+    expect(j.T).toBeCloseTo(109.42, 2); // 9549.3 · 11 / 960
+    expect(P.PINION_D).toBeCloseTo(68.328, 3); // 3 · 22 / cos 15°
+    expect(j.Ft).toBeCloseTo(3202.7, 0);
+    expect(j.Fa).toBeCloseTo(j.Ft * Math.tan((15 * Math.PI) / 180), 6);
+    // Tangential plane: the overhung load, B carries 1.6 F, A pulls the other way.
+    expect(j.RBt).toBeCloseTo((j.Ft * 160) / 100, 6);
+    expect(j.RBt - j.RAt).toBeCloseTo(j.Ft, 6);
+    // Radial plane: the couple Fa·r takes some load off B.
+    expect(j.RBr).toBeCloseTo((j.Fr * 160 - (j.Fa * P.PINION_D) / 2) / 100, 6);
+    expect(j.RA).toBeCloseTo(1969.4, 0);
+    expect(j.RB).toBeCloseTo(5379.7, 0);
+    // Bearing A: Fa/Fr above e, so the axial force counts.
+    expect(j.Fa / j.RA).toBeGreaterThan(j.A.e);
+    expect(j.A.X).toBe(0.56);
+    expect(j.A.P).toBeCloseTo(2663, 0);
+    expect(j.A.L10h).toBeGreaterThan(P.LIFE_TARGET);
+    expect(j.B.L10h).toBeGreaterThan(P.LIFE_TARGET);
+    expect(Math.min(j.A.s0, j.B.s0)).toBeGreaterThan(P.S0_MIN);
+    // The lesson of the model: a ball bearing at B does not last.
+    const ball = P.analyse({ ...P.DEFAULT_CONFIG, bearingB: 'ball' });
+    expect(ball.B.L10h).toBeLessThan(P.LIFE_TARGET / 4);
+    expect(j.slopeB).toBeLessThan(P.SLOPE_ADM_ROLLER);
+    expect(j.growth).toBeCloseTo(0.0345, 4);
+  });
+
+  it('closes the axial chain: ring, bearing A, collar, bearing B, sleeve, pinion, plate', () => {
+    const Z = P.Z;
+    expect(Z.groove1).toBe(Z.bearingA - P.BEARING_A.B / 2); // the ring right in front of bearing A
+    expect(Z.bearingA + P.BEARING_A.B / 2).toBe(Z.collar0); // bearing A against the collar
+    expect(Z.bearingB - P.BEARING_B.B / 2).toBe(Z.collar1); // inner ring B against the collar
+    expect(Z.bearingB + P.BEARING_B.B / 2).toBe(Z.step5);
+    expect(Z.step5 + P.SLEEVE.length).toBe(Z.sleeve1); // the sleeve fills the gap to the pinion
+    expect(Z.pinion0).toBe(Z.sleeve1);
+    expect(Z.pinion1 - Z.pinion0).toBe(P.PINION.b);
+    expect(Z.shaftEnd).toBeLessThan(Z.pinion1); // the end plate clamps the pinion, not the shaft
+    expect(Z.bearingB - Z.bearingA).toBe(P.SPAN);
+    expect(Z.pinion - Z.bearingB).toBe(P.OVERHANG);
+    expect(Z.pinionKey0).toBeGreaterThan(Z.pinion0);
+    expect(Z.pinionKey1).toBeLessThan(Z.pinion1);
+  });
+
+  it('builds every part into a model of a sensible size', () => {
+    const kit = createMaterialKit();
+    const all = new THREE.Box3();
+    for (const p of bearingUnit.parts) {
+      const o = p.build({ materials: kit });
+      o.position.set(...p.position);
+      const pivot = new THREE.Group();
+      const body = bearingUnit.kinematics.bodies.find((b) => b.id === p.body);
+      if (body) pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...body.axis));
+      pivot.add(o);
+      pivot.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(pivot);
+      expect(b.isEmpty(), p.id).toBe(false);
+      all.union(b);
+    }
+    const size = all.getSize(new THREE.Vector3());
+    expect(size.y).toBeCloseTo(P.HOUSING.axisH + P.HOUSING.R + 10, -1); // base to the top of the grease nipples
+    expect(size.z).toBeCloseTo(P.HOUSING.baseW, -1);
+  });
+
+  it('draws every sheet', () => {
+    for (const d of bearingUnit.drawings) expect(d.render()).toContain('<svg');
+  });
+});

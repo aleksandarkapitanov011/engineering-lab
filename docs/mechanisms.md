@@ -124,6 +124,29 @@ key. The Model tab has the full analysis panel, each tool built from one configu
 - Theory pages `overload` and `fatigue` (illustrations from `common/studyPages.ts`); the lesson has their
   formulas, a worked example, exercises and a question per level.
 
+## Bearing arrangement – `bearing-unit/` (Learn basics → Bearings)
+
+A cast-iron housing with two bores ø80 H7 holds a C45 shaft on a 6208 deep groove ball bearing (A, the locating
+support: retaining ring in front, collar behind, cover A clamps the outer ring) and an NU 208 cylindrical roller
+bearing (B, the floating support: lips on the outer ring only, the plain inner ring slides under the rollers). The
+helical pinion mn 3, z 22, β 15° sits on an overhang 60 mm beyond B, behind a sleeve and an end plate; the span is
+100 mm, a key at the other end stands for the coupling. Numbers from `core/engineering/bearings.ts`
+(`deepGrooveLoad` with the ISO 281 Fa/C0 table, `deepGrooveStaticLoad`, `requiredDynamicRating`, `cageSpeedRatio`)
+and `shafts.ts` (`overhungPointLoad`, `overhangDeflection`) plus `mechanics.ts` (`thermalElongation`): 11 kW at
+960 min⁻¹ → T = 109.4 N·m, Ft 3.2 kN, Fa 858 N; RB = 5.38 kN, RA = 1.97 kN; bearing A P = 2.66 kN → 31 500 h,
+bearing B 60 000 h – a 6208 at B would last only 3 800 h, which is why a roller bearing sits there. The tangential
+and radial planes are solved apart (the couple Fa·d/2 lightens B in the radial plane) and added geometrically.
+
+The housing is fixed; the covers and seals are static parts placed in world coordinates, everything else turns with
+the shaft body. The rolling elements spin at the cage speed through `PartDef.spin` (`balls`/`rollers` at
+`CAGE_A`/`CAGE_B`, outer rings at 0). The assembly order: NU 208 outer ring with its rollers into the housing,
+cover B and seal B, the shaft, the NU inner ring (warmed), the 6208 (warmed), the retaining ring, cover A and seal
+A, the keys, the sleeve, the pinion and the end plate. 4 theory pages (overhung loads, equivalent load, life against
+load for both bearings, locating and floating supports with the thermal growth), a lesson at three levels, 3
+drawings (assembly section with the simplified bearings of ISO 8826 and the parts list, the housing with the datum
+axis A–B, coaxiality and cylindricity of the bores, the design sheet with both planes, the moment diagram and the
+bearing table).
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).

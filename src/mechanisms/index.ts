@@ -16,6 +16,8 @@ import { keyedHub } from './keyed-hub';
 import { keysPreview } from './keyed-hub/preview';
 import { gearShaft } from './gear-shaft';
 import { shaftsPreview } from './gear-shaft/preview';
+import { bearingUnit } from './bearing-unit';
+import { bearingsPreview } from './bearing-unit/preview';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -113,6 +115,20 @@ registerCategory({
   preview: shaftsPreview,
 });
 
+registerCategory({
+  id: 'bearings',
+  title: { bg: 'Лагери', en: 'Bearings' },
+  subtitle: {
+    bg: 'Неподвижна и плаваща опора: товари, еквивалентен товар, живот, топлинно удължение',
+    en: 'Locating and floating supports: loads, equivalent load, life, thermal growth',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
+    <circle ${line} cx="60" cy="40" r="30"/><circle ${line} cx="60" cy="40" r="14"/>
+    <circle ${line} cx="60" cy="18" r="6"/><circle ${line} cx="60" cy="62" r="6"/><circle ${line} cx="38" cy="40" r="6"/><circle ${line} cx="82" cy="40" r="6"/>
+  </svg>`,
+  preview: bearingsPreview,
+});
+
 
 // ---------------------------------------------------------------- Models
 
@@ -122,4 +138,5 @@ registerEntry(helicalBevel);
 registerEntry(boltedJoint);
 registerEntry(keyedHub);
 registerEntry(gearShaft);
+registerEntry(bearingUnit);
 registerEntry(superbike);
