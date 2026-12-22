@@ -141,8 +141,9 @@ The housing is fixed; the covers and seals are static parts placed in world coor
 the shaft body. The rolling elements spin at the cage speed through `PartDef.spin` (`balls`/`rollers` at
 `CAGE_A`/`CAGE_B`, outer rings at 0). The assembly order: NU 208 outer ring with its rollers into the housing,
 cover B and seal B, the shaft, the NU inner ring (warmed), the 6208 (warmed), the retaining ring, cover A and seal
-A, the keys, the sleeve, the pinion and the end plate. 4 theory pages (overhung loads, equivalent load, life against
-load for both bearings, locating and floating supports with the thermal growth), a lesson at three levels, 3
+A, the keys, the sleeve, the pinion and the end plate. 7 theory pages (overhung loads, equivalent load, life against
+load for both bearings, locating and floating supports with the thermal growth, what gives way first, raceway
+fatigue and reliability, fatigue of the shaft step), a lesson at three levels, 3
 drawings (assembly section with the simplified bearings of ISO 8826 and the parts list, the housing with the datum
 axis A–B, coaxiality and cylindricity of the bores, the design sheet with both planes, the moment diagram and the
 bearing table).
@@ -170,6 +171,15 @@ bearing B as the NU 208 or a second 6208; `zFor(c)` moves the sleeve, the pinion
   `pressFitForce`), a gap under cover A, a forgotten retaining ring (only the friction of the fit holds the shaft).
 - `measure.ts` – Measuring: the housing bore ø80 H7 with an inside micrometer (`MeasureDef.inside`) – the hole
   basis, so 80.00 itself is good.
+- `overload.ts` – Overload: the torque grows and every load with it; the keys go first (643 N·m, ×5.9), then the
+  keyways, the ø40/ø35 step behind B yields (nominal σv), bearings A and B dent at C0, the ø30 end twists, the
+  case-hardened tooth breaks last. A 6208 at B or a long overhang puts a bearing first.
+- `fatigue.ts` – Fatigue: the raceways with no endurance limit (a log–log plot of L10h against P for both bearings)
+  and the life at a reliability of 90 / 95 / 99 % with `reliabilityFactor` (ISO 281 a1) – at 99 % neither bearing
+  reaches 20 000 h; the step behind B in rotating bending after DIN 743 (S = 4 at 11 kW, broken at five times the
+  power).
+- `motion.ts` – Working: start, warm-up by 30 K, the shaft and the pinion grow from bearing A (×100); the outer
+  ring of the NU 208 with its rollers is held still by a counter-offset, so the inner ring slides under the rollers.
 
 ## Superbike – `superbike/`
 
