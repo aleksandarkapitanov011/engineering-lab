@@ -3,3 +3,9 @@ superbike.glb
   Source: https://sketchfab.com/3d-models/ducati-panigale-v4-47f87e3d70f644289e34cbff91255d0c
   Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
   Changes: materials replaced, split into parts for the app.
+
+superbike.pack (the same model as superbike.glb with the app's own parts, ready to draw)
+  "Ducati Panigale V4" by ROY (https://sketchfab.com/roy.gearloft.in)
+  Source: https://sketchfab.com/3d-models/ducati-panigale-v4-47f87e3d70f644289e34cbff91255d0c
+  Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: materials replaced, cut into parts, many parts rebuilt or added by the app.

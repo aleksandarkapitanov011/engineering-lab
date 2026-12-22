@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Vec3 } from '../core/types';
 import type { Theme } from '../core/storage';
+import { compileScene } from './batch';
 import { isMobileDevice, studioEnvironment, studioFloor } from './cinematic';
 import { StudioPost } from './post';
 
@@ -122,6 +123,8 @@ export class Viewer {
     theme: Theme,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // (Asking for shader errors makes the page wait for the graphics card, once per shader.)
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.setPixelRatio(this.liteRatio());
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -339,7 +342,10 @@ export class Viewer {
     return Math.min(window.devicePixelRatio || 1, LITE_RATIOS[this.liteQuality]);
   }
 
-  /** The light view's own judge: only the pixel ratio steps (below ~40 fps down, above ~55 fps up again). */
+  /**
+   * The light view's own judge: only the pixel ratio steps (below ~40 fps down, above ~55 fps up again; on phones,
+   * where the animation runs at 30 fps on purpose, below ~26 and above ~29.5).
+   */
   private judgeLite(ms: number): void {
     const f = this.frameTimes;
     f.push(ms);
@@ -347,11 +353,12 @@ export class Viewer {
     const median = [...f].sort((a, b) => a - b)[45];
     f.length = 0;
     let q = this.liteQuality;
-    if (median > 1000 / 40 && q < LITE_RATIOS.length - 1) {
+    const [slow, fast] = this.mobile ? [1000 / 26, 1000 / 29.5] : [1000 / 40, 1000 / 55];
+    if (median > slow && q < LITE_RATIOS.length - 1) {
       q++;
       this.steppedDownAt = performance.now();
       this.fastWindows = 0;
-    } else if (median <= 1000 / 55) {
+    } else if (median <= fast) {
       this.fastWindows++;
       if (q > 0 && this.fastWindows >= 3 && performance.now() - this.steppedDownAt > 45000) {
         q--;
@@ -679,7 +686,7 @@ export class Viewer {
     this.controls.update(dt);
     // Phones: the running animation is drawn at 30 fps (a frame every other refresh); the view still follows
     // the finger at full rate, and a single change (a tap, a colour) is drawn at once.
-    const capped = this.mobile && this.cinema && active && !this.interacting && !this.needsRender && now - this.lastDraw < 30;
+    const capped = this.mobile && active && !this.interacting && !this.needsRender && now - this.lastDraw < 30;
     if ((active || this.needsRender) && !capped && !this.warming) {
       this.needsRender = false;
       // Phones: the shadow (the whole model drawn again from the light) is renewed every other frame; it only
@@ -711,7 +718,7 @@ export class Viewer {
       this.warming = null;
       this.requestRender();
     };
-    this.warming = this.renderer.compileAsync(this.scene, this.camera).then(done, done);
+    this.warming = compileScene(this.renderer, this.scene, this.camera).then(done, done);
     return this.warming;
   }
 

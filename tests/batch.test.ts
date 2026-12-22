@@ -1,0 +1,108 @@
+/** Batches (src/three/batch.ts): like pieces are drawn together, and only while they look like the rest. */
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { PartBatch, compileScene } from '../src/three/batch';
+
+const shape = new THREE.BoxGeometry(1, 2, 3);
+const steel = (o: THREE.MeshStandardMaterialParameters = {}): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> =>
+  new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: '#888888', roughness: 0.4, metalness: 0.9, ...o }));
+
+function setup(meshes: THREE.Mesh[]) {
+  const scene = new THREE.Scene();
+  scene.add(...meshes);
+  const batch = new PartBatch(scene, meshes);
+  const batched = scene.children.filter((o): o is THREE.BatchedMesh => (o as THREE.BatchedMesh).isBatchedMesh);
+  /** What the renderer would see: which meshes draw themselves, and which pieces each batch draws. */
+  const drawn = () => {
+    scene.updateMatrixWorld();
+    scene.onBeforeRender(null!, scene, null!, null!, null!, null!);
+    const own = meshes.filter((m) => m.visible && m.layers.mask !== 0);
+    const pieces = batched.map((b) => Array.from({ length: b.instanceCount }, (_, i) => b.getVisibleAt(i)).filter(Boolean).length);
+    const look = batched.map((b) => (b.material as THREE.Material).opacity);
+    scene.onAfterRender(null!, scene, null!, null!, null!, null!);
+    return { own, pieces, look };
+  };
+  return { scene, batch, batched, drawn };
+}
+
+describe('PartBatch', () => {
+  it('joins pieces that differ in colour, roughness and metalness, each in its place', () => {
+    const [a, b, c] = [steel(), steel({ color: '#ff0000', roughness: 0.8, metalness: 0 }), steel({ side: THREE.DoubleSide })];
+    b.position.set(4, 5, 6);
+    const { batched, drawn } = setup([a, b, c]);
+    expect(batched).toHaveLength(1);
+    expect(drawn()).toEqual({ own: [c], pieces: [2], look: [1] });
+    const at = new THREE.Matrix4();
+    batched[0].getMatrixAt(1, at);
+    expect(new THREE.Vector3().setFromMatrixPosition(at).toArray()).toEqual([4, 5, 6]);
+    const color = new THREE.Vector4();
+    batched[0].getColorAt(1, color);
+    expect([color.x, color.y, color.z]).toEqual([1, 0, 0]);
+    expect(Math.floor(color.w) / 1000).toBeCloseTo(0.8);
+    expect((color.w % 1) - 0.25).toBeCloseTo(0); // metalness 0
+
+    b.position.x = 9;
+    b.material.color.set('#0000ff');
+    drawn();
+    batched[0].getMatrixAt(1, at);
+    expect(at.elements[12]).toBe(9);
+    batched[0].getColorAt(1, color);
+    expect([color.x, color.z]).toEqual([0, 1]);
+  });
+
+  it('leaves alone a piece that is highlighted, painted, cut or swapped, and hides a hidden one', () => {
+    const m = [steel(), steel(), steel(), steel(), steel(), steel(), steel()];
+    const { drawn } = setup(m);
+    m[0].material.emissive.set('#ff8800');
+    m[1].material.vertexColors = true;
+    m[2].material.clippingPlanes = [new THREE.Plane()];
+    m[3].geometry = shape.clone();
+    m[4].visible = false;
+    expect(drawn()).toEqual({ own: [m[0], m[1], m[2], m[3]], pieces: [2], look: [1] });
+  });
+
+  it('fades as a whole when most pieces do (around a selected part), and comes back', () => {
+    const m = [steel(), steel(), steel()];
+    const { drawn, batched } = setup(m);
+    const fade = (x: THREE.Mesh, on: boolean): void => void Object.assign(x.material, { transparent: on, opacity: on ? 0.14 : 1, depthWrite: !on });
+    fade(m[1], true);
+    fade(m[2], true);
+    expect(drawn()).toEqual({ own: [m[0]], pieces: [2], look: [0.14] });
+    expect((batched[0].material as THREE.Material).depthWrite).toBe(false);
+    fade(m[1], false);
+    fade(m[2], false);
+    expect(drawn()).toEqual({ own: [], pieces: [3], look: [1] });
+    expect((batched[0].material as THREE.Material).transparent).toBe(false);
+  });
+
+  it('is out of the way between renders, and gone when disposed', () => {
+    const m = [steel(), steel()];
+    const { scene, batch, batched, drawn } = setup(m);
+    drawn();
+    expect(m.every((x) => x.layers.mask === 1)).toBe(true);
+    expect(batched[0].visible).toBe(false);
+    batch.dispose();
+    expect(scene.children).toEqual(m);
+  });
+
+  it('never joins what bends, moves as instances or is glass', () => {
+    const bent = [steel(), steel()];
+    bent.forEach((x) => (x.userData.gives = true));
+    const glass = [steel({ transparent: true, opacity: 0.4 }), steel({ transparent: true, opacity: 0.4 })];
+    const links = [0, 1].map(() => new THREE.InstancedMesh(shape, new THREE.MeshStandardMaterial(), 2));
+    expect(setup([...bent, ...glass, ...links]).batched).toHaveLength(0);
+  });
+});
+
+describe('compileScene', () => {
+  it('compiles only what draws itself, and leaves the materials in place', async () => {
+    const m = [steel(), steel(), steel({ side: THREE.DoubleSide })];
+    const { scene } = setup(m);
+    const mats = m.map((x) => x.material);
+    let seen: boolean[] = [];
+    const renderer = { compileAsync: () => ((seen = m.map((x) => !!x.material)), Promise.resolve()) } as unknown as THREE.WebGLRenderer;
+    await compileScene(renderer, scene, new THREE.PerspectiveCamera());
+    expect(seen).toEqual([false, false, true]);
+    expect(m.map((x) => x.material)).toEqual(mats);
+  });
+});

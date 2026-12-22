@@ -25,8 +25,8 @@ src/
   styles/          main.css, notebook.css
 tests/             Vitest
 android/           Capacitor Android project
-scripts/           compress-model.mjs (superbike GLB), icons.mjs
-public/            manifest, icons, models/superbike.glb (~3 MB), pictures/ (shipped catalogue pictures)
+scripts/           compress-model.mjs (superbike GLB), bake-model.mjs (finished superbike.pack), icons.mjs
+public/            manifest, icons, models/superbike.pack (finished parts) and .glb (original), pictures/ (shipped catalogue pictures)
 ```
 
 About 41 000 lines of TypeScript. The biggest files are `src/tabs/model.ts` (~1 570 lines),

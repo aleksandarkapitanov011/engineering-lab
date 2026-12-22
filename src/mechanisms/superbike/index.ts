@@ -3,6 +3,7 @@
  * through the primary drive (with an idler), the clutch, 6th gear of the gearbox and the chain; the front wheel
  * rolls with it. The fairings come off with one button.
  */
+import { packed } from '../../three/partsPack';
 import type { Mechanism } from '../../core/types';
 import { fmt } from '../../i18n';
 import { CHAIN_COVERS, FAIRINGS, makeParts } from './parts';
@@ -64,7 +65,8 @@ export const superbike: Mechanism = {
   subtitle: L('Пистов мотор V4: рама, окачване, двигател, верига и обтекатели', 'V4 track bike: frame, suspension, engine, chain and fairings'),
   thumbnail,
   parts: makeParts(),
-  preload: loadBike,
+  // The bike comes finished (scripts/bake-model.mjs); loadBike is only for building it again.
+  preload: packed(() => superbike, `${import.meta.env.BASE_URL}models/superbike.pack?v=${__MODELS_VERSION__}`, loadBike),
   loadingTips: [
     L('Двигателят V4 е носещ елемент: предната рама се закрепва направо за него.', 'The V4 engine is a stressed member: the front frame bolts straight to it.'),
     L('Обърнатата (USD) вилка държи дебелата тръба горе, в стягите, където огъването е най-голямо.', 'The upside-down fork keeps the thick tube on top, in the clamps, where the bending is largest.'),

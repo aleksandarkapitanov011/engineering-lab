@@ -27,7 +27,7 @@ const COMMERCIAL_OK = [/CC BY 4\.0/, /CC0/, /own work/i];
 describe('offline', () => {
   it('every asset referenced by the code and the manifest exists in public/', () => {
     const refs = new Set<string>();
-    for (const { text } of files) for (const m of text.matchAll(/(?:models|icons|pictures)\/[A-Za-z0-9_-]+\.(?:glb|png|webp|jpg|svg)/g)) refs.add(m[0]);
+    for (const { text } of files) for (const m of text.matchAll(/(?:models|icons|pictures)\/[A-Za-z0-9_-]+\.(?:glb|pack|png|webp|jpg|svg)/g)) refs.add(m[0]);
     const manifest = JSON.parse(readFileSync(join(pub, 'manifest.webmanifest'), 'utf8')) as { icons: { src: string }[] };
     for (const i of manifest.icons) refs.add(i.src);
     expect(refs.size).toBeGreaterThan(0);

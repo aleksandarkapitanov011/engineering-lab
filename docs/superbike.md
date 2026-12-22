@@ -6,8 +6,10 @@ the clutch, 6th gear and the chain; the front wheel rolls with it. Featured on t
 ## Source model – `glb.ts`
 
 - A detailed GLB from Sketchfab under **CC BY 4.0** (author in `CREDIT`; the Model tab shows "3D model: … (Sketchfab),
-  CC BY 4.0, modified"). Compressed to `public/models/superbike.glb` (~3 MB), downloaded on first open
-  (`preload: loadBike`) behind the loading screen, then cached.
+  CC BY 4.0, modified"). Compressed to `public/models/superbike.glb` (~3 MB).
+- **The app does not build the bike on the phone**: it downloads the finished parts, `public/models/superbike.pack`
+  (~4.7 MB), behind the loading screen, then keeps them cached. After any change to the model's code run
+  `node scripts/bake-model.mjs superbike`; a test fails until then. The GLB is loaded only by the Cinematic mode.
 - `TO_SCENE` turns the file's frame (−z forward) into ours: **x forward, y up, z to the rider's right** (the chain is
   on the left, −z), rear axle at x = 0, ground at y = 0.
 - **Scale `S = 0.15`** scene units per mm. Everything we add is built in mm and scaled by `S`.
