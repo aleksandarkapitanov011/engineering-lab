@@ -29,6 +29,12 @@ export async function isKept(mech: Mechanism): Promise<boolean> {
   return (await missing(await caches.open(KEEP_CACHE), mech)).length === 0;
 }
 
+/** Whether the model itself is on the device, so that reading it costs no traffic. */
+export async function packKept(mech: Mechanism): Promise<boolean> {
+  const pack = packUrl(mech);
+  return !!pack && 'caches' in globalThis && !!(await (await caches.open(KEEP_CACHE)).match(pack));
+}
+
 /** Downloads what is missing; `onProgress` hears the part done, 0…1. Rejects when a file cannot be had. */
 export async function keep(mech: Mechanism, onProgress: (part: number) => void): Promise<void> {
   const cache = await caches.open(KEEP_CACHE);
