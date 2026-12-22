@@ -13,6 +13,7 @@ import { GDT_NOTES } from '../src/ui/gdt';
 import { createMaterialKit } from '../src/three/materials';
 import { gearShaft } from '../src/mechanisms/gear-shaft';
 import * as P from '../src/mechanisms/gear-shaft/params';
+import { loadOf } from '../src/mechanisms/gear-shaft/forces';
 
 describe('shaft on two bearings', () => {
   it('is registered in the shafts folder', () => {
@@ -92,5 +93,49 @@ describe('shaft on two bearings', () => {
 
   it('draws every sheet', () => {
     for (const d of gearShaft.drawings) expect(d.render()).toContain('<svg');
+  });
+
+  it('the lab rebuilds the shaft and finds what limits it', () => {
+    const lab = gearShaft.lab!;
+    const at = (x: Record<string, number>) => lab.evaluate(x);
+    const model = at(lab.presets[0].values);
+    expect(model.warnings[0].level).toBe('ok');
+    // The configured model is the model: the same numbers as the fixed ones.
+    const j = P.analyse(P.DEFAULT_CONFIG);
+    expect(j.T).toBeCloseTo(P.TORQUE, 9);
+    expect(j.Mmax).toBeCloseTo(P.BEAM.Mmax, 9);
+    expect(j.y).toBeCloseTo(P.DEFLECTION, 12);
+    expect(j.safety).toBeCloseTo(P.SAFETY, 9);
+    // Twice the power: the coupling end and the keys give way long before the bending at the gear.
+    const double = at({ ...lab.presets[0].values, power: 15 });
+    const errors = double.warnings.filter((w) => w.level === 'error').map((w) => w.text.en ?? '');
+    expect(errors.some((t) => t.includes('ø30'))).toBe(true);
+    expect(errors.some((t) => t.includes('gear key'))).toBe(true);
+    expect(errors.some((t) => t.includes('σv'))).toBe(false);
+    // The middle of the span bends most; a gear near a bearing least.
+    const M = (a: number) => P.analyse({ ...P.DEFAULT_CONFIG, a }).Mmax;
+    expect(M(60)).toBeGreaterThan(M(40));
+    expect(M(30)).toBeLessThan(M(40));
+    // A thinner seat: the gear key and its keyway get smaller, the sleeve follows the seat.
+    const thin = P.analyse({ ...P.DEFAULT_CONFIG, d: 35 });
+    expect(thin.g.gearKey.b).toBe(10);
+    expect(thin.g.sleeve.d).toBeCloseTo(35.2, 9);
+    for (const x of lab.presets) expect(at(x.values).mechanism.parts.find((q) => q.id === 'gear')?.position?.[2]).toBe(x.values.a);
+  });
+
+  it('the forces balance: the bearings carry the tooth force, the bending matches the beam', () => {
+    const j = P.analyse(P.DEFAULT_CONFIG);
+    const s = loadOf(j, P.POWER_KW, 1);
+    expect(s.RA + s.RB).toBeCloseTo(s.F, 6);
+    expect(s.M).toBeCloseTo(P.BEAM.Mmax, 6);
+    expect((s.Ft * P.GEAR_D) / 2 / 1000).toBeCloseTo(s.T, 6); // the gear passes on the torque
+    const r = gearShaft.forces!.evaluate({ power: P.POWER_KW, KA: 1 }, 0);
+    expect(r.warnings[0].level).toBe('ok');
+    // The reactions point against the tooth force.
+    const ft = r.arrows.find((a) => a.label.startsWith('Ft'))!;
+    const ra = r.arrows.find((a) => a.label.startsWith('R_A'))!;
+    expect(ft.dir[1]).toBeLessThan(0);
+    expect(ra.dir[1]).toBeGreaterThan(0);
+    expect(gearShaft.forces!.evaluate({ power: 15, KA: 1 }, 0).warnings.every((w) => w.level === 'error')).toBe(true);
   });
 });
