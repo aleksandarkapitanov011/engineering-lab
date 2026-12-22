@@ -11,6 +11,7 @@ import { theory } from './theory';
 import { lesson } from './lesson';
 import { drawings } from './drawings';
 import { coverSketch } from './coverSketch';
+import { jawCouplingPreview } from './preview';
 import { J0, X, type CouplingJoint } from './params';
 import { createLab } from './lab';
 import { createForces } from './forces';
@@ -77,6 +78,7 @@ export function mechanismFor(j: CouplingJoint): Mechanism {
     section: { normal: [0, 0, -1], constant: 0 },
     maxInputRpm: j.cfg.rpm,
     coverSketch,
+    preview: jawCouplingPreview,
     forces: createForces(j),
     closeUp: createCloseUp(j),
     stress: createStress(j),
