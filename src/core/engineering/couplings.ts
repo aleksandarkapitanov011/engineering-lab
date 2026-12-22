@@ -94,3 +94,13 @@ export function misalignmentForce(Cr: number, dKr: number): number {
   assertPositive('C_r', Cr);
   return Cr * Math.abs(dKr);
 }
+
+/**
+ * Frequency factor Sf of an elastomer element (DIN 740-2): the vibratory torque T_KW of a catalogue holds at 10 Hz;
+ * a faster vibration warms the elastomer more, so the amplitude it takes falls as 1/√(f/10). Sf = 1 up to 10 Hz.
+ * @example vibrationFrequencyFactor(40) = 2
+ */
+export function vibrationFrequencyFactor(f: number): number {
+  assertNonNegative('f', f);
+  return f <= 10 ? 1 : Math.sqrt(f / 10);
+}

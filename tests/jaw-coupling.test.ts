@@ -249,6 +249,33 @@ describe('jaw coupling', () => {
     expect(jawCoupling.overload).toBeDefined();
   });
 
+  it('the fatigue adds the pulsation of the pump and the swing of the offset on the spider', async () => {
+    const F = await import('../src/mechanisms/jaw-coupling/fatigue');
+    const j = P.J0;
+    // The model: a centrifugal pump, no offset – the vanes alone, far from the limit; the shaft does not bend.
+    const m = F.fatigueOf(j, 0, 0, 40);
+    expect(m.spider.fPump).toBeCloseTo((6 * j.cfg.rpm) / 60, 9);
+    expect(m.spider.use).toBeLessThan(0.3);
+    expect(m.shaft.S).toBe(Infinity);
+    // A piston pump and the allowed offset: each within the limit alone, together not.
+    const pis = F.fatigueOf(j, 2, 0, 40);
+    const off = F.fatigueOf(j, 0, 0.17, 40);
+    const both = F.fatigueOf(j, 2, 0.17, 40);
+    expect(pis.spider.use).toBeLessThan(1);
+    expect(off.spider.useOffset).toBeLessThan(1);
+    expect(both.spider.use).toBeCloseTo(pis.spider.usePump + off.spider.useOffset, 9);
+    expect(both.spider.use).toBeGreaterThan(1);
+    // Heat lowers what the spider takes: the piston pump alone fails at 80 °C.
+    expect(F.fatigueOf(j, 2, 0, 80).spider.use).toBeGreaterThan(1);
+    // The steel hardly feels the offset: the pump shaft stays far below its endurance limit.
+    expect(both.shaft.S).toBeGreaterThan(20);
+    expect(both.shaft.N).toBe(Infinity);
+    const r = jawCoupling.fatigue!.evaluate({ pump: 2, radial: 0.17, temp: 40 }, j.cfg.rpm);
+    expect(r.warnings.map((w) => w.level)).toEqual(['error', 'info']);
+    expect(r.marks?.find((k) => k.partId === 'spider')).toBeDefined();
+    expect(r.plots).toHaveLength(3);
+  });
+
   it('draws every sheet', () => {
     for (const d of jawCoupling.drawings) expect(d.render()).toContain('<svg');
   });

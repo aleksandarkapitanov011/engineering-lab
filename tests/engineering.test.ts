@@ -190,6 +190,12 @@ describe('bearings', () => {
     expect(phi * 33).toBeCloseTo(E.spiderLegForce(49.4, 3, 33) / ((35 * 280) / 13.8), 9);
     expect(E.misalignmentForce(1500, -0.2)).toBeCloseTo(300, 9);
   });
+  it('frequency factor of an elastomer (DIN 740-2)', () => {
+    expect(E.vibrationFrequencyFactor(0)).toBe(1);
+    expect(E.vibrationFrequencyFactor(10)).toBe(1);
+    expect(E.vibrationFrequencyFactor(40)).toBeCloseTo(2, 12);
+    expect(() => E.vibrationFrequencyFactor(-1)).toThrow(RangeError);
+  });
   it('life factor for reliability (ISO 281)', () => {
     expect(E.reliabilityFactor(90)).toBeCloseTo(1, 12);
     // The ISO 281 table: 95 % → 0.64, 97 % → 0.47, 99 % → 0.25.

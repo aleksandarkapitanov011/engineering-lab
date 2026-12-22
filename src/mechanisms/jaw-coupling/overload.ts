@@ -61,6 +61,7 @@ export function createOverload(j: CouplingJoint): StudyDef {
     ),
     load: { label: L('Въртящ момент T', 'Torque T'), unit: 'N·m', nominal: j.T, max, step: 10, decimals: 0 },
     section: true,
+    view: { target: [-5, 0, 0], dir: [0.15, 0.4, 1], radius: 85 },
     parts: ['motorShaft', 'keyA', 'hubA', 'spider', 'hubB', 'keyB', 'pumpShaft'],
     modes: [
       {
