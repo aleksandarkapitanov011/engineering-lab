@@ -491,6 +491,41 @@ export interface MeasureDef {
   createOverlay(): MeasureOverlay;
 }
 
+/** A part coloured in a study view; the parts not named fade. */
+export interface StudyMark {
+  partId: string;
+  /** CSS hex colour, e.g. '#ff5a3c'. */
+  color: string;
+}
+
+export interface StudyResult {
+  values: LabValue[];
+  warnings: LabWarning[];
+  checks: StrengthCheck[];
+  plots: StressPlot[];
+  /** Parts coloured in 3D (e.g. the one that has broken); none: the model keeps its look. */
+  marks?: StudyMark[];
+}
+
+/**
+ * An extra study of the model in the Model tab – the overload (what gives way first as the load grows) and the
+ * fatigue (the Wöhler curve and the life): parameters, plots, checks and coloured parts.
+ */
+export interface StudyDef {
+  title: LText;
+  intro: LText;
+  params: LabParam[];
+  presets?: LabPreset[];
+  /** Heading over the plots and the note under them. */
+  plotsTitle?: LText;
+  note?: LText;
+  /** The study opens with the model cut open (e.g. a bolt inside its plates). */
+  section?: boolean;
+  /** Where the camera looks while the study is open; none: the whole model. */
+  view?: { target: Vec3; dir: Vec3; radius: number };
+  evaluate(values: Record<string, number>, inputRpm: number): StudyResult;
+}
+
 export interface Mechanism {
   kind: 'mechanism';
   /** Catalogue folder (CategoryDef id). */
@@ -499,6 +534,10 @@ export interface Mechanism {
   measure?: MeasureDef;
   /** Optional mounting-error view. */
   mounting?: MountingDef;
+  /** Optional overload study: the load grows until something gives way. */
+  overload?: StudyDef;
+  /** Optional fatigue study: the Wöhler curve of the critical spot and the life. */
+  fatigue?: StudyDef;
   /** Optional stress analysis that colours the parts. */
   stress?: StressDef;
   /** Optional close-up of the working zone with a live overlay. */

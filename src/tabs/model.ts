@@ -6,7 +6,7 @@
  */
 import type * as THREE from 'three';
 import type { AppContext, TabSpec, TabView } from '../app/context';
-import type { CloseUpDef, CloseUpOverlay, ForceGroup, ForcesDef, LabDef, LabParam, LabResult, MeasureOverlay, Mechanism, PaintDef, MountingDef, MountingOverlay, MountingResult, PartDef, StrengthCheck, StressDef, StressResult } from '../core/types';
+import type { CloseUpDef, CloseUpOverlay, ForceGroup, ForcesDef, LabDef, LabParam, LabResult, MeasureOverlay, Mechanism, PaintDef, MountingDef, MountingOverlay, MountingResult, PartDef, StrengthCheck, StressDef, StressResult, StudyDef, StudyResult } from '../core/types';
 import { solveSpeeds } from '../core/kinematics';
 import { fmt, lt, t, tr } from '../i18n';
 import { Viewer, webglAvailable } from '../three/viewer';
@@ -450,6 +450,100 @@ function createStressPanel(
   return { el, refresh };
 }
 
+/** sRGB triple (0…1) of a CSS hex colour such as '#ff5a3c'. */
+function hexRgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/** Panel of an extra study (overload, fatigue): parameters, warnings, plots, checks and numbers. */
+function createStudyPanel(
+  getDef: () => StudyDef | undefined,
+  getRpm: () => number,
+  onResult: (r: StudyResult) => void,
+): { el: HTMLElement; refresh(): void } {
+  const first = getDef()!;
+  const values: Record<string, number> = {};
+  for (const p of first.params) values[p.id] = p.default;
+  let plotIndex = 0;
+  let last: StudyResult | null = null;
+  let timer = 0;
+  const warningsEl = h('ul', { class: 'lab-warnings', 'aria-live': 'polite' });
+  const checksEl = h('ul', { class: 'chk-list' });
+  const valuesEl = h('dl', { class: 'lab-values' });
+  const canvas = h('canvas', { class: 'fem-canvas', role: 'img' }) as HTMLCanvasElement;
+  const plotChips = h('div', { class: 'lab-choice', role: 'group' });
+  const colourFn = (v: number): string => cssColour(rainbow(v));
+
+  const drawPlot = (): void => {
+    if (!last || !last.plots.length) return;
+    const w = canvas.clientWidth;
+    if (w === 0) {
+      requestAnimationFrame(drawPlot);
+      return;
+    }
+    const hgt = 260;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(hgt * dpr);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    last.plots[Math.min(plotIndex, last.plots.length - 1)].draw(translateCtx(ctx), w, hgt, colourFn);
+  };
+
+  const refresh = (): void => {
+    const def = getDef();
+    if (!def) return;
+    const r = def.evaluate({ ...values }, getRpm());
+    last = r;
+    warningsEl.replaceChildren(...warningList(r.warnings));
+    checksEl.replaceChildren(...r.checks.map(checkRow));
+    checksHead.hidden = !r.checks.length;
+    valuesEl.replaceChildren(...r.values.flatMap((v) => [h('dt', null, lt(v.label)), h('dd', null, tr(v.value))]));
+    plotChips.hidden = r.plots.length < 2;
+    plotChips.replaceChildren(
+      ...r.plots.map((p, i) =>
+        h('button', { class: 'chip', 'aria-pressed': String(i === plotIndex), onclick: () => { plotIndex = i; plotChips.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i))); drawPlot(); } }, lt(p.label)),
+      ),
+    );
+    drawPlot();
+    onResult(r);
+  };
+  const controls = paramControls(first.params, values, (immediate) => {
+    window.clearTimeout(timer);
+    if (immediate) refresh();
+    else timer = window.setTimeout(refresh, 60);
+  });
+  const presets = first.presets?.length
+    ? h(
+        'div',
+        { class: 'lab-presets' },
+        ...first.presets.map((pr) =>
+          h('button', { class: 'chip', onclick: () => { Object.assign(values, pr.values); controls.sync(); refresh(); } }, lt(pr.label)),
+        ),
+      )
+    : null;
+  const checksHead = h('div', { class: 'info-label', style: 'margin-top:12px' }, t('studyChecks'));
+  const el = h(
+    'div',
+    { class: 'lab' },
+    h('p', { class: 'lab-intro' }, lt(first.intro)),
+    presets,
+    ...controls.els,
+    warningsEl,
+    h('div', { class: 'info-label', style: 'margin-top:12px' }, first.plotsTitle ? lt(first.plotsTitle) : t('studyPlots')),
+    plotChips,
+    canvas,
+    first.note ? h('p', { class: 'lab-hint' }, lt(first.note)) : null,
+    checksHead,
+    checksEl,
+    h('div', { class: 'info-label', style: 'margin-top:12px' }, t('studyValues')),
+    valuesEl,
+  );
+  return { el, refresh };
+}
+
 type PaintFinish = 'gloss' | 'metallic' | 'matte';
 /** How each finish sets the paint (gloss: the model's own clear-coated paint). */
 const FINISH: Record<Exclude<PaintFinish, 'gloss'>, { metalness: number; roughness: number; clearcoat: number; clearcoatRoughness: number }> = {
@@ -673,12 +767,16 @@ function createMountPanel(
   return { el, refresh };
 }
 
-type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure' | 'color';
+type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure' | 'overload' | 'fatigue' | 'color';
+
+/** The extra studies: one panel kind, two buttons. */
+type StudyPanel = 'overload' | 'fatigue';
+const isStudy = (p: Panel): p is StudyPanel => p === 'overload' || p === 'fatigue';
 
 /** Panels that show a static state: the animation is paused while they are open. */
 const isStaticPanel = (p: Panel): boolean => p === 'stress' || p === 'measure';
 /** Panels that zoom in on the working zone. */
-const isZoomed = (p: Panel): boolean => p === 'closeup' || p === 'mount' || p === 'measure';
+const isZoomed = (p: Panel): boolean => p === 'closeup' || p === 'mount' || p === 'measure' || isStudy(p);
 
 function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const viewport = h('div', { class: 'viewport' });
@@ -757,6 +855,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const stressBtn = base.stress ? toolBtn(icons.stress, t('stress')) : null;
   const mountBtn = base.mounting ? toolBtn(icons.mount, base.mounting.button ? lt(base.mounting.button) : t('mount')) : null;
   const measureBtn = base.measure ? toolBtn(icons.caliper, t('measure')) : null;
+  const overloadBtn = base.overload ? toolBtn(icons.overload, t('overload')) : null;
+  const fatigueBtn = base.fatigue ? toolBtn(icons.fatigue, t('fatigue')) : null;
   const colorBtn = base.paint ? toolBtn(icons.palette, t('color')) : null;
   // Part toggles (e.g. the fairings): shown → see-through → off → shown.
   type ToggleState = 'shown' | 'ghost' | 'hidden';
@@ -801,7 +901,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     }
   };
   // Two groups: what you see (parts, exploded, labels, section) and the analyses.
-  const analysis = [labBtn, forcesBtn, closeUpBtn, stressBtn, mountBtn, measureBtn, colorBtn].filter((b): b is HTMLButtonElement => !!b);
+  const analysis = [labBtn, forcesBtn, closeUpBtn, stressBtn, mountBtn, measureBtn, overloadBtn, fatigueBtn, colorBtn].filter((b): b is HTMLButtonElement => !!b);
   const toolList = h(
     'div',
     { class: 'tool-rail' },
@@ -1113,10 +1213,12 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     stressBtn?.setAttribute('aria-pressed', String(p === 'stress'));
     mountBtn?.setAttribute('aria-pressed', String(p === 'mount'));
     measureBtn?.setAttribute('aria-pressed', String(p === 'measure'));
+    overloadBtn?.setAttribute('aria-pressed', String(p === 'overload'));
+    fatigueBtn?.setAttribute('aria-pressed', String(p === 'fatigue'));
     // Static views: rotating would move the loaded tooth away from its colours / the part from the gauge.
     playBtn.disabled = isStatic(p);
     playBtn.title = isStatic(p) ? t('stressPaused') : '';
-    if (was === 'stress' && p !== 'stress') scene?.paintStress(null);
+    if ((was === 'stress' || isStudy(was)) && p !== was) scene?.paintStress(null);
     if (isStatic(was) && !isStatic(p)) {
       playing = playingBeforeStress;
       viewer?.requestRender();
@@ -1180,6 +1282,24 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
         },
       )
     : null;
+
+  /** Colours the parts a study marks (the rest fades); none: the model's own look. */
+  const paintStudy = (p: StudyPanel, r: StudyResult): void => {
+    if (panel !== p || !scene) return;
+    if (!r.marks?.length) scene.paintStress(null);
+    else {
+      const fields = new Map<string, (q: [number, number, number]) => [number, number, number]>();
+      for (const m of r.marks) {
+        const c = hexRgb(m.color);
+        fields.set(m.partId, () => c);
+      }
+      scene.paintStress(fields);
+    }
+    viewer?.requestRender();
+  };
+  const overloadPanel = base.overload ? createStudyPanel(() => mech.overload, () => rpm, (r) => paintStudy('overload', r)) : null;
+  const fatiguePanel = base.fatigue ? createStudyPanel(() => mech.fatigue, () => rpm, (r) => paintStudy('fatigue', r)) : null;
+  const studyOf = (p: StudyPanel) => (p === 'overload' ? { def: mech.overload, baseDef: base.overload, ui: overloadPanel } : { def: mech.fatigue, baseDef: base.fatigue, ui: fatiguePanel });
 
   const measurePanel = base.measure ? createMeasurePanel(base.id, () => mech.measure, () => updateMeasure()) : null;
 
@@ -1314,6 +1434,25 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     window.setTimeout(() => updateInsets(true, mech.camera.views.iso), 300);
   };
 
+  const openStudy = (p: StudyPanel): void => {
+    const { baseDef, ui } = studyOf(p);
+    if (!baseDef || !ui) return;
+    clearSelection();
+    setPanel(p);
+    sheet.open(lt(baseDef.title), ui.el, { kicker: lt(base.title) });
+    if (baseDef.section && !section) sectionBtn.click();
+    ui.refresh();
+    if (viewer) viewer.controls.minDistance = 8;
+    window.setTimeout(() => {
+      const def = studyOf(p).def;
+      if (!viewer || panel !== p) return;
+      if (def?.view) {
+        updateInsets();
+        viewer.viewFrom(def.view.dir, def.view.target, def.view.radius, true);
+      } else updateInsets(true, mech.camera.views.iso);
+    }, 300);
+  };
+
   const openColor = (): void => {
     clearSelection();
     setPanel('color');
@@ -1327,6 +1466,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   mountBtn?.addEventListener('click', () => (panel === 'mount' ? sheet.close() : openMount()));
   measureBtn?.addEventListener('click', () => (panel === 'measure' ? sheet.close() : openMeasure()));
   forcesBtn?.addEventListener('click', () => (panel === 'forces' ? sheet.close() : openForces()));
+  overloadBtn?.addEventListener('click', () => (panel === 'overload' ? sheet.close() : openStudy('overload')));
+  fatigueBtn?.addEventListener('click', () => (panel === 'fatigue' ? sheet.close() : openStudy('fatigue')));
   colorBtn?.addEventListener('click', () => (panel === 'color' ? sheet.close() : openColor()));
 
   sheet.onClose(() => {
@@ -1335,7 +1476,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     clearSelection();
     viewer?.requestRender();
     if (isZoomed(was)) updateInsets(true, mech.camera.views.iso);
-    else updateInsets(was === 'lab' || was === 'forces' || was === 'stress');
+    else updateInsets(was === 'lab' || was === 'forces' || was === 'stress' || isStudy(was));
   });
 
   playBtn.addEventListener('click', () => {
@@ -1349,6 +1490,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     if (panel === 'closeup') closeUpPanel?.refresh();
     if (panel === 'stress') stressPanel?.refresh();
     if (panel === 'mount') mountPanel?.refresh();
+    if (isStudy(panel)) studyOf(panel).ui?.refresh();
   });
   /** Into or out of the Cinematic mode: the scene is built again with the studio (or light) materials. */
   const setCinematic = (on: boolean): void => {
@@ -1446,6 +1588,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     else selected = null;
     if (panel === 'forces') forcesPanel?.refresh();
     if (panel === 'stress') stressPanel?.refresh();
+    if (isStudy(panel)) studyOf(panel).ui?.refresh();
     if (panel === 'measure') {
       scene.focus(mech.measure?.focusParts ?? null);
       measureOverlay?.dispose();

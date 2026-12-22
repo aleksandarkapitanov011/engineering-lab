@@ -39,6 +39,8 @@ export const icons = {
   mount: wrap('<rect x="9" y="3.5" width="6" height="7" rx="1"/><path d="M2 7h7M15 7h7"/><path d="M2 20 22 14.5"/><path d="M2 17h20" stroke-dasharray="1.8 1.8"/>'),
   stress: wrap('<path d="M3 20 12 4l9 16z"/><path d="M7.5 12h9M12 4v16M7.5 12 12 20l4.5-8"/>'),
   forces: wrap('<path d="M12 12V3.5M12 3.5 9 6.5M12 3.5l3 3M12 12h8.5M20.5 12l-3-3M20.5 12l-3 3"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M5 19l3.5-3.5" stroke-dasharray="2 2"/>'),
+  overload: wrap('<path d="M4 20h16"/><path d="M7 20V9h10v11"/><path d="M12 2.5v5.5M9.5 5.5 12 8l2.5-2.5"/><path d="m10 12 2.5 2.5-2 2 2.5 2.5" stroke-width="1.6"/>'),
+  fatigue: wrap('<path d="M3 4v16h18"/><path d="M5 6c3 0 5 6 8 9s5 3 7 3"/><path d="M5 12.5h2M9 12.5h2M13 12.5h2M17 12.5h2" stroke-width="1.2"/>'),
   sliders: wrap('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/>'),
   layers: wrap('<path d="M12 3 21 8l-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5" stroke-dasharray="2 2.2"/>'),
   bump: wrap('<circle cx="8" cy="9" r="4"/><path d="M8 9h0.01"/><path d="M2 19h5c2 0 3-4 5.5-4S16 19 18 19h4"/><path d="M8 13v2" stroke-dasharray="1.5 1.5"/>'),

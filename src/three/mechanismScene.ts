@@ -430,6 +430,13 @@ export class MechanismScene {
       for (const m of p.meshes) {
         if (m.geometry.getAttribute('color')) m.geometry.deleteAttribute('color');
       }
+      // Cut faces go back to the plain section colour.
+      for (const c of p.caps) {
+        const cm = c.material as THREE.MeshBasicMaterial;
+        cm.vertexColors = false;
+        cm.color.set(CAP_COLOR);
+        cm.needsUpdate = true;
+      }
       for (const s of p.mats) {
         const saved = this.stressSaved.get(s.mat);
         if (saved) {
@@ -477,6 +484,13 @@ export class MechanismScene {
           colors[3 * i + 2] = srgbToLinear(c[2]);
         }
         mesh.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      }
+      // The cut faces share the geometry: they show the same colours, a shade darker.
+      for (const c of p.caps) {
+        const cm = c.material as THREE.MeshBasicMaterial;
+        cm.vertexColors = true;
+        cm.color.setRGB(0.72, 0.72, 0.72);
+        cm.needsUpdate = true;
       }
       for (const s of p.mats) {
         this.stressSaved.set(s.mat, {
