@@ -14,6 +14,7 @@ import { createMaterialKit } from '../src/three/materials';
 import { boltedJoint } from '../src/mechanisms/bolted-joint';
 import * as P from '../src/mechanisms/bolted-joint/params';
 import { threadFacts } from '../src/mechanisms/bolted-joint/closeup';
+import { mountedOf } from '../src/mechanisms/bolted-joint/mounting';
 
 describe('bolted joint', () => {
   it('is registered in the bolts and threads folder', () => {
@@ -112,6 +113,25 @@ describe('bolted joint', () => {
     expect(at(y.nutTop - 0.75, 0)).toBeLessThan(firstTurn / 2); // the notch acts at the surface only
     expect(at(y.nutBottom - 1)).toBeLessThan(at(y.nutTop + 1) / 5); // below the nut the bolt is free
     expect(r.plots).toHaveLength(2);
+  });
+
+  it('shows the mounting errors: scatter of the method, settling, a tilted face, a missing washer', () => {
+    const md = boltedJoint.mounting!;
+    const levels = (v: Record<string, number>) => md.evaluate(v, 20).warnings.map((w) => w.level);
+    expect(levels({ method: 3, tilt: 0, washer: 1 })).toEqual(['ok']); // torque wrench, as designed
+    expect(levels({ method: 4, tilt: 0, washer: 1 })).toEqual(['ok']);
+    expect(levels({ method: 2, tilt: 0, washer: 1 })).toContain('error'); // impact wrench: the loosest bolts open
+    expect(levels({ method: 3, tilt: 0.5, washer: 1 })).toContain('error'); // bending of a tilted face
+    expect(levels({ method: 3, tilt: 0, washer: 0 })).toContain('warn');
+    const j = P.analyse(P.DEFAULT_CONFIG);
+    const r = mountedOf(j, 3, 0, true);
+    expect(r.band.max).toBeCloseTo(j.preload, 6); // the table torque gives the largest preload
+    expect(r.band.max / r.band.min).toBeCloseTo(1.6, 9);
+    const pose = md.evaluate({ method: 3, tilt: 0.5, washer: 1 }, 20).poses.nut;
+    // The nut turns about the centre of its bearing face: that point stays where it was.
+    const top = P.Y.nutTop;
+    expect(pose.origin[0] + pose.axis[0] * top).toBeCloseTo(0, 9);
+    expect(pose.origin[1] + pose.axis[1] * top).toBeCloseTo(top, 9);
   });
 
   it('builds every part into a model of a sensible size', () => {

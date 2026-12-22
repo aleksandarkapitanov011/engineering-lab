@@ -229,6 +229,14 @@ describe('optional component geometry', () => {
     expect(E.tiltBendingStress(210000, 10, 0, 34)).toBe(0);
   });
 
+  it('preload scatter of a tightening method', () => {
+    const s = E.preloadScatter(26000, 1.6);
+    expect(s.min).toBeCloseTo(20000, 6);
+    expect(s.max).toBeCloseTo(32000, 6);
+    expect(s.max / s.min).toBeCloseTo(1.6, 12);
+    expect(E.preloadScatter(26000, 1)).toEqual({ min: 26000, max: 26000 });
+  });
+
   it('thread load shares and flank pressure', () => {
     const q = E.threadLoadShares(5.6);
     expect(q).toHaveLength(6);

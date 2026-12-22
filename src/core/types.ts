@@ -443,6 +443,8 @@ export interface MountingDef {
   /** Heading and explanation of the pattern plot; the defaults describe the spur-gear plot. */
   patternTitle?: LText;
   patternNote?: LText;
+  /** Colour key under the plot; by default the contact-pattern scale and colours of the gear drives. */
+  patternLegend?: { color: string; label: LText }[];
   evaluate(values: Record<string, number>, inputRpm: number): MountingResult;
 }
 

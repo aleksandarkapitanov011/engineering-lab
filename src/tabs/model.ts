@@ -641,19 +641,21 @@ function createMountPanel(
       ),
     ),
   );
-  const legend = h(
-    'div',
-    { class: 'mount-legend' },
-    h('div', { class: 'fem-legend-bar', style: 'background:' + legendGradient() }),
-    h('div', { class: 'fem-legend-labels' }, h('span', null, '0'), h('span', null, t('mountMean')), h('span', null, '2× ' + t('mountMean'))),
-    h(
-      'div',
-      { class: 'cu-legend' },
-      h('span', null, h('i', { style: 'background:#ff2d55' }), t('mountInterference')),
-      h('span', null, h('i', { style: 'background:#38c6ff' }), t('mountBacklash')),
-      h('span', null, h('i', { style: 'background:#d9e0e8;opacity:.5' }), t('mountNoContact')),
-    ),
-  );
+  const legend = first.patternLegend
+    ? h('div', { class: 'mount-legend' }, h('div', { class: 'cu-legend' }, ...first.patternLegend.map((l) => h('span', null, h('i', { style: 'background:' + l.color }), lt(l.label)))))
+    : h(
+        'div',
+        { class: 'mount-legend' },
+        h('div', { class: 'fem-legend-bar', style: 'background:' + legendGradient() }),
+        h('div', { class: 'fem-legend-labels' }, h('span', null, '0'), h('span', null, t('mountMean')), h('span', null, '2× ' + t('mountMean'))),
+        h(
+          'div',
+          { class: 'cu-legend' },
+          h('span', null, h('i', { style: 'background:#ff2d55' }), t('mountInterference')),
+          h('span', null, h('i', { style: 'background:#38c6ff' }), t('mountBacklash')),
+          h('span', null, h('i', { style: 'background:#d9e0e8;opacity:.5' }), t('mountNoContact')),
+        ),
+      );
   const el = h(
     'div',
     { class: 'lab' },

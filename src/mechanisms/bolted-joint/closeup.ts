@@ -186,6 +186,7 @@ export function createCloseUp(j: Joint): CloseUpDef {
         object: group,
         update: () => ({ contacts: Math.floor(f.turns) }),
         dispose() {
+          group.removeFromParent();
           for (const d of disposables) d.dispose();
           for (const s of labels) {
             (s.material as THREE.SpriteMaterial).map?.dispose();

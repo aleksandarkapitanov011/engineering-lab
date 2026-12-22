@@ -333,3 +333,15 @@ export function flankPressure(F: number, d2: number, pitch: number, engagedLengt
   const H1 = 0.541266 * pitch;
   return F / (Math.PI * d2 * H1 * (engagedLength / pitch));
 }
+
+/**
+ * Scatter of the preload for a tightening method with the tightening factor αA = Fmax / Fmin (VDI 2230: about
+ * 1.2 for angle- or yield-controlled tightening, 1.6 for a torque wrench, 2.5 to 4 for an impact wrench or by
+ * feel), around the mean preload Fmean = (Fmin + Fmax) / 2. Units: N.
+ * @example preloadScatter(26000, 1.6) → { min: 20 000, max: 32 000 }
+ */
+export function preloadScatter(Fmean: number, alphaA: number): { min: number; max: number } {
+  assertPositive('Fmean', Fmean);
+  assertInRange('alphaA', alphaA, 1, 5);
+  return { min: (2 * Fmean) / (1 + alphaA), max: (2 * alphaA * Fmean) / (1 + alphaA) };
+}
