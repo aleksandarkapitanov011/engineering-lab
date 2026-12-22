@@ -18,6 +18,8 @@ import { gearShaft } from './gear-shaft';
 import { shaftsPreview } from './gear-shaft/preview';
 import { bearingUnit } from './bearing-unit';
 import { bearingsPreview } from './bearing-unit/preview';
+import { jawCoupling } from './jaw-coupling';
+import { couplingsPreview } from './jaw-coupling/preview';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -129,6 +131,20 @@ registerCategory({
   preview: bearingsPreview,
 });
 
+registerCategory({
+  id: 'couplings',
+  title: { bg: 'Съединители', en: 'Couplings' },
+  subtitle: {
+    bg: 'Еластичен съединител между двигател и помпа: момент, коефициент на режима, несъосност',
+    en: 'A flexible coupling between a motor and a pump: torque, operating factor, misalignment',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
+    <path ${line} d="M10 34 H32 V46 H10 M88 34 H110 V46 H88"/>
+    <path ${line} d="M32 20 H54 V60 H32 Z M66 20 H88 V60 H66 Z"/><path ${line} d="M54 26 H60 V54 H54 M66 26 H60"/>
+  </svg>`,
+  preview: couplingsPreview,
+});
+
 
 // ---------------------------------------------------------------- Models
 
@@ -139,4 +155,5 @@ registerEntry(boltedJoint);
 registerEntry(keyedHub);
 registerEntry(gearShaft);
 registerEntry(bearingUnit);
+registerEntry(jawCoupling);
 registerEntry(superbike);

@@ -42,5 +42,5 @@ everything up to and including it.
 5. A practice problem has an answer field (decimal comma or point) checked with `isExerciseAnswerRight`, a hint
    and the explanation.
 
-The machine element folders of Learn basics (bolts and threads, keys and splines, shafts, bearings) are the first models
+The machine element folders of Learn basics (bolts and threads, keys and splines, shafts, bearings, couplings) are the first models
 with a lesson.

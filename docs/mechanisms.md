@@ -181,6 +181,29 @@ bearing B as the NU 208 or a second 6208; `zFor(c)` moves the sleeve, the pinion
 - `motion.ts` – Working: start, warm-up by 30 K, the shaft and the pinion grow from bearing A (×100); the outer
   ring of the NU 208 with its rollers is held still by a counter-offset, so the inner ring slides under the rollers.
 
+## Jaw coupling – `jaw-coupling/` (Learn basics → Couplings)
+
+A 7.5 kW four-pole motor (1450 min⁻¹, shaft ø38) drives an end-suction centrifugal pump (shaft ø32) through a
+flexible jaw coupling on a common base plate: two C45 hubs ø80 × 45 with three 36° jaws each, keyed to the shafts
+(A 10 × 8 × 36, a set screw M8 over each key), and a polyurethane spider 92 Shore A with six legs between the jaws.
+The hubs stand E = 26 mm apart; each jaw stops s = 3 mm short of the other hub, so the jaws overlap by 20 mm. The
+sizes and ratings are representative of the class (T_KN 190 N·m, T_Kmax 380 N·m), not of a maker, and are marked as
+estimated on the selection sheet. Numbers from `core/engineering/couplings.ts` (`requiredCouplingTorque`,
+`elastomerTemperatureFactor`, `spiderLegForce`, `spiderPressure`, `legTorsionalStiffness`, `couplingTwist`,
+`misalignmentForce`) and `keys.ts`: T = 49.4 N·m, × KA 1.25 × St 1.2 (40 °C) → 74 N·m needed, a margin of 2.6 on
+T_KN – the ø38 bore, not the torque, decides the size; three loaded legs on Rm = 33 mm carry 499 N each, p = 1.78 MPa
+(6.9 MPa at T_KN); C_T ≈ 2300 N·m/rad, so the hubs twist 1.22° against each other; the keys bear 33 and 40 MPa; an
+allowed radial offset of 0.17 mm pushes the bearings with 255 N.
+
+The base, the motor, the pump and both shaft ends are fixed; the keys and hub A turn with the motor body, the spider
+with its own body, key B and hub B with the pump (all coupled 1:1 – the elastic twist is too small to draw). The
+guard is a static part with its own toggle (`toggles`). The assembly order: key A, hub A (warmed, set screw), the
+spider (optional, locked by hub B – the coupling still drives without it, metal on metal), key B, hub B, the guard.
+4 theory pages (how the torque gets across, choosing the size, pressure on the legs and twist, the three kinds of
+misalignment), a lesson at three levels, 3 drawings (assembly section through a jaw of each hub with the parts list,
+hub A at 2:1 with the bore as datum A and the runout of the outside and the jaw faces, the selection sheet with the
+torque chain, a leg between two jaws and the spider, key and misalignment tables).
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).

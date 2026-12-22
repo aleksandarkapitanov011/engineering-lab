@@ -1,0 +1,114 @@
+/**
+ * Jaw coupling (Learn basics → couplings): data checks with English inline everywhere, the lesson checks (every
+ * worked problem recomputed), the rating, spider and key numbers of the model against hand-worked values, the
+ * axial chain of the hubs, every part builds, and every sheet draws.
+ */
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import '../src/mechanisms';
+import { getMechanism } from '../src/core/registry';
+import { checkMechanism } from '../src/core/quality';
+import { checkLesson, lessonAt } from '../src/core/education';
+import { GDT_NOTES } from '../src/ui/gdt';
+import { createMaterialKit } from '../src/three/materials';
+import { jawCoupling } from '../src/mechanisms/jaw-coupling';
+import * as P from '../src/mechanisms/jaw-coupling/params';
+
+describe('jaw coupling', () => {
+  it('is registered in the couplings folder', () => {
+    expect(getMechanism('jaw-coupling')?.category).toBe('couplings');
+  });
+
+  it('passes the data checks, English inline included', () => {
+    const r = checkMechanism(jawCoupling, { inlineEnglish: true, sharedNotes: Object.keys(GDT_NOTES) });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('has a lesson whose printed answers match the engineering library', () => {
+    expect(checkLesson(jawCoupling.lesson!)).toEqual([]);
+    const at = (l: 'beginner' | 'intermediate' | 'engineer') => lessonAt(jawCoupling.lesson!, l);
+    expect(at('beginner').formulas.length).toBeLessThan(at('intermediate').formulas.length);
+    expect(at('intermediate').examples.length).toBeLessThan(at('engineer').examples.length);
+    expect(jawCoupling.quiz).toBe(jawCoupling.lesson!.quiz);
+  });
+
+  it('chooses the size and works out the spider and the keys', () => {
+    const j = P.J0;
+    expect(j.T).toBeCloseTo(49.39, 2); // 9549.3 · 7.5 / 1450
+    expect(j.St).toBe(1.2); // 40 °C
+    expect(j.Treq).toBeCloseTo(j.T * 1.25 * 1.2, 6);
+    expect(j.Treq).toBeLessThan(P.COUPLING.TKN);
+    expect(j.Tstart * j.St).toBeLessThan(P.COUPLING.TKmax);
+    expect(j.safety).toBeCloseTo(2.56, 2);
+    // Three legs on the mean radius carry the torque.
+    expect(P.RM).toBe(33);
+    expect(j.legF).toBeCloseTo((j.T * 1000) / (3 * 33), 6);
+    expect(j.p).toBeCloseTo(j.legF / (P.JAW_H * P.OVERLAP), 6);
+    expect(j.p).toBeCloseTo(1.78, 2);
+    expect(j.pRated).toBeCloseTo((j.p * P.COUPLING.TKN) / j.T, 6);
+    // The twist of the elastomer, about a degree.
+    expect(j.CT).toBeCloseTo(2316, -1);
+    expect((j.twist * 180) / Math.PI).toBeCloseTo(1.22, 2);
+    expect(j.squeeze).toBeCloseTo(j.twist * P.RM, 6);
+    // The keys are far below the allowed pressure; the smaller pump shaft is the more loaded.
+    expect(j.keyPumpP).toBeGreaterThan(j.keyMotorP);
+    expect(j.keyPumpP).toBeLessThan(P.P_ALLOW_KEY / 2);
+    // A misalignment of the allowed size pushes the bearings with C_r · ΔKr.
+    expect(P.analyse({ ...P.DEFAULT_CONFIG, radial: P.ALLOW.radial }).Fmis).toBeCloseTo(255, 6);
+  });
+
+  it('lays the hubs out: gap E, jaw clearance s, overlap, keys inside the hubs', () => {
+    const X = P.X;
+    const C = P.COUPLING;
+    expect(X.hubB0 - X.hubA1).toBe(C.E);
+    expect(X.hubA1 - X.hubA0).toBe(C.hubL);
+    expect(X.hubB1 - X.hubB0).toBe(C.hubL);
+    expect(X.hubB0 - X.jawA).toBe(C.s); // the jaws of A stop s short of hub B
+    expect(X.jawB - X.hubA1).toBe(C.s);
+    expect(X.jawA - X.jawB).toBe(P.OVERLAP);
+    expect(P.OVERLAP).toBe(20);
+    expect(X.spider1 - X.spider0).toBeLessThanOrEqual(C.E - 2); // the spider stays clear of both hub faces
+    expect(X.keyA - P.KEY_LENGTH / 2).toBeGreaterThanOrEqual(X.hubA0);
+    expect(X.keyA + P.KEY_LENGTH / 2).toBeLessThanOrEqual(X.hubA1);
+    expect(X.keyB - P.KEY_LENGTH / 2).toBeGreaterThanOrEqual(X.hubB0);
+    expect(X.keyB + P.KEY_LENGTH / 2).toBeLessThanOrEqual(X.hubB1);
+    expect(X.motorShaftEnd).toBeLessThan(X.hubA1); // the shaft ends stay inside the hubs
+    expect(X.pumpShaftEnd).toBeGreaterThan(X.hubB0);
+    expect(Math.max(P.BORE.motor, P.BORE.pump)).toBeLessThanOrEqual(C.boreMax);
+    expect(P.KEY_MOTOR.b).toBe(10);
+    expect(P.KEY_PUMP.b).toBe(10);
+  });
+
+  it('builds every part into a model of a sensible size', () => {
+    const kit = createMaterialKit();
+    const all = new THREE.Box3();
+    for (const p of jawCoupling.parts) {
+      const o = p.build({ materials: kit });
+      o.position.set(...p.position);
+      const pivot = new THREE.Group();
+      const body = jawCoupling.kinematics.bodies.find((b) => b.id === p.body);
+      if (body) pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...body.axis));
+      pivot.add(o);
+      pivot.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(pivot);
+      expect(b.isEmpty(), p.id).toBe(false);
+      all.union(b);
+    }
+    const size = all.getSize(new THREE.Vector3());
+    expect(size.x).toBeCloseTo(P.BASE.x1 - P.BASE.x0, -1);
+    expect(size.z).toBeCloseTo(P.BASE.w, -1);
+  });
+
+  it('the spider sits between the jaws without touching them', () => {
+    const kit = createMaterialKit();
+    const box = (id: string) => new THREE.Box3().setFromObject(jawCoupling.parts.find((p) => p.id === id)!.build({ materials: kit }));
+    const spider = box('spider');
+    expect(spider.max.z - spider.min.z).toBeCloseTo(P.X.spider1 - P.X.spider0, 0);
+    expect(spider.max.x).toBeLessThanOrEqual(P.COUPLING.jawRo);
+  });
+
+  it('draws every sheet', () => {
+    for (const d of jawCoupling.drawings) expect(d.render()).toContain('<svg');
+  });
+});

@@ -171,6 +171,25 @@ describe('bearings', () => {
     expect(E.stribeckMaxLoad(5000, 14, 'roller')).toBeCloseTo(1642.857, 3);
     expect(E.stribeckMaxLoad(1800, 9, 'ball')).toBe(1000);
   });
+  it('jaw couplings: rating, spider legs, stiffness, twist and misalignment force', () => {
+    expect(E.elastomerTemperatureFactor(20)).toBe(1);
+    expect(E.elastomerTemperatureFactor(40)).toBeCloseTo(1.2, 12);
+    expect(E.elastomerTemperatureFactor(50)).toBeCloseTo(1.3, 12);
+    expect(E.elastomerTemperatureFactor(80)).toBeCloseTo(1.8, 12);
+    expect(() => E.elastomerTemperatureFactor(90)).toThrow();
+    expect(E.requiredCouplingTorque(49.4, 1.25, 1.2)).toBeCloseTo(74.1, 9);
+    expect(() => E.requiredCouplingTorque(49.4, 0.9)).toThrow();
+    // Three loaded legs on a mean radius of 33 mm.
+    expect(E.spiderLegForce(49.4, 3, 33)).toBeCloseTo(49400 / 99, 9);
+    expect(E.spiderPressure(49.4, 3, 33, 14, 20)).toBeCloseTo(49400 / 99 / 280, 9);
+    const CT = E.legTorsionalStiffness(35, 14, 20, 13.8, 3, 33);
+    expect(CT).toBeCloseTo((3 * ((35 * 280) / 13.8) * 33 * 33) / 1000, 6);
+    // The twist times the stiffness is the torque again, and the leg squeeze φ·Rm is F / k.
+    const phi = E.couplingTwist(49.4, CT);
+    expect(phi * CT).toBeCloseTo(49.4, 9);
+    expect(phi * 33).toBeCloseTo(E.spiderLegForce(49.4, 3, 33) / ((35 * 280) / 13.8), 9);
+    expect(E.misalignmentForce(1500, -0.2)).toBeCloseTo(300, 9);
+  });
   it('life factor for reliability (ISO 281)', () => {
     expect(E.reliabilityFactor(90)).toBeCloseTo(1, 12);
     // The ISO 281 table: 95 % → 0.64, 97 % → 0.47, 99 % → 0.25.
