@@ -54,6 +54,23 @@ T = 149 N·m, key pressure 82.9 MPa (S = 1.21 for a steel hub), the length a cas
 6 × 26 × 30 spline for comparison (42 MPa). 4 theory pages, a lesson at three levels, 3 drawings (assembly with
 section A–A, the shaft with its keyway, the key with the ISO/R 773 table and the keyway fits).
 
+The pulley, the end washer and the bolt are a body of their own (`hub`), coupled to the shaft, so that the mounting
+view can turn, tilt or move the hub on the shaft. The Model tab has the full analysis panel, each tool built from
+one configuration (`params.ts`: `analyse(config)` – power, speed, key length and form, hub material):
+
+- `lab.ts` – Parameters: rebuilds the key, its keyway and the hub; checks the key pressure in the hub against the
+  hub material and names the key length needed, or two keys, a spline or a thicker shaft.
+- `forces.ts` – Forces (`still`): the key flanks (hub above the shaft surface, shaft below) and the belt pull, with
+  the power carried and a service factor KA; pressure in the hub and the shaft, shear of the key.
+- `closeup.ts` – Key: a section across the shaft over the model, turning with it: the loaded flanks, the shear
+  plane and the gap over the key.
+- `stress.ts` – FEM: an analytical field (stated as such): the key bearing unevenly (most towards the shoulder),
+  the shaft in torsion and the bending of the belt pull with notches at the keyway end and the shoulder, the hub
+  along its keyway; plots of the pressure along the key and of the stress along the shaft.
+- `mounting.ts` – Mounting: a worn key (play, the key bearing on two edges), a loose hub, a loose end bolt, a key
+  with no gap on top.
+- `measure.ts` – Measuring: the keyway depth across the shaft, d − t1 = 26 (0 / −0.2).
+
 ## Shaft on two bearings – `gear-shaft/` (Learn basics → Shafts)
 
 A stepped C45 shaft (ø30 / ø35 / ø44 collar / ø40 / ø35) turns in two 6207 ball bearings in two split pedestals
