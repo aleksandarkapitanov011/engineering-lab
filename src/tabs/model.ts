@@ -1345,6 +1345,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     cineBtn.setAttribute('aria-pressed', String(on));
     setToolMenu(false);
     if (on && selected) select(null);
+    if (on && panel !== 'none') sheet.close(); // (it would lie over the buttons of the showcase)
     cineBusy.hidden = false;
     // Let the "busy" note show before the rebuild takes the main thread.
     requestAnimationFrame(() =>
