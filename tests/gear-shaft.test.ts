@@ -18,6 +18,7 @@ import { elasticLine } from '../src/mechanisms/gear-shaft/closeup';
 import { stressModel } from '../src/mechanisms/gear-shaft/stress';
 import { failureTorques } from '../src/mechanisms/gear-shaft/overload';
 import { seatFatigue } from '../src/mechanisms/gear-shaft/fatigue';
+import { cycleAt as motionCycle, growthAt } from '../src/mechanisms/gear-shaft/motion';
 
 describe('shaft on two bearings', () => {
   it('is registered in the shafts folder', () => {
@@ -244,5 +245,18 @@ describe('shaft on two bearings', () => {
     const r = gearShaft.fatigue!.evaluate({ power: 75, Rz: 63 }, 0);
     expect(r.warnings[0].level).toBe('error');
     expect(r.marks).toEqual([{ partId: 'shaft', color: '#ff5a3c' }]);
+  });
+
+  it('working cycle: warm, the shaft grows 55 µm from bearing A and is back at rest after cooling', () => {
+    expect(motionCycle(0)).toEqual({ speed: 0, dT: 0 });
+    expect(motionCycle(10).dT).toBe(40);
+    expect(growthAt(40) * 1000).toBeCloseTo(55.2, 1);
+    expect(motionCycle(16.999).dT).toBeLessThan(0.01);
+    const m = gearShaft.motions![0];
+    const grow = new THREE.Group();
+    m.pose(10, (id) => (id === 'grow' ? grow : undefined), () => undefined);
+    expect((grow.scale.x - 1) * P.SPAN).toBeCloseTo(growthAt(40) * 100, 6);
+    m.pose(0, (id) => (id === 'grow' ? grow : undefined), () => undefined);
+    expect(grow.scale.x).toBe(1);
   });
 });
