@@ -594,8 +594,9 @@ export function lt(text: LText): string {
 
 /** Number formatting with the locale decimal separator. */
 export function fmt(n: number, digits = 0): string {
-  return n.toLocaleString(current === 'bg' ? 'bg-BG' : 'en-GB', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
+  const key = `${current}${digits}`;
+  let f = formats.get(key);
+  if (!f) formats.set(key, (f = new Intl.NumberFormat(current === 'bg' ? 'bg-BG' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits })));
+  return f.format(n);
 }
+const formats = new Map<string, Intl.NumberFormat>();

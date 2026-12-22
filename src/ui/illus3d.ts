@@ -19,6 +19,7 @@ import { t as tx } from '../i18n';
 import { compileScene } from '../three/batch';
 import { isMobileDevice } from '../three/cinematic';
 import { createMaterialKit, type MaterialKit } from '../three/materials';
+import { breathe } from '../three/slices';
 import { circlePath, creased, extrudeCentered, shapeFromPoints } from '../three/geom';
 import { icons } from './icons';
 import { label, makeRoot, svg } from './illus';
@@ -28,9 +29,10 @@ export const FIG_H = 300;
 const DPR = 2;
 
 // ------------------------------------------------------------------ shared renderer
+let gl: THREE.WebGLRenderer | null = null;
 let shared: { renderer: THREE.WebGLRenderer; env: THREE.Texture } | null = null;
-function renderer(): { renderer: THREE.WebGLRenderer; env: THREE.Texture } {
-  if (shared) return shared;
+function context(): THREE.WebGLRenderer {
+  if (gl) return gl;
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   r.debug.checkShaderErrors = import.meta.env.DEV;
   r.setPixelRatio(1);
@@ -38,11 +40,28 @@ function renderer(): { renderer: THREE.WebGLRenderer; env: THREE.Texture } {
   r.setClearColor(0x000000, 0);
   r.toneMapping = THREE.ACESFilmicToneMapping;
   r.toneMappingExposure = 1.1;
+  return (gl = r);
+}
+function renderer(): { renderer: THREE.WebGLRenderer; env: THREE.Texture } {
+  if (shared) return shared;
+  const r = context();
   const pmrem = new THREE.PMREMGenerator(r);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
   shared = { renderer: r, env };
   return shared;
+}
+
+/** Makes what the figures share ahead of the first one, so that turning to its page is not held up. */
+export async function warmFigures(): Promise<void> {
+  try {
+    await breathe();
+    context();
+    await breathe();
+    renderer();
+  } catch {
+    // No WebGL: the figures will say so.
+  }
 }
 
 function newScene(): THREE.Scene {
@@ -203,6 +222,8 @@ export function figure3d(host: HTMLElement, build: (ctx: Fig3DContext) => (t: nu
   let scene: THREE.Scene | null = null;
   let camera: THREE.PerspectiveCamera | null = null;
   let update: ((t: number, dt: number) => void) | null = null;
+  let begun = false;
+  let gone = false;
   let ready = false; // its shaders are compiled
   const pins: { at: THREE.Vector3 | (() => THREE.Vector3); el: SVGTextElement; dx: number; dy: number }[] = [];
   const project = (p: THREE.Vector3): [number, number] => {
@@ -212,49 +233,59 @@ export function figure3d(host: HTMLElement, build: (ctx: Fig3DContext) => (t: nu
   const { handle, overlay } = figureLoop(
     host,
     (t, dt, ctx2d, canvas) => {
-      if (!scene) {
-        scene = newScene();
-        camera = new THREE.PerspectiveCamera(32, FIG_W / FIG_H, 1, 4000);
-        const c: Fig3DContext = {
-          scene,
-          camera,
-          kit: createMaterialKit(),
-          overlay,
-          view(target, dir, radius) {
-            const d = new THREE.Vector3(dir.x, dir.y, dir.z).normalize();
-            const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera!.fov / 2));
-            const tg = new THREE.Vector3(target.x, target.y, target.z);
-            camera!.position.copy(tg).addScaledVector(d, dist);
-            camera!.lookAt(tg);
-            camera!.near = Math.max(1, dist - radius * 3);
-            camera!.far = dist + radius * 3;
-            camera!.updateProjectionMatrix();
-          },
-          pin(at, text, o = {}) {
-            const el = label(overlay, 0, 0, text, { size: 14, weight: 700, ...o });
-            el.classList.add('illus3d-label');
-            pins.push({ at, el, dx: o.dx ?? 0, dy: o.dy ?? 0 });
-            return el;
-          },
-          project,
-        };
-        update = build(c);
-        update(t, 0);
-        // The page can be read meanwhile; the picture comes as soon as it can be drawn without a stall.
-        const first = (): void => {
-          ready = true;
-          if (scene) drawFrame(t, 0, ctx2d, canvas);
-        };
-        compileScene(renderer().renderer, scene, camera).then(first, first);
+      if (!begun) {
+        begun = true;
+        void prepare(t, ctx2d, canvas);
       }
       if (ready) drawFrame(t, dt, ctx2d, canvas);
     },
     () => {
+      gone = true;
       if (scene) disposeScene(scene);
       scene = null;
       update = null;
     },
   );
+  /** Step by step: the page can be read, scrolled and turned meanwhile; the picture comes when it can be drawn. */
+  const prepare = async (t: number, ctx2d: CanvasRenderingContext2D | null, canvas: HTMLCanvasElement): Promise<void> => {
+    await breathe();
+    if (gone) return;
+    scene = newScene();
+    camera = new THREE.PerspectiveCamera(32, FIG_W / FIG_H, 1, 4000);
+    const c: Fig3DContext = {
+      scene,
+      camera,
+      kit: createMaterialKit(),
+      overlay,
+      view(target, dir, radius) {
+        const d = new THREE.Vector3(dir.x, dir.y, dir.z).normalize();
+        const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera!.fov / 2));
+        const tg = new THREE.Vector3(target.x, target.y, target.z);
+        camera!.position.copy(tg).addScaledVector(d, dist);
+        camera!.lookAt(tg);
+        camera!.near = Math.max(1, dist - radius * 3);
+        camera!.far = dist + radius * 3;
+        camera!.updateProjectionMatrix();
+      },
+      pin(at, text, o = {}) {
+        const el = label(overlay, 0, 0, text, { size: 14, weight: 700, ...o });
+        el.classList.add('illus3d-label');
+        pins.push({ at, el, dx: o.dx ?? 0, dy: o.dy ?? 0 });
+        return el;
+      },
+      project,
+    };
+    await breathe();
+    if (gone) return;
+    update = build(c);
+    await breathe();
+    if (gone) return;
+    update(t, 0);
+    await compileScene(renderer().renderer, scene, camera, null, () => !gone).catch(() => undefined);
+    if (gone) return;
+    ready = true;
+    drawFrame(t, 0, ctx2d, canvas);
+  };
   const drawFrame = (t: number, dt: number, ctx2d: CanvasRenderingContext2D | null, canvas: HTMLCanvasElement): void => {
     update!(t, dt);
     camera!.updateMatrixWorld();

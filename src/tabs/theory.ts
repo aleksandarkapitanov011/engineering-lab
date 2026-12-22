@@ -14,6 +14,7 @@ import { transmissionRatio } from '../core/kinematics';
 import { coverPreview, thumbnail } from '../three/thumbs';
 import { h, fromHTML, capturePointer } from '../ui/dom';
 import { icons } from '../ui/icons';
+import { warmFigures } from '../ui/illus3d';
 import {
   arrowRight,
   arrowUpLeft,
@@ -372,7 +373,11 @@ function createTheoryTab(mech: Mechanism): TabView {
   const layNext = (): void => {
     queue = window.setTimeout(() => {
       const [leaf] = waiting;
-      if (!leaf) return fitOnce();
+      if (!leaf) {
+        fitOnce();
+        void warmFigures();
+        return;
+      }
       if (!anim && !drag && document.fonts?.status !== 'loading' && wake(leaf)) settlePage(leaf);
       layNext();
     }, 120);

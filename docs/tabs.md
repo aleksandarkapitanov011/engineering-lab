@@ -31,6 +31,8 @@ Pinch-zoom and pan; an element wrapped with a `note` key opens its explanation.
 Spiral notebook: cover (3D photo or `coverSketch`), contents, pages with notebook markup and annotations, quiz.
 Pages turn by finger, buttons or arrow keys. Figures are SVG (`ui/illus.ts`) or 3D (`ui/illus3d.ts`:
 `figure3d`, `sheet3d`); the superbike's are drawn on the real bike (`superbike/theoryFigs.ts`, `theoryFigs2.ts`).
+A 3D figure is prepared in short steps once its page is open; what all of them share is made ahead (`warmFigures`),
+when the last page of the notebook is set.
 
 Setting a page's text is slow on a phone, so the cover is shown alone: the pages wait (`.waiting`, `content-visibility`)
 and are set one by one while nothing moves, or when a turn uncovers them. On a phone the book is as tall as its longest
