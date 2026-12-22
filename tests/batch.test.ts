@@ -1,7 +1,7 @@
 /** Batches (src/three/batch.ts): like pieces are drawn together, and only while they look like the rest. */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { PartBatch } from '../src/three/batch';
+import { PartBatch, compileScene } from '../src/three/batch';
 
 const shape = new THREE.BoxGeometry(1, 2, 3);
 const steel = (o: THREE.MeshStandardMaterialParameters = {}): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> =>
@@ -91,5 +91,18 @@ describe('PartBatch', () => {
     const glass = [steel({ transparent: true, opacity: 0.4 }), steel({ transparent: true, opacity: 0.4 })];
     const links = [0, 1].map(() => new THREE.InstancedMesh(shape, new THREE.MeshStandardMaterial(), 2));
     expect(setup([...bent, ...glass, ...links]).batched).toHaveLength(0);
+  });
+});
+
+describe('compileScene', () => {
+  it('compiles only what draws itself, and leaves the materials in place', async () => {
+    const m = [steel(), steel(), steel({ side: THREE.DoubleSide })];
+    const { scene } = setup(m);
+    const mats = m.map((x) => x.material);
+    let seen: boolean[] = [];
+    const renderer = { compileAsync: () => ((seen = m.map((x) => !!x.material)), Promise.resolve()) } as unknown as THREE.WebGLRenderer;
+    await compileScene(renderer, scene, new THREE.PerspectiveCamera());
+    expect(seen).toEqual([false, false, true]);
+    expect(m.map((x) => x.material)).toEqual(mats);
   });
 });

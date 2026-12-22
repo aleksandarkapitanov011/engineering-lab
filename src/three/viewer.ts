@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Vec3 } from '../core/types';
 import type { Theme } from '../core/storage';
+import { compileScene } from './batch';
 import { isMobileDevice, studioEnvironment, studioFloor } from './cinematic';
 import { StudioPost } from './post';
 
@@ -122,6 +123,8 @@ export class Viewer {
     theme: Theme,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // (Asking for shader errors makes the page wait for the graphics card, once per shader.)
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.setPixelRatio(this.liteRatio());
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -715,7 +718,7 @@ export class Viewer {
       this.warming = null;
       this.requestRender();
     };
-    this.warming = this.renderer.compileAsync(this.scene, this.camera).then(done, done);
+    this.warming = compileScene(this.renderer, this.scene, this.camera).then(done, done);
     return this.warming;
   }
 

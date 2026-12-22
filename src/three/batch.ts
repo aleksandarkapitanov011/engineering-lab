@@ -150,6 +150,7 @@ export class PartBatch {
       scene.add(batch);
     }
     this.after();
+    batches.set(scene, this);
     scene.onBeforeRender = () => this.before();
     scene.onAfterRender = () => this.after();
   }
@@ -229,13 +230,41 @@ export class PartBatch {
     for (const b of this.batches) b.mesh.visible = false;
   }
 
+  /** Takes the material off every piece its batch draws now, or would if it were shown; the returned function puts them back. */
+  setAside(): () => void {
+    this.scene.updateMatrixWorld();
+    this.before();
+    const taken = this.batches.flatMap((b) => b.pieces.filter((p) => p.shown || !p.inView).map((p) => [p.mesh, p.mesh.material] as const));
+    this.after();
+    for (const [m] of taken) (m as { material?: THREE.Material }).material = undefined;
+    return () => {
+      for (const [m, mat] of taken) m.material = mat;
+    };
+  }
+
   dispose(): void {
     this.after();
+    batches.delete(this.scene);
     this.scene.onBeforeRender = this.scene.onAfterRender = () => undefined;
     for (const { mesh } of this.batches) {
       mesh.removeFromParent();
       mesh.dispose();
       (mesh.material as THREE.Material).dispose();
     }
+  }
+}
+
+const batches = new WeakMap<THREE.Scene, PartBatch>();
+
+/**
+ * Compiles the shaders of a scene without blocking the page, where the GPU driver can. Pieces that a batch draws are
+ * left out: their own shaders are needed only once they stand out.
+ */
+export function compileScene(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<unknown> {
+  const back = batches.get(scene)?.setAside();
+  try {
+    return renderer.compileAsync(scene, camera);
+  } finally {
+    back?.();
   }
 }

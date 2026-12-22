@@ -37,6 +37,7 @@ export function renderOrthoViews(mech: Mechanism, scaleMm: number, jobs: Job[]):
   void (mech.preload?.() ?? Promise.resolve()).then(() => requestAnimationFrame(() => {
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.debug.checkShaderErrors = import.meta.env.DEV;
     renderer.setPixelRatio(1);
     renderer.setClearColor(0x000000, 0);
     renderer.localClippingEnabled = true;

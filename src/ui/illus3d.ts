@@ -16,6 +16,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { IllustrationHandle } from '../core/types';
 import { gearOutline, type OutlineOptions } from '../core/involute';
 import { t as tx } from '../i18n';
+import { compileScene } from '../three/batch';
 import { isMobileDevice } from '../three/cinematic';
 import { createMaterialKit, type MaterialKit } from '../three/materials';
 import { circlePath, creased, extrudeCentered, shapeFromPoints } from '../three/geom';
@@ -31,6 +32,7 @@ let shared: { renderer: THREE.WebGLRenderer; env: THREE.Texture } | null = null;
 function renderer(): { renderer: THREE.WebGLRenderer; env: THREE.Texture } {
   if (shared) return shared;
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.debug.checkShaderErrors = import.meta.env.DEV;
   r.setPixelRatio(1);
   r.setSize(FIG_W * DPR, FIG_H * DPR, false);
   r.setClearColor(0x000000, 0);
@@ -201,6 +203,7 @@ export function figure3d(host: HTMLElement, build: (ctx: Fig3DContext) => (t: nu
   let scene: THREE.Scene | null = null;
   let camera: THREE.PerspectiveCamera | null = null;
   let update: ((t: number, dt: number) => void) | null = null;
+  let ready = false; // its shaders are compiled
   const pins: { at: THREE.Vector3 | (() => THREE.Vector3); el: SVGTextElement; dx: number; dy: number }[] = [];
   const project = (p: THREE.Vector3): [number, number] => {
     const v = p.clone().project(camera!);
@@ -236,21 +239,33 @@ export function figure3d(host: HTMLElement, build: (ctx: Fig3DContext) => (t: nu
           project,
         };
         update = build(c);
+        update(t, 0);
+        // The page can be read meanwhile; the picture comes as soon as it can be drawn without a stall.
+        const first = (): void => {
+          ready = true;
+          if (scene) drawFrame(t, 0, ctx2d, canvas);
+        };
+        compileScene(renderer().renderer, scene, camera).then(first, first);
       }
-      update!(t, dt);
-      camera!.updateMatrixWorld();
-      for (const p of pins) {
-        const [x, y] = project(typeof p.at === 'function' ? p.at() : p.at);
-        p.el.setAttribute('x', (x + p.dx).toFixed(1));
-        p.el.setAttribute('y', (y + p.dy).toFixed(1));
-      }
-      renderer().renderer.render(scene, camera!);
-      blit(ctx2d, canvas);
+      if (ready) drawFrame(t, dt, ctx2d, canvas);
     },
     () => {
       if (scene) disposeScene(scene);
+      scene = null;
+      update = null;
     },
   );
+  const drawFrame = (t: number, dt: number, ctx2d: CanvasRenderingContext2D | null, canvas: HTMLCanvasElement): void => {
+    update!(t, dt);
+    camera!.updateMatrixWorld();
+    for (const p of pins) {
+      const [x, y] = project(typeof p.at === 'function' ? p.at() : p.at);
+      p.el.setAttribute('x', (x + p.dx).toFixed(1));
+      p.el.setAttribute('y', (y + p.dy).toFixed(1));
+    }
+    renderer().renderer.render(scene!, camera!);
+    blit(ctx2d, canvas);
+  };
   return handle;
 }
 

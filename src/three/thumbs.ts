@@ -88,6 +88,7 @@ function setup(): { renderer: THREE.WebGLRenderer; scene: THREE.Scene } {
   if (renderer && scene) return { renderer, scene };
   const canvas = document.createElement('canvas');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setPixelRatio(1);
   renderer.setSize(W, H, false);
   renderer.setClearColor(0x000000, 0);

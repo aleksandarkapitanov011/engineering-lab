@@ -450,6 +450,7 @@ function createAssembleTab(mech: Mechanism, ctx: AppContext): TabView {
         if (mode === 'assemble') scene.showGhost(selected);
         else scene.highlight(selected);
       }
+      void viewer.warmUp();
       const s = scene;
       const v = viewer;
       cleanups.push(

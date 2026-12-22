@@ -40,6 +40,7 @@ export async function renderThumbnails(
     return;
   }
   renderer.setSize(W, H, false);
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setPixelRatio(1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
