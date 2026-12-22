@@ -9,10 +9,19 @@ import { writePack } from '../scripts/packWriter';
 import { setLang } from '../src/i18n';
 import { shippedPicture, trayPicture, viewPicture } from '../src/three/shipped';
 import { FINISHES, withFinish } from '../src/three/finish';
+import { decodeShape, decoderReady } from '../src/three/packShapes';
+import { streamPack, type FromPackWorker } from '../src/three/packWorker';
 import { readHeader, readPack, unzip } from '../src/three/partsPack';
+import { onPicture, pictureReady } from '../src/three/pictures';
 
 const noPicture = (): never => {
   throw new Error('no textures here');
+};
+/** A download that comes in pieces of `n` bytes. */
+const slowly = (b: Uint8Array, n: number): Response => {
+  let at = 0;
+  const body = new ReadableStream<Uint8Array>({ pull: (c) => (at < b.length ? c.enqueue(b.slice(at, (at += n))) : c.close()) });
+  return new Response(body as ReadableStream<Uint8Array<ArrayBuffer>>, { headers: { 'content-length': String(b.length) } });
 };
 const buffer = (b: Uint8Array): ArrayBuffer => b.slice().buffer as ArrayBuffer;
 const pack = async (o: THREE.Object3D): Promise<THREE.Object3D> => (await readPack(buffer(await writePack(new Map([['p', o]]), 'x', noPicture, 0.001)))).get('p')!;
@@ -69,6 +78,27 @@ describe('model pack', () => {
     expect(v.geometry.index!.count).toBe(valve.geometry.index!.count);
   });
 
+  it('is read the same piece by piece, as it comes', async () => {
+    const root = new THREE.Group().add(new THREE.Mesh(new THREE.SphereGeometry(2, 24, 16), new THREE.MeshStandardMaterial()), new THREE.Mesh(new THREE.BoxGeometry(1, 2, 3), new THREE.MeshStandardMaterial()));
+    const zipped = await writePack(new Map([['p', root]]), 'x', noPicture, 0.001);
+    const { header, bin } = readHeader(await unzip(buffer(zipped)));
+    await decoderReady;
+    const whole = header.geometries.map((g) => decodeShape(g, bin));
+    for (const file of [zipped, new Uint8Array(await unzip(buffer(zipped)))]) {
+      const heard: FromPackWorker[] = [];
+      await streamPack(slowly(file, 100), (m) => heard.push(m));
+      const shapes = heard.flatMap((m) => (m.kind === 'shapes' ? m.shapes : []));
+      expect(shapes).toEqual(whole);
+      expect(heard.filter((m) => m.kind === 'progress').at(-1)).toEqual({ kind: 'progress', loaded: file.length, total: file.length });
+      expect(heard.findIndex((m) => m.kind === 'header')).toBeLessThan(heard.findIndex((m) => m.kind === 'shapes'));
+      expect(heard.at(-1)).toEqual({ kind: 'done' });
+    }
+    const plain = new Uint8Array(await unzip(buffer(zipped)));
+    await expect(streamPack(slowly(plain.slice(0, -200), 100), () => undefined)).rejects.toThrow('cut short');
+    await expect(streamPack(slowly(new Uint8Array(400), 100), () => undefined)).rejects.toThrow('not a model pack');
+    await expect(streamPack(new Response('', { status: 404 }), () => undefined)).rejects.toThrow('404');
+  });
+
   it('refuses what it cannot hold', async () => {
     await expect(pack(new THREE.Group().add(new THREE.Line()))).rejects.toThrow('groups and meshes');
     await expect(pack(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshToonMaterial()))).rejects.toThrow('cannot be kept');
@@ -106,5 +136,22 @@ describe('shipped models', () => {
   it('follow every module the builders use', () => {
     const files = modulesOf([PACKS.superbike.parts]);
     for (const f of ['glb', 'engine', 'livery', 'tyres']) expect(files).toContain(`src/mechanisms/superbike/${f}.ts`);
+  });
+});
+
+describe('pictures on their way', () => {
+  it('reach whoever takes them, also those that came first', () => {
+    const [a, b, c] = [new THREE.Texture(), new THREE.Texture(), new THREE.Texture()];
+    const got: THREE.Texture[] = [];
+    pictureReady(a);
+    onPicture((t) => got.push(t));
+    pictureReady(b);
+    onPicture(null);
+    expect(got).toEqual([a, b]);
+    onPicture(null);
+    onPicture((t) => got.push(t));
+    pictureReady(c);
+    onPicture(null);
+    expect(got).toEqual([a, b, c]);
   });
 });

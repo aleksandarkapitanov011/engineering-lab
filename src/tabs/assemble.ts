@@ -468,7 +468,7 @@ function createAssembleTab(mech: Mechanism, ctx: AppContext): TabView {
       if (img) img.src = url;
     });
     if (await left()) return;
-    const v = (viewer = new Viewer(viewport, ctx.theme()));
+    const v = (viewer = Viewer.take(viewport, ctx.theme()));
     cleanups.push(ctx.onThemeChange((th) => v.setTheme(th)));
     v.setInsets(70, 0);
     if (await left()) return;

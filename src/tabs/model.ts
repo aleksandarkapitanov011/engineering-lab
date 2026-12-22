@@ -1472,7 +1472,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
         viewport.replaceChildren(h('p', { class: 'webgl-error' }, t('webglError')));
         return;
       }
-      viewer = new Viewer(viewport, ctx.theme());
+      viewer = Viewer.take(viewport, ctx.theme());
       // The light view by default; the studio look (spotlight, soft shadows, glow) only in the Cinematic mode.
       viewer.setStudio(cinematic);
       viewer.controls.autoRotate = cinematic;

@@ -8,29 +8,17 @@
  * vertices and indices, and the pictures as WebP. All of it gzipped (the server does not do it for such a file).
  */
 import * as THREE from 'three';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Mechanism } from '../core/types';
 import { withFinish, type Finish } from './finish';
+import { decodeShape, decoderReady, PACK_MAGIC, PACK_VERSION, type PackGeometry, type Shape } from './packShapes';
+import type { FromPackWorker } from './packWorker';
 import { keepParts } from './partCopies';
+import { pictureReady } from './pictures';
+import { inSlices } from './slices';
 
-export const PACK_MAGIC = 0x4b50444d; // "MDPK"
-export const PACK_VERSION = 2;
+export { PACK_MAGIC, PACK_VERSION };
 
-/** [byte offset, byte length, count, stride] of a compressed array. */
-export type View = [number, number, number, number];
-export interface PackAttribute {
-  view: View;
-  size: number;
-  /** Unit normals, stored as directions (octahedral). Anything else: whole steps up from min, per component. */
-  oct?: true;
-  min?: number[];
-  step?: number[];
-}
-export interface PackGeometry {
-  attributes: Record<string, PackAttribute>;
-  index: View;
-  tags: Record<string, unknown>;
-}
+export type { PackAttribute, PackGeometry, View } from './packShapes';
 export interface PackTexture {
   image: [number, number, string];
   /** The picture is drawn on while the model runs (a display): it comes as a canvas. */
@@ -97,35 +85,17 @@ function unpackValue(v: unknown): unknown {
 }
 const unpackTags = (tags: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(tags).map(([k, v]) => [k, unpackValue(v)]));
 
-function readGeometry(g: PackGeometry, bin: Uint8Array): THREE.BufferGeometry {
+function makeGeometry(g: PackGeometry, shape: Shape): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry();
-  const raw = ([at, length]: View): Uint8Array => bin.subarray(at, at + length);
-  for (const [name, a] of Object.entries(g.attributes)) {
-    const [, , count, stride] = a.view;
-    const bytes = new Uint8Array(count * stride);
-    MeshoptDecoder.decodeVertexBuffer(bytes, count, stride, raw(a.view), a.oct ? 'OCTAHEDRAL' : 'NONE');
-    const from = a.oct ? new Int16Array(bytes.buffer) : new Uint16Array(bytes.buffer);
-    const words = stride / 2;
-    const to = new Float32Array(count * a.size);
-    for (let c = 0; c < a.size; c++) {
-      const min = a.oct ? 0 : a.min![c];
-      const k = a.oct ? 1 / 32767 : a.step![c];
-      for (let i = 0, p = c, q = c; i < count; i++, p += a.size, q += words) to[p] = min + from[q] * k;
-    }
-    out.setAttribute(name, new THREE.BufferAttribute(to, a.size));
-  }
-  const [, , count, stride] = g.index;
-  const bytes = new Uint8Array(count * stride);
-  MeshoptDecoder.decodeIndexBuffer(bytes, count, stride, raw(g.index));
-  out.setIndex(new THREE.BufferAttribute(stride === 2 ? new Uint16Array(bytes.buffer) : new Uint32Array(bytes.buffer), 1));
+  for (const [name, a] of Object.entries(shape.attributes)) out.setAttribute(name, new THREE.BufferAttribute(a, g.attributes[name].size));
+  out.setIndex(new THREE.BufferAttribute(shape.index, 1));
   out.userData = unpackTags(g.tags);
   return out;
 }
 
 /** The picture of a texture, decoded off the main thread where the browser can. */
-async function readTexture(t: PackTexture, bin: Uint8Array): Promise<THREE.Texture> {
-  const [at, length, mime] = t.image;
-  const blob = new Blob([bin.slice(at, at + length)], { type: mime });
+async function readTexture(t: PackTexture, bytes: Uint8Array<ArrayBuffer>): Promise<THREE.Texture> {
+  const blob = new Blob([bytes], { type: t.image[2] });
   const tex = new THREE.Texture();
   Object.assign(tex, unpackTags(t.props));
   if (!t.canvas && typeof createImageBitmap === 'function') {
@@ -212,24 +182,17 @@ export function readHeader(data: ArrayBuffer): { header: PackHeader; bin: Uint8A
   return { header, bin: new Uint8Array(data, 12 + head[2]) };
 }
 
-/** Lets the page draw a frame between two slices of work. */
-const breathe = (): Promise<void> => new Promise((r) => setTimeout(r));
+/** Which pictures the light look shows; the studio's own ones can wait. */
+function lightPictures(header: PackHeader): Set<number> {
+  const studio = new Set(header.materials.map((m) => m.studio));
+  const shown = header.materials.filter((_, i) => !studio.has(i)).flatMap((m) => Object.values(m.props));
+  return new Set(shown.filter(isTagged).filter((v) => v.$ === 'texture').map((v) => v.v as number));
+}
 
-/** All the parts of a pack, by id, ready for partCopies. The page stays responsive meanwhile. */
-export async function readPack(file: ArrayBuffer): Promise<Map<string, THREE.Object3D>> {
-  await MeshoptDecoder.ready;
-  const { header, bin } = readHeader(await unzip(file));
-  const pictures = Promise.all(header.textures.map((t) => readTexture(t, bin)));
-  const geometries: THREE.BufferGeometry[] = [];
-  let slice = performance.now();
-  for (const g of header.geometries) {
-    geometries.push(readGeometry(g, bin));
-    if (performance.now() - slice > 24) {
-      await breathe();
-      slice = performance.now();
-    }
-  }
-  const textures = await pictures;
+/** The parts put together from the decoded pieces. */
+async function assemble(header: PackHeader, shapes: Shape[], pictures: Promise<THREE.Texture>[]): Promise<Map<string, THREE.Object3D>> {
+  const textures = await Promise.all(pictures);
+  const geometries = header.geometries.map((g, i) => makeGeometry(g, shapes[i]));
   const materials: THREE.Material[] = [];
   for (const m of header.materials) {
     const mat = readMaterial(m, textures);
@@ -239,8 +202,57 @@ export async function readPack(file: ArrayBuffer): Promise<Map<string, THREE.Obj
   return new Map(Object.entries(header.parts).map(([id, n]) => [id, readNode(n, geometries, materials)]));
 }
 
+/** All the parts of a pack, by id, ready for partCopies. The page stays responsive meanwhile. */
+export async function readPack(file: ArrayBuffer): Promise<Map<string, THREE.Object3D>> {
+  await decoderReady;
+  const { header, bin } = readHeader(await unzip(file));
+  const pictures = header.textures.map((t) => readTexture(t, bin.slice(t.image[0], t.image[0] + t.image[1])));
+  const shapes: Shape[] = [];
+  await inSlices(header.geometries, (g) => shapes.push(decodeShape(g, bin)), undefined, 24);
+  return assemble(header, shapes, pictures);
+}
+
+/**
+ * The same in a worker, which decodes the pieces while the rest of the file still comes: the page has its hands free
+ * to prepare the view meanwhile.
+ */
+function loadInWorker(url: string, onProgress?: Progress): Promise<Map<string, THREE.Object3D>> {
+  return new Promise((done, fail) => {
+    const worker = new Worker(new URL('./packWorker.ts', import.meta.url), { type: 'module' });
+    const end = (): void => worker.terminate();
+    let header: PackHeader | null = null;
+    let light = new Set<number>();
+    const shapes: Shape[] = [];
+    const pictures: Promise<THREE.Texture>[] = [];
+    worker.onerror = (e) => (end(), fail(new Error(e.message || 'the pack worker did not start')));
+    worker.onmessage = ({ data: m }: MessageEvent<FromPackWorker>) => {
+      if (m.kind === 'progress') onProgress?.(m.loaded, m.total);
+      else if (m.kind === 'header') light = lightPictures((header = m.header));
+      else if (m.kind === 'shapes') m.shapes.forEach((s, i) => (shapes[m.from + i] = s));
+      else if (m.kind === 'picture') {
+        const p = readTexture(header!.textures[m.at], m.bytes);
+        const shown = light.has(m.at);
+        p.then((t) => shown && pictureReady(t)).catch(() => undefined); // (a failure is heard in `assemble`)
+        pictures[m.at] = p;
+      } else {
+        end();
+        if (m.kind === 'done') assemble(header!, shapes, pictures).then(done, fail);
+        else fail(new Error(m.message));
+      }
+    };
+    worker.postMessage(new URL(url, location.href).href);
+  });
+}
+
 /** Downloads a pack; `onProgress` hears the bytes so far and in all (0 when unknown). */
-export async function loadPack(url: string, onProgress?: (loaded: number, total: number) => void): Promise<Map<string, THREE.Object3D>> {
+export async function loadPack(url: string, onProgress?: Progress): Promise<Map<string, THREE.Object3D>> {
+  if (typeof Worker !== 'undefined') {
+    try {
+      return await loadInWorker(url, onProgress);
+    } catch (e) {
+      console.warn('the pack is read on the page', e);
+    }
+  }
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
   const total = res.headers.get('content-encoding') ? 0 : Number(res.headers.get('content-length') ?? 0);

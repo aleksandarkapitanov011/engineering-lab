@@ -51,17 +51,22 @@ function withoutFlat(index: Uint32Array, pos: THREE.BufferAttribute | THREE.Inte
 /** `step`: how finely positions are kept, in scene units (never finer than 16 bits over a mesh). */
 export async function writePack(parts: Map<string, THREE.Object3D>, sources: string, picture: PictureWriter, step: number): Promise<Uint8Array> {
   await MeshoptEncoder.ready;
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const put = (b: Uint8Array): [number, number] => {
-    const at = size;
-    chunks.push(b);
-    size += b.length;
-    const pad = (4 - (size % 4)) % 4;
-    if (pad) chunks.push(new Uint8Array(pad));
-    size += pad;
-    return [at, b.length];
-  };
+  /** Arrays one after another, each at a multiple of four bytes. */
+  const store = (): { chunks: Uint8Array[]; size: number; put(b: Uint8Array): [number, number] } => ({
+    chunks: [],
+    size: 0,
+    put(b) {
+      const at = this.size;
+      const pad = (4 - (b.length % 4)) % 4;
+      this.chunks.push(b);
+      if (pad) this.chunks.push(new Uint8Array(pad));
+      this.size += b.length + pad;
+      return [at, b.length];
+    },
+  });
+  // The pictures lie first in the file: a phone decodes them while the shapes still come.
+  const images = store();
+  const shapes = store();
   const header: PackHeader = { sources, geometries: [], textures: [], materials: [], parts: {} };
 
   const geometryIds = new Map<THREE.BufferGeometry, number>();
@@ -123,12 +128,12 @@ export async function writePack(parts: Map<string, THREE.Object3D>, sources: str
         }
         bytes = new Uint8Array(q.buffer);
       }
-      const view: View = [...put(MeshoptEncoder.encodeVertexBuffer(bytes, used, stride)), used, stride];
+      const view: View = [...shapes.put(MeshoptEncoder.encodeVertexBuffer(bytes, used, stride)), used, stride];
       attributes[name] = oct ? { view, size: n, oct } : { view, size: n, min, step: range.map((r, c) => r / levels[c]) };
     }
     const wide = used < 65535 ? 2 : 4;
     const ib = new Uint8Array((wide === 2 ? Uint16Array.from(index) : index).buffer);
-    const out: PackGeometry = { attributes, index: [...put(MeshoptEncoder.encodeIndexBuffer(ib, index.length, wide)), index.length, wide], tags: packValue(g.userData) as Record<string, unknown> };
+    const out: PackGeometry = { attributes, index: [...shapes.put(MeshoptEncoder.encodeIndexBuffer(ib, index.length, wide)), index.length, wide], tags: packValue(g.userData) as Record<string, unknown> };
     header.geometries.push(out);
     geometryIds.set(g, header.geometries.length - 1);
     return header.geometries.length - 1;
@@ -142,7 +147,7 @@ export async function writePack(parts: Map<string, THREE.Object3D>, sources: str
     let image = pictures.get(t.source);
     if (!image) {
       const { bytes, mime } = await picture(t);
-      image = [...put(bytes), mime];
+      image = [...images.put(bytes), mime];
       pictures.set(t.source, image);
     }
     const plain = new THREE.Texture() as unknown as Record<string, unknown>;
@@ -203,6 +208,7 @@ export async function writePack(parts: Map<string, THREE.Object3D>, sources: str
     return out;
   };
   for (const [id, o] of parts) header.parts[id] = await node(o);
+  for (const view of new Set(header.geometries.flatMap((g) => [g.index, ...Object.values(g.attributes).map((x) => x.view)]))) view[0] += images.size;
 
   let json = new TextEncoder().encode(JSON.stringify(header));
   if (json.length % 4) {
@@ -210,11 +216,11 @@ export async function writePack(parts: Map<string, THREE.Object3D>, sources: str
     padded.set(json);
     json = padded;
   }
-  const out = new Uint8Array(12 + json.length + size);
+  const out = new Uint8Array(12 + json.length + images.size + shapes.size);
   new Uint32Array(out.buffer, 0, 3).set([PACK_MAGIC, PACK_VERSION, json.length]);
   out.set(json, 12);
   let at = 12 + json.length;
-  for (const c of chunks) {
+  for (const c of [...images.chunks, ...shapes.chunks]) {
     out.set(c, at);
     at += c.length;
   }
