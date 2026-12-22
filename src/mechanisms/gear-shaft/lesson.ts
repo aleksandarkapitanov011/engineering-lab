@@ -13,6 +13,8 @@ import {
   simplySupportedPointLoad,
   toothForces,
   torqueFromPower,
+  sizeFactor,
+  wohlerLife,
 } from '../../core/engineering';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -93,6 +95,16 @@ export const lesson: LessonDef = {
         'A fatigue crack starts at the surface and grows with “beach marks”; the final break is rough and bright – both show on the fracture.',
         'intermediate',
       ),
+      p(
+        'При претоварване в модела първи отказват шпонките (706 N·m, седем пъти над номиналния момент), после каналите, лагерът и зъбът; седлото на вала издържа най-дълго – валът е оразмерен за коравина.',
+        'Under overload in the model the keys give way first (706 N·m, seven times the nominal torque), then the keyways, the bearing and the tooth; the shaft seat lasts longest – the shaft is sized for stiffness.',
+        'intermediate',
+      ),
+      p(
+        'Трайната якост на седлото е далеч под тази на гладкия образец: каналът, по-големият диаметър и грапавината я свалят до около една трета (DIN 743).',
+        'The endurance limit of the seat is far below that of a smooth specimen: the keyway, the larger diameter and the roughness bring it down to about a third (DIN 743).',
+        'engineer',
+      ),
     ],
     diagnostics: [
       p('Вибрации, шум от лагерите, топли опори. Биене на вала се мери с индикаторен часовник.', 'Vibration, bearing noise, warm pedestals. Run-out of the shaft is measured with a dial indicator.'),
@@ -169,6 +181,29 @@ export const lesson: LessonDef = {
         { symbol: 'g', meaning: L('земно ускорение 9810', 'gravity 9810'), unit: 'mm/s²' },
       ],
       level: 'engineer',
+    },
+    {
+      id: 'wohler',
+      name: L('Живот по кривата на Wöhler', 'Life from the Wöhler curve'),
+      expression: 'N = ND·(σD/σa)^k  (σa > σD);  N = ∞  (σa ≤ σD)',
+      symbols: [
+        { symbol: 'σa', meaning: L('амплитуда от огъване с въртене', 'amplitude of rotating bending'), unit: 'MPa' },
+        { symbol: 'σD', meaning: L('трайна якост на седлото', 'endurance limit of the seat'), unit: 'MPa' },
+        { symbol: 'ND, k', meaning: L('коляно и наклон (10⁶ и 5)', 'knee and slope (10⁶ and 5)'), unit: '–' },
+      ],
+      level: 'intermediate',
+      source: 'FKM',
+    },
+    {
+      id: 'size-factor',
+      name: L('Фактор на размера', 'Size factor'),
+      expression: 'K2 = 1 − 0,2·lg(d/7,5) / lg 20  (7,5 ≤ d < 150 mm)',
+      symbols: [
+        { symbol: 'K2', meaning: L('колко пада трайната якост с диаметъра', 'how much the endurance limit drops with the diameter'), unit: '–' },
+        { symbol: 'd', meaning: L('диаметър на седлото', 'diameter of the seat'), unit: 'mm' },
+      ],
+      level: 'engineer',
+      source: 'DIN 743',
     },
   ],
   examples: [
@@ -270,6 +305,24 @@ export const lesson: LessonDef = {
       answer: { symbol: 'y', value: 0.00282, unit: 'mm' },
       compute: (g) => pointLoadDeflection(g.F, g.a, g.L, g.E, g.d),
     },
+    {
+      id: 'seat-life',
+      title: L('Живот на претоварено седло', 'Life of an overloaded seat'),
+      level: 'intermediate',
+      given: [
+        { symbol: 'σa', value: 111, unit: 'MPa' },
+        { symbol: 'σD', value: 87.3, unit: 'MPa' },
+        { symbol: 'ND', value: 1e6, unit: '–' },
+        { symbol: 'k', value: 5, unit: '–' },
+      ],
+      steps: [
+        L('При 75 kW вместо 7,5 kW моментът и огъването растат десет пъти: σa = 111 MPa.', 'At 75 kW instead of 7.5 kW the torque and the bending grow tenfold: σa = 111 MPa.'),
+        L('Грубото струговане (Rz 63) и средното усукване свалят σD на 87,3 MPa – σa > σD.', 'The rough turning (Rz 63) and the mean torsion bring σD down to 87.3 MPa – σa > σD.'),
+        L('N = 10⁶ · (87,3/111)⁵ ≈ 300 900 оборота – при 720 min⁻¹ около 7 часа.', 'N = 10⁶ · (87.3/111)⁵ ≈ 300,900 turns – about 7 hours at 720 rpm.'),
+      ],
+      answer: { symbol: 'N', value: 300900, unit: '–' },
+      compute: (g) => wohlerLife(g['σa'], g['σD'], g.ND, g.k),
+    },
   ],
   exercises: [
     {
@@ -333,6 +386,16 @@ export const lesson: LessonDef = {
         'I = 7,854 mm⁴, y = 0.535 mm, n_cr ≈ 1,290 min⁻¹. A 1,450 min⁻¹ motor would pass through the resonance at every start – the shaft must be thicker.',
       ),
       solve: (g) => criticalSpeed(pointLoadDeflection(g.F, g.a, g.L, g.E, g.d)),
+    },
+    {
+      id: 'size-40',
+      level: 'engineer',
+      prompt: L('Колко е факторът на размера K2 за седло ø40?', 'What is the size factor K2 of a ø40 seat?'),
+      given: [{ symbol: 'd', value: 40, unit: 'mm' }],
+      answer: { symbol: 'K2', unit: '–' },
+      hint: L('K2 = 1 − 0,2·lg(d/7,5) / lg 20', 'K2 = 1 − 0.2·lg(d/7.5) / lg 20'),
+      explain: L('1 − 0,2 · lg(5,33) / lg 20 = 0,888 – дебелият вал губи около 11 % от трайната си якост.', '1 − 0.2 · lg(5.33) / lg 20 = 0.888 – the thick shaft loses about 11 % of its endurance limit.'),
+      solve: (g) => sizeFactor(g.d),
     },
   ],
   quiz: [
@@ -398,6 +461,27 @@ export const lesson: LessonDef = {
       options: [L('Диаметрите идват от лагерите, рамото и шпонката, а коравината печели', 'The diameters come from the bearings, the collar and the key, and stiffness gains'), L('Грешка в проекта', 'A design error'), L('За да е по-тежък', 'To make it heavier')],
       correct: 0,
       explain: L('Лагерът 6207 иска ø35, рамото за него ø44 – колелото сяда между тях на ø40.', 'The 6207 bearing asks for ø35, its collar ø44 – the gear sits between on ø40.'),
+    },
+    {
+      level: 'beginner',
+      q: L('Моментът расте над номиналния. Кое поддава първо във вала от модела?', 'The torque grows past the nominal one. What gives way first on the shaft of the model?'),
+      options: [L('Шпонките', 'The keys'), L('Седлото на вала', 'The shaft seat'), L('Зъбът на колелото', 'A tooth of the gear')],
+      correct: 0,
+      explain: L('Шпонките се смачкват при 706 N·m – слабото звено е евтиното и лесно сменяемо.', 'The keys crush at 706 N·m – the weak link is the cheap one that is easy to replace.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Какво показва кривата на Wöhler?', 'What does the Wöhler curve show?'),
+      options: [L('Колко цикъла издържа детайлът при дадена амплитуда', 'How many cycles a part survives at a given amplitude'), L('Как моментът зависи от оборотите', 'How the torque depends on the speed'), L('Как валът провисва под товар', 'How the shaft sags under load')],
+      correct: 0,
+      explain: L('Под трайната якост σD детайлът издържа безкрай; над нея животът пада стръмно с амплитудата.', 'Below the endurance limit σD the part lasts for ever; above it the life falls steeply with the amplitude.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Кое НЕ сваля трайната якост на седлото по DIN 743?', 'Which of these does NOT lower the endurance limit of the seat after DIN 743?'),
+      options: [L('Шлифоване на повърхността', 'Grinding the surface'), L('Шпонков канал', 'A keyway'), L('По-голям диаметър', 'A larger diameter')],
+      correct: 0,
+      explain: L('Шлифоването прави повърхността гладка – KF расте към 1. Каналът (βk) и размерът (K2) свалят σD.', 'Grinding makes the surface smooth – KF approaches 1. The keyway (βk) and the size (K2) lower σD.'),
     },
   ],
 };

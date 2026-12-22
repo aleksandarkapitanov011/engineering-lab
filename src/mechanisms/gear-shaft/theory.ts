@@ -8,7 +8,11 @@ import { simplySupportedPointLoad } from '../../core/engineering';
 import { animated, arrowDefs, label, makeRoot, svg } from '../../ui/illus';
 import { fmt, lt } from '../../i18n';
 import { plot } from '../common/plot';
-import { A, BEAM, D_MIN, DEFLECTION, DEFLECTION_ADM, DIA, F, GEAR_D, N_CRIT, RPM, SIGMA_ADM, SIGMA_V, SPAN, TOOTH, TORQUE } from './params';
+import { A, BEAM, D_MIN, DEFLECTION, DEFLECTION_ADM, DIA, F, GEAR_D, N_CRIT, RPM, SIGMA_ADM, SIGMA_V, SPAN, TOOTH, TORQUE, analyse, DEFAULT_CONFIG, POWER_KW } from './params';
+import { failureTorques } from './overload';
+import { BETA_KEYWAY, C45, SHAFT_K, SHAFT_ND, seatFatigue } from './fatigue';
+import { ladderIllustration, wohlerIllustration } from '../common/studyPages';
+import { cyclesText } from '../common/study';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const INK = 'var(--text)';
@@ -190,6 +194,44 @@ function criticalPage(host: HTMLElement) {
   });
 }
 
+// ------------------------------------------------------------------ Overload and fatigue
+
+const J = analyse(DEFAULT_CONFIG);
+const FT = failureTorques(J);
+/** The seat under the gear at the model's power (turned, Rz 16) and at 75 kW with a rough surface (Rz 63). */
+const SEAT = seatFatigue(J, POWER_KW, 16);
+const HARD = seatFatigue(J, 75, 63);
+const HARD_HOURS = HARD.N / RPM / 60;
+const LADDER_MAX = Math.ceil((FT.tooth * 1.15) / 50) * 50;
+
+const overloadPage = ladderIllustration({
+  rungs: [
+    { label: L('Шпонките се смачкват', 'The keys crush'), at: FT.keys, kind: 'function' },
+    { label: L('Каналите се смачкват', 'The keyways crush'), at: FT.keyways, kind: 'function' },
+    { label: L('Лагерът се вдлъбва (C0)', 'The bearing dents (C0)'), at: FT.bearing, kind: 'function' },
+    { label: L('Краят на вала се провлачва', 'The shaft end yields'), at: FT.endYield, kind: 'yield' },
+    { label: L('Зъбът се чупи', 'A tooth breaks'), at: FT.tooth, kind: 'fracture' },
+    { label: L('Седлото се провлачва', 'The seat yields'), at: FT.seatYield, kind: 'yield' },
+  ],
+  nominal: TORQUE,
+  max: LADDER_MAX,
+  unit: 'N·m',
+  caption: L('моментът расте – лентите светват една след друга', 'the torque grows – the bars light up one by one'),
+});
+
+const fatiguePage = wohlerIllustration({
+  curves: [
+    { label: L('гладък образец', 'smooth specimen'), sigmaD: C45.sigmaBW, ND: SHAFT_ND, k: SHAFT_K, sigmaMax: C45.Re, color: '#8a96a3', dashed: true },
+    { label: L('седло, струговано', 'seat, turned'), sigmaD: SEAT.sigmaD, ND: SHAFT_ND, k: SHAFT_K, sigmaMax: C45.Re, color: BLUE },
+    { label: L('седло, грубо, 75 kW', 'seat, rough, 75 kW'), sigmaD: HARD.sigmaD, ND: SHAFT_ND, k: SHAFT_K, sigmaMax: C45.Re, color: '#d24a3a' },
+  ],
+  spots: [
+    { label: L(`${fmt(POWER_KW, 1)} kW`, `${fmt(POWER_KW, 1)} kW`), sigmaA: SEAT.sigmaA, color: GREEN, curve: 1 },
+    { label: L('75 kW', '75 kW'), sigmaA: HARD.sigmaA, color: '#d24a3a', curve: 2 },
+  ],
+  caption: L('каналът, размерът и грапавината свалят кривата', 'the keyway, the size and the roughness lower the curve'),
+});
+
 export const theory: TheoryPage[] = [
   {
     id: 'loads',
@@ -256,5 +298,39 @@ export const theory: TheoryPage[] = [
     },
     formula: 'n<sub>cr</sub> = (30/π) · √(g / y)',
     illustration: criticalPage,
+  },
+  {
+    id: 'overload',
+    title: L('Кое поддава първо', 'What gives way first'),
+    sentences: [
+      L(`Номиналният момент е ${fmt(TORQUE, 1)} N·m. Първи отказват ==шпонките== – при ${fmt(FT.keys, 0)} N·m, над ${fmt(Math.floor(FT.keys / TORQUE), 0)} пъти повече.`, `The nominal torque is ${fmt(TORQUE, 1)} N·m. The ==keys== give way first – at ${fmt(FT.keys, 0)} N·m, over ${fmt(Math.floor(FT.keys / TORQUE), 0)} times as much.`),
+      L(`Следват каналите (${fmt(FT.keyways, 0)}), лагерът – статичната му товароносимост C0 (${fmt(FT.bearing, 0)}), краят на вала (${fmt(FT.endYield, 0)}) и зъбът (${fmt(FT.tooth, 0)} N·m).`, `Then the keyways (${fmt(FT.keyways, 0)}), the bearing – its static load rating C0 (${fmt(FT.bearing, 0)}), the shaft end (${fmt(FT.endYield, 0)}) and the tooth (${fmt(FT.tooth, 0)} N·m).`),
+      L(`Седлото под колелото издържа до ${fmt(FT.seatYield, 0)} N·m: валът е оразмерен за **коравина**, не за якост.`, `The seat under the gear holds up to ${fmt(FT.seatYield, 0)} N·m: the shaft is sized for **stiffness**, not for strength.`),
+      L('Слабото звено е евтиното и лесно сменяемо: __шпонката__.', 'The weak link is the cheap one that is easy to replace: __the key__.'),
+    ],
+    annotations: {
+      caption: L('фиг. – синьо: спира да работи, оранжево: провлачва се, червено: чупи се', 'fig. – blue: stops working, orange: yields, red: breaks'),
+      formulaNote: L('резерв до всеки отказ', 'the reserve to each failure'),
+      sticky: L('Инструментът **Претоварване** в Модел оцветява частите в 3D.', 'The **Overload** tool in Model colours the parts in 3D.'),
+    },
+    formula: 'S = T<sub>fail</sub> / T<sub>nom</sub>',
+    illustration: overloadPage,
+  },
+  {
+    id: 'fatigue',
+    title: L('Умората на седлото', 'Fatigue of the seat'),
+    sentences: [
+      L('Огъването под колелото стои, валът се върти през него: всяка точка минава ==от опън в натиск== веднъж на оборот.', 'The bending under the gear stands still and the shaft turns through it: every point goes ==from tension to compression== once a turn.'),
+      L(`Гладкият образец от C45 издържа σbW = ${C45.sigmaBW} MPa. Каналът (βk = ${fmt(BETA_KEYWAY, 2)}), ø${fmt(J.cfg.d, 0)} и грапавината го свалят до σD ≈ ${fmt(SEAT.sigmaD, 0)} MPa.`, `A smooth C45 specimen withstands σbW = ${C45.sigmaBW} MPa. The keyway (βk = ${fmt(BETA_KEYWAY, 2)}), ø${fmt(J.cfg.d, 0)} and the roughness bring it down to σD ≈ ${fmt(SEAT.sigmaD, 0)} MPa.`),
+      L(`При ${fmt(POWER_KW, 1)} kW σa = ${fmt(SEAT.sigmaA, 1)} MPa – S = ${fmt(SEAT.S, 1)}: коравият вал живее **вечно**.`, `At ${fmt(POWER_KW, 1)} kW σa = ${fmt(SEAT.sigmaA, 1)} MPa – S = ${fmt(SEAT.S, 1)}: the stiff shaft lasts **for ever**.`),
+      L(`При 75 kW и грубо струговане седлото се чупи след ${lt(cyclesText(HARD.N))} оборота – __около ${fmt(Math.round(HARD_HOURS), 0)} часа__.`, `At 75 kW with a rough surface the seat breaks after ${lt(cyclesText(HARD.N))} turns – __about ${fmt(Math.round(HARD_HOURS), 0)} hours__.`),
+    ],
+    annotations: {
+      caption: L('фиг. – пунктир: гладкият образец, плътно: седлото с канал', 'fig. – dashed: the smooth specimen, solid: the seat with its keyway'),
+      formulaNote: L('DIN 743: концентратор, размер, повърхност', 'DIN 743: notch, size, surface'),
+      warning: L('Шлифоването на седлото вдига трайната якост – грапавината я сваля.', 'Grinding the seat raises the endurance limit – roughness lowers it.'),
+    },
+    formula: 'σ<sub>D</sub> = σ<sub>bW</sub> / (β<sub>k</sub>/K<sub>2</sub> + 1/K<sub>F</sub> − 1)',
+    illustration: fatiguePage,
   },
 ];
