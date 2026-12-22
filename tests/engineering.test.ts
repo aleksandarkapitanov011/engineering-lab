@@ -58,6 +58,23 @@ describe('shafts', () => {
   });
 });
 
+describe('fatigue', () => {
+  it('reads the life and the amplitude off a Wöhler curve', () => {
+    expect(E.wohlerLife(100, 50, 2e6, 3)).toBeCloseTo(2.5e5, 0);
+    expect(E.wohlerLife(50, 50, 2e6, 3)).toBe(Infinity);
+    expect(E.wohlerAmplitude(2.5e5, 50, 2e6, 3)).toBeCloseTo(100, 6);
+    expect(E.wohlerAmplitude(1e8, 50, 2e6, 3)).toBe(50);
+    expect(E.wohlerAmplitude(10, 50, 2e6, 3, 400)).toBe(400);
+  });
+  it('lowers the endurance limit for size, surface and notch (DIN 743)', () => {
+    expect(E.sizeFactor(5)).toBe(1);
+    expect(E.sizeFactor(40)).toBeCloseTo(0.888, 3);
+    expect(E.surfaceFactor(16, 600)).toBeCloseTo(0.874, 3);
+    expect(E.partEnduranceLimit(275, 2, E.sizeFactor(40), E.surfaceFactor(16, 600))).toBeCloseTo(114.8, 1);
+    expect(E.goodmanAmplitude(100, 300, 600)).toBe(50);
+  });
+});
+
 describe('gears', () => {
   it('ratios, speeds and torques', () => {
     expect(E.gearRatio(20, 40)).toBe(2);
