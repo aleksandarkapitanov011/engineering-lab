@@ -88,6 +88,15 @@ export function keyShearStress(torqueNm: number, d: number, b: number, lw: numbe
 }
 
 /**
+ * Torsion section modulus of a shaft with one keyway: Wt = π·d³/16 − b·t1·(d − t1)² / (2·d), mm³.
+ * @example keyedShaftWt(30, 8, 4) ≈ 4941 mm³ (the plain shaft: 5301)
+ */
+export function keyedShaftWt(d: number, b: number, t1: number): number {
+  assertPositive('d', d);
+  return (Math.PI * d ** 3) / 16 - (b * t1 * (d - t1) ** 2) / (2 * d);
+}
+
+/**
  * Key length that carries the torque at the allowed pressure: lw = 2·T / (d·(h − t1)·p_allow·n′), mm.
  * Add b for a form A key.
  * @example requiredKeyLength(149.2, 30, 7, 4, 100) ≈ 33.2 mm

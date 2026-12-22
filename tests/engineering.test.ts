@@ -58,6 +58,12 @@ describe('shafts', () => {
   });
 });
 
+describe('keyed shaft', () => {
+  it('loses torsion section modulus to its keyway', () => {
+    expect(E.keyedShaftWt(30, 8, 4)).toBeCloseTo(4940.9, 1);
+  });
+});
+
 describe('fatigue', () => {
   it('reads the life and the amplitude off a Wöhler curve', () => {
     expect(E.wohlerLife(100, 50, 2e6, 3)).toBeCloseTo(2.5e5, 0);

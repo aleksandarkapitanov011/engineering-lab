@@ -4,6 +4,7 @@
  * h − t1), then the shaft keyway and the key itself; the key shears and the shaft yields in torsion only much
  * later. Static strengths of the materials named on the parts (approximate, for the order of failure).
  */
+import { keyedShaftWt } from '../../core/engineering';
 import type { LText, StudyDef } from '../../core/types';
 import { overloadStudy, type FailureMode } from '../common/study';
 import { D, KEY, type KeyJoint } from './params';
@@ -19,9 +20,6 @@ export const STRENGTH = {
   /** EN-GJL-250 has no yield: the 0.1 % proof stress in compression, after which the edge crumbles. */
   hubCastIron: { Re: 290, Rm: 250 },
 };
-
-/** Torsion section modulus of a shaft with one keyway, mm³: π·d³/16 − b·t1·(d − t1)² / (2·d). */
-export const keyedShaftWt = (d: number, b: number, t1: number): number => (Math.PI * d ** 3) / 16 - (b * t1 * (d - t1) ** 2) / (2 * d);
 
 /** The torques (N·m) at which the joint gives way; the stresses grow in step with the torque. */
 export function failureTorques(j: KeyJoint) {
