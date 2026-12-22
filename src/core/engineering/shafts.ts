@@ -197,3 +197,24 @@ export function minShaftDiameterBendingTorsion(momentNm: number, torqueNm: numbe
   const Mv = Math.sqrt(nmToNmm(momentNm) ** 2 + 0.75 * nmToNmm(torqueNm) ** 2);
   return Math.cbrt((32 * Mv) / (Math.PI * sigmaAllow));
 }
+
+/**
+ * Contact pressure of an interference fit of a ring on a solid shaft of the same material (thick-walled cylinders,
+ * plane stress): p = E·δ / (2·d) · (1 − (d/D)²), with δ the diametral interference (mm), d the fit diameter and D the
+ * outside diameter of the ring. A negative δ (clearance) gives no pressure.
+ */
+export function shrinkFitPressure(delta: number, d: number, D: number, E = 210000): number {
+  assertFinite('delta', delta);
+  assertPositive('d', d);
+  if (!(D > d)) throw new RangeError(`the ring must be thicker than the bore: D ${D} > d ${d}`);
+  return delta <= 0 ? 0 : ((E * delta) / (2 * d)) * (1 - (d / D) ** 2);
+}
+
+/** Force to press a ring of length L on a shaft d against the fit pressure p with the friction μ: F = μ·p·π·d·L, N. */
+export function pressFitForce(p: number, d: number, L: number, mu = 0.15): number {
+  assertNonNegative('p', p);
+  assertPositive('d', d);
+  assertPositive('L', L);
+  assertNonNegative('mu', mu);
+  return mu * p * Math.PI * d * L;
+}

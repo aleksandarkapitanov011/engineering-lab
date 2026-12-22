@@ -60,6 +60,18 @@ describe('shafts', () => {
   });
 });
 
+describe('interference fits', () => {
+  it('pressure of a ring on a solid shaft and the force to press it on', () => {
+    // Thin ring, D = 2d: p = E·δ/(2d)·(3/4).
+    expect(E.shrinkFitPressure(0.02, 40, 80)).toBeCloseTo(((210000 * 0.02) / 80) * 0.75, 9);
+    expect(E.shrinkFitPressure(-0.01, 40, 50)).toBe(0);
+    // A thicker ring presses harder for the same interference.
+    expect(E.shrinkFitPressure(0.01, 40, 60)).toBeGreaterThan(E.shrinkFitPressure(0.01, 40, 48));
+    expect(() => E.shrinkFitPressure(0.01, 40, 40)).toThrow();
+    expect(E.pressFitForce(10, 40, 18, 0.15)).toBeCloseTo(0.15 * 10 * Math.PI * 40 * 18, 9);
+  });
+});
+
 describe('keyed shaft', () => {
   it('loses torsion section modulus to its keyway', () => {
     expect(E.keyedShaftWt(30, 8, 4)).toBeCloseTo(4940.9, 1);

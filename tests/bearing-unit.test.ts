@@ -16,6 +16,7 @@ import * as P from '../src/mechanisms/bearing-unit/params';
 import { loadForLife } from '../src/mechanisms/bearing-unit/forces';
 import { bearingRows, elementAngles, loadsAt, peakLoad } from '../src/mechanisms/bearing-unit/closeup';
 import { P0_FATIGUE, stressModel } from '../src/mechanisms/bearing-unit/stress';
+import { mountedOf } from '../src/mechanisms/bearing-unit/mounting';
 
 describe('bearing arrangement', () => {
   it('is registered in the bearings folder', () => {
@@ -199,6 +200,28 @@ describe('bearing arrangement', () => {
     // KA = 2: the step goes over the allowed stress, the raceways still hold.
     const shock = bearingUnit.stress!.evaluate({ power: P.POWER_KW, KA: 2 }, P.RPM, {});
     expect(shock.warnings.filter((w) => w.level === 'error').map((w) => (w.text.en ?? '').split(':')[0])).toEqual(['The shaft at its steps']);
+  });
+
+  it('shows the mistakes of fitting the bearings', () => {
+    const d = bearingUnit.mounting!;
+    const levels = d.presets.map((p) => d.evaluate(p.values, P.RPM).warnings.map((w) => w.level));
+    expect(levels).toEqual([['ok'], ['warn'], ['error'], ['error'], ['error'], ['warn'], ['error']]);
+    // The roller bearing at B takes 1 mrad; a 6208 there forgives the same bore error.
+    const roller = mountedOf(P.J0, 0.1, 1, 1);
+    expect(roller.slopeB).toBeGreaterThan(P.SLOPE_ADM_ROLLER);
+    const ballJ = P.analyse({ ...P.DEFAULT_CONFIG, bearingB: 'ball' });
+    expect(mountedOf(ballJ, 0.1, 1, 1).slopeB).toBeLessThan(ballJ.slopeAllowB);
+    // k5 holds the ring with a few kN; g6 not at all; pressing through the balls puts p0 near the static limit.
+    const k5 = mountedOf(P.J0, 0, 1, 1);
+    expect(k5.press).toBeGreaterThan(2000);
+    expect(k5.pressMin).toBeLessThan(P.J0.Fa);
+    expect(mountedOf(P.J0, 0, 2, 1).press).toBe(0);
+    const pushed = mountedOf(P.J0, 0, 3, 1);
+    expect(pushed.pBlow).toBeGreaterThan(4200);
+    // The poses tilt the shaft about bearing A and slide it by the gap towards cover A.
+    const r = d.evaluate({ e: 0, fit: 1, location: 2 }, P.RPM);
+    expect(r.poses.shaft.origin[0]).toBeLessThan(0);
+    expect(r.poses.pinion).toEqual(r.poses.shaft);
   });
 
   it('draws every sheet', () => {
