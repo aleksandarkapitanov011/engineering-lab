@@ -190,6 +190,30 @@ describe('jaw coupling', () => {
     for (const f of r.fields) expect(Number.isFinite(f.stress([10, 20, 0]))).toBe(true);
   });
 
+  it('the mounting view finds every fitting mistake', () => {
+    const mnt = jawCoupling.mounting!;
+    const at = (i: number) => mnt.evaluate(mnt.presets[i].values, 1450);
+    const levels = (i: number) => at(i).warnings.map((w) => w.level);
+    expect(levels(0)).toEqual(['ok']);
+    // Each share under its limit, but together over 100 %.
+    const both = mnt.presets[3].values;
+    expect(both.radial).toBeLessThan(P.J0.allowRadial);
+    expect(both.angular).toBeLessThan(P.J0.allowAngularDeg);
+    expect(levels(3)).toContain('error');
+    // Hubs pushed together: metal on metal; too far apart: less overlap, more pressure.
+    expect(at(4).warnings[0].text.en).toContain('metal on metal');
+    const M = mnt.presets[5].values;
+    expect(2 * (P.COUPLING.E - P.COUPLING.s) - M.E).toBeLessThan(P.OVERLAP);
+    expect(levels(5)).toContain('warn');
+    expect(levels(6)).toEqual(['error']);
+    expect(levels(7)).toEqual(['error']);
+    // The offset moves the pump shaft and the spider half as much; the motor shaft stays.
+    const poses = at(1).poses;
+    expect(poses.pump.origin[1]).toBeGreaterThan(0);
+    expect(poses.spider.origin[1]).toBeCloseTo(poses.pump.origin[1] / 2, 9);
+    expect(poses.motor).toBeUndefined();
+  });
+
   it('draws every sheet', () => {
     for (const d of jawCoupling.drawings) expect(d.render()).toContain('<svg');
   });
