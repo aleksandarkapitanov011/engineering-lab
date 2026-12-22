@@ -12,6 +12,8 @@ import { superbike } from './superbike';
 import { gearLibraryPreview } from './libraryPreviews';
 import { boltedJoint } from './bolted-joint';
 import { fastenersPreview } from './bolted-joint/preview';
+import { keyedHub } from './keyed-hub';
+import { keysPreview } from './keyed-hub/preview';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -81,6 +83,20 @@ registerCategory({
   preview: fastenersPreview,
 });
 
+registerCategory({
+  id: 'shaft-hub',
+  title: { bg: 'Шпонки и шлицове', en: 'Keys and splines' },
+  subtitle: {
+    bg: 'Как главина предава момент на вал: шпонки, шлицове, натиск и сглобки',
+    en: 'How a hub passes torque to a shaft: keys, splines, bearing pressure and fits',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
+    <circle ${line} cx="40" cy="42" r="24"/><circle ${line} cx="40" cy="42" r="12"/><path ${line} d="M36 31 V22 H44 V31"/>
+    <path ${line} d="M74 30 H104 V54 H74 Z"/><path ${thin} d="M74 38 H104 M74 46 H104"/>
+  </svg>`,
+  preview: keysPreview,
+});
+
 
 // ---------------------------------------------------------------- Models
 
@@ -88,4 +104,5 @@ registerEntry(spurGear);
 registerEntry(bevelGearPair);
 registerEntry(helicalBevel);
 registerEntry(boltedJoint);
+registerEntry(keyedHub);
 registerEntry(superbike);

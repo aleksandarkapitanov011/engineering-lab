@@ -31,6 +31,15 @@ graph, joint diagram, self-locking), a lesson at three levels (`lesson.ts`: form
 problems, the quiz) and 3 drawings (assembly in section with parts list, the bolt, the thread profile 20:1).
 `preview.ts` builds the folder's picture (a set of fasteners).
 
+## Keyed shaft–hub joint – `keyed-hub/` (Learn basics → Keys and splines)
+
+A ø30 shaft in a bearing pedestal (ball bearing 6206) carries a two-groove SPZ V-belt pulley on a parallel key
+B 8 × 7 × 40, held by the shoulder, an end washer and an M8 bolt; the shaft (with key, pulley, washer, bolt) is the
+moving body, its keyway turned to the top. Numbers from `core/engineering/keys.ts`: 15 kW at 960 min⁻¹ →
+T = 149 N·m, key pressure 82.9 MPa (S = 1.21 for a steel hub), the length a cast iron hub would need (60 mm) and a
+6 × 26 × 30 spline for comparison (42 MPa). 4 theory pages, a lesson at three levels, 3 drawings (assembly with
+section A–A, the shaft with its keyway, the key with the ISO/R 773 table and the keyway fits).
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).

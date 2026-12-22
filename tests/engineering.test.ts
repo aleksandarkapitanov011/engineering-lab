@@ -231,6 +231,33 @@ describe('optional component geometry', () => {
     expect(() => E.loadFactor(0, 1)).toThrow();
   });
 
+  it('parallel keys: the ISO/R 773 row for a shaft, effective length, pressure, shear and length', () => {
+    expect(E.parallelKeyFor(30)).toMatchObject({ b: 8, h: 7, t1: 4, t2: 3.3 }); // 22 < d ≤ 30
+    expect(E.parallelKeyFor(30.5).b).toBe(10);
+    expect(E.parallelKeyFor(45)).toMatchObject({ b: 14, h: 9, t1: 5.5 });
+    expect(() => E.parallelKeyFor(100)).toThrow(/no parallel key/);
+    // The rows join without gaps and every key sits deeper in the shaft than in the hub.
+    for (let i = 1; i < E.PARALLEL_KEYS.length; i++) expect(E.PARALLEL_KEYS[i].over).toBe(E.PARALLEL_KEYS[i - 1].upTo);
+    for (const k of E.PARALLEL_KEYS) expect(k.t1 + k.t2).toBeGreaterThan(k.h * 0.9);
+    expect(E.keyEffectiveLength(56, 14, 'A')).toBe(42);
+    expect(E.keyEffectiveLength(40, 8, 'B')).toBe(40);
+    expect(E.keyEffectiveLength(40, 8, 'C')).toBe(36);
+    // 2 · 149 200 N·mm / (30 · 3 · 40) = 82.9 MPa; / (30 · 8 · 40) = 31.1 MPa
+    expect(E.keyBearingPressure(149.2, 30, 7, 4, 40)).toBeCloseTo(82.89, 2);
+    expect(E.keyShearStress(149.2, 30, 8, 40)).toBeCloseTo(31.08, 2);
+    expect(E.keyBearingPressure(149.2, 30, 7, 4, 40, 2)).toBeCloseTo(82.89 / 1.5, 2); // two keys: 1.5 × not 2 ×
+    expect(E.requiredKeyLength(149.2, 30, 7, 4, 100)).toBeCloseTo(33.16, 2);
+    expect(() => E.keyBearingPressure(100, 30, 4, 4, 40)).toThrow(/more than the shaft depth/);
+    expect(() => E.keyBearingPressure(100, 30, 7, 4, 40, 3)).toThrow(/1 or 2/);
+  });
+
+  it('straight-sided spline: bearing pressure on the teeth', () => {
+    // 6 × 26 × 30, c = 0.3: dm = 28, h′ = 1.4; 298 400 / (28 · 1.4 · 40 · 6 · 0.75) = 42.3 MPa
+    expect(E.splineBearingPressure(149.2, 26, 30, 40, 6, 0.3)).toBeCloseTo(42.29, 2);
+    expect(() => E.splineBearingPressure(100, 30, 26, 40, 6)).toThrow();
+    expect(() => E.splineBearingPressure(100, 26, 30, 40, 6, 1)).toThrow(/no bearing height/);
+  });
+
   it('bearing balls: consistent geometry passes, impossible geometry is reported', () => {
     // Made-up numbers to exercise the check, not the data of a real bearing.
     const spec = { designation: 'test', d: 20, D: 47, B: 14, C: 1, C0: 1, kind: 'ball' as const };

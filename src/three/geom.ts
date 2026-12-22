@@ -121,6 +121,22 @@ export interface ShaftKeyway {
 }
 
 /**
+ * The side walls of an extrusion without its two end caps. Inside a solid such caps are faces in the middle of
+ * the material: the section view (stencil caps) would then show the part as hollow.
+ */
+function sidesOnly(g: THREE.ExtrudeGeometry): THREE.BufferGeometry {
+  const side = g.groups.find((gr) => gr.materialIndex === 1);
+  if (!side) return g;
+  const out = new THREE.BufferGeometry();
+  for (const name of Object.keys(g.attributes)) {
+    const a = g.getAttribute(name);
+    out.setAttribute(name, new THREE.BufferAttribute(a.array.slice(side.start * a.itemSize, (side.start + side.count) * a.itemSize), a.itemSize));
+  }
+  g.dispose();
+  return out;
+}
+
+/**
  * Stepped shaft along Z from segments of constant radius, with end chamfers and an optional
  * flat-ended (form B) keyway on the +X side. Segments must be contiguous and sorted.
  */
@@ -163,7 +179,7 @@ export function steppedShaft(segs: ShaftSegment[], chamfer: number, key?: ShaftK
     cs.lineTo(r - k.t1, -k.b / 2);
     cs.lineTo(r - k.t1, k.b / 2);
     cs.lineTo(xc, k.b / 2);
-    const ex = new THREE.ExtrudeGeometry(cs, { depth: k.z1 - k.z0, bevelEnabled: false, curveSegments: 48 });
+    const ex = sidesOnly(new THREE.ExtrudeGeometry(cs, { depth: k.z1 - k.z0, bevelEnabled: false, curveSegments: 48 }));
     ex.translate(0, 0, k.z0);
     parts.push(creased(ex, 30));
     // End walls of the keyway.
