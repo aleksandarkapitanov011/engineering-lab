@@ -204,6 +204,33 @@ misalignment), a lesson at three levels, 3 drawings (assembly section through a 
 hub A at 2:1 with the bore as datum A and the runout of the outside and the jaw faces, the selection sheet with the
 torque chain, a leg between two jaws and the spider, key and misalignment tables).
 
+The Model tab has the analysis panel, each tool built from one configuration (`params.ts`: `analyse(config)` –
+power, speed (960 / 1450 / 2900 min⁻¹), KA, the temperature at the spider, the radial offset and the spider grade
+92 or 98 Shore A from `SPIDER_GRADES`; the allowed offset scales with √(1500/n) through `misalignmentSpeedFactor`):
+
+- `lab.ts` – Parameters: T·KA·St against T_KN, the start against T_Kmax, the temperature, the offset against what
+  the spider takes at this speed, both keys and the speed of the size. A crusher at 60 °C overloads the 92 Shore A
+  spider; 22 kW with 98 Shore A holds in the spider but crushes the pump keyway (116 MPa). The spider changes its
+  colour and name with the grade.
+- `forces.ts` – Forces (drawn on the model at rest, `still`): each jaw of hub A presses the leg in front of it and
+  the leg presses the jaw of hub B, on three of the six legs; the torque as a couple in both shafts; the side force
+  on each key (2T/d); with an offset, C_r·ΔKr on the shafts of both machines.
+- `closeup.ts` – Spider: a bar at every leg shows its load as the coupling turns. An offset moves the jaw of hub B
+  along the turn by ΔKr·cos θ, so each driving leg swings by ±k·ΔKr once per turn while the three together still
+  carry T (`legLoads`); beyond the squeeze from the torque a leg lifts off its jaw. With no offset in the lab it
+  shows 0.10 mm and says so.
+- `stress.ts` – FEM: every link the torque passes – the motor shaft (torsion and the standing bending from the
+  offset, largest at the bearing), key A, the jaws as short cantilevers (Kt 1.8 at the root, 11 MPa at 7.5 kW), the
+  legs against p_KN / St, the jaws and key of hub B, the pump shaft. Plots of the utilisation of each link and of
+  the pressure on one leg over a turn. Key B in the ø32 pump shaft is used more than the spider (40 % against 31 %),
+  and the texts say so: the catalogue torque of a coupling does not check the keys.
+- `mounting.ts` – Mounting: a radial offset and an angle whose shares of the allowed values add up (0.12 mm and
+  0.5° are each within the limit, together 124 %); the gap E too small (at 23 mm the jaw tips touch the other hub)
+  or too large (less overlap, more pressure); a loose set screw; a hub hammered onto the motor shaft. The pump body
+  is posed raised and tilted (×15, ×4), the spider half as much, hub B moved by the true change of E.
+- `measure.ts` – Measuring: the gap E = 26 ± 0.5 mm with a jaw-type inside micrometer (5…30 mm,
+  `MeasureDef.inside`) over a leg, turning with the coupling; too small or too large is put right by moving hub B.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
