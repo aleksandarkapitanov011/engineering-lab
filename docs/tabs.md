@@ -17,6 +17,9 @@ keys ask *how* they go on or come off (press on the inner ring, heating, puller�
 ring). A key can be forgotten: then the gear stands still while its shaft turns. Timer, mistakes, 1–3 stars,
 best scores per mode in `localStorage`.
 
+The tray is shown first and the 3D view is prepared after it in short steps (`three/slices.ts`), so the page answers
+meanwhile; an opening that was left stops at its next step. A `Viewer` draws nothing before its first `warmUp()`.
+
 ## 03 Drawing – `drawing.ts`
 
 A3 SVG sheets. Kit: `ui/svgdraw.ts` (`dim`, `roughness`, `leader`, `titleBlock`, `part3d`, `text`…), `ui/gdt.ts`
