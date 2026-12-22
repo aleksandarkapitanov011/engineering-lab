@@ -12,6 +12,7 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 | `weld.test.ts` | storing each vertex once changes no triangle; the brake hoses still give with the fork |
 | `bundle.test.ts` | joining a part's still pieces keeps every triangle, tells different looks apart and leaves alone what moves; the shock and its linkage pose as before |
 | `batch.test.ts` | like pieces are drawn together, only while they look like the rest; nothing of it is left between renders |
+| `keep.test.ts` | the Download button's files exist, their size is right, and a model counts as kept only when all of them are there |
 | `part-copies.test.ts` | copies of a built part share geometry and textures and own the rest; each part is built once |
 | `parts-pack.test.ts` | the finished-model file gives back what was written; the shipped one, its part pictures and drawing views are made from the current code (else run `node scripts/bake-model.mjs superbike`, about 40 s) |
 | `forces`, `stress`, `mounting`, `measure`, `closeup`, `slip` | gear panels against hand calculations |

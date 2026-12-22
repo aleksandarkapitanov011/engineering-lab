@@ -259,6 +259,11 @@ export async function loadPack(url: string, onProgress?: (loaded: number, total:
 type Progress = (loaded: number, total: number) => void;
 /** What the part builders themselves need, for the mechanisms that come finished. */
 const builders = new WeakMap<Mechanism, () => Promise<void>>();
+/** The pack behind a `preload` made by `packed`. */
+const urls = new WeakMap<object, string>();
+
+/** The address of a mechanism's pack, or null when it has none. */
+export const packUrl = (mech: Mechanism): string | null => (mech.preload && urls.get(mech.preload)) ?? null;
 
 /**
  * `Mechanism.preload` for a mechanism with a pack: the finished parts are downloaded and kept, `raw` (what the
@@ -267,7 +272,7 @@ const builders = new WeakMap<Mechanism, () => Promise<void>>();
  */
 export function packed(mech: () => Mechanism, url: string, raw: (p?: Progress) => Promise<void>): (p?: Progress) => Promise<void> {
   let loading: Promise<void> | null = null;
-  return (onProgress) => {
+  const preload = (onProgress?: Progress): Promise<void> => {
     const useFile = !import.meta.env.DEV || new URLSearchParams(location.search).has('pack');
     builders.set(mech(), () => raw());
     if (!useFile) return raw(onProgress);
@@ -283,6 +288,8 @@ export function packed(mech: () => Mechanism, url: string, raw: (p?: Progress) =
       });
     return loading;
   };
+  urls.set(preload, url);
+  return preload;
 }
 
 /** Before calling a part's builder directly (the Cinematic mode's studio materials): loads what builders need. */

@@ -260,7 +260,25 @@ p {
   .folder-hero .hero-title {
     font-size: min(clamp(56px, 6.4vw, 96px), calc((min(100vw, 1200px) - 48px) / (var(--chars, 8) * 0.7)));
   }
-  .hero-pic.card-thumb {
+  /* The download button fills up as the model comes in. */
+.btn.download {
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat left bottom / calc(var(--part, 0) * 100%) 3px;
+}
+
+.btn.download .icon {
+  margin: 0 2px 0 -4px;
+}
+
+.btn.download:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.btn.download.kept {
+  color: var(--text-dim);
+}
+
+.hero-pic.card-thumb {
     overflow: visible;
   }
   .hero-pic .card-img {

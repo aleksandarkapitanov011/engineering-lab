@@ -11,6 +11,13 @@ export function shippedPicture(id: string): string | null {
   return file ? `${import.meta.env.BASE_URL}pictures/${file}` : null;
 }
 
+/** The addresses of all the model views on a mechanism's drawings. */
+export const viewPictures = (mech: string): string[] =>
+  Object.keys(PICTURES)
+    .filter((id) => id.startsWith(`view:${mech}:`))
+    .map((id) => shippedPicture(id)!)
+    .filter(Boolean);
+
 /** Names of the pictures a loaded model needs on its other pages; scripts/bake-model.mjs draws them all. */
 export const trayPicture = (mech: string, part: string): string => `tray:${mech}:${part}`;
 /** A view on a drawing sheet: its whole description (long) makes the name, as a short hash. */

@@ -18,6 +18,7 @@ import { assembleTab } from '../tabs/assemble';
 import { drawingTab } from '../tabs/drawing';
 import { gearLogo } from '../ui/logo';
 import { createBackdrop } from '../ui/backdrop';
+import { downloadButton } from './download';
 import { createLoadingScreen } from './loading';
 import { theoryTab } from '../tabs/theory';
 
@@ -274,7 +275,7 @@ export class Shell {
         this.headline(lt(mech.title)),
         h('p', { class: 'hero-sub' }, lt(mech.subtitle)),
         stats.length ? h('div', { class: 'stats' }, ...stats.map(([n, l]) => this.stat(n, l))) : null,
-        h('div', { class: 'hero-btns' }, openBtn, allBtn),
+        h('div', { class: 'hero-btns' }, openBtn, downloadButton(mech), allBtn),
       ),
       pic,
     );

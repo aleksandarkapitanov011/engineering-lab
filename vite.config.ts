@@ -37,7 +37,7 @@ function serviceWorker(): Plugin {
       const later = (f: string): boolean => f.startsWith('models/') || f.startsWith('pictures/view-');
       const files = ['./', ...Object.keys(bundle).filter((f) => !f.endsWith('.map')), ...publicFiles().filter((f) => !later(f))];
       const hash = createHash('sha256');
-      hash.update('sw-template-4'); // bump when the worker code below changes
+      hash.update('sw-template-5'); // bump when the worker code below changes
       for (const [name, item] of Object.entries(bundle)) {
         hash.update(name);
         hash.update(item.type === 'chunk' ? item.code : typeof item.source === 'string' ? item.source : Buffer.from(item.source));
@@ -96,10 +96,15 @@ self.addEventListener('fetch', (e) => {
             hit ||
             fetch(req).then((res) => {
               if (res.ok) {
+                // (Copied now: once the page reads the answer, it can no longer be.)
+                const copy = res.clone();
                 const path = new URL(req.url).pathname;
-                c.keys()
-                  .then((old) => Promise.all(old.filter((k) => new URL(k.url).pathname === path).map((k) => c.delete(k))))
-                  .then(() => c.put(req, res.clone()));
+                e.waitUntil(
+                  c
+                    .keys()
+                    .then((old) => Promise.all(old.filter((k) => k.url !== req.url && new URL(k.url).pathname === path).map((k) => c.delete(k))))
+                    .then(() => c.put(req, copy)),
+                );
               }
               return res;
             }),
@@ -229,8 +234,22 @@ function appVersion(): string {
   return `${hash} · ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
 }
 
+/** Bytes a phone downloads to keep a finished model: its pack and the model views of its drawings. */
+function modelSizes(): Record<string, number> {
+  const files = publicFiles();
+  const packs = files.filter((f) => /^models\/.+\.pack$/.test(f));
+  return Object.fromEntries(
+    packs.map((p) => {
+      const id = p.slice('models/'.length, -'.pack'.length);
+      const all = [p, ...files.filter((f) => f.startsWith(`pictures/view-${id}-`))];
+      return [id, all.reduce((n, f) => n + statSync(join('public', f)).size, 0)];
+    }),
+  );
+}
+
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(appVersion()), __MODELS_VERSION__: JSON.stringify(modelsVersion()),
+    __MODEL_SIZES__: JSON.stringify(modelSizes()),
     __PICTURES_VERSION__: JSON.stringify(picturesVersion()),
   },
   // Relative asset paths so the same build works inside the Capacitor WebView and under any sub-path.
