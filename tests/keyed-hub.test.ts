@@ -132,6 +132,26 @@ describe('keyed shaft–hub joint', () => {
     expect(sd.evaluate({ power: 15, KA: 1.5 }, 0, {}).warnings[0].level).toBe('error');
   });
 
+  it('shows the mounting errors: a worn key, a loose hub, a loose end bolt, no gap on top', () => {
+    const md = keyedHub.mounting!;
+    const levels = (i: number) => md.evaluate(md.presets[i].values, 0).warnings.map((w) => w.level);
+    expect(levels(0)).toEqual(['ok']);
+    expect(levels(1)).toContain('error'); // worn: the key bears on its edges, about 1.5 p
+    expect(levels(2)).toContain('warn'); // loose hub: rocks under the belt pull
+    expect(levels(3)).toContain('error'); // the hub left the shoulder
+    expect(levels(4)).toContain('error'); // the key wedges the hub
+    // The hub body shows the error: moved off the shoulder, turned over the play; the shaft stays.
+    const xH = (P.Z.hub0 + P.Z.hub1) / 2;
+    const gap = md.evaluate({ fit: 2, bore: 1, gap: 1.5, top: 1 }, 0).poses;
+    expect(gap.shaft).toBeUndefined();
+    expect(gap.hub.origin[0] + gap.hub.axis[0] * xH).toBeCloseTo(xH + 1.5 * 3, 9);
+    const worn = md.evaluate(md.presets[1].values, 0).poses.hub;
+    expect(Math.abs(worn.phase)).toBeGreaterThan(0.05);
+    const right = md.evaluate(md.presets[0].values, 0).poses.hub;
+    expect(right.phase).toBeCloseTo(0, 9);
+    expect(right.axis).toEqual([1, 0, 0]);
+  });
+
   it('turns the key with the shaft about the shaft axis (the key part sits on the axis)', () => {
     const key = keyedHub.parts.find((p) => p.id === 'key')!;
     expect(key.position[0]).toBe(0);
