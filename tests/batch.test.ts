@@ -1,6 +1,7 @@
 /** Batches (src/three/batch.ts): like pieces are drawn together, and only while they look like the rest. */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { FINISHES, withFinish } from '../src/three/finish';
 import { PartBatch, compileScene } from '../src/three/batch';
 
 const shape = new THREE.BoxGeometry(1, 2, 3);
@@ -85,6 +86,21 @@ describe('PartBatch', () => {
     expect(scene.children).toEqual(m);
   });
 
+  it('joins pieces of one surface finish, and keeps the finish', () => {
+    const [a, b, c] = [steel(), steel({ color: '#ff0000' }), steel()];
+    withFinish(a.material, FINISHES.gear);
+    withFinish(b.material, FINISHES.gear);
+    withFinish(c.material, FINISHES.cast);
+    const { batched, drawn } = setup([a, b, c]);
+    expect(drawn()).toEqual({ own: [c], pieces: [2], look: [1] });
+    const shader = { uniforms: {} as Record<string, { value: THREE.Vector3 }>, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <metalnessmap_fragment>\n#include <normal_fragment_maps>' };
+    (batched[0].material as THREE.Material).onBeforeCompile(shader as never, null!);
+    expect(shader.vertexShader).toContain('vFinishPos');
+    expect(shader.fragmentShader).toContain('finNoise(gp)');
+    expect(shader.fragmentShader).toContain('vColor.a');
+    expect(shader.uniforms.finSize.value.x).toBe(FINISHES.gear.grain);
+  });
+
   it('never joins what bends, moves as instances or is glass', () => {
     const bent = [steel(), steel()];
     bent.forEach((x) => (x.userData.gives = true));
@@ -100,9 +116,20 @@ describe('compileScene', () => {
     const { scene } = setup(m);
     const mats = m.map((x) => x.material);
     let seen: boolean[] = [];
-    const renderer = { compileAsync: () => ((seen = m.map((x) => !!x.material)), Promise.resolve()) } as unknown as THREE.WebGLRenderer;
+    let into: unknown = null;
+    const compiledFor: unknown[] = [];
+    const renderer = {
+      getRenderTarget: () => into,
+      setRenderTarget: (t: unknown) => (into = t),
+      compileAsync: () => ((seen = m.map((x) => !!x.material)), compiledFor.push(into), Promise.resolve()),
+    } as unknown as THREE.WebGLRenderer;
     await compileScene(renderer, scene, new THREE.PerspectiveCamera());
     expect(seen).toEqual([false, false, true]);
     expect(m.map((x) => x.material)).toEqual(mats);
+    // What is drawn into a buffer first (the studio's bloom) needs shaders made for it.
+    const target = {} as THREE.WebGLRenderTarget;
+    await compileScene(renderer, scene, new THREE.PerspectiveCamera(), target);
+    expect(compiledFor).toEqual([null, target]);
+    expect(into).toBeNull();
   });
 });

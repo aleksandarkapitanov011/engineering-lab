@@ -718,7 +718,7 @@ export class Viewer {
       this.warming = null;
       this.requestRender();
     };
-    this.warming = compileScene(this.renderer, this.scene, this.camera).then(done, done);
+    this.warming = compileScene(this.renderer, this.scene, this.camera, this.post?.sceneTarget).then(done, done);
     return this.warming;
   }
 

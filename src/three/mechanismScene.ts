@@ -10,7 +10,7 @@ import { speedFactors } from '../core/kinematics';
 import { createGhostKit, createMaterialKit, type MaterialKit } from './materials';
 import { merge } from './geom';
 import { PartBatch } from './batch';
-import { copyPart, lightPart } from './partCopies';
+import { copyPart, lightPart, type Look } from './partCopies';
 import { meshesOf, prepare } from './prepare';
 import { srgbToLinear } from './colormap';
 
@@ -89,7 +89,7 @@ export class MechanismScene {
     /** Light look: plain standard materials instead of the studio's physical ones (see lite.ts). */
     lite = false,
     /** Copies of the parts built once (see `light`), and which of them: all when not given. */
-    private readonly shared: { only?: string[] } | null = null,
+    private readonly shared: { only?: string[]; look?: Look } | null = null,
   ) {
     const liteCache = new Map<THREE.Material, THREE.Material>();
     const copies = new Map<THREE.Material, THREE.Material>();
@@ -117,7 +117,7 @@ export class MechanismScene {
     for (const def of mech.parts) {
       if (shared?.only && !shared.only.includes(def.id)) continue;
       let content: THREE.Group;
-      if (shared) content = copyPart(lightPart(mech, def) as THREE.Group, copies);
+      if (shared) content = copyPart(lightPart(mech, def) as THREE.Group, copies, shared.look);
       else {
         content = new THREE.Group().add(def.build({ materials: kit }));
         if (lite) liten(content, liteCache);
@@ -176,6 +176,11 @@ export class MechanismScene {
    */
   static light(mech: Mechanism, only?: string[]): MechanismScene {
     return new MechanismScene(mech, createMaterialKit(), true, true, { only });
+  }
+
+  /** The same parts in the studio look (the Cinematic mode). */
+  static studio(mech: Mechanism): MechanismScene {
+    return new MechanismScene(mech, createMaterialKit(), true, false, { look: 'studio' });
   }
 
   private batch: PartBatch | null = null;

@@ -11,8 +11,6 @@ import { solveSpeeds } from '../core/kinematics';
 import { fmt, lt, t, tr } from '../i18n';
 import { Viewer, webglAvailable } from '../three/viewer';
 import { MechanismScene } from '../three/mechanismScene';
-import { createCinematicKit } from '../three/cinematic';
-import { buildersReady } from '../three/partsPack';
 import { ForceArrows } from '../three/forceArrows';
 import { cssColour, legendGradient, rainbow, scaleValue, type StressMode } from '../three/colormap';
 import { h, fromHTML } from '../ui/dom';
@@ -833,11 +831,11 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   };
   toolToggle.addEventListener('click', () => setToolMenu(!toolCol.classList.contains('menu-open')));
   toolList.addEventListener('click', (e) => {
+    if ((e.target as Element).closest('.tool-btn')) setToolMenu(false);
+  });
   // A touch anywhere else puts the list away.
   el.addEventListener('pointerdown', (e) => {
     if (toolCol.classList.contains('menu-open') && !toolCol.contains(e.target as Node)) setToolMenu(false);
-  });
-    if ((e.target as Element).closest('.tool-btn')) setToolMenu(false);
   });
   // The toggle shows a dot while any tool is switched on.
   new MutationObserver(() => {
@@ -1339,7 +1337,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     if (panel === 'stress') stressPanel?.refresh();
     if (panel === 'mount') mountPanel?.refresh();
   });
-  /** Into or out of the Cinematic mode: the scene is built again with the studio (or light) materials. */
+  /** Into or out of the Cinematic mode: the same parts, copied with the studio (or light) materials. */
   const setCinematic = (on: boolean): void => {
     if (on === cinematic || !viewer) return;
     cinematic = on;
@@ -1352,26 +1350,16 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         if (!viewer) return;
-        const show = (): void => {
-          if (!viewer || cinematic !== on) return;
-          viewer.setStudio(on);
-          viewer.controls.autoRotate = on;
-          viewer.controls.autoRotateSpeed = 0.6;
-          buildScene(false);
-          updateInsets(true);
-          // The note stays until the new look's shaders are ready.
-          void viewer.warmUp().then(() => {
-            if (cinematic === on) cineBusy.hidden = true;
-          });
-        };
-        if (!on) show();
-        else
-          buildersReady(mech).then(show, (e) => {
-            // The studio look is built from the original model: without a network it may not be there.
-            console.warn('studio model failed to load', e);
-            cineBusy.hidden = true;
-            setCinematic(false);
-          });
+        if (cinematic !== on) return;
+        viewer.setStudio(on);
+        viewer.controls.autoRotate = on;
+        viewer.controls.autoRotateSpeed = 0.6;
+        buildScene(false);
+        updateInsets(true);
+        // The note stays until the new look's shaders are ready.
+        void viewer.warmUp().then(() => {
+          if (cinematic === on) cineBusy.hidden = true;
+        });
       }),
     );
   };
@@ -1414,7 +1402,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       inputAngle = scene.inputAngle;
       scene.dispose();
     }
-    scene = cinematic ? new MechanismScene(mech, createCinematicKit()) : MechanismScene.light(mech);
+    scene = cinematic ? MechanismScene.studio(mech) : MechanismScene.light(mech);
     {
       // Printed labels and engraved plates would glow under the studio key light: tone them down.
       scene.root.traverse((o) => {

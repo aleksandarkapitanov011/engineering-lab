@@ -32,7 +32,6 @@ try {
     await load('/src/mechanisms/index.ts');
     const mech = (window.mech = window.lab.getMechanism(id));
     await mech.preload();
-    await window.lab.buildersReady(mech);
     window.base64 = (blob) =>
       new Promise((done) => {
         const r = new FileReader();

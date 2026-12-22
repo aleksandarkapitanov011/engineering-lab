@@ -1,6 +1,7 @@
 /**
  * A finished mechanism in one file: every part exactly as the scene draws it (shaped, creased, welded, joined, in
- * the light look), so a phone downloads the result instead of spending many seconds building it.
+ * the light look,
+ * with the studio's materials beside), so a phone downloads the result instead of spending many seconds building it.
  *
  * Written by scripts/bake-model.mjs (scripts/packWriter.ts), read here. Layout: "MDPK", version, length of the
  * JSON, the JSON (objects, materials, textures, where each array lies), then the arrays: meshopt-compressed
@@ -13,7 +14,7 @@ import { withFinish, type Finish } from './finish';
 import { keepParts } from './partCopies';
 
 export const PACK_MAGIC = 0x4b50444d; // "MDPK"
-export const PACK_VERSION = 1;
+export const PACK_VERSION = 2;
 
 /** [byte offset, byte length, count, stride] of a compressed array. */
 export type View = [number, number, number, number];
@@ -40,6 +41,8 @@ export interface PackMaterial {
   type: string;
   props: Record<string, unknown>;
   tags: Record<string, unknown>;
+  /** The material of the studio look this light one stands for (its place in the list, always before it). */
+  studio?: number;
 }
 export interface PackNode {
   kind: 'group' | 'mesh' | 'instanced';
@@ -155,7 +158,7 @@ async function readTexture(t: PackTexture, bin: Uint8Array): Promise<THREE.Textu
   return tex;
 }
 
-export const MATERIALS = { MeshStandardMaterial: THREE.MeshStandardMaterial, MeshBasicMaterial: THREE.MeshBasicMaterial } as Record<string, new () => THREE.Material>;
+export const MATERIALS = { MeshStandardMaterial: THREE.MeshStandardMaterial, MeshPhysicalMaterial: THREE.MeshPhysicalMaterial, MeshBasicMaterial: THREE.MeshBasicMaterial } as Record<string, new () => THREE.Material>;
 
 function readMaterial(m: PackMaterial, textures: THREE.Texture[]): THREE.Material {
   const out = new MATERIALS[m.type]();
@@ -227,7 +230,12 @@ export async function readPack(file: ArrayBuffer): Promise<Map<string, THREE.Obj
     }
   }
   const textures = await pictures;
-  const materials = header.materials.map((m) => readMaterial(m, textures));
+  const materials: THREE.Material[] = [];
+  for (const m of header.materials) {
+    const mat = readMaterial(m, textures);
+    if (m.studio !== undefined) mat.userData.liteOf = materials[m.studio];
+    materials.push(mat);
+  }
   return new Map(Object.entries(header.parts).map(([id, n]) => [id, readNode(n, geometries, materials)]));
 }
 
@@ -257,8 +265,6 @@ export async function loadPack(url: string, onProgress?: (loaded: number, total:
 }
 
 type Progress = (loaded: number, total: number) => void;
-/** What the part builders themselves need, for the mechanisms that come finished. */
-const builders = new WeakMap<Mechanism, () => Promise<void>>();
 /** The pack behind a `preload` made by `packed`. */
 const urls = new WeakMap<object, string>();
 
@@ -274,7 +280,6 @@ export function packed(mech: () => Mechanism, url: string, raw: (p?: Progress) =
   let loading: Promise<void> | null = null;
   const preload = (onProgress?: Progress): Promise<void> => {
     const useFile = !import.meta.env.DEV || new URLSearchParams(location.search).has('pack');
-    builders.set(mech(), () => raw());
     if (!useFile) return raw(onProgress);
     loading ??= loadPack(url, onProgress)
       .then((parts) => keepParts(mech(), parts))
@@ -291,6 +296,3 @@ export function packed(mech: () => Mechanism, url: string, raw: (p?: Progress) =
   urls.set(preload, url);
   return preload;
 }
-
-/** Before calling a part's builder directly (the Cinematic mode's studio materials): loads what builders need. */
-export const buildersReady = (mech: Mechanism): Promise<void> => builders.get(mech)?.() ?? Promise.resolve();

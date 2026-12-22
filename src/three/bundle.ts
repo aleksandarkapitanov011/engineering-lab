@@ -16,7 +16,7 @@ const SKIP = new Set(['uuid', 'id', 'version', 'userData', 'defines', 'clippingP
 export function lookOf(mat: THREE.Material, seen = new Map<object, number>()): string | null {
   const custom = mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile;
   const key = custom ? mat.customProgramCacheKey() : '';
-  if (custom && !key.startsWith('finish:')) return null; // see withFinish: its key holds all its settings
+  if (custom && !key.startsWith('finish:')) return null; // (withFinish keeps its settings in the tags, compared below)
   const out = [mat.type, key];
   for (const [name, v] of Object.entries(mat)) {
     if (SKIP.has(name) || typeof v === 'function') continue;
@@ -35,7 +35,7 @@ export function lookOf(mat: THREE.Material, seen = new Map<object, number>()): s
 }
 
 /** Whether the material reads the uv: any texture, or highlights stretched along them. */
-function usesUv(mat: THREE.Material): boolean {
+export function usesUv(mat: THREE.Material): boolean {
   return ((mat as THREE.MeshPhysicalMaterial).anisotropy ?? 0) > 0 || Object.values(mat).some((v) => (v as THREE.Texture | null)?.isTexture && v !== (mat as THREE.MeshStandardMaterial).envMap);
 }
 
