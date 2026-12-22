@@ -12,7 +12,7 @@ export const bearingsPreview: Preview3D = {
   build(kit) {
     const g = new THREE.Group();
     const ball = ballBearing(40, 80, 18, 9, 12.7, { ring: () => kit.bearingSteel(), ball: () => kit.chrome() });
-    ball.position.set(-50, 40, 0);
+    ball.position.set(-55, 40, 10);
     // The roller bearing: outer ring with its lips and rollers, the plain inner ring slid half out along the axis.
     const roller = new THREE.Group();
     const outer: [number, number][] = [[32.5, -9], [39.4, -9], [40, -8.4], [40, 8.4], [39.4, 9], [32.5, 9], [32, 8.5], [32, 6.2], [36, 6.2], [36, -6.2], [32, -6.2], [32, -8.5], [32.5, -9]];
@@ -29,7 +29,7 @@ export const bearingsPreview: Preview3D = {
     roller.position.set(50, 9, 20);
     const shaft = new THREE.Mesh(steppedShaft([{ z0: -70, z1: -20, r: 17.5 }, { z0: -20, z1: 20, r: 20 }, { z0: 20, z1: 70, r: 17.5 }], 1), kit.steel());
     shaft.rotation.y = Math.PI / 2;
-    shaft.position.set(0, 17.5, 85);
+    shaft.position.set(10, 17.5, -75);
     g.add(ball, roller, shaft);
     return g;
   },
