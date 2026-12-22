@@ -892,6 +892,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     for (const b of motionBtns) b.setAttribute('aria-pressed', String(b.dataset.motion === motionId));
     scene?.playMotion(def);
     hint.textContent = def?.caption ? lt(def.caption) : t('tapHint');
+    hint.classList.toggle('wrap', !!def);
     viewer?.requestRender();
   };
   const applyToggles = (): void => {
@@ -1652,6 +1653,12 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           const anim = s.update(dt);
           // A motion may change what the readouts show (e.g. another gear): refresh them now and then.
           if (s.motionPlaying()) {
+            const mo = (mech.motions ?? []).find((x) => x.id === motionId);
+            const mt = s.motionTime();
+            if (mo?.captionAt && mt !== null) {
+              const text = lt(mo.captionAt(mt));
+              if (hint.textContent !== text) hint.textContent = text;
+            }
             readoutClock += dt;
             if (readoutClock > 0.25) {
               readoutClock = 0;

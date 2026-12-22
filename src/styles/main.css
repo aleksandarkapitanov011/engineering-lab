@@ -1053,6 +1053,14 @@ p {
   text-decoration: underline;
 }
 
+/* The caption of a motion may be a whole sentence: it wraps. */
+.tap-hint.wrap {
+  white-space: normal;
+  width: max-content;
+  max-width: min(560px, 92%);
+  text-align: center;
+}
+
 .tap-hint.hidden {
   opacity: 0;
 }

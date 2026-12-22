@@ -86,6 +86,8 @@ export interface MotionDef {
   label: LText;
   /** Shown under the model while the motion plays. */
   caption?: LText;
+  /** Optional: a caption that changes with time t (e.g. the stage of a working cycle with its numbers); wins over `caption`. */
+  captionAt?(t: number): LText;
   /** Name of the button's icon (ui/icons.ts); a bump by default. */
   icon?: string;
   /** Groups of parts (and kinematic bodies with all their parts) that move together. */

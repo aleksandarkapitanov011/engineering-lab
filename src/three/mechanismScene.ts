@@ -246,6 +246,11 @@ export class MechanismScene {
     return this.motion?.def.id ?? null;
   }
 
+  /** Time within the playing motion's run (s), or null. */
+  motionTime(): number | null {
+    return this.motion ? this.motion.t : null;
+  }
+
   /** Per-frame update. Returns true while something is still animating. */
   update(dt: number): boolean {
     let animating = false;

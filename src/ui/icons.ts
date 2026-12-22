@@ -43,6 +43,7 @@ export const icons = {
   fatigue: wrap('<path d="M3 4v16h18"/><path d="M5 6c3 0 5 6 8 9s5 3 7 3"/><path d="M5 12.5h2M9 12.5h2M13 12.5h2M17 12.5h2" stroke-width="1.2"/>'),
   sliders: wrap('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/>'),
   layers: wrap('<path d="M12 3 21 8l-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5" stroke-dasharray="2 2.2"/>'),
+  cycle: wrap('<path d="M4.5 12a7.5 7.5 0 0 1 13.3-4.8"/><path d="M18.5 3.5v4h-4"/><path d="M19.5 12a7.5 7.5 0 0 1-13.3 4.8"/><path d="M5.5 20.5v-4h4"/>'),
   bump: wrap('<circle cx="8" cy="9" r="4"/><path d="M8 9h0.01"/><path d="M2 19h5c2 0 3-4 5.5-4S16 19 18 19h4"/><path d="M8 13v2" stroke-dasharray="1.5 1.5"/>'),
   film: wrap('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5 21 7.5v9l-5-3"/><path d="M6.5 6V4.5M9.5 6V4.5M12.5 6V4.5"/>'),
   expand: wrap('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
