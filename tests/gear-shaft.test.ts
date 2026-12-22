@@ -14,6 +14,7 @@ import { createMaterialKit } from '../src/three/materials';
 import { gearShaft } from '../src/mechanisms/gear-shaft';
 import * as P from '../src/mechanisms/gear-shaft/params';
 import { loadOf } from '../src/mechanisms/gear-shaft/forces';
+import { elasticLine } from '../src/mechanisms/gear-shaft/closeup';
 
 describe('shaft on two bearings', () => {
   it('is registered in the shafts folder', () => {
@@ -137,5 +138,22 @@ describe('shaft on two bearings', () => {
     expect(ft.dir[1]).toBeLessThan(0);
     expect(ra.dir[1]).toBeGreaterThan(0);
     expect(gearShaft.forces!.evaluate({ power: 15, KA: 1 }, 0).warnings.every((w) => w.level === 'error')).toBe(true);
+  });
+
+  it('draws the elastic line: zero in the bearings, the sag under the gear, towards the tooth force', () => {
+    const j = P.analyse(P.DEFAULT_CONFIG);
+    const e = elasticLine(j);
+    expect(e.y(0)).toBeCloseTo(0, 12);
+    expect(e.y(P.SPAN)).toBeCloseTo(0, 12);
+    expect(e.y(j.cfg.a)).toBeCloseTo(j.y, 12);
+    // The coupling end swings the other way, straight on with the slope at A.
+    expect(e.y(P.Z.shaftStart)).toBeCloseTo(P.Z.shaftStart * j.slopes.A, 12);
+    expect(e.max * e.scale).toBeLessThanOrEqual(16);
+    expect(e.max * e.scale).toBeGreaterThan(5);
+    // The mating gear behind presses ours down: the shaft sags downwards (and a little forwards).
+    expect(e.dir.y).toBeLessThan(-0.9);
+    expect(e.dir.z).toBeGreaterThan(0);
+    const facts = gearShaft.closeUp!.facts(720).map((f) => f.value);
+    expect(facts[0]).toBe('2,8 / 30 µm');
   });
 });

@@ -14,6 +14,7 @@ import { coverSketch } from './coverSketch';
 import { DEFAULT_CONFIG, RPM, analyse, type ShaftJoint } from './params';
 import { createLab } from './lab';
 import { createForces } from './forces';
+import { createCloseUp } from './closeup';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -66,6 +67,7 @@ export function mechanismFor(j: ShaftJoint): Mechanism {
     maxInputRpm: RPM,
     coverSketch,
     forces: createForces(j),
+    closeUp: createCloseUp(j),
   };
 }
 
