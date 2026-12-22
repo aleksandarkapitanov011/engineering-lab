@@ -299,7 +299,7 @@ function createCloseUpPanel(
   getRpm: () => number,
 ): { el: HTMLElement; refresh(): void; setContacts(n: number): void } {
   const first = getDef()!;
-  const pairs = h('div', { class: 'cu-pairs' }, h('span', { class: 'cu-pairs-n' }, '–'), h('span', null, t('cuPairs')));
+  const pairs = h('div', { class: 'cu-pairs' }, h('span', { class: 'cu-pairs-n' }, '–'), h('span', null, first.countLabel ? lt(first.countLabel) : t('cuPairs')));
   const factsEl = h('dl', { class: 'lab-values' });
   const el = h(
     'div',
@@ -751,9 +751,9 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const labelsBtn = toolBtn(icons.tag, t('labels'));
   const labBtn = base.lab ? toolBtn(icons.sliders, t('lab'), true) : null;
   const forcesBtn = base.forces ? toolBtn(icons.forces, t('forces')) : null;
-  const closeUpBtn = base.closeUp ? toolBtn(icons.mesh, t('closeUp')) : null;
+  const closeUpBtn = base.closeUp ? toolBtn(icons.mesh, base.closeUp.button ? lt(base.closeUp.button) : t('closeUp')) : null;
   const stressBtn = base.stress ? toolBtn(icons.stress, t('stress')) : null;
-  const mountBtn = base.mounting ? toolBtn(icons.mount, t('mount')) : null;
+  const mountBtn = base.mounting ? toolBtn(icons.mount, base.mounting.button ? lt(base.mounting.button) : t('mount')) : null;
   const measureBtn = base.measure ? toolBtn(icons.caliper, t('measure')) : null;
   const colorBtn = base.paint ? toolBtn(icons.palette, t('color')) : null;
   // Part toggles (e.g. the fairings): shown → see-through → off → shown.

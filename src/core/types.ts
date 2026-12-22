@@ -346,7 +346,7 @@ export interface ForcesDef {
 /** Overlay drawn on top of the model in the close-up view, synced with the rotation. */
 export interface CloseUpOverlay {
   object: THREE.Object3D;
-  /** Called every frame with the current input-shaft angle (rad). Returns live facts. */
+  /** Called every frame with the current input-shaft angle (rad). Returns the live count (see CloseUpDef.countLabel). */
   update(inputAngle: number): { contacts: number };
   dispose(): void;
 }
@@ -354,7 +354,11 @@ export interface CloseUpOverlay {
 /** Optional close-up of the working zone (e.g. the gear mesh) with a live overlay. */
 export interface CloseUpDef {
   title: LText;
+  /** Name of the tool button (“Mesh” by default, for the gear drives); e.g. “Thread”. */
+  button?: LText;
   intro: LText;
+  /** What the live count of the overlay means (“tooth pairs in contact right now” by default). */
+  countLabel?: LText;
   camera: { target: Vec3; dir: Vec3; radius: number };
   /** Parts kept fully visible in the close-up; the rest is faded so it does not hide the zone. */
   focusParts?: string[];
@@ -427,6 +431,8 @@ export interface MountingResult {
 /** Optional "mounting errors" view: wrong centre distance, inclined or skewed shafts. */
 export interface MountingDef {
   title: LText;
+  /** Name of the tool button (“Mounting” by default). */
+  button?: LText;
   intro: LText;
   params: LabParam[];
   presets: LabPreset[];
