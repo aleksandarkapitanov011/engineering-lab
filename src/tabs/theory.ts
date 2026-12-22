@@ -103,6 +103,9 @@ function createTheoryTab(mech: Mechanism): TabView {
     h('div', { class: 'nb-stain', 'aria-hidden': 'true' }),
     h('div', { class: 'nb-stain two', 'aria-hidden': 'true' }),
     h('div', { class: 'nb-doodles', 'aria-hidden': 'true', html: COVER_DOODLES }),
+    h('div', { class: 'nb-dogear', 'aria-hidden': 'true' }),
+    h('div', { class: 'nb-cover-hint' }, h('span', null, t('nbOpenHint')), fromHTML(arrowRight)),
+    // After the hint: on a narrow cover the jokes stand under it (elsewhere they lie in the margins).
     h(
       'div',
       { class: 'nb-scribbles', 'aria-hidden': 'true' },
@@ -113,9 +116,8 @@ function createTheoryTab(mech: Mechanism): TabView {
       h('span', { class: 'sc me opt' }, t('nbJokeMe')),
       h('span', { class: 'sc tally opt' }, t('nbJokeTally')),
       h('span', { class: 'sc dream opt' }, t('nbJokeDream')),
+      fromHTML(SMILEY_DOODLE),
     ),
-    h('div', { class: 'nb-dogear', 'aria-hidden': 'true' }),
-    h('div', { class: 'nb-cover-hint' }, h('span', null, t('nbOpenHint')), fromHTML(arrowRight)),
   );
   addLeaf(cover, t('nbCover'), { cover: true });
 
@@ -607,12 +609,12 @@ function createTheoryTab(mech: Mechanism): TabView {
   };
 }
 
+/** A gear with a face: lies with the jokes, so that it moves with them on a narrow cover. */
+const SMILEY_DOODLE = `<svg class="dd smiley" viewBox="0 0 60 60"><circle cx="30" cy="30" r="15"/><path d="M30 8v7M30 45v7M8 30h7M45 30h7M14 14l5 5M41 41l5 5M46 14l-5 5M19 41l-5 5"/><circle cx="25" cy="27" r="1.2"/><circle cx="35" cy="27" r="1.2"/><path d="M23 34 q7 6 14 0"/></svg>`;
 /**
- * Gel-pen doodles on the cover (white ink on the board): a stick figure pressing a bar of gears, a gear with a
- * face, a bolt and its nut, tally marks, a scribbled-out formula, an arrow to the photo, a star, a spiral, a heart.
+ * Gel-pen doodles on the cover (white ink on the board): a stick figure pressing a bar of gears, a bolt and its nut, tally marks, a scribbled-out formula, an arrow to the photo, a star, a spiral, a heart.
  */
 const COVER_DOODLES = `<svg class="dd lifter" viewBox="0 0 90 80"><circle cx="45" cy="27" r="6"/><path d="M45 33 V54 M45 54 L37 72 M45 54 L53 72 M45 39 L31 19 M45 39 L59 19 M12 17 H78"/><circle cx="12" cy="17" r="8"/><circle cx="78" cy="17" r="8"/><path d="M12 6v3M12 25v3M1 17h3M20 17h3M78 6v3M78 25v3M67 17h3M86 17h3"/><path d="M57 29 q2 4 0 6 M62 33 q2 4 0 6" stroke-width="1.6"/></svg>
-<svg class="dd smiley" viewBox="0 0 60 60"><circle cx="30" cy="30" r="15"/><path d="M30 8v7M30 45v7M8 30h7M45 30h7M14 14l5 5M41 41l5 5M46 14l-5 5M19 41l-5 5"/><circle cx="25" cy="27" r="1.2"/><circle cx="35" cy="27" r="1.2"/><path d="M23 34 q7 6 14 0"/></svg>
 <svg class="dd bolt" viewBox="0 0 70 40"><path d="M6 12 L12 4 H24 L30 12 L24 20 H12 Z"/><path d="M30 10 H62 V14 H30 M36 10 L39 14 M42 10 L45 14 M48 10 L51 14 M54 10 L57 14"/><path d="M44 26 L49 20 H58 L63 26 L58 32 H49 Z"/><circle cx="53.5" cy="26" r="3"/></svg>
 <svg class="dd tally" viewBox="0 0 80 34"><path d="M6 4 V28 M13 4 V28 M20 4 V28 M27 4 V28 M2 22 L32 8 M44 4 V28 M51 4 V28 M58 4 V28"/></svg>
 <svg class="dd scratch" viewBox="0 0 110 36"><text x="4" y="24">M = F·l / 2</text><path d="M2 18 C12 8 18 28 28 14 C38 4 42 30 54 14 C64 4 70 30 82 14 C90 6 96 26 106 14" stroke-width="2"/></svg>
