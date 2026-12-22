@@ -180,4 +180,28 @@ describe('shaft on two bearings', () => {
     expect(turned.fields.find((f) => f.partId === 'shaft')!.stress(down)).toBeCloseTo(shaft.stress(down), 6);
     expect(r.warnings[0].level).toBe('ok');
   });
+
+  it('mounting errors: a low pedestal, an open axial chain, two locating supports', () => {
+    const md = gearShaft.mounting!;
+    const at = (label: string) => md.evaluate(md.presets.find((x) => x.label.en === label)!.values, 0);
+    const right = at('Right');
+    expect(right.warnings.map((w) => w.level)).toEqual(['ok']);
+    expect(right.poses.shaft.axis).toEqual([1, -0, 0]);
+    // B 0.2 mm low: 1.67 mrad of tilt on top of the bending, 50 µm across the face of the gear.
+    const low = at('Pedestal B 0.2 mm lower');
+    expect(low.warnings[0].level).toBe('error');
+    expect(low.values[0].value).toBe('1,67 mrad');
+    expect(low.values[2].value).toBe('50 µm');
+    expect(low.poses.shaft.axis[1]).toBeLessThan(0); // B goes down
+    expect(low.poses.gear.axis).toEqual(low.poses.shaft.axis);
+    // A short sleeve: the gear slides off the collar (shown larger); a forgotten ring is an error.
+    const sleeve = at('Short sleeve');
+    expect(sleeve.warnings[0].level).toBe('warn');
+    expect(sleeve.poses.gear.origin[0]).toBeGreaterThan(0);
+    expect(at('Forgotten ring').warnings[0].level).toBe('error');
+    // Both supports located: the 55 µm of growth at +40 K has nowhere to go.
+    const both = at('Two locating supports');
+    expect(both.warnings[0].level).toBe('error');
+    expect(both.values[4].value).toBe('55 µm');
+  });
 });
