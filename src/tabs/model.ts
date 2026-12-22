@@ -438,7 +438,7 @@ function createStressPanel(
     modeChips,
     legend,
     warningsEl,
-    h('div', { class: 'info-label', style: 'margin-top:12px' }, t('stressPlot')),
+    h('div', { class: 'info-label', style: 'margin-top:12px' }, first.plotsTitle ? lt(first.plotsTitle) : t('stressPlot')),
     plotChips,
     canvas,
     h('p', { class: 'lab-hint' }, first.note ? lt(first.note) : t('stressPlotNote')),

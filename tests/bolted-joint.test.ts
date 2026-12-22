@@ -100,6 +100,20 @@ describe('bolted joint', () => {
     expect(boltedJoint.closeUp!.facts(20).length).toBeGreaterThan(5);
   });
 
+  it('paints a stress field that peaks at the first engaged turn', () => {
+    const r = boltedJoint.stress!.evaluate({ FA: 10000 }, 20, {});
+    expect(r.fields.map((f) => f.partId).sort()).toEqual(['bolt', 'nut', 'plateBottom', 'plateTop', 'washerBottom', 'washerTop']);
+    const bolt = r.fields.find((f) => f.partId === 'bolt')!;
+    const { y, bolt: b } = P.geometryFor(10);
+    const at = (yy: number, r0 = b.d / 2): number => bolt.stress([r0, yy, 0]);
+    const firstTurn = at(y.nutTop - 0.75);
+    expect(firstTurn).toBeGreaterThan(at((y.headUnder + y.threadEnd) / 2)); // more than the plain shank
+    expect(firstTurn).toBeGreaterThan(at(y.threadEnd)); // and more than the run-out of the thread
+    expect(at(y.nutTop - 0.75, 0)).toBeLessThan(firstTurn / 2); // the notch acts at the surface only
+    expect(at(y.nutBottom - 1)).toBeLessThan(at(y.nutTop + 1) / 5); // below the nut the bolt is free
+    expect(r.plots).toHaveLength(2);
+  });
+
   it('builds every part into a model of a sensible size', () => {
     const kit = createMaterialKit();
     const all = new THREE.Box3();
