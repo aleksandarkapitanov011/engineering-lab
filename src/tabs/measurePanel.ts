@@ -125,7 +125,7 @@ export function createMeasurePanel(mechId: string, getDef: () => MeasureDef | un
     // Start open by 0.6…1.6 mm, on a whole hundredth.
     reading = clamp(s.actual + 0.6 + ((index * 37) % 100) / 100);
     progress.replaceChildren(
-      h('span', null, `${t('measPiece')} ${index + 1} / ${samples.length}`),
+      h('span', null, `${def.piece ? lt(def.piece) : t('measPiece')} ${index + 1} / ${samples.length}`),
       h('span', null, `${t('measPoints')}: ${points}`),
     );
     const { nominal, es, ei } = def.spec;

@@ -15,6 +15,7 @@ import { boltedJoint } from '../src/mechanisms/bolted-joint';
 import * as P from '../src/mechanisms/bolted-joint/params';
 import { threadFacts } from '../src/mechanisms/bolted-joint/closeup';
 import { mountedOf } from '../src/mechanisms/bolted-joint/mounting';
+import { stretchOf } from '../src/mechanisms/bolted-joint/measure';
 
 describe('bolted joint', () => {
   it('is registered in the bolts and threads folder', () => {
@@ -132,6 +133,27 @@ describe('bolted joint', () => {
     const top = P.Y.nutTop;
     expect(pose.origin[0] + pose.axis[0] * top).toBeCloseTo(0, 9);
     expect(pose.origin[1] + pose.axis[1] * top).toBeCloseTo(top, 9);
+  });
+
+  it('checks the tightening by the bolt’s stretch', () => {
+    const md = boltedJoint.measure!;
+    const j = P.analyse(P.DEFAULT_CONFIG);
+    const { L0, stretch } = stretchOf(j);
+    expect(L0).toBeCloseTo(56.4, 9); // l + k = 50 + 6.4
+    expect(stretch).toBeCloseTo(j.preload / j.cBolt, 9);
+    expect(stretch).toBeGreaterThan(0.05); // about 0.06 mm for 26 kN
+    expect(stretch).toBeLessThan(0.07);
+    let seed = 7;
+    const rng = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const s = md.samples(5, rng);
+    expect(s[0].actual).toBeCloseTo(md.spec.nominal, 9); // the model’s own bolt comes first and is right
+    expect(s[0].verdict).toBe('ok');
+    expect(new Set(s.map((x) => x.verdict))).toEqual(new Set(['ok', 'loose', 'over']));
+    for (const x of s) {
+      expect(x.actual).toBeGreaterThanOrEqual(md.range[0]);
+      expect(x.actual).toBeLessThanOrEqual(md.range[1]);
+      expect(Math.round(x.actual * 100) / 100).toBe(x.actual); // on the micrometer’s 0.01 mm
+    }
   });
 
   it('builds every part into a model of a sensible size', () => {

@@ -472,6 +472,8 @@ export interface MeasureDef {
   intro: LText;
   /** What is measured, e.g. "W₃ – размер през 3 зъба". */
   quantity: LText;
+  /** What one workpiece of the batch is called (“Gear” by default). */
+  piece?: LText;
   /** Drawing specification: nominal size with upper / lower deviation (mm). */
   spec: { nominal: number; es: number; ei: number };
   /** Instrument resolution and measuring range (mm). */
