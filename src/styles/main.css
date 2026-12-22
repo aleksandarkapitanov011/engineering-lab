@@ -3472,6 +3472,23 @@ input[type='range'] {
   }
 }
 
+/* Beside the tool panel (176 px and its margins), not over its buttons. From 952 px on there is room for the
+   speed panel in the middle of the window; below that it stands against the tool panel and narrows. */
+@media (min-width: 721px) and (max-width: 951px) and (min-height: 601px) {
+  .model-tab .control-panel {
+    right: 196px;
+    margin-right: 0;
+  }
+}
+
+/* Low windows: closer rows, so that the longest list (12 tools in two groups) still ends above the tabs. */
+@media (min-width: 721px) and (min-height: 601px) and (max-height: 690px) {
+  .tool-rail .tool-btn {
+    min-height: 29px;
+    padding-block: 3px;
+  }
+}
+
 /* The phone's "Tools" and "Full screen" buttons in the same frame. */
 .tool-btn.tool-toggle,
 .tool-btn.fs-btn {
