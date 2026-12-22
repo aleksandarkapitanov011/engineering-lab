@@ -505,6 +505,9 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
       dropWhere(geometry, (c) => THROAT_FLOORS.some((f) => Math.abs(c.y - f.y) < 1.2 && BORE_Z.some((z) => Math.hypot(c.x - f.x, c.z - z) < 31)));
     if (id === 'tail' && material.name !== 'body_red_paint' && material.name !== 'Material.034') dropPlateHanger(geometry);
     if (id === 'tail' && material.name === 'body_black_paint') underTail(geometry);
+    if (id === 'tail' && material.name === 'hard_plastic_black') insideSeatRim(geometry);
+    if (id === 'tail' && material.name === 'body_red_paint') clearSeatTabs(geometry);
+    if (id === 'seat' && material.name === 'body_black_paint') fitSeatBase(geometry);
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);
     // Last, once the pieces are in place: what still runs into the engine (see dropIntoEngine).
     if (id === 'belly' || id === 'exhaust') dropIntoEngine(geometry, id === 'exhaust' ? 'below-ports' : 'all');
@@ -902,6 +905,65 @@ function underTail(geo: THREE.BufferGeometry): void {
   dropWhere(geo, (c) => c.x > 555 && c.y < 720);
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
+}
+
+/** Moves every vertex of `geo` by `fn`, which changes the point it is given (mm). */
+function reshape(geo: THREE.BufferGeometry, fn: (q: THREE.Vector3) => void): void {
+  const p = geo.attributes.position;
+  const q = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    fn(q.fromBufferAttribute(p, i).divideScalar(S));
+    p.setXYZ(i, q.x * S, q.y * S, q.z * S);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+/** Takes a point in to at most `limit` mm from the bike's middle plane. */
+const within = (q: THREE.Vector3, limit: number): void => {
+  if (Math.abs(q.z) > limit) q.z = Math.sign(q.z) * limit;
+};
+
+/**
+ * The seat's base is a rim standing on the tail (its inner side 98 mm out at the back, 107 mm by 300 mm forward).
+ * The tail's inner tray came up inside it but 3…8 mm too wide, through the rim, and its front end ran through the
+ * seat's catch on the left: the tray is narrowed to lie inside the rim and clear of the catch.
+ */
+function insideSeatRim(geo: THREE.BufferGeometry): void {
+  reshape(geo, (q) => {
+    if (q.x > 200 && q.x < 350) {
+      within(q, q.x < 270 ? 97 : 103);
+      q.y += q.z > 0 ? 1.8 : 0.8; // up onto the seat, which it carries
+    }
+    if (q.x > 480 && q.x < 545) within(q, 50);
+  });
+}
+
+/**
+ * The seat's base between the tail's parts: the top of its two back tabs is brought down under the tail's inner tray
+ * (160…200 mm forward), and its rim, which stood through the red panels' inner edges 255…310 mm forward, is taken in
+ * below the cushion there, back to its own width by 315 mm. (The tabs' sides: see clearSeatTabs.)
+ */
+function fitSeatBase(geo: THREE.BufferGeometry): void {
+  reshape(geo, (q) => {
+    if (q.x > 160 && q.x < 200) q.y = Math.min(q.y, Math.max(1024 - q.x, 852));
+    if (q.x > 180 && q.x < 250 && Math.abs(q.z) < 101) q.z = Math.sign(q.z) * 101;
+    if (q.x > 245 && q.x < 315 && q.y < 838) within(q, 106 + Math.max(0, q.x - 285) * 0.5);
+  });
+}
+
+/**
+ * The red panels' floor reached in over the seat's back tabs (145…168 mm forward) and through their sides: its inner
+ * edge now ends beside them (the seat sits 2.5 mm to the right in the model, so further out there). One corner of
+ * each panel (275 mm forward, 843 mm up) stood 1 mm up into the seat's cushion: it is brought 3 mm down.
+ */
+function clearSeatTabs(geo: THREE.BufferGeometry): void {
+  reshape(geo, (q) => {
+    const edge = q.z > 0 ? 114 : 109;
+    if (q.x > 145 && q.x < 168 && q.y > 858 && q.y < 883 && Math.abs(q.z) < edge) q.z = Math.sign(q.z) * edge;
+    if (Math.abs(q.x - 275) < 2.5 && q.y > 841 && q.y < 846 && Math.abs(q.z) < 129) q.y -= 3;
+  });
 }
 
 /**
