@@ -109,6 +109,33 @@ function ladderPlot(spec: OverloadSpec, load: number): StressPlot {
       }
       ctx.textAlign = 'right';
       ctx.fillText(`${lt(spec.load.label)}, ${unit}`, w - pad.r, yAxis + 28);
+      // Nominal (dashed) and current (solid) load, under the bars and their names.
+      const vline = (v: number, colour: string, dash: number[], text: string, top: number): void => {
+        ctx.strokeStyle = colour;
+        ctx.setLineDash(dash);
+        ctx.lineWidth = dash.length ? 1.2 : 2;
+        ctx.beginPath();
+        ctx.moveTo(X(v), top + 4);
+        ctx.lineTo(X(v), yAxis);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.lineWidth = 1;
+        ctx.fillStyle = colour;
+        ctx.textAlign = X(v) > w * 0.7 ? 'right' : 'left';
+        ctx.fillText(text, X(v) + (ctx.textAlign === 'left' ? 4 : -4), top);
+      };
+      vline(nominal, '#9aa6b2', [4, 3], lt(L('номинално', 'nominal')), 10);
+      vline(load, '#ffffff', [], `${nb(load, decimals)} ${unit}`, 22);
+      /** Text on a patch of the plot background, readable where a load line runs under it. */
+      const label = (text: string, x: number, y: number): void => {
+        const tw = ctx.measureText(text).width;
+        const x0 = ctx.textAlign === 'right' ? x - tw : ctx.textAlign === 'center' ? x - tw / 2 : x;
+        const fill = ctx.fillStyle;
+        ctx.fillStyle = '#15171b';
+        ctx.fillRect(x0 - 2, y - 10, tw + 4, 13);
+        ctx.fillStyle = fill;
+        ctx.fillText(text, x, y);
+      };
       // The bars.
       modes.forEach((m, i) => {
         const y = pad.t + i * rowH;
@@ -116,7 +143,7 @@ function ladderPlot(spec: OverloadSpec, load: number): StressPlot {
         const gone = load >= m.at;
         ctx.textAlign = 'left';
         ctx.fillStyle = gone ? c : '#cfd6dd';
-        ctx.fillText(lt(m.label), pad.l, y + 11);
+        label(lt(m.label), pad.l, y + 11);
         ctx.globalAlpha = gone ? 1 : Number.isFinite(m.at) ? 0.35 : 0.12;
         ctx.fillStyle = c;
         ctx.fillRect(X(0), y + 16, X(m.at) - X(0), 9);
@@ -135,30 +162,13 @@ function ladderPlot(spec: OverloadSpec, load: number): StressPlot {
           const text = `${nb(m.at, decimals)} ${unit}`;
           ctx.fillStyle = c;
           ctx.textAlign = end + 8 + ctx.measureText(text).width < w - 2 ? 'left' : 'right';
-          ctx.fillText(text, ctx.textAlign === 'left' ? end + 8 : end - 8, y + 11);
+          label(text, ctx.textAlign === 'left' ? end + 8 : end - 8, y + 11);
         } else {
           ctx.fillStyle = '#9aa6b2';
           ctx.textAlign = 'right';
-          ctx.fillText(lt(L(`> ${nb(max, decimals)} ${unit}`, `> ${max.toFixed(decimals)} ${unit}`)), w - pad.r, y + 11);
+          label(lt(L(`> ${nb(max, decimals)} ${unit}`, `> ${max.toFixed(decimals)} ${unit}`)), w - pad.r, y + 11);
         }
       });
-      // Nominal (dashed) and current (solid) load.
-      const vline = (v: number, colour: string, dash: number[], text: string, top: number): void => {
-        ctx.strokeStyle = colour;
-        ctx.setLineDash(dash);
-        ctx.lineWidth = dash.length ? 1.2 : 2;
-        ctx.beginPath();
-        ctx.moveTo(X(v), top + 4);
-        ctx.lineTo(X(v), yAxis);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.lineWidth = 1;
-        ctx.fillStyle = colour;
-        ctx.textAlign = X(v) > w * 0.7 ? 'right' : 'left';
-        ctx.fillText(text, X(v) + (ctx.textAlign === 'left' ? 4 : -4), top);
-      };
-      vline(nominal, '#9aa6b2', [4, 3], lt(L('номинално', 'nominal')), 10);
-      vline(load, '#ffffff', [], `${nb(load, decimals)} ${unit}`, 22);
     },
   };
 }
