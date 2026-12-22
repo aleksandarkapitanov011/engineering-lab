@@ -321,6 +321,8 @@ const PART_LOOKS: Record<string, Record<string, Look>> = {
     'glass.005': { color: '#eef4ff', opacity: 0.14 },
     'Material.027': { color: '#3b4048', metalness: 1, roughness: 0.14 },
     hard_plastic_black: { color: '#08090b', metalness: 0.4, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05 },
+    // The ram-air duct seen through the screen: matt black moulding (bare gold metal in the file).
+    'Material.028': { color: '#141518', metalness: 0, roughness: 0.58, clearcoat: 0 },
   },
 };
 
