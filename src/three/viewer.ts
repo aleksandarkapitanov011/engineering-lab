@@ -10,6 +10,7 @@ import type { Theme } from '../core/storage';
 import { compileScene } from './batch';
 import { isMobileDevice, studioEnvironment, studioFloor } from './cinematic';
 import { StudioPost } from './post';
+import { onPicture } from './pictures';
 import { breathe } from './slices';
 
 /**
@@ -120,7 +121,7 @@ export class Viewer {
   private drawn = 0;
 
   constructor(
-    private readonly host: HTMLElement,
+    private host: HTMLElement,
     theme: Theme,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -164,6 +165,56 @@ export class Viewer {
     this.canvas.addEventListener('touchstart', this.onTouch, { passive: true });
 
     this.raf = requestAnimationFrame(this.loop);
+  }
+
+  /** One made ahead by `prepare`, waiting for a tab. */
+  private static spare: Viewer | null = null;
+
+  /**
+   * Makes a viewer while a model still downloads: the graphics context and the light take a while on a phone. The
+   * next `take` gets it; `drop` when nobody will.
+   */
+  static async prepare(theme: Theme): Promise<void> {
+    await breathe();
+    if (Viewer.spare) return;
+    try {
+      Viewer.spare = new Viewer(document.createElement('div'), theme);
+    } catch {
+      return; // No WebGL: the tab will say so.
+    }
+    const v = Viewer.spare;
+    v.pause();
+    await breathe();
+    if (v.disposed) return;
+    v.roomLight();
+    // (One in a turn: the needle of the loading screen keeps moving.)
+    let last = Promise.resolve();
+    onPicture((t) => {
+      last = last.then(breathe).then(() => {
+        if (!v.disposed) v.renderer.initTexture(t);
+      });
+    });
+  }
+
+  /** A viewer in `host`: the one made ahead, or a new one. */
+  static take(host: HTMLElement, theme: Theme): Viewer {
+    const v = Viewer.spare;
+    if (!v) return new Viewer(host, theme);
+    Viewer.spare = null;
+    onPicture(null);
+    v.ro.unobserve(v.host);
+    v.host = host;
+    host.appendChild(v.canvas);
+    v.ro.observe(host);
+    if (v.theme !== theme) v.setTheme(theme);
+    v.resume();
+    return v;
+  }
+
+  static drop(): void {
+    onPicture(null);
+    Viewer.spare?.dispose();
+    Viewer.spare = null;
   }
 
   /** The reflections of the light view (made in `warmUp`: they take a while). */
@@ -728,8 +779,8 @@ export class Viewer {
     };
     const alive = (): boolean => !this.disposed;
     const work = async (): Promise<void> => {
-      if (!this.cinema && !this.envTex) {
-        await breathe();
+      if (!this.cinema) {
+        if (!this.envTex) await breathe();
         if (alive()) this.scene.environment = this.roomLight();
         await breathe();
       }

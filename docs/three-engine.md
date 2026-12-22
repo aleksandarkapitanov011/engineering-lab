@@ -15,6 +15,8 @@
 | `keep.ts` | Keeps a big model on the device: downloads its pack and drawing views ahead into the service worker's `el-models` cache (the Download button, `src/app/download.ts`). A model kept there is read while the home screen stands idle, so a tap opens it at once. |
 | `prepare.ts` | What happens to every part after its builder: creased, welded, still pieces joined. |
 | `partsPack.ts` | A finished mechanism in one file (`public/models/<id>.pack`): the parts exactly as `lightPart` builds them. `Mechanism.preload` = `packed(…)` downloads it instead of building; it carries both looks, the studio's materials beside the light ones (`MechanismScene.studio`), so the original model is loaded only when the pack cannot be had. While developing the parts are built from the code; add `?pack` to the address to see the file. |
+| `packWorker.ts`, `packShapes.ts` | The worker that downloads a pack and decodes its shapes as they come, so the page prepares the view meanwhile; without workers `partsPack.ts` does it on the page. The pictures lie first in the file. |
+| `pictures.ts` | Hands the decoded pictures of a loading model to the viewer made ahead (`Viewer.prepare`, called by the loading screen, or by the home screen for a model kept on the device), which uploads them. A tab gets its viewer from `Viewer.take`. |
 | `cinematic.ts` | The CINEMATIC button: studio environment, spotlight with soft shadows, dark floor, rim light, deep-gloss materials. |
 | `finish.ts` | Shader patch adding fine surface grain from the object position (no UVs), and the 2×2 twill of carbon fibre (`FINISHES.carbon`, projected on three axes). |
 | `post.ts` | Bloom on the brightest highlights (HDR half-float, multisampled). |

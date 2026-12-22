@@ -20,6 +20,7 @@ import { gearLogo } from '../ui/logo';
 import { createBackdrop } from '../ui/backdrop';
 import { downloadButton } from './download';
 import { packKept } from '../three/keep';
+import { Viewer } from '../three/viewer';
 import { createLoadingScreen } from './loading';
 import { loadHandwriting, theoryTab } from '../tabs/theory';
 
@@ -72,7 +73,7 @@ export class Shell {
       }
       const tab = (TABS.find((x) => x.id === parts[2])?.id ?? 'model') as TabId;
       if (mech.preload && !this.loaded.has(mech.id)) {
-        this.loadMechanism(mech);
+        this.loadMechanism(mech, tab);
         return;
       }
       this.showMechanism(mech, tab);
@@ -433,7 +434,11 @@ export class Shell {
     if (!import.meta.env.PROD || !mech.preload || this.loaded.has(mech.id)) return;
     window.setTimeout(() => {
       void packKept(mech)
-        .then((kept) => (kept ? mech.preload!().then(() => void this.loaded.add(mech.id)) : undefined))
+        .then((kept) => {
+          if (!kept) return;
+          if (!this.current) void Viewer.prepare(this.theme);
+          return mech.preload!().then(() => void this.loaded.add(mech.id));
+        })
         .catch(() => undefined); // (opening it will say what is wrong)
     }, 700);
   }
@@ -441,21 +446,25 @@ export class Shell {
   /** Mechanisms whose assets are loaded (see Mechanism.preload). */
   private readonly loaded = new Set<string>();
 
-  private loadMechanism(mech: Mechanism): void {
+  private loadMechanism(mech: Mechanism, tab: TabId): void {
     this.leaveMechanism();
     const screen = createLoadingScreen(mech);
     this.root.replaceChildren(screen.el);
     const hash = location.hash;
+    // The view is made while the model comes.
+    if (tab === 'model' || tab === 'assemble') void Viewer.prepare(this.theme);
     mech.preload!((loaded, total) => screen.progress(loaded, total)).then(
       () => {
         this.loaded.add(mech.id);
         screen.finish(() => {
           // Still on this mechanism (the user may have gone back meanwhile).
           if (location.hash === hash) this.route();
+          else Viewer.drop();
         });
       },
       (e) => {
         console.warn('model failed to load', mech.id, e);
+        Viewer.drop();
         screen.fail(t('loadFailed'), h('a', { class: 'btn', href: '#/c/' + mech.category }, t('back')));
       },
     );
