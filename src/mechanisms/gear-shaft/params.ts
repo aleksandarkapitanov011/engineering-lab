@@ -14,12 +14,14 @@ import {
   parallelKeyFor,
   pitchDiameter,
   pointLoadDeflection,
+  pointLoadSlopes,
   shaftBendingStress,
   shaftTorsionStress,
   simplySupportedPointLoad,
   toothForces,
   torqueFromPower,
   vonMisesBendingTorsion,
+  type ParallelKeySize,
 } from '../../core/engineering';
 
 /** The drive: a 7.5 kW motor at 720 min⁻¹. */
@@ -98,3 +100,103 @@ export const DEFLECTION_ADM = 0.01 * GEAR.m;
 /** First critical speed from the deflection the gear's own weight causes (steel, ρ = 7.85 kg/dm³). */
 export const GEAR_MASS = (7.85e-6 * Math.PI * ((GEAR_D ** 2 - DIA.seat ** 2) / 4) * GEAR.b);
 export const N_CRIT = criticalSpeed(pointLoadDeflection(GEAR_MASS * 9.81, A, SPAN, E_STEEL, DIA.seat));
+
+// ── The configurable shaft (parameter lab and the analysis tools of the Model tab) ──────────────────────────
+
+/** Choices of the lab: the drive speed, the diameter of the gear seat and where the gear sits between the bearings. */
+export const RPMS = [360, 720, 960, 1440];
+export const SEAT_DIAMETERS = [35, 40, 45, 50];
+export const GEAR_POSITIONS = [30, 40, 60, 80];
+
+export interface ShaftConfig {
+  /** kW */
+  power: number;
+  /** min⁻¹ */
+  rpm: number;
+  /** Diameter of the gear seat, mm. */
+  d: number;
+  /** Gear middle from the middle of bearing A, mm. */
+  a: number;
+}
+
+export const DEFAULT_CONFIG: ShaftConfig = { power: POWER_KW, rpm: RPM, d: DIA.seat, a: A };
+
+/** Torsion-only coupling end ø30: allowed shear for preliminary sizing (the keyway notch included roughly). */
+export const TAU_ADM_END = 25;
+/** Allowed pressure of a key in a steel hub, MPa. */
+export const P_ALLOW_KEY = 100;
+/** Slope a deep-groove ball bearing takes without harm, rad (about 0.001…0.003; the safe end). */
+export const SLOPE_ADM = 0.001;
+/** Root diameter of the gear and the smallest rim under the keyway a gear needs (2.5·m). */
+export const GEAR_ROOT_D = GEAR.m * (GEAR.z - 2.5);
+export const RIM_MIN = 2.5 * GEAR.m;
+
+/** Where the steps and parts of a configured shaft are along the axis (mm from the middle of bearing A). */
+export interface ShaftGeometry {
+  d: number;
+  collar: number;
+  gear0: number;
+  gear1: number;
+  gearKey0: number;
+  gearKey1: number;
+  gearKey: ParallelKeySize & { L: number };
+  sleeve: { d: number; D: number; length: number };
+}
+
+export function geometryOf(cfg: ShaftConfig): ShaftGeometry {
+  const gear0 = cfg.a - GEAR.b / 2;
+  const gear1 = cfg.a + GEAR.b / 2;
+  return {
+    d: cfg.d,
+    // The collar runs from bearing A to the gear; a step of at least 2 mm over the seat.
+    collar: Math.max(DIA.collar, cfg.d + 4),
+    gear0,
+    gear1,
+    gearKey0: cfg.a - GEAR_KEY.L / 2,
+    gearKey1: cfg.a + GEAR_KEY.L / 2,
+    gearKey: { ...parallelKeyFor(cfg.d), L: GEAR_KEY.L },
+    sleeve: { d: cfg.d + 0.2, D: cfg.d + 8, length: Z.step4 - gear1 },
+  };
+}
+
+/** Everything the lab and the tools show for one configuration. */
+export function analyse(cfg: ShaftConfig) {
+  const g = geometryOf(cfg);
+  const T = torqueFromPower(cfg.power, cfg.rpm);
+  const tooth = toothForces(T, GEAR_D, GEAR.alphaDeg);
+  const F = Math.hypot(tooth.Ft, tooth.Fr);
+  const beam = simplySupportedPointLoad(F, cfg.a, SPAN);
+  const sigmaB = shaftBendingStress(beam.Mmax, cfg.d);
+  const tau = shaftTorsionStress(T, cfg.d);
+  const sigmaV = vonMisesBendingTorsion(sigmaB, tau);
+  const y = pointLoadDeflection(F, cfg.a, SPAN, E_STEEL, cfg.d);
+  const slopes = pointLoadSlopes(F, cfg.a, SPAN, E_STEEL, cfg.d);
+  const gearMass = 7.85e-6 * Math.PI * ((GEAR_D ** 2 - cfg.d ** 2) / 4) * GEAR.b;
+  return {
+    cfg,
+    g,
+    T,
+    Ft: tooth.Ft,
+    Fr: tooth.Fr,
+    F,
+    RA: beam.RA,
+    RB: beam.RB,
+    Mmax: beam.Mmax,
+    sigmaB,
+    tau,
+    sigmaV,
+    safety: SIGMA_ADM / sigmaV,
+    dMin: minShaftDiameterBendingTorsion(beam.Mmax, T, SIGMA_ADM),
+    y,
+    yAllow: DEFLECTION_ADM,
+    slopes,
+    tauEnd: shaftTorsionStress(T, DIA.coupling),
+    couplingKeyP: keyBearingPressure(T, DIA.coupling, COUPLING_KEY.h, COUPLING_KEY.t1, COUPLING_KEY.L),
+    gearKeyP: keyBearingPressure(T, cfg.d, g.gearKey.h, g.gearKey.t1, g.gearKey.L),
+    /** The gear rim left under the keyway of its bore. */
+    rim: GEAR_ROOT_D / 2 - (cfg.d / 2 + g.gearKey.t2),
+    nCrit: criticalSpeed(pointLoadDeflection(gearMass * 9.81, cfg.a, SPAN, E_STEEL, cfg.d)),
+  };
+}
+
+export type ShaftJoint = ReturnType<typeof analyse>;
