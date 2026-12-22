@@ -1000,6 +1000,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     );
   };
   el.append(callouts.el, h('div', { class: 'overlay-top' }, viewBtns, groupRow), toolCol, hint, controlPanel, cineBar, cineBusy);
+  // The tap hint floats just above the speed panel, whose height depends on the number of readouts.
+  new ResizeObserver(() => el.style.setProperty('--panel-h', `${controlPanel.offsetHeight}px`)).observe(controlPanel);
   if (mech.credit) el.append(h('a', { class: 'model-credit', href: mech.credit.href, target: '_blank', rel: 'noopener' }, lt(mech.credit.text)));
   el.appendChild(sheet.el); // keep the sheet on top of the panel
   // Collapsing the sheet hides the speed panel too and lets the model fill the freed space

@@ -1026,7 +1026,8 @@ p {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 186px;
+  /* Just above the speed panel (8px from the bottom, --panel-h tall, set by the model tab). */
+  bottom: calc(var(--panel-h, 170px) + 16px);
   font-size: 13px;
   color: var(--text-dim);
   background: color-mix(in srgb, var(--surface) 80%, transparent);
