@@ -232,6 +232,23 @@ describe('jaw coupling', () => {
     }
   });
 
+  it('the overload breaks the spider first, the steel in its own order after it', async () => {
+    const O = await import('../src/mechanisms/jaw-coupling/overload');
+    const f = O.failureTorques(P.J0);
+    expect(f.spider).toBeCloseTo(P.J0.grade.TKmax / P.J0.St, 6);
+    const order = [f.spider, f.hubKeywayB, f.hubKeywayA, f.keyB, f.keyA];
+    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]);
+    // The jaws, short and thick, are last of all.
+    expect(f.jaws).toBeGreaterThan(Math.max(f.pumpShaft, f.motorShaft, f.shaftKeywayA, f.shaftKeywayB));
+    // A hot spider fails sooner; a 98 Shore A spider outlasts the keyway in hub B, and the note says so.
+    expect(O.failureTorques(P.analyse({ ...P.DEFAULT_CONFIG, tempC: 80 })).spider).toBeLessThan(f.spider);
+    const hard = P.analyse({ ...P.DEFAULT_CONFIG, shore: 98 });
+    const fh = O.failureTorques(hard);
+    expect(fh.spider).toBeGreaterThan(fh.hubKeywayB);
+    expect(O.createOverload(hard).note?.en).toContain('no longer the fuse');
+    expect(jawCoupling.overload).toBeDefined();
+  });
+
   it('draws every sheet', () => {
     for (const d of jawCoupling.drawings) expect(d.render()).toContain('<svg');
   });
