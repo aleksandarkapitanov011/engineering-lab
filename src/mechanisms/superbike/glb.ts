@@ -1523,6 +1523,7 @@ export function bikePart(id: string, ctx: PartBuildContext, centre?: THREE.Vecto
     }
     const m = new THREE.Mesh(geometry, material);
     m.name = `${id}:${src.name}`;
+    if (src.name === 'glass.004') m.userData.solo = true; // the brake light, found by its name (motion.ts)
     m.matrixAutoUpdate = false;
     g.add(m);
   }
