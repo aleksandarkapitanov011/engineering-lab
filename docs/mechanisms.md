@@ -33,6 +33,5 @@ and remove parts).
 
 ## Teasers
 
-Catalogue entries with a 3D picture and "coming soon": worm, planetary, helical pair, rack and pinion, chain drive,
-cam, differential, car engine, manual gearbox, turbofan, airliner, F1 car, motors (induction, DC, stepper, PMSM,
-EV drive, alternator), structures (truss bridge, tower, crane, pressure vessel) and more.
+None. The catalogue lists only models that can be opened: the planned entries ("coming soon") and the folders
+that had only planned entries (mechanisms, fluids, motors, structures) were taken out, with their pictures.

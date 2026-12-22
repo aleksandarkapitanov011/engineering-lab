@@ -391,6 +391,8 @@ export interface StressDef {
   title: LText;
   intro: LText;
   params: LabParam[];
+  /** What the plots show (under them); none: the default note on the tooth models of the gear drives. */
+  note?: LText;
   /** `bodyAngles`: current rotation of each kinematic body (rad), to find e.g. the loaded tooth. */
   evaluate(values: Record<string, number>, inputRpm: number, bodyAngles: Record<string, number>): StressResult;
 }
@@ -522,6 +524,11 @@ export interface Mechanism {
   section: { normal: Vec3; constant: number };
   /** Max input speed for the slider, rpm. */
   maxInputRpm: number;
+  /**
+   * The slider's value shown in a quantity of the machine's own instead of the input's rpm (a vehicle's road
+   * speed): its name, unit and value at an input speed of `rpm`. The slider still sets the input in rpm.
+   */
+  inputDisplay?: { label: LText; unit: LText; value(rpm: number): number };
   /** Picture for the catalogue card; by default the whole model from the iso view. */
   preview?: Preview3D;
   /** Photo for the notebook cover; by default the moving parts without the housing. */
@@ -540,10 +547,18 @@ export interface Preview3D {
 }
 
 /** A folder of the catalogue (e.g. gear drives, complete mechanisms). */
+/**
+ * The two parts of the home screen: the complex models (whole machines and vehicles) and the basics (a library
+ * of machine elements, gear drives and simple mechanisms to learn from).
+ */
+export type CatalogSection = 'complex' | 'basics';
+
 export interface CategoryDef {
   id: string;
   title: LText;
   subtitle: LText;
+  /** Which part of the home screen lists the folder (default: the basics). */
+  section?: CatalogSection;
   /** Inline SVG markup for the folder tile (shown until the 3D picture is ready). */
   thumbnail: string;
   preview?: Preview3D;

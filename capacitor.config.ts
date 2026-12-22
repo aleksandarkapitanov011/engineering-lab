@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.engineeringlab.app',
-  appName: 'Engineering Lab',
+  appName: 'Mechanical Design',
   webDir: 'dist',
   backgroundColor: '#131518',
   android: {

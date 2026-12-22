@@ -9,115 +9,19 @@
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
-import { I_FINAL, I_PRIMARY, RW, S, kmh, shift } from './params';
+import { RW, S, shift } from './params';
+import { reading, riding } from './riding';
 import { playback } from '../../three/playback';
 import { aluminium, anodised, plastic, rubber, smoke } from './look';
-import { LEG, LEG_X, LEG_Z, legPoint } from './fork';
+import { type Finish, LEVER_PIVOT, barFrame, brakeLine, clipOnBar, clipOnRing } from './clipOn';
+import { braidedHose } from './brakes';
+import { buttonScrew, place } from './fasteners';
+import { steeringDamper } from './damper';
 
-/** Along the leg: the clip-on's clamp ring (just under the top clamp) and where the bar leaves it. */
-const RING = [594, 632];
-const BAR_AT = 612;
-const R_RING = 34.5;
-/** The bar: down 6° and back 8.5° from straight across. */
-const DIR = new THREE.Vector3(-0.15, -0.1, 1).normalize();
-const GRIP = [96, 200];
-
-const zCyl = (r: number, z0: number, z1: number, x = 0, y = 0, seg = 28): THREE.BufferGeometry =>
-  new THREE.CylinderGeometry(r, r, Math.abs(z1 - z0), seg).rotateX(Math.PI / 2).translate(x, y, (z0 + z1) / 2);
-const yCyl = (r: number, y0: number, y1: number, x = 0, z = 0, seg = 24): THREE.BufferGeometry =>
-  new THREE.CylinderGeometry(r, r, Math.abs(y1 - y0), seg).translate(x, (y0 + y1) / 2, z);
 const xCyl = (r: number, x0: number, x1: number, y = 0, z = 0, seg = 24): THREE.BufferGeometry =>
   new THREE.CylinderGeometry(r, r, Math.abs(x1 - x0), seg).rotateZ(Math.PI / 2).translate((x0 + x1) / 2, y, z);
 const box = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry =>
   new THREE.BoxGeometry(w, h, d).translate(x, y, z);
-/** A rounded block: outline w (x) × h (y) with corner radius r, d deep along z. */
-function block(w: number, h: number, d: number, r: number, x: number, y: number, z: number, bevel = 2): THREE.BufferGeometry {
-  const s = new THREE.Shape();
-  const a = w / 2 - r;
-  const b = h / 2 - r;
-  s.moveTo(-a, -h / 2);
-  s.lineTo(a, -h / 2);
-  s.quadraticCurveTo(w / 2, -h / 2, w / 2, -b);
-  s.lineTo(w / 2, b);
-  s.quadraticCurveTo(w / 2, h / 2, a, h / 2);
-  s.lineTo(-a, h / 2);
-  s.quadraticCurveTo(-w / 2, h / 2, -w / 2, b);
-  s.lineTo(-w / 2, -b);
-  s.quadraticCurveTo(-w / 2, -h / 2, -a, -h / 2);
-  return extrudeCentered(s, d, { bevel, curveSegments: 6 }).translate(x, y, z);
-}
-
-/** Lists of geometry by finish, merged at the end. */
-type Kit = Record<'bar' | 'alu' | 'black' | 'rubber' | 'smoke' | 'chrome' | 'red', THREE.BufferGeometry[]>;
-const kit = (): Kit => ({ bar: [], alu: [], black: [], rubber: [], smoke: [], chrome: [], red: [] });
-
-/** One bar in its own frame; `brake` = the right one (front brake master, kill switch), else the clutch. */
-function bar(brake: boolean): Kit {
-  const o = kit();
-  // Forged boss out of the clamp ring, the bar, and the weight on its end.
-  o.bar.push(zCyl(15, -24, 8), zCyl(11, 0, GRIP[1] + 2));
-  o.alu.push(zCyl(14, GRIP[1] + 1, GRIP[1] + 20, 0, 0, 32));
-  o.black.push(zCyl(9.5, GRIP[1] + 20, GRIP[1] + 23));
-  // Grip: ribbed rubber with a flange at the inner end (on the right it is the throttle twist grip).
-  const prof: THREE.Vector2[] = [new THREE.Vector2(11.5, GRIP[0]), new THREE.Vector2(21, GRIP[0]), new THREE.Vector2(21, GRIP[0] + 4), new THREE.Vector2(16, GRIP[0] + 6)];
-  for (let z = GRIP[0] + 8; z < GRIP[1] - 4; z += 5) prof.push(new THREE.Vector2(16.8, z), new THREE.Vector2(15.6, z + 2.5));
-  prof.push(new THREE.Vector2(16.5, GRIP[1] - 2), new THREE.Vector2(14, GRIP[1]), new THREE.Vector2(11.5, GRIP[1]));
-  o.rubber.push(new THREE.LatheGeometry(prof.map((p) => new THREE.Vector2(p.x, p.y)), 32).rotateX(Math.PI / 2));
-  // Master cylinder: clamped on the bar, its bore pointing forwards (radial), the lever pivot at the front.
-  const m = 24; // where on the bar
-  o.bar.push(zCyl(16.5, m - 10, m + 10, 0, 0, 24));
-  o.black.push(box(14, 12, 22, 0, 18, m)); // clamp cap
-  o.chrome.push(yCyl(3.5, 10, 26, -5, m - 6, 8), yCyl(3.5, 10, 26, -5, m + 6, 8));
-  o.bar.push(xCyl(brake ? 12 : 10.5, 0, 66, 0, m + 6), block(22, 30, 26, 8, 72, -1, m + 8));
-  // Lever adjuster (span dial) on top of the pivot and the pivot bolt.
-  o.alu.push(yCyl(10, 14, 22, 70, m + 4, 14));
-  o.chrome.push(yCyl(4, -18, 16, 76, m + 14, 10));
-  // The lever: forged, in front of the grip, slightly down and back, with a ball end.
-  const lever = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(76, -2, m + 14),
-    new THREE.Vector3(74, -4, m + 40),
-    new THREE.Vector3(64, -6, m + 100),
-    new THREE.Vector3(54, -9, GRIP[1] - 22),
-  ]);
-  o.alu.push(new THREE.TubeGeometry(lever, 24, 5, 10, false).scale(1, 1.5, 1));
-  o.alu.push(new THREE.SphereGeometry(7.5, 14, 10).scale(1, 1.3, 1).translate(54, -9, GRIP[1] - 22));
-  // Fluid pot on a stalk above the master cylinder, smoked, with a black cap; the banjo below.
-  const pr = brake ? 15 : 12;
-  o.bar.push(yCyl(4.5, 12, 44, 30, m + 4, 10));
-  o.smoke.push(yCyl(pr, 44, brake ? 84 : 76, 30, m + 4, 28));
-  o.black.push(yCyl(pr + 1, brake ? 84 : 76, brake ? 91 : 83, 30, m + 4, 28));
-  o.chrome.push(yCyl(6.5, -24, -12, 26, m + 6, 6));
-  // Switch block between the master and the grip: a shell round the bar, the buttons on its face.
-  const w = [64, 92];
-  o.black.push(zCyl(22, w[0], w[1], 0, 0, 24), block(30, 30, 30, 9, 14, -14, (w[0] + w[1]) / 2));
-  if (brake) {
-    o.red.push(box(12, 16, 14, 18, 18, 77)); // engine kill
-    o.black.push(box(16, 12, 14, 30, -14, 76)); // starter
-  } else {
-    o.alu.push(box(10, 10, 14, 30, -6, 74), box(10, 10, 10, 26, 14, 82)); // indicator, lights
-    o.black.push(box(10, 7, 12, 30, -22, 72), box(8, 8, 8, 22, 22, 72)); // horn, menu
-  }
-  return o;
-}
-
-/** The bar's frame: x forward, y up, z out along the bar, at the bar's start on the clamp ring (right side). */
-function barFrame(): THREE.Matrix4 {
-  const z = DIR.clone();
-  const x = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), z).normalize(); // forward
-  const y = new THREE.Vector3().crossVectors(z, x);
-  return new THREE.Matrix4().makeBasis(x, y, z).setPosition(legPoint(LEG_X - 2, BAR_AT, LEG_Z + R_RING - 2));
-}
-
-/** The clip-on clamp ring round the right fork tube, with its slot and two pinch bolts (bike frame). */
-function ring(): { black: THREE.BufferGeometry[]; chrome: THREE.BufferGeometry[] } {
-  const black = [
-    new THREE.CylinderGeometry(R_RING, R_RING, RING[1] - RING[0], 40).translate(LEG_X, (RING[0] + RING[1]) / 2, LEG_Z),
-    box(14, RING[1] - RING[0] - 4, 22, LEG_X - R_RING - 4, (RING[0] + RING[1]) / 2, LEG_Z),
-  ];
-  const chrome = [RING[0] + 9, RING[1] - 9].map((y) => zCyl(4.5, LEG_Z - 14, LEG_Z + 14, LEG_X - R_RING - 5, y, 6));
-  for (const g of [...black, ...chrome]) g.applyMatrix4(LEG);
-  return { black, chrome };
-}
 
 /** Merges into one plain geometry (position + normal), moved by `m`; mirrored ones get their faces turned back. */
 function merge(list: THREE.BufferGeometry[], m?: THREE.Matrix4): THREE.BufferGeometry {
@@ -157,14 +61,17 @@ function merge(list: THREE.BufferGeometry[], m?: THREE.Matrix4): THREE.BufferGeo
 
 /* ------------------------------------------------------------------ the dash */
 
-/** Centre of the dash (bike frame, mm), how far its face leans back, and its size. */
-const DASH = { x: 1300, y: 958, tilt: THREE.MathUtils.degToRad(38), w: 168, h: 100, d: 38 };
+/**
+ * Centre of the dash (bike frame, mm), how far its face leans back, and its size. Far enough forward that the
+ * top clamp's corners pass behind its face at full lock.
+ */
+const DASH = { x: 1295.5, y: 945.7, tilt: THREE.MathUtils.degToRad(38), w: 168, h: 100, d: 38 };
 const SCREEN = { w: 136, h: 78 };
 const RED_LINE = 13000;
 const MAX_RPM = 15000;
 
 /** Draws the TFT: rev bar across the top, the speed in the middle, the gear on the right. */
-function drawDash(c: HTMLCanvasElement, rpm: number, speed: number, gear: string): void {
+function drawDash(c: HTMLCanvasElement, rpm: number, speed: number, gear: string, qs = false, shiftLight = false): void {
   const g = c.getContext('2d');
   if (!g) return;
   const W = c.width;
@@ -182,6 +89,8 @@ function drawDash(c: HTMLCanvasElement, rpm: number, speed: number, gear: string
     const h = 18 + (i / n) * 34;
     const red = r > RED_LINE;
     g.fillStyle = lit ? (red ? '#ff2a1a' : r > RED_LINE - 2500 ? '#ff9a1a' : '#f2f4f6') : red ? '#3a0d0a' : '#1d2126';
+    // The shift light: time to change up – the whole bar flashes blue.
+    if (shiftLight) g.fillStyle = '#3fc4ff';
     g.fillRect(x0 + i * sw + 1.5, 70 - h, sw - 3, h);
   }
   g.fillStyle = '#8a9099';
@@ -214,9 +123,57 @@ function drawDash(c: HTMLCanvasElement, rpm: number, speed: number, gear: string
   g.fillText('RACE', 24, 136);
   g.fillStyle = '#9aa1aa';
   g.fillText('88 °C', 24, 166);
+  // The quickshifter's lamp: lit while it cuts the ignition for a gear change.
+  g.fillStyle = qs ? '#3ddc6a' : '#1d2126';
+  g.fillRect(24, 182, 46, 26);
+  g.fillStyle = qs ? '#050608' : '#4a5058';
+  g.font = '700 18px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.fillText('QS', 47, 202);
 }
 
-/** The dash: housing, screen and the bracket to the fairing stay. */
+/**
+ * The stay that carries the dash, in the dash's frame (x forward out of its back, y up along it): a plate
+ * `STAY.x` mm in front of the dash's middle, bolted at its foot to a boss on top of the frame's steering head.
+ * The dash sits on it on four rubber mounts, and two arms go on forward to hold the rear rim of the air duct,
+ * which lies `STAY.duct` mm out, parallel to the dash.
+ */
+const STAY = { x: 37, t: 5, duct: 68, foot: -80 };
+const DASH_MOUNTS: [number, number][] = [[-52, 8], [52, 8], [-30, -34], [30, -34]];
+const DUCT_ARMS: [number, number][] = [[-52, -10], [52, -10]];
+
+function dashStay(k: MaterialKit): THREE.Mesh[] {
+  // The plate, drawn from the front as (z, y): two ears at the top, a waist down to the foot, a lightening window.
+  const half: [number, number][] = [[20, STAY.foot + 8], [20, -56], [41, -38], [62, -16], [62, 14], [56, 20], [42, 20], [30, 4]];
+  const plate = new THREE.Shape([...half, ...half.map(([z, y]): [number, number] => [-z, y]).reverse()].map(([z, y]) => new THREE.Vector2(z, y)));
+  plate.holes.push(new THREE.Path([[-24, -8], [24, -8], [18, -28], [10, -48], [-10, -48], [-18, -28]].map(([z, y]) => new THREE.Vector2(z, y))));
+  const front = STAY.x + STAY.t / 2;
+  const back = STAY.x - STAY.t / 2;
+  const dashBack = DASH.d / 2;
+  const ahead = new THREE.Vector3(1, 0, 0);
+  // The boss it is bolted to, let 3…8 mm into the casting so that it stands on its curved top all along.
+  const boss = box(12, 28, 44, back - 6, STAY.foot + 14, 0);
+  const metal = [extrudeCentered(plate, STAY.t, { bevel: 0.8 }).rotateY(Math.PI / 2).translate(STAY.x, 0, 0), boss];
+  const mounts: THREE.BufferGeometry[] = [];
+  const screws: THREE.BufferGeometry[] = [];
+  const screw = (d: number, x: number, y: number, z: number): void => {
+    screws.push(...buttonScrew(d).map((b) => place(b, new THREE.Vector3(x, y, z), ahead)));
+  };
+  for (const [z, y] of DASH_MOUNTS) {
+    mounts.push(xCyl(7.5, dashBack - 0.5, back, y, z, 20));
+    screw(5, front, y, z);
+  }
+  for (const [z, y] of DUCT_ARMS) {
+    metal.push(xCyl(5, front - 0.5, STAY.duct - 7, y, z, 16));
+    mounts.push(xCyl(8, STAY.duct - 7, STAY.duct + 1, y, z, 20)); // a rubber foot on the duct's rim
+  }
+  for (const z of [-11, 11]) screw(6, front, STAY.foot + 21, z);
+  const out = [new THREE.Mesh(merge(metal), aluminium(k)), new THREE.Mesh(merge(mounts), rubber(k)), new THREE.Mesh(merge(screws), k.darkSteel())];
+  out.forEach((m, i) => (m.name = ['dash-stay', 'dash-mounts', 'dash-screws'][i]));
+  return out;
+}
+
+/** The dash: housing, screen and the stay that holds it on the frame. */
 function dash(k: MaterialKit): THREE.Group {
   const g = new THREE.Group();
   g.name = 'dash';
@@ -239,8 +196,7 @@ function dash(k: MaterialKit): THREE.Group {
   const caseGeo = extrudeCentered(shape, DASH.d, { bevel: 5, curveSegments: 8 }).rotateY(Math.PI / 2);
   const hood = box(18, 6, DASH.w - 8, -DASH.d / 2 - 8, DASH.h / 2 - 2, 0);
   const bezel = box(3, SCREEN.h + 10, SCREEN.w + 10, -DASH.d / 2 - 1, -2, 0);
-  const bracket = [zCyl(6, -60, 60, DASH.d / 2 + 6, -DASH.h / 2 + 18, 12), xCyl(5, DASH.d / 2, DASH.d / 2 + 30, -DASH.h / 2 + 18, -46, 10), xCyl(5, DASH.d / 2, DASH.d / 2 + 30, -DASH.h / 2 + 18, 46, 10)];
-  g.add(new THREE.Mesh(merge([caseGeo, hood, bezel]), plastic(k)), new THREE.Mesh(merge(bracket), aluminium(k)));
+  g.add(new THREE.Mesh(merge([caseGeo, hood, bezel]), plastic(k)), ...dashStay(k));
   // Screen: lit, so not shaded; in the assembly game's ghost kit it is a ghost like the rest.
   const ghost = k.steel() === k.steel() ? k.steel() : null;
   const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
@@ -266,29 +222,70 @@ function dash(k: MaterialKit): THREE.Group {
 export function cockpit(k: MaterialKit): THREE.Group {
   const R = barFrame();
   const L = new THREE.Matrix4().makeScale(1, 1, -1).multiply(R);
-  const right = bar(true);
-  const left = bar(false);
-  const rr = ring();
+  const right = clipOnBar(true);
+  const left = clipOnBar(false);
+  const rr = clipOnRing();
+  const line = brakeLine();
+  right.steel.push(...line.ends);
   const mirror = new THREE.Matrix4().makeScale(1, 1, -1);
   // The left bar is the right one mirrored (its clutch and switches built in place of the brake ones).
-  const both = (key: keyof Kit, extra: THREE.BufferGeometry[] = []): THREE.BufferGeometry => {
+  const both = (key: Finish, extra: THREE.BufferGeometry[] = []): THREE.BufferGeometry => {
     const parts = [merge(right[key], R), merge(left[key], L)];
     if (extra.length) parts.push(merge(extra), merge(extra, mirror));
     return merge(parts);
   };
+  const looks: Record<Finish, THREE.Material> = {
+    bar: anodised(k, '#1e1f22'),
+    alu: aluminium(k),
+    black: plastic(k),
+    grey: anodised(k, '#3b3e44'),
+    rubber: rubber(k),
+    smoke: smoke(k),
+    fluid: brakeFluid(k),
+    steel: k.darkSteel(),
+    red: anodised(k, '#c4141a'),
+  };
   const g = new THREE.Group();
   g.scale.setScalar(S);
-  g.add(
-    new THREE.Mesh(both('bar'), anodised(k, '#1e1f22')),
-    new THREE.Mesh(both('alu'), aluminium(k)),
-    new THREE.Mesh(both('black', rr.black), plastic(k)),
-    new THREE.Mesh(both('rubber'), rubber(k)),
-    new THREE.Mesh(both('smoke'), smoke(k)),
-    new THREE.Mesh(both('chrome', rr.chrome), k.chrome()),
-    new THREE.Mesh(both('red'), anodised(k, '#c4141a')),
-    dash(k),
-  );
+  for (const key of Object.keys(looks) as Finish[]) {
+    const extra = key === 'bar' ? rr.bar : key === 'steel' ? rr.steel : [];
+    const mesh = new THREE.Mesh(both(key, extra), looks[key]);
+    mesh.name = `clip-on:${key}`;
+    g.add(mesh);
+  }
+  // The clutch lever, about its pivot pin (left bar's frame): it pulls in (setClutch).
+  const clutch = new THREE.Group();
+  clutch.name = 'clutch-lever';
+  clutch.matrixAutoUpdate = false;
+  clutch.userData.frame = L.clone().multiply(new THREE.Matrix4().makeTranslation(LEVER_PIVOT));
+  clutch.matrix.copy(clutch.userData.frame);
+  const lever = left.lever;
+  if (lever)
+    for (const key of ['alu', 'red', 'steel'] as Finish[]) {
+      const mesh = new THREE.Mesh(merge(lever[key]).translate(-LEVER_PIVOT.x, -LEVER_PIVOT.y, -LEVER_PIVOT.z), looks[key]);
+      mesh.name = `clutch-lever:${key}`;
+      clutch.add(mesh);
+    }
+  g.add(braidedHose(k, line.hose.applyMatrix4(R)), steeringDamper(k), dash(k), clutch);
   return g;
+}
+
+/** How far the clutch lever is pulled in (rad, about its pin): to the grip at 1. */
+export const CLUTCH_PULL = 0.2;
+
+/** Pulls the clutch lever in by `u` (0 … 1) of its travel. */
+export function setClutch(part: THREE.Object3D | undefined, u: number): void {
+  const lever = part?.getObjectByName('clutch-lever');
+  if (!lever) return;
+  lever.matrix.copy(lever.userData.frame as THREE.Matrix4).multiply(new THREE.Matrix4().makeRotationY(-CLUTCH_PULL * u));
+  lever.matrixWorldNeedsUpdate = true;
+}
+
+/** Brake fluid seen through the smoked pots: amber, clear. */
+function brakeFluid(k: MaterialKit): THREE.Material {
+  const a = k.steel();
+  if (a === k.steel()) return a; // the ghost kit
+  return new THREE.MeshPhysicalMaterial({ color: '#b7862f', metalness: 0, roughness: 0.1, transparent: true, opacity: 0.8 });
 }
 
 
@@ -328,14 +325,17 @@ export function driveDash(obj: THREE.Object3D, angle: number): void {
   st.w = (st.w ?? 0) + (w - (st.w ?? 0)) * 0.5;
   // The Model tab may run the drive slowed down: the dash reads true speeds.
   const wheelRpm = ((Math.abs(st.w) * 60) / (2 * Math.PI)) * playback.slowed;
-  // The engine speed through the gear in use (the gear-change motion changes it).
-  const rpm = wheelRpm * I_PRIMARY * shift.ratio * I_FINAL;
-  const speed = kmh(wheelRpm);
-  const gear = rpm < 300 ? 'N' : shift.gear;
-  const shown = `${Math.round(rpm / 50)}|${Math.round(speed)}|${gear}`;
+  // The gear a quick rider is in at this speed and the engine speed in it (riding.ts; the gear-change motion
+  // sets the gear itself).
+  const r = riding(wheelRpm);
+  const gear = r.rpm < 300 ? 'N' : r.gear;
+  reading.rpm = r.rpm < 300 ? 0 : r.rpm;
+  // The shift light flashes (5 times a second) while it is on.
+  const flash = r.shiftLight && Math.floor(now / 100) % 2 === 0;
+  const shown = `${Math.round(r.rpm / 50)}|${Math.round(r.kmh)}|${gear}|${shift.cut}|${flash}`;
   if (shown === st.shown) return;
   st.shown = shown;
-  drawDash(canvas, rpm < 300 ? 0 : rpm, rpm < 300 ? 0 : speed, gear);
+  drawDash(canvas, r.rpm < 300 ? 0 : r.rpm, r.rpm < 300 ? 0 : r.kmh, gear, shift.cut, flash);
   const map = (screen.material as THREE.MeshBasicMaterial).map;
   if (map) map.needsUpdate = true;
 }

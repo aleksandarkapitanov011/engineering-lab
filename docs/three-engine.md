@@ -6,9 +6,11 @@
 | `mechanismScene.ts` | Turns a `Mechanism` into a live scene graph: kinematic bodies, exploded view, highlight, section caps, ghosts and install animations for the game, motion rigs, `setBodyPose`. Nothing mechanism-specific. |
 | `materials.ts` | `MaterialKit` (steel, chrome, paint, translucent…). Every call returns a new material, so highlighting one part never affects another. In the assembly game the kit is a ghost kit: every call returns one shared material. |
 | `geom.ts` | Procedural helpers in mm, axis +Z: stepped keyed shaft, keyed bore, ball bearing, extrusions, `merge`. |
-| `lite.ts` | The default light look: physical materials become plain standard ones (cheap on phones). |
+| `lite.ts` | The default light look: physical materials become plain standard ones (cheap on phones); a woven finish (carbon) is kept. |
+| `geom.ts` → `weld` | Every part's geometry is stored with each vertex once (exact, nothing moves). Vertices are numbered anew in the scene: code that bends a part takes its rest positions from the scene's geometry, not while building (see `setHoseTravel`). |
+| `bundle.ts` | Fewer draw calls: pieces of one part in the same group, frame and look become one mesh (exact, nothing moves). Only pieces with a label name, with a colon (`radiator-pack:steel`), are joined. A mesh that code finds, moves or recolours by itself later needs a plain name or `userData.solo = true`. `MechanismScene.bundling = false` keeps the pieces apart for inspection. |
 | `cinematic.ts` | The CINEMATIC button: studio environment, spotlight with soft shadows, dark floor, rim light, deep-gloss materials. |
-| `finish.ts` | Shader patch adding fine surface grain from the object position (no UVs). |
+| `finish.ts` | Shader patch adding fine surface grain from the object position (no UVs), and the 2×2 twill of carbon fibre (`FINISHES.carbon`, projected on three axes). |
 | `post.ts` | Bloom on the brightest highlights (HDR half-float, multisampled). |
 | `decals.ts` | Nameplates, cast lettering, stickers (canvas texture on a thin plane, polygon offset). |
 | `forceArrows.ts` | Force vectors with labels. |
@@ -21,3 +23,16 @@
 
 One `MeshStandardMaterial` per part, merged geometry per part, one 1024² shadow map, pixel ratio ≤ 2, rendering
 only when something moves, WebGL context released when the tab is hidden.
+
+## Local studio maps
+
+On the first cinematic view, `studio/maps.ts` loads a 1K equirectangular HDR
+for roughness-dependent reflections and a 256 px linear KTX2 floor roughness
+map. The procedural room and plain floor work while the files load and as
+independent fallbacks. Each viewer owns its maps and releases them on disposal.
+The grid, normal mode, assembly and thumbnails keep their existing lighting.
+
+Vite hashes the maps and the Three.js Basis transcoder into the build. They
+are included in the offline cache even when cinematic mode has never been
+opened. Keep credits in public/licenses/studio.txt and verify offline decoding
+with `npm run lab:browser -- spur-gear` after building.

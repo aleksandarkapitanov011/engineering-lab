@@ -187,7 +187,7 @@ export function shaft2Svg(): string {
     material: 'Стомана C45 (EN 10083-2)',
     scale: '2:1',
     number: 'EL-SG-003',
-    author: 'Engineering Lab',
+    author: 'Mechanical Design',
     date: '2026',
     sheet: '4/6',
     mass: '0,47 kg',

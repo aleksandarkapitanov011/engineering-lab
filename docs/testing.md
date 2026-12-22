@@ -1,12 +1,16 @@
 # Testing
 
-`npx vitest run` – 23 files, 279 tests (December 2026). `npm run build` type-checks the tests too (strict).
+Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests too (strict).
 
 | File | Covers |
 |---|---|
+| `quality.test.ts` | Shared checkMechanism validation of catalogue data and deliberately broken fixtures |
+| `model-contract.test.ts` | Requested ID, nonblank IDs, motion rigs, speed limits, exact assembly coverage, rendered dimensions, illustrations and quiz availability |
 | `kinematics.test.ts` | n₂ = n₁·z₁/z₂, directions, idler and internal meshes, inconsistent loops, involute gears mesh without overlap |
 | `assembly.test.ts` | order rules, completion, scoring, step validation |
 | `fem2d.test.ts` | patch test and a cantilever against theory |
+| `weld.test.ts` | storing each vertex once changes no triangle; the brake hoses still give with the fork |
+| `bundle.test.ts` | joining a part's still pieces keeps every triangle, tells different looks apart and leaves alone what moves; the shock and its linkage pose as before |
 | `forces`, `stress`, `mounting`, `measure`, `closeup`, `slip` | gear panels against hand calculations |
 | `gearbox-mesh.test.ts` | the teeth of both gearbox stages never overlap in 3D while turning |
 | `helical-bevel`, `bevel-gear`, `drawings`, `gearbox-drawings` | models and drawings |
@@ -17,4 +21,15 @@
 
 Tests run without a DOM: canvas textures and decals are left out when there is no `document`.
 
-3D collisions are not unit-tested; they are checked in the browser ([browser-debugging.md](browser-debugging.md)).
+See [drive factory](model-factory.md) for the automated CAD, BVH and screenshot checks.
+
+Use [lab tools](lab-tools.md) for BVH surface checks and offline browser captures. Confirm contacts and
+motion visually using [browser debugging](browser-debugging.md).
+
+## Checking a model during development
+
+Run `npm run model:check -- superbike` with the requested catalogue ID in place of `superbike`.
+The command rejects a missing ID or teaser and checks all playable entries plus English-mode coverage.
+The quality, model-contract and i18n tests discover entries through the registry. They also run in the full suite.
+Keep dedicated engineering tests for each model and follow the
+[browser checklist](model-workflow.md) separately.

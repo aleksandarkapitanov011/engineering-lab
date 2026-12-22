@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import type { BodyPose, Mechanism, MotionDef, PartDef, Vec3 } from '../core/types';
 import { speedFactors } from '../core/kinematics';
 import { createGhostKit, createMaterialKit, type MaterialKit } from './materials';
-import { creased, merge } from './geom';
+import { bundle } from './bundle';
+import { creased, merge, weld } from './geom';
 import { srgbToLinear } from './colormap';
 
 interface MatState {
@@ -60,6 +61,8 @@ const BLACK = new THREE.Color(0, 0, 0);
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 export class MechanismScene {
+  /** Join a part's small still pieces of one look (bundle.ts). Off only to inspect the pieces one by one. */
+  static bundling = true;
   readonly root = new THREE.Group();
   readonly parts = new Map<string, PartInstance>();
   private readonly bodies = new Map<string, BodyInstance>();
@@ -118,18 +121,26 @@ export class MechanismScene {
       if (!parent) throw new Error(`Part ${def.id} references unknown body ${def.body}`);
       parent.add(wrapper);
 
-      const meshes: THREE.Mesh[] = [];
-      content.traverse((o) => {
-        if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
-      });
-      const mats: MatState[] = [];
-      const caps: THREE.Mesh[] = [];
-      for (const m of meshes) {
+      const all = (): THREE.Mesh[] => {
+        const list: THREE.Mesh[] = [];
+        content.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) list.push(o as THREE.Mesh);
+        });
+        return list;
+      };
+      for (const m of all()) {
         // Extrusions and lathes come with one flat normal per facet: smooth across shallow angles.
         if (smooth && !m.geometry.userData.smooth) {
           m.geometry = creased(m.geometry, 34);
           m.geometry.userData.smooth = true;
         }
+        m.geometry = weld(m.geometry);
+      }
+      if (MechanismScene.bundling) bundle(content);
+      const meshes = all();
+      const mats: MatState[] = [];
+      const caps: THREE.Mesh[] = [];
+      for (const m of meshes) {
         const mat = m.material as THREE.MeshStandardMaterial;
         mats.push({ mat, opacity: mat.opacity, transparent: mat.transparent, depthWrite: mat.depthWrite });
         m.castShadow = def.castShadow !== false && !mat.transparent;

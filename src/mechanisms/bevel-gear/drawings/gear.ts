@@ -217,7 +217,7 @@ function gearSvg(): string {
     material: '18CrNiMo7-6 (EN 10084)',
     scale: '2:1 (1:1)',
     number: 'EL-BG-003',
-    author: 'Engineering Lab',
+    author: 'Mechanical Design',
     date: '2026',
     sheet: '3/5',
     mass: `${nb(vol * 7.85e-6, 2)} kg`,

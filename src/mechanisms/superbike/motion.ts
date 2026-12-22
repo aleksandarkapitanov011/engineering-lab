@@ -8,16 +8,20 @@
  */
 import * as THREE from 'three';
 import type { MotionDef } from '../../core/types';
-import { FORK_OFFSET, FW, F_ROLL, RAKE_DEG, RW, R_ROLL, S, TRAIL } from './params';
-import { PIVOT } from './swingarm';
+import { FORK_OFFSET, FW, F_ROLL, RAKE_DEG, RW, R_ROLL, S, STEER_LOCK_DEG, TRAIL } from './params';
+import { AXLE_TRAVEL, PIVOT, armTurn } from './swingarm';
 import { linkRatio } from './physics';
 import { setShockTravel } from './shock';
+import { poseLinkage } from './linkage';
 import { forkTravel, setForkTravel } from './fork';
 import { DRUM_GEARS, gearRate, gearRatio, setDogRings, setShifter } from './gearbox';
 import { shift } from './params';
 import { LEVER_TRAVEL, setGearLever } from './gearLever';
-import { setPads } from './brakes';
+import { poseDamper } from './damper';
+import { setClutch } from './cockpit';
+import { setHoseTravel, setPads } from './brakes';
 import { setMasterRod, setPedal } from './rearBrake';
+import { setChainArm } from './chain';
 import { wheelLoads } from './physics';
 
 const L = (bg: string, en: string) => ({ bg, en });
@@ -51,7 +55,7 @@ export function holdInRoot(obj: THREE.Object3D, root: THREE.Object3D, angle = 0,
 }
 
 /** The hump: height and length (mm). */
-const HUMP = { h: 48, len: 520, width: 380 };
+const HUMP = { h: AXLE_TRAVEL.up, len: 520, width: 380 };
 /** The hump's middle runs from ahead of the front wheel to behind the rear one (mm, along x). */
 const START = FW.x + 600;
 const END = RW.x - 600;
@@ -59,8 +63,8 @@ const END = RW.x - 600;
 const CROSS = 5;
 const DURATION = 7.4;
 
-const ARM_LEN = Math.hypot(RW.x - PIVOT.x, RW.y - PIVOT.y);
-const ARM0 = Math.atan2(RW.y - PIVOT.y, RW.x - PIVOT.x);
+/** How far the swingarm turns (rad, about its spindle) when the axle rises by w mm. */
+const armAngle = armTurn;
 
 /** Height of the hump (mm) at distance u from its middle. */
 const humpAt = (u: number): number => (Math.abs(u) < HUMP.len / 2 ? (HUMP.h * (1 + Math.cos((2 * Math.PI * u) / HUMP.len))) / 2 : 0);
@@ -112,7 +116,7 @@ const RAKE = THREE.MathUtils.degToRad(RAKE_DEG);
 const STEER_DIR = new THREE.Vector3(-Math.sin(RAKE), Math.cos(RAKE), 0);
 const STEER_AT = new THREE.Vector3(FW.x, FW.y, 0).addScaledVector(new THREE.Vector3(Math.cos(RAKE), Math.sin(RAKE), 0), -FORK_OFFSET);
 /** Lock to lock, and one full swing (s). */
-const LOCK = THREE.MathUtils.degToRad(22);
+const LOCK = THREE.MathUtils.degToRad(STEER_LOCK_DEG);
 const STEER_T = 5;
 export const steerAngle = (t: number): number => LOCK * Math.sin((2 * Math.PI * t) / STEER_T) * Math.min(1, t / 0.6);
 
@@ -160,9 +164,12 @@ const BRAKE_OFF = 3.6;
 const BRAKE_T = 7;
 /** Lowest share of the speed reached (1 g for 2.7 s from about 100 km/h). */
 const BRAKE_LOW = 0.15;
-/** At full braking: the front axle rises this much towards the chassis, the rear drops away from it (mm). */
-export const DIVE = 55;
-export const LIFT = 22;
+/**
+ * At full braking: the front axle rises this much towards the chassis, the rear drops away from it (mm). The
+ * mudguard over the tyre then stays clear of the nose's air duct above it (≈ 49 mm at rest).
+ */
+export const DIVE = 43;
+export const LIFT = AXLE_TRAVEL.down;
 /** Wheel loads at rest and braking at 1 g (shares of the weight, %). */
 const STILL = wheelLoads(0);
 const STOP = wheelLoads(-1);
@@ -189,7 +196,7 @@ export function brakeAt(t: number): { pads: number; load: number; pace: number }
 }
 
 /** Parts that pitch with the chassis while braking (the rest ride on the swingarm or the fork). */
-const CHASSIS = ['frame', 'engine', 'cylinders', 'shifter', 'radiator', 'exhaust', 'shock', 'fork', 'rearsets', 'tank', 'seat', 'tail', 'nose', 'screen', 'sideL', 'sideR', 'belly'];
+const CHASSIS = ['frame', 'engine', 'cylinders', 'shifter', 'sprocketCover', 'radiator', 'exhaust', 'shock', 'fork', 'rearsets', 'tank', 'seat', 'tail', 'nose', 'screen', 'sideL', 'sideR', 'belly'];
 
 /** See-through caliper bodies (to show the pads inside) while braking; null puts the own material back. */
 function seeThrough(obj: THREE.Object3D | undefined, on: boolean): void {
@@ -249,6 +256,20 @@ export function drumAt(t: number): number {
 }
 
 /**
+ * The clutch lever at time t (0 … 1 pulled in): the quickshifter changes gear without it, but not into or out of
+ * neutral – there the rider pulls the clutch, a little before the toe moves, and lets it out after.
+ */
+export function clutchAt(t: number): number {
+  const i = Math.min(SHIFT_SEQ.length - 2, Math.floor(t / SHIFT_STEP));
+  const neutral = (j: number): boolean => j >= 0 && (SHIFT_SEQ[j] === 1 || SHIFT_SEQ[j + 1] === 1);
+  const v = t - i * SHIFT_STEP;
+  // In before this step's move; out at the start of the next step, once the gear is in.
+  const pull = neutral(i) ? ease((v - SHIFT_HOLD + 0.35) / 0.25) : 0;
+  const release = neutral(i - 1) ? 1 - ease((v - 0.1) / 0.3) : 0;
+  return Math.max(pull, release);
+}
+
+/**
  * The gear lever's angle at time t (rad): while the drum turns, the toe goes down for a lower gear and up for a
  * higher one, and springs back.
  */
@@ -284,7 +305,7 @@ export const motions: MotionDef[] = [
     ),
     duration: DURATION,
     rigs: [
-      { id: 'arm', parts: ['swingarm', 'brakeR', 'sprocketCover', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
+      { id: 'arm', parts: ['swingarm', 'brakeR', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
       { id: 'front', parts: ['brakeF', 'fender'], bodies: ['wheelF'] },
       { id: 'road', parts: [] },
     ],
@@ -293,22 +314,27 @@ export const motions: MotionDef[] = [
       // Swingarm: about the spindle, so the axle rises by w.
       const arm = rig('arm');
       if (arm) {
-        const dy = (RW.y + w - PIVOT.y) / ARM_LEN;
-        const ang = Math.atan2(dy, -Math.sqrt(Math.max(0, 1 - dy * dy)));
-        const d = ang - ARM0;
+        const d = armTurn(w);
         const px = PIVOT.x * S;
         const py = PIVOT.y * S;
         arm.rotation.z = d;
         arm.position.set(px - (px * Math.cos(d) - py * Math.sin(d)), py - (px * Math.sin(d) + py * Math.cos(d)), 0);
+        const ch = part('chain');
+        if (ch) setChainArm(ch, d, PIVOT); // round the front sprocket, which stays on the engine
       }
       const shock = part('shock');
-      if (shock) setShockTravel(shock, shockTravel(w));
+      if (shock) {
+        setShockTravel(shock, shockTravel(w));
+        poseLinkage(shock, armAngle(w), shockTravel(w));
+      }
       // Front: the wheel, the calipers and the mudguard ride on the fork's feet, up along the legs.
       const f = t === 0 ? 0 : forkTravel(frontTravel(t));
       const front = rig('front');
       if (front) front.position.copy(STEER_DIR).multiplyScalar(f * S);
       const fk = part('fork');
       if (fk) setForkTravel(fk, f);
+      const hoses = part('brakeF');
+      if (hoses) setHoseTravel(hoses, f);
       // The bars ride on the rear wheel's body (for the dash): keep them with the frame.
       const bars = part('bars');
       if (bars && arm?.parent) holdInRoot(bars, arm.parent);
@@ -339,7 +365,7 @@ export const motions: MotionDef[] = [
     duration: BRAKE_T,
     rigs: [
       { id: 'chassis', parts: CHASSIS, bodies: ['crank', 'idler', 'main', 'cs'] },
-      { id: 'arm', parts: ['swingarm', 'brakeR', 'sprocketCover', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
+      { id: 'arm', parts: ['swingarm', 'brakeR', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
       { id: 'front', parts: ['brakeF', 'fender'], bodies: ['wheelF'] },
     ],
     pose(t, rig, part) {
@@ -360,21 +386,27 @@ export const motions: MotionDef[] = [
       // The swingarm drops by e about its spindle (in the chassis), the shock extends.
       const arm = rig('arm');
       if (arm) {
-        const dy = (RW.y - e - PIVOT.y) / ARM_LEN;
-        const ang = Math.atan2(dy, -Math.sqrt(Math.max(0, 1 - dy * dy))) - ARM0;
+        const ang = armTurn(-e);
         const px = PIVOT.x * S;
         const py = PIVOT.y * S;
         _ma.makeTranslation(px, py, 0).multiply(new THREE.Matrix4().makeRotationZ(ang)).multiply(new THREE.Matrix4().makeTranslation(-px, -py, 0));
         setMatrix(arm, _mc.clone().multiply(_ma));
+        const ch = part('chain');
+        if (ch) setChainArm(ch, ang, PIVOT);
       }
       const shock = part('shock');
-      if (shock) setShockTravel(shock, shockTravel(-e));
+      if (shock) {
+        setShockTravel(shock, shockTravel(-e));
+        poseLinkage(shock, armAngle(-e), shockTravel(-e));
+      }
       // The fork is pushed in by d (upright): the wheel, the calipers and the mudguard rise along the legs.
       const f = forkTravel(d);
       const front = rig('front');
       if (front) setMatrix(front, _mc.clone().multiply(new THREE.Matrix4().makeTranslation(STEER_DIR.x * f * S, STEER_DIR.y * f * S, 0)));
       const fk = part('fork');
       if (fk) setForkTravel(fk, f);
+      const hoses = part('brakeF');
+      if (hoses) setHoseTravel(hoses, f);
       // The bars ride on the rear wheel's body (for the dash): keep them with the chassis.
       const bars = part('bars');
       if (bars && chassis) holdInRoot(bars, chassis);
@@ -408,6 +440,12 @@ export const motions: MotionDef[] = [
       const g = t === 0 ? { gear: '6', gearNo: 6 } : gearAt(t);
       shift.gear = g.gear;
       shift.ratio = gearRatio(g.gearNo);
+      shift.auto = t === 0;
+      // The quickshifter feels the push on the rod and cuts the ignition for the shift: the dash shows QS. Into
+      // and out of neutral the rider uses the clutch instead.
+      const clutch = t === 0 ? 0 : clutchAt(t);
+      shift.cut = t > 0 && clutch === 0 && Math.abs(leverAt(t)) > LEVER_TRAVEL * 0.5;
+      setClutch(part('bars'), clutch);
       const cs = part('countershaft');
       if (cs) setDogRings(cs, p);
       const sel = part('shifter');
@@ -452,6 +490,10 @@ export const motions: MotionDef[] = [
         holdInRoot(bars, root, d, point, STEER_DIR);
         const dash = bars.getObjectByName('dash');
         if (dash) holdInRoot(dash, root);
+        // The steering damper's bracket is on the frame; its body and rod follow the bars.
+        const mount = bars.getObjectByName('damper-mount');
+        if (mount) holdInRoot(mount, root);
+        poseDamper(bars);
       }
       const geo = rig('geometry');
       if (geo) {

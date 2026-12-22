@@ -3,6 +3,8 @@
 The rules, commands and commit format for this project are in [AGENTS.md](AGENTS.md) – follow them.
 The architecture notes are in [docs/](docs/README.md).
 
+For a new model, use the shared [end-to-end workflow](docs/model-workflow.md) even when the owner supplies only its name.
+
 Claude Code specifics:
 
 - Talk to the owner in **Bulgarian**; code, comments, docs and commit messages are in English.

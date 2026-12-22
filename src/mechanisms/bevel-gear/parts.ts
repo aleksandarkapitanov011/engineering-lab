@@ -168,10 +168,10 @@ function baseGroup(kit: Kit, Lay: BevelLayout): THREE.Group {
   // Markings: nameplate on the plate in front of the mesh, cast lettering on the front edge, direction stickers.
   for (const d of [
     decal(
-      nameplateTexture('ENGINEERING LAB', [
+      nameplateTexture('MECHANICAL DESIGN', [
         ['m  z1/z2', `${n(M)}  ${Z1}/${Z2}`],
         ['i  Σ', `${n(I, 2)}  90°`],
-        ['S/N', 'EL-2026-0003'],
+        ['S/N', 'MD-2026-0003'],
       ]),
       64,
       38,
@@ -179,7 +179,7 @@ function baseGroup(kit: Kit, Lay: BevelLayout): THREE.Group {
       { x: 0, y: 1, z: 0 },
       { metal: true, up: { x: 0, y: 0, z: 1 } },
     ),
-    decal(castLettering('ENGINEERING LAB'), 64, 8, { x: (x0 + x1) / 2, y: -4, z: z0 - 0.8 }, { x: 0, y: 0, z: -1 }),
+    decal(castLettering('MECHANICAL DESIGN'), 64, 8, { x: (x0 + x1) / 2, y: -4, z: z0 - 0.8 }, { x: 0, y: 0, z: -1 }),
     decal(rotationSticker(false, 'IN'), 22, 22, { x: -S1_BRG_A - WALL_T / 2 - 5, y: AXIS_Y, z: 0 }, { x: -1, y: 0, z: 0 }),
     decal(rotationSticker(true, 'OUT'), 22, 22, { x: 0, y: AXIS_Y, z: S2_BRG_B + WALL_T / 2 + 5 }, { x: 0, y: 0, z: 1 }),
   ]) if (d) g.add(d);

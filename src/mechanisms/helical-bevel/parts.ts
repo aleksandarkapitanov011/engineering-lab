@@ -409,7 +409,7 @@ function housingGroup(kit: Parameters<PartDef['build']>[0]['materials'], part: '
   // Markings: nameplate, cast lettering, rotation arrows on the shaft ends, warning sticker, sight glass.
   const decals = [
     decal(
-      nameplateTexture('ENGINEERING LAB', [
+      nameplateTexture('MECHANICAL DESIGN', [
         ['TYPE', 'HB 2-70 / i = 6'],
         ['n1 / n2', '1500 / 250 min-1'],
         ['OIL', 'ISO VG 220 · 0,6 l'],
@@ -420,7 +420,7 @@ function housingGroup(kit: Parameters<PartDef['build']>[0]['materials'], part: '
       { x: 0, y: 0, z: 1 },
       { metal: true },
     ),
-    decal(castLettering('ENGINEERING LAB'), 150, 18.75, { x: xR, y: 46, z: (zB + zF) / 2 }, { x: 1, y: 0, z: 0 }),
+    decal(castLettering('MECHANICAL DESIGN'), 150, 18.75, { x: xR, y: 46, z: (zB + zF) / 2 }, { x: 1, y: 0, z: 0 }),
     decal(rotationSticker(false, 'OUT'), 30, 30, { x: 0, y: AXIS_Y, z: zF + 18 }, { x: 0, y: 0, z: 1 }),
     decal(rotationSticker(false, 'IN'), 28, 28, { x: xL - 18, y: AXIS_Y, z: S1_Z }, { x: -1, y: 0, z: 0 }),
     decal(warningSticker('HOT'), 16, 18.75, { x: xL, y: 32, z: 35 }, { x: -1, y: 0, z: 0 }),

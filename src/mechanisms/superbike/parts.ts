@@ -11,18 +11,35 @@ import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
 import { frontBrakes, frontHub } from './brakes';
 import { rearLineArm, rearMaster, splitPedal } from './rearBrake';
 import { gearSensorHarness } from './wiring';
+import { gearCase } from './gearCase';
+import { airbox } from './airbox';
+import { fuelRails } from './fuelRail';
+import { fuelCell } from './fuelCell';
+import { cylinderBlocks } from './cylinderBlock';
+import { portFlanges } from './portFlanges';
+import { bellyTray } from './bellyTray';
 import { splitGearLever } from './gearLever';
-import { fork } from './fork';
+import { fenderMounts, fork } from './fork';
 import { cockpitPart, driveDash } from './cockpit';
 import { seatPart } from './seat';
 import { frameArms } from './frameArms';
-import { sideSilencer } from './silencer';
+import { undertailExhaust } from './silencer';
+import { tailLights } from './taillights';
+import { fuelCap, gripPads, headCover } from './tank';
+import { oilParts } from './oil';
+import { driveThrottles, throttles } from './throttle';
+import { frontWheelSensor, rearWheelSensor, TONE, toneRing } from './abs';
+import { rearAxleBush, tyreValve, VALVES } from './wheelAxle';
 import { SHOCK_LEN, SHOCK_STROKE, isStockShock, rearShock } from './shock';
-import { radiatorPack } from './radiator';
+import { shockLinkage } from './linkage';
+import { radiatorPack, overflowBottle, waterOutlet } from './radiator';
 import { FRONT_TYRE, REAR_TYRE, fitTyre } from './tyres';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
 import { CRANK, PRIMARY, RAKE_DEG, RW, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
+import { headlights } from './headlights';
+import { withLivery } from './livery';
+import { fairingScrews } from './fairing';
 
 const L = (bg: string, en: string) => ({ bg, en });
 const sc = (x: number, y: number, z: number): Vec3 => [x * S, y * S, z * S];
@@ -44,16 +61,17 @@ export function makeParts(): PartDef[] {
   return [
     {
       id: 'frame',
-      meta: meta(['Рама', 'Frame'], ['Алуминиева сплав', 'Aluminium alloy'], ['Предна рама (monocoque): свързва главата на кормилото с двигателя, който сам е носещ елемент. Държи и въздушната кутия.', 'Front frame (monocoque): links the steering head to the engine, which is itself a stressed member. It also forms the airbox.'], [['Маса', 'Mass', '≈ 4 kg'], ['Ъгъл на кормилото', 'Rake', `${RAKE_DEG}°`]]),
-      build: (c) => fixedPart('frame')(c).add(frameArms(c.materials), gearSensorHarness(c.materials)),
+      meta: meta(['Рама', 'Frame'], ['Алуминиева сплав', 'Aluminium alloy'], ['Предна рама (monocoque): свързва главата на кормилото с двигателя, който сам е носещ елемент. Върху нея под резервоара е въздушната кутия: тя затваря отгоре четирите дроселни тела. Вътре на всеки отвор стои полирана фуния, а под карбоновия капак е плисиран памучен филтър. Въздухът влиза отпред през къс отвор под главата на кормилото. По рамата вдясно зад двигателя минават два проводника от датчика за положението на коляновия вал, стегнати с две кабелни връзки, до конектор, а от него – кабел до датчика за предавката.', 'Front frame (monocoque): links the steering head to the engine, which is itself a stressed member. On it, under the tank, sits the airbox, closing the four throttle bodies in from above: a polished velocity stack on each bore inside, a pleated cotton filter under its carbon lid, the air coming in from the front through a short snorkel under the steering head. Along the frame on the right behind the engine run two wires from the crank position sensor, held by two cable ties, to a connector, and from it a cable to the gear position sensor.'], [['Маса', 'Mass', '≈ 4 kg'], ['Ъгъл на кормилото', 'Rake', `${RAKE_DEG}°`]]),
+      build: (c) => fixedPart('frame')(c).add(frameArms(c.materials), gearSensorHarness(c.materials), airbox(c.materials)),
       position: [0, 0, 0],
       explode: { offset: [0, 0, 0], order: 0 },
       fixed: true,
     },
     {
       id: 'engine',
-      meta: meta(['Двигател (картер и глави)', 'Engine (crankcase and heads)'], ['Алуминиев картер, магнезиеви капаци', 'Aluminium crankcase, magnesium covers'], ['V-образен четирицилиндров (90°), четиритактов, течно охлаждане. Коляновият вал се върти назад – срещу колелата, за по-лесно накланяне.', 'Four-cylinder 90° V, four-stroke, liquid-cooled. The crankshaft turns backwards – against the wheels – so the bike leans in more easily.'], [['Работен обем', 'Displacement', '1103 cm³'], ['Мощност', 'Power', '≈ 158 kW'], ['Диаметър × ход', 'Bore × stroke', '81 × 53.5 mm']]),
-      build: fixedPart('engine'),
+      meta: meta(['Двигател (картер и глави)', 'Engine (crankcase and heads)'], ['Алуминиев картер, магнезиеви капаци', 'Aluminium crankcase, magnesium covers'], ['V-образен четирицилиндров (90°), четиритактов, течно охлаждане. Всеки ред цилиндри е в собствен отлят блок, закръглен около крайните цилиндри, с ребра за болтовете на главата и фланец отгоре, на който стои главата. Краищата на главите са затворени с лети капаци с болтове. Коляновият вал се върти назад – срещу колелата, за по-лесно накланяне. Във V-то, под всмукателните фунии, са четирите дроселни тела: месинговите клапи в тях се отварят с оборотите – почти затворени на празен ход, широко отворени към червената зона. Горивото идва по две червени рейки – зад задните и пред предните дросели. От тях четири дюзи го впръскват надолу във всеки отвор под клапата. Маркуч отляво свързва рейките, а регулатор на задната държи налягането. Маслото се налива през червената капачка отгоре на капака на съединителя и се прецежда от филтъра, завинтен отпред на картера под предните цилиндри. Скоростната кутия е затворена в картера зад цилиндрите: отгоре с отлят капак с ребра, вдясно – със страничен капак до капака на съединителя, а отзад – с лята стена с ребра, на която стои датчикът за предавката; всички са завинтени по ръба. Картерът е затворен навсякъде с лети стени – отстрани, отпред и отдолу, под коляновия вал и под скоростната кутия. Главите стоят на лята основа и са затворени отстрани, отгоре и по краищата. Отляво кутията е затворена със стена с уплътнение около вторичния вал, а съединителят е обиколен от лята стена.', 'Four-cylinder 90° V, four-stroke, liquid-cooled. Each bank of cylinders is its own casting, rounded round its end bores, with the bosses of the head bolts as ribs down its side and a deck flange the head sits on; the ends of the heads are closed by cast covers, screwed round their edge. The crankshaft turns backwards – against the wheels – so the bike leans in more easily. In the vee, under the intake trumpets, sit the four throttle bodies: the brass butterflies in them open with the engine speed – nearly shut at idle, wide open towards the red line. Fuel comes along two red rails, behind the rear throttle bodies and in front of the front ones; from them four injectors spray it down into each bore under the butterfly. A hose on the left joins the rails, and a regulator on the rear one holds the pressure. Oil goes in through the red cap on top of the clutch cover and is cleaned by the spin-on filter on the front of the crankcase, under the front cylinders. The gearbox is closed in the case behind the cylinders: a ribbed cast lid on top, a side cover on the right next to the clutch cover and a ribbed cast back wall that carries the gear sensor, all bolted round their edges. The case is closed all round by cast walls – at the sides, at the front and underneath, under the crankshaft and under the gearbox. The heads sit on a cast base and are closed at their sides, on top and at their ends. On the left the gearbox is closed by a wall with a seal round the countershaft, and a cast wall runs round the clutch.'], [['Работен обем', 'Displacement', '1103 cm³'], ['Мощност', 'Power', '≈ 158 kW'], ['Диаметър × ход', 'Bore × stroke', '81 × 53.5 mm']]),
+      build: (c) => fixedPart('engine')(c).add(oilParts(c.materials), throttles(c.materials), gearCase(c.materials), fuelRails(c.materials), cylinderBlocks(c.materials)),
+      drive: driveThrottles, // the throttle butterflies follow the engine speed
       position: [0, 0, 0],
       explode: { offset: sc(30, -660, 40), order: 4 },
     },
@@ -149,21 +167,21 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'radiator',
-      meta: meta(['Радиатор', 'Radiator'], ['Алуминий, неръждаема мрежа, силикон', 'Aluminium, stainless mesh, silicone'], ['Охлажда течността на двигателя с въздуха, който минава през него; сините силиконови маркучи я водят до двигателя и обратно. Отпред мрежа от неръждаема тел в полирана рамка пази тънките ребра от камъчета, без да спира въздуха.', 'Cools the engine coolant with the air flowing through it; the blue silicone hoses carry it to the engine and back. In front, a stainless wire mesh in a polished frame keeps stones off the thin fins without stopping the air.'], [['Челна площ', 'Frontal area', '≈ 0.11 m²']]),
-      build: (c) => fixedPart('radiator')(c).add(radiatorPack(c.materials)),
+      meta: meta(['Радиатор', 'Radiator'], ['Алуминий, неръждаема мрежа, силикон', 'Aluminium, stainless mesh, silicone'], ['Охлажда течността на двигателя с въздуха, който минава през него; сините силиконови маркучи я водят до двигателя и обратно. Отпред мрежа от неръждаема тел в полирана рамка пази тънките ребра от камъчета, без да спира въздуха. Когато течността се загрее и разшири, капачката на радиатора пуска излишъка по тънък маркуч в прозрачното разширително шишенце зад радиатора (с черти MIN и MAX), а при изстиване я връща обратно.', 'Cools the engine coolant with the air flowing through it; the blue silicone hoses carry it to the engine and back. In front, a stainless wire mesh in a polished frame keeps stones off the thin fins without stopping the air. As the coolant warms and swells, the radiator cap lets the surplus out through a thin hose into the translucent overflow bottle behind the radiator (marked MIN and MAX), and draws it back as it cools.'], [['Челна площ', 'Frontal area', '≈ 0.11 m²']]),
+      build: (c) => fixedPart('radiator')(c).add(radiatorPack(c.materials), waterOutlet(c.materials), overflowBottle(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(630, -60, 20), order: 2 },
     },
     {
       id: 'exhaust',
-      meta: meta(['Ауспух', 'Exhaust'], ['Стомана и титан', 'Steel and titanium'], ['Колекторите на предните и задните цилиндри се събират в съд под двигателя: така тежестта е ниско и в средата, а свързваща тръба отвежда газовете до заглушителя отдясно на задното колело.', 'The headers of the front and rear cylinders meet in a box under the engine: the weight sits low and in the middle, and a link pipe takes the gases to the silencer on the right of the rear wheel.'], [['Колектори', 'Headers', '4 → 1'], ['Заглушител', 'Silencer', 'Ø 112 mm']]),
-      build: (c) => fixedPart('exhaust')(c).add(sideSilencer(c.materials), rearMaster(c.materials)),
+      meta: meta(['Ауспух', 'Exhaust'], ['Стомана и титан, карбонови заглушители', 'Steel and titanium, carbon silencers'], ['Двата задни колектора минават зад двигателя и продължават един до друг нагоре пред задната гума – всеки до свой шестостенен карбонов заглушител под опашката, с титанови пръстени, стоманени нитове и мрежичка в изхода. Предните колектори излизат от главата през общ стоманен фланец, завинтен с три шпилки и гайки, слизат пред двигателя и се събират в колектор „2 в 1“; оттам една тръба минава под двигателя, през редукция, и се влива отдолу в десния колектор. Серийното гърне с катализатора под двигателя го няма – както на състезателна система. Всяка връзка е заварена TIG, с цветни петна от топлината около шева. Нищо не стърчи отстрани.', 'The two rear headers sweep back behind the engine and climb on side by side in front of the rear tyre, each to its own hexagonal carbon silencer under the tail, with titanium bands, steel rivets and a mesh in the outlet. The front headers leave the head through one stainless twin-port flange held by three studs and nuts, come down in front of the engine into a two-into-one collector; from there one pipe runs under the engine, through a reducer, and joins the right header from below. The stock catalyst box under the engine is gone, as on a race system. Every joint is TIG-welded, with the heat colours round the seam. Nothing stands out at the side.'], [['Колектори', 'Headers', '4 → 2'], ['Заглушители', 'Silencers', '2 × 90 mm']]),
+      build: (c) => fixedPart('exhaust')(c).add(undertailExhaust(c.materials), rearMaster(c.materials), portFlanges(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(0, -300, 400), order: 3 },
     },
     {
       id: 'swingarm',
-      meta: meta(['Махало', 'Swingarm'], ['Лята и заварена алуминиева сплав', 'Cast and welded aluminium alloy'], ['Двустранно махало: двете рамена хващат оста на задното колело от двете страни и се люлеят около оста зад двигателя, така колелото следва неравностите. Рамената са кутиеобразни греди, най-високи в средата, където огъването е най-голямо; лявото минава през веригата, между двата ѝ клона, с пластмасов плъзгач отгоре. Веригата се опъва с болтовете в краищата, които дърпат оста назад.', 'Double-sided swingarm: its two arms hold the rear axle from both sides and swing about the pivot behind the engine, so the wheel follows the road. The arms are box beams, deepest in the middle where the bending is largest; the left one passes through the chain loop, between its two runs, with a plastic slider on top. The chain is tensioned by the bolts at the arm ends, which pull the axle back.'], [['Дължина', 'Length', `${Math.round(Math.hypot(PIVOT.x - RW.x, PIVOT.y - RW.y))} mm`], ['Провис на веригата', 'Chain sag', `${SAG} mm`]]),
+      meta: meta(['Махало', 'Swingarm'], ['Лята и заварена алуминиева сплав', 'Cast and welded aluminium alloy'], ['Двустранно махало: двете рамена хващат оста на задното колело от двете страни и се люлеят около оста зад двигателя, така колелото следва неравностите. Рамената са кутиеобразни греди, най-високи в средата, където огъването е най-голямо; лявото минава през веригата, между двата ѝ клона, с пластмасов плъзгач отгоре. Веригата се опъва с болтовете в краищата, които дърпат оста назад. Отстрани на рамената са завинтени две червени ролки: на тях се закачва стойката, която вдига задното колело в бокса.', 'Double-sided swingarm: its two arms hold the rear axle from both sides and swing about the pivot behind the engine, so the wheel follows the road. The arms are box beams, deepest in the middle where the bending is largest; the left one passes through the chain loop, between its two runs, with a plastic slider on top. The chain is tensioned by the bolts at the arm ends, which pull the axle back. Two red spools are screwed to the sides of the arms: the paddock stand hooks under them to lift the rear wheel.'], [['Дължина', 'Length', `${Math.round(Math.hypot(PIVOT.x - RW.x, PIVOT.y - RW.y))} mm`], ['Провис на веригата', 'Chain sag', `${SAG} mm`]]),
       build: (c) => {
         const g = bikePart('swingarm', c);
         g.add(swingarmArms(c.materials));
@@ -174,21 +192,22 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'shock',
-      meta: meta(['Заден амортисьор', 'Rear shock'], ['Стомана, алуминий, газ азот', 'Steel, aluminium, nitrogen gas'], ['Пружината носи тежестта, а хидравликата гаси люлеенето. Отгоре е черната глава и позлатеното тяло с резбата, по която червената гайка с черната контрагайка задава предварителното натягане на жълтата пружина; до пружината е златният резервоар с азот и синьото копче за компресията. Отдолу хромираният прът влиза в тялото, гумен ограничител спира удара в края на хода, а червеното копче до долното око регулира отскока. Лостовият механизъм прави окачването прогресивно.', 'The spring carries the weight and the damper stops the bouncing. At the top are the black head and the gold anodised body with the thread on which the red collar and its black lock ring set the preload of the yellow spring; beside the spring sits the gold nitrogen reservoir with the blue compression knob. Below, the chrome shaft slides into the body, a rubber bump stop takes the end of the stroke, and the red knob by the bottom eye sets the rebound. The linkage makes the suspension progressive.'], [['Ход на колелото', 'Wheel travel', '130 mm'], ['Дължина между очите', 'Eye to eye', `${Math.round(SHOCK_LEN)} mm`], ['Ход на амортисьора', 'Shock stroke', `${SHOCK_STROKE} mm`]], ['Амортисьор', 'Shock']),
+      meta: meta(['Заден амортисьор', 'Rear shock'], ['Стомана, алуминий, газ азот', 'Steel, aluminium, nitrogen gas'], ['Пружината носи тежестта, а хидравликата гаси люлеенето. Отгоре е черната глава и позлатеното тяло с резбата, по която червената гайка с черната контрагайка задава предварителното натягане на жълтата пружина; до пружината е златният резервоар с азот и синьото копче за компресията. Отдолу хромираният прът влиза в тялото, гумен ограничител спира удара в края на хода, а червеното копче до долното око регулира отскока. Горе амортисьорът е закрепен със скоба за гърба на двигателя, долу – за коромисло на махалото; тяга от коромислото до картера го завърта и прави окачването прогресивно.', 'The spring carries the weight and the damper stops the bouncing. At the top are the black head and the gold anodised body with the thread on which the red collar and its black lock ring set the preload of the yellow spring; beside the spring sits the gold nitrogen reservoir with the blue compression knob. Below, the chrome shaft slides into the body, a rubber bump stop takes the end of the stroke, and the red knob by the bottom eye sets the rebound. At the top a bracket holds the shock to the back of the engine, at the bottom a rocker on the swingarm; a tie rod from the rocker to the crankcase turns it and makes the suspension progressive.'], [['Ход на колелото', 'Wheel travel', '130 mm'], ['Дължина между очите', 'Eye to eye', `${Math.round(SHOCK_LEN)} mm`], ['Ход на амортисьора', 'Shock stroke', `${SHOCK_STROKE} mm`]], ['Амортисьор', 'Shock']),
       build: (c) => {
         const g = fixedPart('shock')(c);
         g.children.filter((m) => isStockShock(m as THREE.Mesh)).forEach((m) => m.removeFromParent());
-        return g.add(rearShock(c.materials));
+        return g.add(rearShock(c.materials), shockLinkage(c.materials));
       },
       position: [0, 0, 0],
       explode: { offset: sc(-60, 470, 0), order: 3 },
     },
     {
       id: 'wheelR',
-      meta: meta(['Задно колело', 'Rear wheel'], ['Кована алуминиева джанта, гума 200/60 ZR17, зъбно колело, диск', 'Forged aluminium rim, 200/60 ZR17 tyre, sprocket, disc'], [`Предава тягата на пътя. На главината са задното зъбно колело (z = ${Z_R}) и спирачният диск.`, `Puts the drive onto the road. The rear sprocket (z = ${Z_R}) and the brake disc sit on its hub.`], [['Гума', 'Tyre', '200/60 ZR17'], ['Радиус', 'Radius', `${R_TYRE} mm`]]),
+      meta: meta(['Задно колело', 'Rear wheel'], ['Кована алуминиева джанта, гума 200/60 ZR17, зъбно колело, диск', 'Forged aluminium rim, 200/60 ZR17 tyre, sprocket, disc'], [`Предава тягата на пътя. На главината са задното зъбно колело (z = ${Z_R}) и спирачният диск. Гумата е безкамерна: въздухът се помпа през метален вентил в канала на джантата, между спиците, затворен с червена капачка. На главината отдясно е пръстенът на ABS, а датчикът му минава през носача на спирачния апарат.`, `Puts the drive onto the road. The rear sprocket (z = ${Z_R}) and the brake disc sit on its hub. The tyre is tubeless: it is pumped up through a metal valve in the rim well, between the spokes, closed by a red cap. The ABS tone ring sits on the right of the hub; its sensor goes through the brake caliper's carrier.`], [['Гума', 'Tyre', '200/60 ZR17'], ['Радиус', 'Radius', `${R_TYRE} mm`]]),
       build: (c) => {
         const g = turningPart('wheelR')(c);
         fitTyre(g, c.materials, REAR_TYRE);
+        g.add(rearAxleBush(c.materials), tyreValve(c.materials, VALVES.rear), toneRing(c.materials, TONE.rear));
         return g;
       },
       body: 'wheelR',
@@ -198,7 +217,7 @@ export function makeParts(): PartDef[] {
     {
       id: 'brakeR',
       meta: meta(['Задна спирачка', 'Rear brake'], ['Двубутален апарат от анодиран алуминий, стоманен диск', 'Two-piston anodised aluminium caliper, steel disc'], ['Апаратът стиска диска на задното колело с две накладки. Седи на носач, надянат на оста: така следва колелото, когато веригата се опъва, а ограничител на махалото не го оставя да се завърти с диска. Натискът идва от педала: рамо на оста му бута буталце в помпата до стъпенката, а оплетен стоманен маркуч води течността покрай оста на махалото и по рамото му до апарата.', 'The caliper squeezes the rear wheel disc between two pads. It sits on a carrier that fits on the axle, so it follows the wheel when the chain is adjusted, and a stop on the swingarm keeps it from turning with the disc. The pressure comes from the pedal: a crank on its shaft pushes a rod into the master cylinder by the footrest, and a braided steel line takes the fluid past the swingarm pivot and along the arm to the caliper.'], [['Бутала', 'Pistons', '2 × Ø 34 mm']], ['Спирачка', 'Brake']),
-      build: (c) => new THREE.Group().add(rearCaliper(c.materials), rearLineArm(c.materials)),
+      build: (c) => new THREE.Group().add(rearCaliper(c.materials), rearLineArm(c.materials), rearWheelSensor(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(-120, -160, 260), order: 1 },
     },
@@ -221,14 +240,14 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'sprocketCover',
-      meta: meta(['Капак на предното зъбно колело', 'Front sprocket cover'], ['Полиамид с въглеродни влакна', 'Carbon-fibre reinforced nylon'], ['Затваря предното зъбно колело и веригата там, където тя го обвива; отзад е отворен за двата клона. Пази обувката на ездача и не пуска мръсотия и пръски масло към двигателя.', 'Closes the front sprocket and the chain where it wraps round it; open at the back for the two runs. Guards the rider’s boot and keeps dirt and oil spray off the engine.'], [['Закрепване', 'Fixing', '3 × M6']], ['Капак', 'Cover']),
+      meta: meta(['Капак на предното зъбно колело', 'Front sprocket cover'], ['Въглеродни влакна (кепрова плетка 2×2) в епоксидна смола', 'Carbon fibre (2×2 twill) in epoxy'], ['Затваря предното зъбно колело и веригата там, където тя го обвива; отзад е отворен за двата клона. Пази обувката на ездача и не пуска мръсотия и пръски масло към двигателя.', 'Closes the front sprocket and the chain where it wraps round it; open at the back for the two runs. Guards the rider’s boot and keeps dirt and oil spray off the engine.'], [['Закрепване', 'Fixing', '3 × M6']], ['Капак', 'Cover']),
       build: (c) => sprocketCover(c.materials),
       position: sc(RW.x, RW.y, 0),
       explode: { offset: sc(-60, -40, -330), order: 1 },
     },
     {
       id: 'chainGuard',
-      meta: meta(['Предпазител на веригата', 'Chain guard'], ['Полиамид с въглеродни влакна', 'Carbon-fibre reinforced nylon'], ['Покрива горния (опънат) клон и върха на задното зъбно колело. Държи настрана обувката, опашката и гумата и спира маслото, което веригата хвърля.', 'Covers the upper (tight) run and the top of the rear sprocket. Keeps the boot, the tail and the tyre clear and stops the oil the chain throws off.'], [['Дължина', 'Length', '≈ 360 mm']], ['Предпазител', 'Guard']),
+      meta: meta(['Предпазител на веригата', 'Chain guard'], ['Лята пластмаса, черен гланц', 'Moulded plastic, gloss black'], ['Покрива горния (опънат) клон и върха на задното зъбно колело: покрив над веригата, който на външния ръб се заобля надолу в пола отстрани на веригата. Две езичета от полата слизат до рамото на вилката и се закрепват с по един винт. Държи настрана обувката, опашката и гумата и спира маслото, което веригата хвърля.', 'Covers the upper (tight) run and the top of the rear sprocket: a roof over the chain that rounds over at its outer edge into a skirt down the outside of the chain. Two tabs from the skirt reach down to the swingarm, a screw through each. Keeps the boot, the tail and the tyre clear and stops the oil the chain throws off.'], [['Дължина', 'Length', '≈ 400 mm']], ['Предпазител', 'Guard']),
       build: (c) => chainGuard(c.materials),
       position: sc(RW.x, RW.y, 0),
       explode: { offset: sc(-60, 220, -260), order: 1 },
@@ -242,10 +261,11 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'fork',
-      meta: meta(['Предна вилка', 'Front fork'], ['Анодиран алуминий, вътрешни тръби с покритие TiN', 'Anodised aluminium, TiN-coated inner tubes'], ['Обърната (USD) телескопична вилка. Дебелата външна тръба е горе, в стягите, където огъването е най-голямо; тънката вътрешна тръба е долу и се плъзга нагоре в нея на втулки, зад маслено уплътнение и прахоуловител. Така по-малко маса се движи с колелото. Пружината и маслото вътре поемат ударите; капачките отгоре регулират предварителното натягане и връщането. Долната стяга свързва двата крака с кормилната ос.', 'Upside-down (USD) telescopic fork. The thick outer tube is on top, in the clamps, where the bending is largest; the thin inner tube is below and slides up into it on bushes, behind an oil seal and a dust wiper. That way less mass moves with the wheel. The spring and the oil inside take the bumps; the caps on top adjust the preload and the rebound. The lower clamp joins both legs to the steering stem.'], [['Тръби', 'Tubes', 'ø 55 / ø 43 mm'], ['Ход', 'Travel', '120 mm'], ['Изнесеност', 'Offset', '30 mm']]),
+      meta: meta(['Предна вилка', 'Front fork'], ['Анодиран алуминий, вътрешни тръби с DLC покритие', 'Anodised aluminium, DLC-coated inner tubes'], ['Обърната (USD) телескопична вилка. Дебелата външна тръба е горе, в стягите, където огъването е най-голямо; тънката вътрешна тръба е долу и се плъзга нагоре в нея на втулки, зад маслено уплътнение и прахоуловител. Така по-малко маса се движи с колелото. Пружината и маслото вътре поемат ударите; капачките отгоре регулират предварителното натягане и връщането. Двете стяги свързват краката с кормилната ос. Горната е фрезована от цял алуминиев блок: с джобове отгоре за олекотяване, всеки пръстен е разцепен към ухото си и се затяга с болт отзад, а гайката на кормилната ос е в средата. Спирачните апарати се захващат радиално за ушите, излети заедно с краката.', 'Upside-down (USD) telescopic fork. The thick outer tube is on top, in the clamps, where the bending is largest; the thin inner tube is below and slides up into it on bushes, behind an oil seal and a dust wiper. That way less mass moves with the wheel. The spring and the oil inside take the bumps; the caps on top adjust the preload and the rebound. The two clamps join the legs to the steering stem. The top one is machined from a billet of aluminium: pockets in its top lighten it, each ring is split out to its ear and closed by a bolt from behind, and the stem nut sits in the middle. The brake calipers bolt radially to ears cast with the feet.'], [['Тръби', 'Tubes', 'ø 55 / ø 43 mm'], ['Ход', 'Travel', '120 mm'], ['Изнесеност', 'Offset', '30 mm']]),
       build: (c) => {
         const g = bikePart('fork', c);
         g.add(fork(c.materials));
+        g.getObjectByName('fork-lower')?.add(frontWheelSensor(c.materials)); // rides on the left foot
         return g;
       },
       position: [0, 0, 0],
@@ -253,11 +273,11 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'wheelF',
-      meta: meta(['Предно колело', 'Front wheel'], ['Кована алуминиева джанта, гума 120/70 ZR17', 'Forged aluminium rim, 120/70 ZR17 tyre'], ['Управлява мотора и поема по-голямата част от спирачната сила – затова отпред има два диска.', 'Steers the bike and takes most of the braking force – that is why there are two discs at the front.'], [['Гума', 'Tyre', '120/70 ZR17'], ['Радиус', 'Radius', `${F_TYRE} mm`]]),
+      meta: meta(['Предно колело', 'Front wheel'], ['Кована алуминиева джанта, гума 120/70 ZR17', 'Forged aluminium rim, 120/70 ZR17 tyre'], ['Управлява мотора и поема по-голямата част от спирачната сила – затова отпред има два диска. Гумата се помпа през металния вентил в канала на джантата (с червената капачка). На левия диск е захванат назъбен пръстен на ABS: датчикът на лапата на вилката брои прозорчетата му и така системата следи скоростта на колелото – ако то започне да блокира при спиране, ABS за миг отпуска спирачката.', 'Steers the bike and takes most of the braking force – that is why there are two discs at the front. The tyre is pumped up through the metal valve in the rim well (with the red cap). An ABS tone ring is clamped on the left disc: the sensor on the fork foot counts its windows, so the system knows how fast the wheel turns – if it starts to lock under braking, the ABS eases the brake for a moment.'], [['Гума', 'Tyre', '120/70 ZR17'], ['Радиус', 'Radius', `${F_TYRE} mm`]]),
       build: (c) => {
         const g = turningPart('wheelF')(c);
         fitTyre(g, c.materials, FRONT_TYRE);
-        g.add(frontHub(c.materials)); // the hub between the spokes and the disc flanges
+        g.add(frontHub(c.materials), tyreValve(c.materials, VALVES.front), toneRing(c.materials, TONE.front)); // the hub between the spokes and the disc flanges
         return g;
       },
       body: 'wheelF',
@@ -273,14 +293,14 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'fender',
-      meta: meta(['Преден калник', 'Front mudguard'], ['Пластмаса', 'Plastic'], ['Пази вилката и радиатора от камъчета и вода от гумата.', 'Keeps stones and water from the tyre off the fork and radiator.'], [['Маса', 'Mass', '0.4 kg']], ['Калник', 'Mudguard']),
-      build: fixedPart('fender'),
+      meta: meta(['Преден калник', 'Front mudguard'], ['Въглеродни влакна (кепрова плетка 2×2) в епоксидна смола', 'Carbon fibre (2×2 twill) in epoxy'], ['Пази вилката и радиатора от камъчета и вода от гумата. Карбонът е около два пъти по-лек от пластмасата при същата коравина – по-малко маса, която подскача с колелото.', 'Keeps stones and water from the tyre off the fork and radiator. Carbon is about half the mass of plastic for the same stiffness – less mass bouncing with the wheel.'], [['Маса', 'Mass', '0.2 kg']], ['Калник', 'Mudguard']),
+      build: (c) => fixedPart('fender')(c).add(fenderMounts(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(330, 80, -240), order: 1 },
     },
     {
       id: 'bars',
-      meta: meta(['Кормило и табло', 'Handlebars and dash'], ['Кован алуминий, гумени ръкохватки, TFT дисплей 5″', 'Forged aluminium, rubber grips, 5″ TFT display'], ['Ниски полукормила (clip-on), стегнати на тръбите на вилката под горната стяга: ездачът е наведен напред, над предното колело. Вдясно са газта, бутоните за стоп и старт и радиалната помпа на предната спирачка с резервоара ѝ; вляво – съединителят и бутоните за мигачи, светлини и меню. Отпред, зад слюдата, цветното табло показва оборотите, скоростта и предавката.', 'Low clip-on bars clamped on the fork tubes under the top clamp: the rider leans forward over the front wheel. On the right are the throttle, the kill and starter switches and the radial front brake master cylinder with its fluid pot; on the left the clutch and the switches for indicators, lights and menu. In front, behind the screen, the colour dash shows the engine speed, road speed and gear.'], [['Ширина', 'Width', '≈ 720 mm'], ['Табло', 'Dash', 'TFT 5″']], ['Кормило', 'Bars']),
+      meta: meta(['Кормило и табло', 'Handlebars and dash'], ['Кован алуминий, гумени ръкохватки, TFT дисплей 5″', 'Forged aluminium, rubber grips, 5″ TFT display'], ['Ниски полукормила (clip-on), стегнати на тръбите на вилката под горната стяга: ездачът е наведен напред, над предното колело. Вдясно са газта, бутоните за стоп и старт и радиалната помпа на предната спирачка с опушения резервоар ниско до нея на къса скоба и оплетения маркуч към апаратите; вляво – съединителят и бутоните за мигачи, светлини, клаксон и меню. Лостовете са ковани, с колелце за разстоянието до ръкохватката; в левия край на кормилото има тежест срещу вибрациите, а в десния – предпазител на спирачния лост: извита дъга пред върха му, за да не се натисне спирачката при падане или допир с друг мотор. Напречно зад горната стяга е амортисьорът на кормилото: при завиване прътът му влиза и излиза, а маслото, прецеждано през клапаните, гаси резките удари на кормилото (tank slapper), без да спъва бавното завиване; червеното колелце настройва силата. Отпред, зад слюдата, цветното табло показва оборотите, скоростта и предавката; малко преди момента за следващата предавка цялата скала на оборотите мига в синьо (shift light).', 'Low clip-on bars clamped on the fork tubes under the top clamp: the rider leans forward over the front wheel. On the right are the throttle, the kill and starter switches and the radial front brake master cylinder with its smoked fluid pot low beside it on a short bracket and the braided line down to the calipers; on the left the clutch and the switches for indicators, lights, horn and menu. The levers are forged, with a wheel that sets their reach to the grip; a weight in the left bar end damps the vibration, and the right one carries a brake lever guard: a bent arm in front of the tip of the lever, so a fall or a touch from another bike cannot pull the brake. Across behind the top clamp lies the steering damper: as the bars turn its rod goes in and out, and the oil forced through its valves kills sudden kicks of the bars (a tank slapper) while leaving slow steering free; the red wheel sets how hard. In front, behind the screen, the colour dash shows the engine speed, road speed and gear; just before it is time for the next gear the whole rev bar flashes blue (the shift light).'], [['Ширина', 'Width', '≈ 720 mm'], ['Табло', 'Dash', 'TFT 5″']], ['Кормило', 'Bars']),
       build: (c) => {
         const g = cockpitPart(c.materials);
         g.add(bikePart('bars', c)); // the steering head nut and the plate under the top clamp
@@ -293,7 +313,7 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'rearsets',
-      meta: meta(['Стъпенки', 'Rearsets'], ['Алуминий', 'Aluminium'], ['Стъпенки със скоростен (ляво) и спирачен (дясно) лост, високо и назад – за наклон в завой.', 'Footrests with the gear lever (left) and brake lever (right), high and back for leaning.'], [['Наклон до допир', 'Lean angle', '≈ 58°']]),
+      meta: meta(['Стъпенки', 'Rearsets'], ['Алуминий', 'Aluminium'], ['Стъпенки със скоростен (ляво) и спирачен (дясно) лост, високо и назад – за наклон в завой. В щангата към скоростния вал е вграден quickshifter: тензодатчик усеща натиска на крака и за няколко милисекунди прекъсва запалването, така че предавката се сменя без съединител и без да се затваря газта (на таблото светва QS). Само към и от неутрална ездачът стиска съединителя – в движението „Предавки“ ръчката му вляво се прибира към ръкохватката.', 'Footrests with the gear lever (left) and brake lever (right), high and back for leaning. A quickshifter sits in the rod to the shift shaft: a load cell feels the push of the foot and cuts the ignition for a few milliseconds, so the gear changes without the clutch and without closing the throttle (QS lights on the dash). Only into and out of neutral does the rider pull the clutch – in the Gears motion its lever on the left comes in to the grip.'], [['Наклон до допир', 'Lean angle', '≈ 58°']]),
       build: (c) => {
         const g = fixedPart('rearsets')(c);
         splitPedal(g, c.materials);
@@ -305,8 +325,11 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'tank',
-      meta: meta(['Резервоар', 'Fuel tank'], ['Алуминий', 'Aluminium'], ['16 литра гориво над центъра на тежестта; ездачът се притиска с колене в него.', '16 litres of fuel above the centre of mass; the rider grips it with the knees.'], [['Обем', 'Capacity', '16 l']]),
-      build: fixedPart('tank'),
+      meta: meta(['Резервоар', 'Fuel tank'], ['Алуминий', 'Aluminium'], ['16 литра гориво над центъра на тежестта; ездачът се притиска с колене в него – отзад отстрани са залепени гумени накладки с релефна шарка, за да не се плъзгат коленете при спиране и в завой. Отгоре е състезателна („аеро“) капачка: фрезован алуминиев фланец, завинтен с десет титанови болта около гърлото, с полиран ръб, който се спуска плавно в боята. В него е черен анодиран капак с лъскав ръб с прорези за захващане, на панта отпред. През капака лежи червен лост: вдигаш го, завърташ ключа в опашката му и капакът се отваря. Всичко е почти наравно с резервоара, за да не пречи на ездача, легнал върху него. Отпред, между резервоара и кормилната глава, карбонов капак покрива рамата; той е под кормилото дори при пълно завъртане, предните му ъгли са широко закръглени, за да минава горният мост на вилката покрай тях, а за конзолата на амортисьора на кормилото има изрез. Боядисаният резервоар е само обвивка: под нея е заварен алуминиев резервоар, който следва обвивката отвътре. Над въздушната кутия дъното му е равно, а отзад между тръбите на рамата слиза тясно корито почти до задните цилиндри. В разреза се вижда горивото с равната му повърхност. Помпата е завинтена отдолу в предния край, а маркучът ѝ слиза до входа на предната горивна рейка.', '16 litres of fuel above the centre of mass; the rider grips it with the knees: textured rubber pads are stuck on its sides at the back, so the knees do not slide under braking and in corners. On top sits an aero racing filler: a machined aluminium flange screwed round the neck with ten titanium bolts, its polished bezel faired down into the paint, and in it a black anodised lid with a bright edge cut by grip slots, hinged at its front. A red lever lies across the lid: lift it, turn the key in its tail, and the lid opens. All of it is nearly flush with the tank, so it does not get in the way of a rider lying on it. In front, between the tank and the steering head, a carbon cover closes over the frame, low enough to clear the bars at full lock, its front corners rounded wide so the top clamp swings past them, with a notch for the steering damper bracket. The painted tank is only a skin: under it sits a welded aluminium fuel cell that follows the skin from inside, flat-bottomed over the airbox, with a narrow sump at the back between the frame rails reaching down nearly to the rear cylinders. The section view shows the fuel in it with its level surface. The pump is screwed into its floor at the front, and its hose goes down to the inlet of the front fuel rail.'], [['Обем', 'Capacity', '16 l']]),
+      build: (c) => {
+        const g = withLivery('tank', fixedPart('tank')(c), c.materials);
+        return g.add(gripPads(c.materials, g), fuelCap(c.materials, g), headCover(c.materials), fuelCell(c.materials, g));
+      },
       position: [0, 0, 0],
       explode: { offset: sc(50, 390, 0), order: 1 },
     },
@@ -319,15 +342,15 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'tail',
-      meta: meta(['Опашка', 'Tail'], ['Пластмаса, LED стоп', 'Plastic, LED tail light'], ['Покрива задната подрамка и носи стопа и номера; формата ѝ отделя чисто въздуха зад мотора.', 'Covers the rear subframe and carries the tail light and plate; its shape lets the air leave cleanly.'], [['Стоп', 'Tail light', 'LED']]),
-      build: fixedPart('tail'),
+      meta: meta(['Опашка', 'Tail'], ['Пластмаса, LED стоп', 'Plastic, LED tail light'], ['Покрива задната подрамка; двата С-образни LED стопа светят около отворите, през които излиза въздухът. Без стойка за номер – като на писта; отдолу висят заглушителите.', 'Covers the rear subframe; the two C-shaped LED tail lights glow round the outlets the air leaves through. No plate hanger – as on the track; the silencers hang underneath.'], [['Стоп', 'Tail light', 'LED']]),
+      build: (c) => tailLights(withLivery('tail', fixedPart('tail')(c), c.materials), c.materials),
       position: [0, 0, 0],
       explode: { offset: sc(-280, 320, 0), order: 1 },
     },
     {
       id: 'nose',
-      meta: meta(['Преден обтекател', 'Front fairing'], ['Пластмаса, LED фарове', 'Plastic, LED headlights'], ['Разцепва въздуха пред ездача и носи фаровете; отпред влиза въздухът за въздушната кутия (ram air).', 'Parts the air in front of the rider and carries the headlights; the air for the airbox enters at the front (ram air).'], [['Фарове', 'Headlights', 'LED']], ['Нос', 'Nose']),
-      build: fixedPart('nose'),
+      meta: meta(['Преден обтекател', 'Front fairing'], ['Пластмаса, LED фарове', 'Plastic, LED headlights'], ['Разцепва въздуха пред ездача и носи фаровете; отпред влиза въздухът за въздушната кутия (ram air). Очите са тесни тъмни процепи: горе свети дневната LED лента, в средата върху черен панел е тънката наклонена LED лента на късите светлини в хромирана рамка, а под нея – дълга LED лента в черен канал под прозрачен капак.', 'Parts the air in front of the rider and carries the headlights; the air for the airbox enters at the front (ram air). The eyes are slim dark slits: the LED daytime light runs along the top, a slim slanted low-beam LED strip in a chrome frame sits on a gloss black bezel in the middle, and under it a long LED bar glows in a black channel under a clear cover.'], [['Фарове', 'Headlights', 'LED']], ['Нос', 'Nose']),
+      build: (c) => withLivery('nose', fixedPart('nose')(c), c.materials).add(headlights(c.materials)),
       position: [0, 0, 0],
       explode: { offset: sc(360, 150, -140), order: 0 },
     },
@@ -340,22 +363,33 @@ export function makeParts(): PartDef[] {
     },
     {
       id: 'sideL',
-      meta: meta(['Ляв страничен обтекател', 'Left side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача.', 'Covers the engine and guides the air through the radiator and past the rider.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Л', 'Fairing L']),
-      build: fixedPart('sideL'),
+      meta: meta(['Ляв страничен обтекател', 'Left side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача. Държи се с пет алуминиеви винта с полусферична глава и шайби – към предния обтекател, към долното корито и към скобите отвътре; за сваляне се развиват само те.', 'Covers the engine and guides the air through the radiator and past the rider. Five aluminium button-head screws with washers hold it – to the nose, to the belly pan and to the brackets inside; only they come out to take it off.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Л', 'Fairing L']),
+      build: (c) => {
+        const g = withLivery('sideL', fixedPart('sideL')(c), c.materials);
+        return g.add(fairingScrews(c.materials, g, -1));
+      },
       position: [0, 0, 0],
       explode: { offset: sc(-320, 130, -460), order: 0 },
     },
     {
       id: 'sideR',
-      meta: meta(['Десен страничен обтекател', 'Right side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача.', 'Covers the engine and guides the air through the radiator and past the rider.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Д', 'Fairing R']),
-      build: fixedPart('sideR'),
+      meta: meta(['Десен страничен обтекател', 'Right side fairing'], ['Пластмаса', 'Plastic'], ['Покрива двигателя и насочва въздуха през радиатора и покрай ездача. Държи се с пет алуминиеви винта с полусферична глава и шайби – към предния обтекател, към долното корито и към скобите отвътре; за сваляне се развиват само те.', 'Covers the engine and guides the air through the radiator and past the rider. Five aluminium button-head screws with washers hold it – to the nose, to the belly pan and to the brackets inside; only they come out to take it off.'], [['Маса', 'Mass', '≈ 1.2 kg']], ['Обтекател Д', 'Fairing R']),
+      build: (c) => {
+        const g = withLivery('sideR', fixedPart('sideR')(c), c.materials);
+        return g.add(fairingScrews(c.materials, g, 1));
+      },
       position: [0, 0, 0],
       explode: { offset: sc(-320, 130, 460), order: 0 },
     },
     {
       id: 'belly',
-      meta: meta(['Долен обтекател', 'Belly pan'], ['Пластмаса', 'Plastic'], ['Затваря долу двигателя и ауспуха и насочва въздуха под мотора.', 'Closes off the engine and exhaust from below and guides the air under the bike.'], [['Маса', 'Mass', '≈ 0.8 kg']], ['Корито', 'Belly pan']),
-      build: fixedPart('belly'),
+      meta: meta(['Долен обтекател', 'Belly pan'], ['Пластмаса', 'Plastic'], ['Затваря долу двигателя и ауспуха и насочва въздуха под мотора. Отзад продължава като лята вана под картера до зад двигателя, откъдето излиза тръбата на ауспуха.', 'Closes off the engine and exhaust from below and guides the air under the bike. At the back it carries on as a moulded tray under the crankcase to behind the engine, where the exhaust pipe comes out.'], [['Маса', 'Mass', '≈ 1.1 kg']], ['Корито', 'Belly pan']),
+      build: (c) => {
+        const g = withLivery('belly', fixedPart('belly')(c), c.materials);
+        // The tray under the engine in the pan's own black paint.
+        const paint = g.getObjectByName('belly:body_black_paint') as THREE.Mesh | undefined;
+        return paint ? g.add(bellyTray(paint.material as THREE.Material)) : g;
+      },
       position: [0, 0, 0],
       explode: { offset: sc(50, -300, -330), order: 0 },
     },

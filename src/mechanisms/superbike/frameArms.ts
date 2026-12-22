@@ -9,21 +9,24 @@ import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { S } from './params';
 
-/** The left arm's centre line (front, inside the casting → rear, at the bolt), its height and thickness. */
+/**
+ * The left arm's centre line (front, inside the casting → rear, at the bolt), its height and thickness. It runs
+ * just inside the side panel, seen through the panel's opening: the panel's edges above and below the opening
+ * close in to 137…179 mm from the middle (the arm used to stand 13…23 mm further out, through both edges).
+ */
 const LINE: [number, number, number, number, number][] = [
   // x, y, z, height, thickness
-  [1092, 729, -184, 30, 20],
-  [1043, 741, -176, 50, 22],
-  [990, 754, -163, 72, 22],
-  [937, 756, -154, 84, 22],
-  [884, 739, -152, 84, 22],
-  [838, 719, -146, 72, 22],
-  [790, 692, -139, 56, 22],
-  [736, 665, -134, 44, 22],
+  [1092, 729, -166, 30, 20],
+  [1043, 741, -157, 50, 22],
+  [990, 754, -137, 56, 22],
+  [937, 756, -128, 62, 22],
+  [884, 739, -128, 84, 22],
+  [838, 719, -122, 72, 22],
+  [790, 692, -114, 46, 22],
+  [736, 665, -147, 44, 22], // over the boss, clear of the head's raised pad on the right (131 mm out)
 ];
-/** The bolt's axis: through the arm's boss and the footrest hanger's spacer sleeve (the model's, out to z −197). */
+/** The bolt's axis, through the arm's boss into the cylinder head. */
 const BOLT = new THREE.Vector3(736, 665, -134);
-const SLEEVE_END = -197;
 
 /**
  * The arm's section, half sizes a (across, along W, +a = the outer face) × b (up, along U): a box with small
@@ -198,39 +201,50 @@ export function frameArms(k: MaterialKit): THREE.Group {
 
   const left: [THREE.BufferGeometry, THREE.Material][] = [];
   left.push([arm(), cast]);
-  // The boss round the bolt (cast) with its machined outer face; out past the spacer sleeve, the washer, the
-  // cap screw and its hex socket.
+  // The boss round the bolt (cast) with its machined outer face. It reaches in to the head: 133 mm out on the
+  // right, where the head has a raised pad, 112 mm on the left, onto the rim round its face (it used to stop at
+  // 116 on both: into the one, short of the other).
   const zOut = -150;
-  left.push([along(23, zOut + 2, -116, BOLT), cast]);
+  left.push([along(23, zOut + 2, -133, BOLT), cast]);
   left.push([along(21, zOut, zOut + 2, BOLT), machined]);
-  const zEnd = SLEEVE_END;
-  left.push([along(17, zEnd - 1.8, zEnd + 0.5, BOLT), machined]);
-  left.push([along(10.5, zEnd - 11.8, zEnd - 1.8, BOLT, 32), bolt]);
-  left.push([along(5, zEnd - 12.1, zEnd - 8, BOLT, 6), socket]);
+  // On the boss's machined face (the model's hanger sleeves that stood out past it are gone, see glb.ts): the
+  // washer, the cap screw and its hex socket.
+  const end = (zEnd: number): [THREE.BufferGeometry, THREE.Material][] => [
+    [along(17, zEnd - 2.4, zEnd - 0.1, BOLT), machined],
+    [along(10.5, zEnd - 12.4, zEnd - 2.4, BOLT, 32), bolt],
+    [along(5, zEnd - 12.7, zEnd - 8.6, BOLT, 6), socket],
+  ];
 
   const g = new THREE.Group();
   g.name = 'frame-arms';
-  for (const [geo, mat] of left) {
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material): void => {
     geo.userData.smooth = true;
-    const l = new THREE.Mesh(geo, mat);
-    const r = new THREE.Mesh(mirrored(geo), mat);
-    r.geometry.userData.smooth = true;
-    g.add(l, r);
-  }
+    g.add(new THREE.Mesh(geo, mat));
+  };
+  for (const [geo, mat] of [...left, ...end(zOut)]) add(mirrored(geo), mat);
+  for (const [geo, mat] of [...left, ...end(zOut), [along(23, -133.5, -112, BOLT), cast] as const]) add(geo, mat);
   g.scale.setScalar(S);
   return g;
 }
 
-/** Takes the model's own arms (its 'heavy_mattle' frame faces above 600 mm) out of the merged frame geometry. */
+/**
+ * Takes the model's own arms (its 'heavy_mattle' frame faces above 600 mm) out of the merged frame geometry,
+ * and the housing of the model's own swingarm pivot on the right (round the spindle, 93 to 125 mm out), left
+ * there by itself: the front end of the swingarm (swingarm.ts) stands in the same place.
+ */
 export function dropModelArms(geo: THREE.BufferGeometry): void {
   const index = geo.index;
   if (!index) return;
-  const y = geo.attributes.position;
+  const p = geo.attributes.position;
   const keep: number[] = [];
   const a = index.array;
+  const avg = (get: (i: number) => number, i: number): number => (get(a[i]) + get(a[i + 1]) + get(a[i + 2])) / 3 / S;
   for (let i = 0; i < a.length; i += 3) {
-    const cy = (y.getY(a[i]) + y.getY(a[i + 1]) + y.getY(a[i + 2])) / 3;
-    if (cy < 600 * S) keep.push(a[i], a[i + 1], a[i + 2]);
+    const x = avg((v) => p.getX(v), i);
+    const y = avg((v) => p.getY(v), i);
+    const z = avg((v) => p.getZ(v), i);
+    const pivot = x > 550 && x < 630 && y > 395 && y < 490 && z > 85 && z < 130;
+    if (y < 600 && !pivot) keep.push(a[i], a[i + 1], a[i + 2]);
   }
   geo.setIndex(keep);
   geo.computeBoundingBox();

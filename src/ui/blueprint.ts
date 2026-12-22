@@ -478,7 +478,7 @@ function titleBlock(pen: Pen, frame: Rect, part: Part, rand: Rand, scale: string
   for (const yy of [y + 30, y + 60, y + 90]) pen.line('thin', x, yy, x + W, yy);
   pen.line('thin', c1, y, c1, y + 90);
   pen.line('thin', c2, y + 30, c2, y + 90);
-  pen.label(x + 8, y + 20, 'ENGINEERING LAB', 15, 'start');
+  pen.label(x + 8, y + 20, 'MECHANICAL DESIGN', 15, 'start');
   pen.label(c1 + 8, y + 20, part.title, 14, 'start');
   pen.label(x + 8, y + 50, `MATERIAL  ${part.material}`, 12, 'start');
   pen.label(c1 + 8, y + 50, `SCALE ${scale}`, 12, 'start');

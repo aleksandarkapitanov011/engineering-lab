@@ -5,6 +5,7 @@
  * fewer shader programs to compile when a model opens; it still reads as the same parts.
  */
 import * as THREE from 'three';
+import { withFinish, type Finish } from './finish';
 
 /** The light counterpart of a material (the same object when it is light already). Shared via `cache`. */
 export function liteMaterial(src: THREE.Material, cache: Map<THREE.Material, THREE.Material>): THREE.Material {
@@ -63,6 +64,9 @@ export function liteMaterial(src: THREE.Material, cache: Map<THREE.Material, THR
   }
   m.userData = { ...s.userData };
   m.userData.liteOf = src;
+  // Woven carbon keeps its weave (not just its colour): without it the part would read as plain black plastic.
+  const kept = s.userData.finish as { finish: Finish; scale: number } | undefined;
+  if (kept) withFinish(m, kept.finish, kept.scale);
   cache.set(src, m);
   return m;
 }

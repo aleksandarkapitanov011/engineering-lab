@@ -11,6 +11,8 @@
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
 import { S } from './params';
+import { aluminium, plastic, rubber } from './look';
+import { hoseAlong, mergeAll } from './rearBrake';
 
 /** A core's place: the middle of its bottom and top edges (x, y), its thickness and its half width (bottom, top). */
 interface Pack {
@@ -21,10 +23,15 @@ interface Pack {
   tank: number;
 }
 
-/** Main radiator: from just above the lower one up under the nose, leaning back as the model's. */
-const MAIN: Pack = { bottom: new THREE.Vector2(1088, 372), top: new THREE.Vector2(1160, 658), thick: 30, half: [125, 143], tank: 17 };
-/** Lower radiator, upright in front of the engine. */
-const LOWER: Pack = { bottom: new THREE.Vector2(1048, 192), top: new THREE.Vector2(1052, 340), thick: 34, half: [52, 60], tank: 11 };
+/**
+ * Main radiator: from just above the lower one up under the nose, leaning back as the model's. Its width is
+ * the air duct's: the fairing's black inner panels close in to ±118 mm at the bottom and ±112 mm half way up
+ * (they used to run through both tanks), the foot stays above the side panels' lower edges, which turn in
+ * under it, and the top under the nose's inner panel.
+ */
+const MAIN: Pack = { bottom: new THREE.Vector2(1091, 384), top: new THREE.Vector2(1156, 642), thick: 30, half: [89, 94], tank: 17 };
+/** Lower radiator, upright in front of the engine, between the duct's walls (±57 mm near its foot, closing in below). */
+const LOWER: Pack = { bottom: new THREE.Vector2(1049, 204), top: new THREE.Vector2(1052, 340), thick: 34, half: [40, 52], tank: 11 };
 
 /** The pack's frame: `up` along it, `fwd` out of its front face, and its height. */
 function frame(p: Pack): { up: THREE.Vector2; fwd: THREE.Vector2; h: number } {
@@ -358,9 +365,9 @@ export function radiatorPack(k: MaterialKit): THREE.Group {
       parts.push([rod(13.6, 5, at(p, -p.thick / 2 - 3, t, z).addScaledVector(back, 14), back), brass]); // hose clip
     }
     // The two fans behind the core.
-    for (const z of [-58, 58]) {
+    for (const z of [-50, 50]) {
       const c = at(p, -p.thick / 2 - 22, 0.3, z); // low down: the front cylinder heads sit behind the upper half
-      for (const g of fan(c, new THREE.Vector3(fwd.x, fwd.y, 0), 46)) parts.push([g, plastic]);
+      for (const g of fan(c, new THREE.Vector3(fwd.x, fwd.y, 0), 42)) parts.push([g, plastic]);
     }
   }
   // Lower radiator: banjo fittings on the back of each tank.
@@ -387,5 +394,167 @@ export function radiatorPack(k: MaterialKit): THREE.Group {
     g.add(mesh);
   }
   g.scale.setScalar(S);
+  return g;
+}
+
+/**
+ * The water outlet in the vee of the engine (the thermostat housing), where the model's two hoses from the
+ * radiator end side by side, facing the middle of the bike: an aluminium block whose foot follows the floor of
+ * the vee (the model's crankcase there, measured: it dips to 588.8 mm at x 823.5, steeply up to the rear bank and gently to the front one),
+ * its face 0.5 mm off the hoses' ends. The upper hose goes on a spigot under a clamp; the thermostat's cover
+ * on top with two screws, the temperature sender in the far face with its plug.
+ */
+const VEE_FLOOR: [number, number][] = [
+  [804, 609.3],
+  [812, 599.5],
+  [823.5, 588.8],
+  [838, 593.5],
+  [854, 598.9],
+];
+const OUTLET = { x: [808, 850], top: 640, z: [-59.5, -36], hose: new THREE.Vector3(836, 626, 0), hoseR: 11 };
+
+function veeFloor(x: number): number {
+  for (let i = 1; i < VEE_FLOOR.length; i++) {
+    const [x0, y0] = VEE_FLOOR[i - 1];
+    const [x1, y1] = VEE_FLOOR[i];
+    if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  }
+  return VEE_FLOOR[VEE_FLOOR.length - 1][1];
+}
+
+export function waterOutlet(k: MaterialKit): THREE.Group {
+  const [x0, x1] = OUTLET.x;
+  const [z0, z1] = OUTLET.z;
+  const top = OUTLET.top;
+  const s = new THREE.Shape();
+  s.moveTo(x0, veeFloor(x0) + 0.6);
+  for (let x = x0 + 2; x < x1; x += 2) s.lineTo(x, veeFloor(x) + 0.6);
+  s.lineTo(x1, veeFloor(x1) + 0.6);
+  s.lineTo(x1, top - 4);
+  s.quadraticCurveTo(x1, top, x1 - 4, top);
+  s.lineTo(x0 + 4, top);
+  s.quadraticCurveTo(x0, top, x0, top - 4);
+  s.closePath();
+  const body: THREE.BufferGeometry[] = [new THREE.ExtrudeGeometry(s, { depth: z1 - z0, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, z0)];
+  const zMid = (z0 + z1) / 2;
+  const cover = new THREE.Vector3(828, top, zMid);
+  const up = new THREE.Vector3(0, 1, 0);
+  body.push(rod(12, 7, cover.clone().setY(top - 1), up, 28));
+  const back = new THREE.Vector3(0, 0, -1);
+  const h = OUTLET.hose.clone().setZ(z0);
+  const spigot = [rod(8, 12.5, h.clone().setZ(z0 + 0.5), back, 24)];
+  const clamp = [rod(OUTLET.hoseR + 1.4, 4, h.clone().setZ(z0 - 4.5), back, 32)];
+  const screws = [-1, 1].map((e) => rod(2.6, 3, cover.clone().add(new THREE.Vector3(e * 12.5, 0, 0)).setY(top - 0.5), up, 6));
+  // Temperature sender: hex and body out of the far face, its plug on the end.
+  const out = new THREE.Vector3(0, 0, 1);
+  const sender = new THREE.Vector3(822, 622, z1);
+  const metal = [rod(6.5, 4, sender.clone().setZ(z1 - 0.5), out, 6), rod(4.5, 6, sender.clone().setZ(z1 + 3.5), out, 16)];
+  const plug = [rod(6, 9, sender.clone().setZ(z1 + 9.5), out, 18)];
+
+  const alu = aluminium(k);
+  const steel = k.darkSteel();
+  const black = plastic(k);
+  const g = new THREE.Group();
+  g.name = 'water-outlet';
+  g.scale.setScalar(S);
+  const add = (name: string, list: THREE.BufferGeometry[], mat: THREE.Material): void => {
+    const m = new THREE.Mesh(mergeAll(list), mat);
+    m.name = `water-outlet:${name}`;
+    g.add(m);
+  };
+  add('body', [...body, ...spigot], alu);
+  add('steel', [...clamp, ...screws, ...metal], steel);
+  add('plug', plug, black);
+  return g;
+}
+
+
+/**
+ * The coolant overflow bottle: as the coolant warms and swells, the radiator cap lets the surplus out through
+ * a thin hose from a nipple on its filler neck into this bottle, and draws it back as it cools. A translucent
+ * bottle with MIN and MAX marks on its outer face, so the level can be read through the fairing's opening,
+ * hung on a bracket from the side of the main radiator's right tank, in the pocket behind it under the fairing
+ * (measured clear: the frame from x 1108, the fairing from z 168, the radiator's tank at z 108).
+ */
+const BOTTLE = { x: [1056, 1100], y: [488, 546], z: [124, 166], level: 0.62 };
+
+function milky(k: MaterialKit): THREE.Material {
+  const a = k.steel();
+  if (a === k.steel()) return a; // tests: one material for all
+  return new THREE.MeshPhysicalMaterial({ name: 'overflow_bottle', color: '#ece9df', metalness: 0, roughness: 0.38, transparent: true, opacity: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.3 });
+}
+
+function coolant(k: MaterialKit): THREE.Material {
+  const a = k.steel();
+  if (a === k.steel()) return a;
+  return new THREE.MeshStandardMaterial({ name: 'coolant', color: '#e0457b', metalness: 0, roughness: 0.2, transparent: true, opacity: 0.85 });
+}
+
+/** A box with rounded edges (radius b) over x0..x1, y0..y1, z0..z1. */
+function roundedBox(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, b: number): THREE.BufferGeometry {
+  const s = new THREE.Shape();
+  const [a0, a1, c0, c1] = [x0 + b, x1 - b, y0 + b, y1 - b];
+  const r = Math.min(4, (a1 - a0) / 2, (c1 - c0) / 2);
+  s.moveTo(a0 + r, c0);
+  s.lineTo(a1 - r, c0);
+  s.quadraticCurveTo(a1, c0, a1, c0 + r);
+  s.lineTo(a1, c1 - r);
+  s.quadraticCurveTo(a1, c1, a1 - r, c1);
+  s.lineTo(a0 + r, c1);
+  s.quadraticCurveTo(a0, c1, a0, c1 - r);
+  s.lineTo(a0, c0 + r);
+  s.quadraticCurveTo(a0, c0, a0 + r, c0);
+  return new THREE.ExtrudeGeometry(s, { depth: z1 - z0 - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 4 }).translate(0, 0, z0 + b);
+}
+
+export function overflowBottle(k: MaterialKit): THREE.Group {
+  const [x0, x1] = BOTTLE.x;
+  const [y0, y1] = BOTTLE.y;
+  const [z0, z1] = BOTTLE.z;
+  const up = new THREE.Vector3(0, 1, 0);
+  const out = new THREE.Vector3(0, 0, 1);
+  const body = roundedBox(x0, x1, y0, y1, z0, z1, 3);
+  const level = y0 + (y1 - y0) * BOTTLE.level;
+  const fluid = roundedBox(x0 + 1.5, x1 - 1.5, y0 + 1.5, level, z0 + 1.5, z1 - 1.5, 2);
+  // MIN and MAX: two raised lines on the outer face, near its front edge.
+  const marks = [y0 + 12, y0 + (y1 - y0) * 0.78].map((y) => new THREE.BoxGeometry(14, 1.2, 1).translate(x1 - 16, y, z1 + 0.3));
+  // The screw cap on top, the hose's nipple out of it.
+  const cap = new THREE.Vector3(x0 + 15, y1 - 1, (z0 + z1) / 2);
+  const capG = [rod(8, 8, cap, up, 24)];
+  // (each nipple has a collar at its root that the hose's end is pushed onto)
+  const nipple = [rod(2.6, 9, cap.clone().setY(y1 + 6.5), up, 12), rod(4.2, 2.5, cap.clone().setY(y1 + 6.5), up, 16)];
+  // The neck's nipple: out of the side of the radiator's filler neck, half way up it.
+  const { up: u2 } = frame(MAIN);
+  const neckUp = new THREE.Vector3(u2.x, u2.y, 0);
+  const neck = at(MAIN, 0, 1, MAIN.half[1] + MAIN.tank / 2).addScaledVector(neckUp, 5);
+  nipple.push(rod(2.6, 12, neck.clone().setZ(neck.z + 5), out, 12), rod(4.2, 3, neck.clone().setZ(neck.z + 5), out, 16));
+  const hose = hoseAlong(
+    [
+      neck.clone().setZ(neck.z + 7.6),
+      neck.clone().setZ(neck.z + 21),
+      new THREE.Vector3(neck.x - 9, neck.y - 10, neck.z + 27),
+      new THREE.Vector3(1124, 604, 136),
+      new THREE.Vector3(1100, 575, 142),
+      cap.clone().setY(y1 + 24),
+      cap.clone().setY(y1 + 8.6),
+    ],
+    3.6,
+    [false, false],
+  );
+  // The bracket: a strip from the bottle's inner face to the radiator tank's side.
+  const bracket = [new THREE.BoxGeometry(14, 12, 18.5).translate(x1 + 1, y0 + 6, 108 + 9.25 - 0.5)];
+  const g = new THREE.Group();
+  g.name = 'overflow-bottle';
+  g.scale.setScalar(S);
+  const add = (name: string, list: THREE.BufferGeometry[], mat: THREE.Material): void => {
+    const m = new THREE.Mesh(mergeAll(list), mat);
+    m.name = `overflow-bottle:${name}`;
+    g.add(m);
+  };
+  add('body', [body, ...marks], milky(k));
+  add('coolant', [fluid], coolant(k));
+  add('cap', [...capG, ...bracket], plastic(k));
+  add('nipples', nipple, aluminium(k));
+  add('hose', [hose.tube], rubber(k));
   return g;
 }

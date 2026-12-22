@@ -1,0 +1,217 @@
+/**
+ * Engineering library: every function against a value worked out by hand (the arithmetic is in the comment),
+ * and its input checks.
+ */
+import { describe, expect, it } from 'vitest';
+import * as E from '../src/core/engineering';
+
+describe('units', () => {
+  it('converts both ways', () => {
+    expect(E.rpmToRadS(60)).toBeCloseTo(2 * Math.PI, 12);
+    expect(E.radSToRpm(E.rpmToRadS(1234))).toBeCloseTo(1234, 9);
+    expect(E.degToRad(180)).toBeCloseTo(Math.PI, 12);
+    expect(E.barToMpa(10)).toBe(1);
+    expect(E.lpmToMm3s(60)).toBe(1e6); // 60 L/min = 1 L/s = 10⁶ mm³/s
+    expect(E.mm3sToLpm(1e6)).toBe(60);
+    expect(E.kmhToMs(36)).toBe(10);
+  });
+  it('rejects bad input with the argument name', () => {
+    expect(() => E.assertPositive('d', 0)).toThrow(/d must be > 0/);
+    expect(() => E.assertFinite('x', NaN)).toThrow(RangeError);
+    expect(() => E.assertInteger('z', 12.5)).toThrow(/z must be an integer/);
+  });
+});
+
+describe('mechanics', () => {
+  it('torque and power', () => {
+    // T = 1000 W / (2π·1000/60 rad/s) = 9.5493 N·m
+    expect(E.torqueFromPower(1, 1000)).toBeCloseTo(9.5493, 4);
+    // P = 100 N·m · 314.159 rad/s = 31.416 kW
+    expect(E.powerFromTorque(100, 3000)).toBeCloseTo(31.416, 3);
+    expect(E.powerFromTorque(E.torqueFromPower(7.5, 1450), 1450)).toBeCloseTo(7.5, 10);
+    expect(() => E.torqueFromPower(1, 0)).toThrow(/rpm/);
+  });
+  it('speeds, forces, inertia, energy', () => {
+    expect(E.tangentialSpeed(100, 1000)).toBeCloseTo(5.236, 3); // π·0.1 m·1000/60
+    expect(E.centrifugalForce(1, 100, 1000)).toBeCloseTo(1096.6, 1); // 1·104.72²·0.1
+    expect(E.inertiaSolidCylinder(2, 200)).toBeCloseTo(0.01, 12); // 2·0.1²/2
+    expect(E.inertiaHollowCylinder(2, 200, 100)).toBeCloseTo(0.0125, 12); // 2·(0.01+0.0025)/2
+    expect(E.rotationalEnergy(0.01, 3000)).toBeCloseTo(493.48, 2); // 0.01·314.159²/2
+    expect(E.seriesEfficiency([0.98, 0.98])).toBeCloseTo(0.9604, 12);
+    expect(() => E.seriesEfficiency([1.2])).toThrow(/etas\[0\]/);
+    expect(() => E.inertiaHollowCylinder(1, 50, 60)).toThrow(/d must be < D/);
+  });
+});
+
+describe('shafts', () => {
+  it('torsion and bending of a Ø20 shaft', () => {
+    // Wp = π·8000/16 = 1570.8 mm³; τ = 100 000 N·mm / 1570.8 = 63.66 MPa
+    expect(E.shaftTorsionStress(100, 20)).toBeCloseTo(63.66, 2);
+    // W = 785.4 mm³; σ = 50 000 / 785.4 = 63.66 MPa
+    expect(E.shaftBendingStress(50, 20)).toBeCloseTo(63.66, 2);
+    expect(E.vonMisesBendingTorsion(30, 40)).toBeCloseTo(Math.sqrt(900 + 4800), 12);
+    expect(E.minShaftDiameterTorsion(100, 40)).toBeCloseTo(23.35, 2);
+    // φ = 100 000·1000 / (81 000·15 708) = 0.0786 rad
+    expect(E.shaftTwistAngle(100, 1000, 20, 81000)).toBeCloseTo(0.0786, 4);
+    expect(E.safetyFactor(300, 100)).toBe(3);
+    expect(E.safetyFactor(300, 0)).toBe(Infinity);
+  });
+});
+
+describe('gears', () => {
+  it('ratios, speeds and torques', () => {
+    expect(E.gearRatio(20, 40)).toBe(2);
+    expect(E.trainRatio([2, 3.5])).toBe(7);
+    expect(E.outputSpeed(1500, 3)).toBe(500);
+    expect(E.outputTorque(10, 3, 0.98)).toBeCloseTo(29.4, 12);
+    expect(E.pitchDiameter(2, 20)).toBe(40);
+    expect(E.pitchDiameter(2, 20, 20)).toBeCloseTo(42.567, 3); // 40 / cos 20°
+    expect(() => E.gearRatio(0, 40)).toThrow(/zDriver/);
+  });
+  it('tooth forces', () => {
+    const f = E.toothForces(100, 80);
+    expect(f.Ft).toBeCloseTo(2500, 9); // 2·100 000 / 80
+    expect(f.Fr).toBeCloseTo(909.93, 2); // 2500·tan 20°
+    expect(f.Fa).toBe(0);
+    const h = E.toothForces(100, 80, 20, 15);
+    expect(h.Fa).toBeCloseTo(2500 * Math.tan(E.degToRad(15)), 9);
+  });
+  it('planetary sets', () => {
+    expect(E.planetaryProblems(24, 12, 48, 3)).toEqual([]);
+    expect(E.planetaryProblems(24, 12, 50, 3)[0]).toMatch(/z_ring/);
+    expect(E.planetaryProblems(25, 12, 49, 3).some((p) => /divisible/.test(p))).toBe(true);
+    // 4 planets z=30 around z=12: spacing 2·21·sin 45° = 29.7 m < tip circle 32 m
+    expect(E.planetaryProblems(12, 30, 72, 4).some((p) => /overlap/.test(p))).toBe(true);
+    // Ring fixed, sun drives: i = 1 + z_ring/z_sun = 3 → carrier at 1000/3 rpm
+    expect(E.planetarySpeeds(24, 48, { sun: 1000, ring: 0 }).carrier).toBeCloseTo(333.333, 3);
+    // Carrier fixed: ring turns backwards at −z_sun/z_ring of the sun
+    expect(E.planetarySpeeds(24, 48, { sun: 1000, carrier: 0 }).ring).toBeCloseTo(-500, 9);
+    expect(E.planetarySpeeds(24, 48, { ring: 0, carrier: 100 }).sun).toBeCloseTo(300, 9);
+    expect(() => E.planetarySpeeds(24, 48, { sun: 1 })).toThrow(/exactly two/);
+  });
+  it('re-exports the involute geometry', () => {
+    expect(E.gearDims(2, 20).d).toBe(40);
+    expect(E.centreDistance(2, 20, 40)).toBe(60);
+  });
+});
+
+describe('bearings', () => {
+  it('ISO 281 basic life', () => {
+    expect(E.bearingL10(10000, 1000, 'ball')).toBeCloseTo(1000, 9);
+    expect(E.bearingL10(10000, 1000, 'roller')).toBeCloseTo(10 ** (10 / 3), 6); // 2154.4
+    expect(E.bearingL10h(10000, 1000, 'ball', 1000)).toBeCloseTo(16666.7, 1);
+    expect(E.equivalentLoad(1000, 500, 0.56, 1.8)).toBeCloseTo(1460, 9);
+    expect(E.staticSafety(5000, 2500)).toBe(2);
+  });
+});
+
+describe('springs', () => {
+  const s = { d: 2, D: 16, nActive: 10, nTotal: 12, L0: 60, G: 81500 };
+  it('rate, stress and force', () => {
+    expect(E.springIndex(s)).toBe(8);
+    expect(E.springRate(s)).toBeCloseTo(3.979, 3); // 81 500·16 / (8·4096·10)
+    expect(E.bergstrasserFactor(8)).toBeCloseTo(8.5 / 7.25, 12);
+    // τ = 8·50·16 / (π·8) = 254.65 MPa uncorrected
+    expect(E.springStress(s, 50, false)).toBeCloseTo(254.65, 2);
+    expect(E.springForce(s, 10)).toBeCloseTo(39.79, 2);
+    expect(() => E.springForce(s, 40)).toThrow(/solid length/); // 60 − 40 < 24
+  });
+});
+
+describe('fasteners', () => {
+  it('pitches, stress area, classes, torque', () => {
+    expect(E.coarsePitch('M8')).toBe(1.25);
+    expect(() => E.coarsePitch('M7')).toThrow();
+    expect(E.stressArea(8, 1.25)).toBeCloseTo(36.6, 1); // published As for M8 = 36.6 mm²
+    expect(E.stressArea(12, 1.75)).toBeCloseTo(84.3, 1); // published As for M12 = 84.3 mm²
+    expect(E.propertyClass('8.8')).toEqual({ Rm: 800, Re: 640 });
+    expect(E.propertyClass('10.9')).toEqual({ Rm: 1000, Re: 900 });
+    expect(E.tighteningTorque(10000, 8, 0.2)).toBeCloseTo(16, 12);
+    expect(() => E.propertyClass('8,8')).toThrow();
+  });
+});
+
+describe('transmission', () => {
+  it('belts and chains', () => {
+    expect(E.beltRatio(100, 250)).toBe(2.5);
+    expect(E.beltSpeed(100, 1000)).toBeCloseTo(5.236, 3);
+    expect(E.sprocketPitchDiameter(15.875, 15)).toBeCloseTo(76.35, 2);
+    expect(E.chainSpeed(15.875, 15, 1000)).toBeCloseTo(3.969, 3); // 15·15.875·1000/60 000
+    expect(E.chainRatio(15, 45)).toBe(3);
+    // 2·500/15.875 + 30 + (30/2π)²·15.875/500 = 63.0 + 30 + 0.72 = 93.7 → 94
+    expect(E.chainLinks(15.875, 15, 45, 500)).toBe(94);
+  });
+});
+
+describe('hydraulics', () => {
+  it('Pascal, areas, speed, power', () => {
+    expect(E.pistonArea(20)).toBeCloseTo(314.159, 3);
+    expect(E.annulusArea(50, 30)).toBeCloseTo(1256.64, 2); // π·(2500−900)/4
+    expect(E.forceFromPressure(10, 314.159)).toBeCloseTo(3141.59, 2);
+    expect(E.pascalForce(100, 12.7, 38)).toBeCloseTo(895.3, 1); // 100·(38/12.7)²
+    expect(E.pistonSpeed(6, 1000)).toBeCloseTo(0.1, 12); // 10⁵ mm³/s / 1000 mm² = 100 mm/s
+    expect(E.hydraulicPowerKw(20, 30)).toBe(10); // 20 MPa · 0.5 L/s
+  });
+});
+
+describe('materials and geometry', () => {
+  it('cites a standard for every material', () => {
+    for (const m of E.MATERIALS) {
+      expect(m.source).toMatch(/EN \d/);
+      // isotropic relation G ≈ E / (2(1 + ν)) holds to the rounding of the standards
+      expect(Math.abs(m.G - m.E / (2 * (1 + m.nu))) / m.G).toBeLessThan(0.03);
+    }
+  });
+  it('mass, volume, path length and bend radius', () => {
+    // a Ø20 × 100 steel bar: 31 416 mm³ · 7850 kg/m³ = 0.2466 kg
+    expect(E.massOf(E.cylinderVolume(20, 100), E.STEEL)).toBeCloseTo(0.2466, 4);
+    expect(E.tubeVolume(20, 10, 100)).toBeCloseTo((Math.PI * 300 * 100) / 4, 9);
+    expect(E.polylineLength([[0, 0, 0], [3, 4, 0], [3, 4, 12]])).toBe(17);
+    // points on a circle of radius 50
+    const arc = [0, 0.3, 0.6].map((a) => [50 * Math.cos(a), 50 * Math.sin(a), 0] as [number, number, number]);
+    expect(E.minBendRadius(arc)).toBeCloseTo(50, 9);
+    expect(E.minBendRadius([[0, 0, 0], [1, 0, 0], [2, 0, 0]])).toBe(Infinity);
+  });
+});
+
+describe('optional component geometry', () => {
+  it('bolt heads: the tables match the standards and every entry passes its own check', () => {
+    // ISO 4762:2004 Table 1 (M8) and ISO 4017:2022 Table 1 (M6), read from the standards.
+    expect(E.boltHead('M8', 'socket')).toMatchObject({ dk: 13, k: 8, socketS: 6, socketT: 4 });
+    expect(E.boltHead('M6', 'hex')).toMatchObject({ s: 10, k: 4 });
+    expect(() => E.boltHead('M20', 'hex')).toThrow(/no verified hex head/);
+    for (const [size, head, table] of [
+      ...Object.keys(E.HEX_HEAD).map((s) => [s, 'hex', E.HEX_HEAD] as const),
+      ...Object.keys(E.SOCKET_HEAD).map((s) => [s, 'socket', E.SOCKET_HEAD] as const),
+    ]) {
+      const d = Number(size.slice(1));
+      const spec = { thread: size, d, pitch: E.coarsePitch(size), length: 20, head, headDims: table[size] };
+      expect(E.boltHeadProblems(spec), `${size} ${head}`).toEqual([]);
+    }
+  });
+
+  it('bolt heads: inconsistent dimensions are reported', () => {
+    const base = { thread: 'M8', d: 8, pitch: 1.25, length: 30, head: 'socket' as const };
+    expect(E.boltHeadProblems(base)).toEqual([]); // no head geometry: nothing to check
+    const bad = E.boltHeadProblems({ ...base, headDims: { k: 8, dk: 13, socketS: 12, socketT: 9, source: '' } });
+    expect(bad.join('\n')).toMatch(/name the source/);
+    expect(bad.join('\n')).toMatch(/socket 12 does not fit in dk 13/); // 12 / cos 30° = 13.9 mm across corners
+    expect(bad.join('\n')).toMatch(/socket depth 9 must be less than the head height 8/);
+    expect(E.boltHeadProblems({ ...base, head: 'hex', headDims: { k: 5, source: 'x' } })).toEqual(['M8 hex head: needs the width across flats s']);
+  });
+
+  it('bearing balls: consistent geometry passes, impossible geometry is reported', () => {
+    // Made-up numbers to exercise the check, not the data of a real bearing.
+    const spec = { designation: 'test', d: 20, D: 47, B: 14, C: 1, C0: 1, kind: 'ball' as const };
+    const balls = { count: 9, diameter: 7.9, pitchDiameter: 33.5, source: 'test data' };
+    expect(E.bearingGeometryProblems(spec)).toEqual([]);
+    expect(E.bearingGeometryProblems({ ...spec, balls })).toEqual([]);
+    // 14 balls: centre spacing 33.5 · sin(π/14) = 7.45 mm < 7.9 mm, so they overlap.
+    expect(E.bearingGeometryProblems({ ...spec, balls: { ...balls, count: 14 } }).join()).toMatch(/overlap on the pitch circle \(centre spacing 7\.45\)/);
+    expect(E.bearingGeometryProblems({ ...spec, balls: { ...balls, pitchDiameter: 50 } }).join()).toMatch(/must lie between d 20 and D 47/);
+    expect(E.bearingGeometryProblems({ ...spec, balls: { ...balls, diameter: 14 } }).join()).toMatch(/does not fit in the ring section 13.5/);
+    expect(E.bearingGeometryProblems({ ...spec, balls: { ...balls, count: 8.5 } }).join()).toMatch(/whole number/);
+    expect(E.bearingGeometryProblems({ ...spec, kind: 'roller', balls }).join()).toMatch(/for a roller bearing/);
+    expect(E.bearingGeometryProblems({ ...spec, balls: { ...balls, source: ' ' } }).join()).toMatch(/name the source/);
+  });
+});

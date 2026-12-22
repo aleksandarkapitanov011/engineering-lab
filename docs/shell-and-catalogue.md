@@ -3,19 +3,25 @@
 ## `src/app/shell.ts`
 
 - Home screen (catalogue) and the mechanism view with a bottom bar of four numbered tabs.
-- **Hash router:** `#/m/<mechId>/<tab>`, tab = `model | assemble | drawing | theory`.
+- **Hash router:** `#/` (complex models), `#/basics` (learn basics), `#/c/<folder>`, `#/m/<mechId>/<tab>`,
+  tab = `model | assemble | drawing | theory`.
 - Top bar: square hairline buttons, folder / tab breadcrumb, БГ / EN switch, theme. The home screen shows the
   version (`__APP_VERSION__`: commit and build date, set by `vite.config.ts`).
-- Home: a big featured card (the last entry with `featured: true` wins – now the superbike), then the folders,
-  ready entries and in-development entries.
+- Home in two parts, switched by two big tabs under the top bar: **Complex models** (whole machines; a big
+  featured card – the last complex entry with `featured: true` wins, now the track bike – then its folders) and
+  **Learn basics** (the library: a head with the counts of models, drawings and questions, then its folders).
+  A folder's back button returns to its part.
 
 ## Registry (`src/core/registry.ts`, `src/mechanisms/index.ts`)
 
-- `registerCategory({ id, title, subtitle, thumbnail, preview })`. Folders in order: `gears`, `mechanisms`,
-  `fluids`, `motors`, `structures`.
-- `registerEntry(mechanism | teaser)`. Teasers are entries with a 3D picture and "coming soon".
-- Picture builders for folders and teasers: `previews.ts`, `libraryPreviews.ts`, `domainPreviews.ts`,
-  `vehiclePreviews.ts`, `morePreviews.ts` (small procedural models, rendered once).
+- `registerCategory({ id, title, subtitle, thumbnail, preview, section })`; `section` is `'complex'` or
+  `'basics'` (the default). Folders in order: `vehicles` (complex: the track bike) and `gears` (basics: the
+  spur and bevel pairs and the helical-bevel gearbox). `categoriesIn(section)` and `sectionOf(folderId)` read them.
+- The catalogue lists only models that can be opened (the planned ones and their folders were taken out).
+- `registerEntry(mechanism | teaser)`. Teasers (entries with a 3D picture and "coming soon") are still
+  supported by the shell, but none are registered now.
+- Picture builder for the gear drives folder: `libraryPreviews.ts` with `previews.ts` (small procedural
+  models, rendered once); the machines folder shows the track bike's studio picture.
 
 ## Catalogue pictures (`src/three/thumbs.ts`)
 

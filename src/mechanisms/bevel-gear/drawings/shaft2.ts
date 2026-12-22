@@ -93,7 +93,7 @@ function shaft2Svg(): string {
     material: '42CrMo4 (EN 10083-3)',
     scale: '2:1',
     number: 'EL-BG-004',
-    author: 'Engineering Lab',
+    author: 'Mechanical Design',
     date: '2026',
     sheet: '4/5',
     mass: `${nb(steelMass(SH2), 2)} kg`,

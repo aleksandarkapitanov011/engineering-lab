@@ -129,7 +129,7 @@ export function assemblySheet(a: AsmDef): DrawingDef {
     const pl = partsList(a.listX ?? 230, 251, rows, a.listWidths ?? [10, 70, 10, 90], a.lastCol);
     s += pl.svg;
     s += requirements(a.reqX ?? 26, a.reqY ?? 226, a.req, a.reqW ?? 190);
-    s += titleBlock(410, 287, { name: lt(a.name), material: lt(a.material), scale: a.scale, number: a.number, author: 'Engineering Lab', date: '2026', sheet: `${a.sheet}/${SHEETS}`, mass: a.mass });
+    s += titleBlock(410, 287, { name: lt(a.name), material: lt(a.material), scale: a.scale, number: a.number, author: 'Mechanical Design', date: '2026', sheet: `${a.sheet}/${SHEETS}`, mass: a.mass });
     return s + sheetEnd();
   };
   return { id: a.id, title: a.title, render, notes };

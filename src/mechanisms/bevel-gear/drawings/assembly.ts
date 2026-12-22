@@ -73,6 +73,11 @@ const BOM: { key: string; name: LText; qty: number; mat: string }[] = [
 ];
 
 export const assemblyNotes: Record<string, DrawingNote> = {
+  // Balloons and parts-list rows share a key so both open the same specification.
+  ...Object.fromEntries(BOM.map(({ key, name, qty, mat }) => [
+    key,
+    N(name, L(`Количество — ${qty} бр. Материал или стандарт — ${mat}.`, `Quantity — ${qty}. Material or standard — ${mat}.`)),
+  ])),
   title: COMMON_NOTES.title,
   section: N(
     L('Разрез през осите', 'Section through the axes'),
@@ -326,7 +331,7 @@ function assemblySvg(): string {
     material: lt(L('Сборен чертеж – разрез', 'Assembly – section')),
     scale: '1:1',
     number: 'EL-BG-001',
-    author: 'Engineering Lab',
+    author: 'Mechanical Design',
     date: '2026',
     sheet: '1/5',
     mass: '≈ 6 kg',

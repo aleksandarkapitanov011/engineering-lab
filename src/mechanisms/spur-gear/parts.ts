@@ -219,10 +219,10 @@ function baseGroup(
   const npX = Math.max(-left + npW / 2 + 6, Math.min(A / 2, A - 12.5 - 3 - npW / 2));
   for (const d of [
     decal(
-      nameplateTexture('ENGINEERING LAB', [
+      nameplateTexture('MECHANICAL DESIGN', [
         ['m  z1/z2', `${m}  ${z1}/${z2}`],
         ['i  a', `${(z2 / z1).toFixed(2).replace('.', ',')}  ${Math.round(A)} mm`],
-        ['S/N', 'EL-2026-0002'],
+        ['S/N', 'MD-2026-0002'],
       ]),
       npW,
       48,
@@ -230,7 +230,7 @@ function baseGroup(
       { x: 0, y: 1, z: 0 },
       { metal: true },
     ),
-    decal(castLettering('ENGINEERING LAB'), 64, 8, { x: -left + plateW / 2, y: -4, z: plateFront }, { x: 0, y: 0, z: 1 }),
+    decal(castLettering('MECHANICAL DESIGN'), 64, 8, { x: -left + plateW / 2, y: -4, z: plateFront }, { x: 0, y: 0, z: 1 }),
   ]) if (d) g.add(d);
   return g;
 }

@@ -441,7 +441,7 @@ function createStressPanel(
     h('div', { class: 'info-label', style: 'margin-top:12px' }, t('stressPlot')),
     plotChips,
     canvas,
-    h('p', { class: 'lab-hint' }, t('stressPlotNote')),
+    h('p', { class: 'lab-hint' }, first.note ? lt(first.note) : t('stressPlotNote')),
     h('div', { class: 'info-label', style: 'margin-top:12px' }, t('stressChecks')),
     checksEl,
     h('div', { class: 'info-label', style: 'margin-top:12px' }, t('stressValues')),
@@ -851,7 +851,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     max: String(base.maxInputRpm),
     step: '50',
     value: String(rpm),
-    'aria-label': t('inputSpeed'),
+    'aria-label': base.inputDisplay ? lt(base.inputDisplay.label) : t('inputSpeed'),
   }) as HTMLInputElement;
   const rpmLabel = h('output', { class: 'rpm-value' });
   // Slowed down (to follow the parts) or at the real speed: a click on the note under the slider.
@@ -894,8 +894,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
         h(
           'div',
           { class: 'speed-head' },
-          h('span', null, t('inputSpeed')),
-          h('span', { class: 'speed-val' }, rpmLabel, h('span', { class: 'speed-unit' }, t('rpm'))),
+          h('span', null, base.inputDisplay ? lt(base.inputDisplay.label) : t('inputSpeed')),
+          h('span', { class: 'speed-val' }, rpmLabel, h('span', { class: 'speed-unit' }, base.inputDisplay ? lt(base.inputDisplay.unit) : t('rpm'))),
         ),
         slider,
         speedNote,
@@ -1017,7 +1017,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const updateReadouts = (): void => {
     const speeds = solveSpeeds(mech.kinematics, playing ? rpm : 0);
     const shown = solveSpeeds(mech.kinematics, rpm);
-    rpmLabel.textContent = fmt(rpm);
+    const display = mech.inputDisplay ?? base.inputDisplay;
+    rpmLabel.textContent = fmt(display ? Math.round(display.value(rpm)) : rpm);
     // The filled part of the speed track.
     slider.style.setProperty('--p', `${((rpm / Number(slider.max)) * 100).toFixed(1)}%`);
     for (const { r, v, icon } of readoutEls) {

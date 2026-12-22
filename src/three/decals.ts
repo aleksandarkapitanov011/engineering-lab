@@ -58,7 +58,7 @@ export function decal(
  * Riveted aluminium nameplate: a dark header band with the brand, then rows of "key  value".
  * Drawn large and high-contrast (dark bold type on light metal) so it stays legible when small on screen.
  */
-export function nameplateTexture(brand: string, rows: [string, string][], accent = '#ff7a1a'): THREE.Texture | null {
+export function nameplateTexture(brand: string, rows: [string, string][], accent = '#3d8bff'): THREE.Texture | null {
   const W = 1200;
   const H = 720;
   return canvasTexture(W, H, (ctx, w, h) => {
@@ -152,12 +152,18 @@ export function nameplateTexture(brand: string, rows: [string, string][], accent
 export function castLettering(text: string, color = '#c9d6df'): THREE.Texture | null {
   return canvasTexture(1024, 128, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
-    ctx.font = '900 92px system-ui, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Letter spacing by hand (canvas letterSpacing is not everywhere yet).
+    // Letter spacing by hand (canvas letterSpacing is not everywhere yet); smaller type for a longer text.
     const chars = [...text];
-    const widths = chars.map((c) => ctx.measureText(c).width + 10);
+    let fs = 92;
+    let widths: number[] = [];
+    for (;;) {
+      ctx.font = `900 ${fs}px system-ui, "Segoe UI", sans-serif`;
+      widths = chars.map((c) => ctx.measureText(c).width + 10);
+      if (widths.reduce((a, b) => a + b, 0) <= w * 0.96 || fs <= 48) break;
+      fs -= 4;
+    }
     let x = (w - widths.reduce((a, b) => a + b, 0)) / 2;
     chars.forEach((c, i) => {
       const cx = x + widths[i] / 2;

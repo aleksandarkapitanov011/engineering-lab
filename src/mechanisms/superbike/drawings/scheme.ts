@@ -218,11 +218,11 @@ function render(): string {
   s += note('ratio', r, { x: tx - 2, y: ty - 6, w: 146, h: 28 });
 
   s += titleBlock(410, 287, {
-    name: lt(L('Супербайк – задвижване', 'Superbike – drive train')),
+    name: lt(L('Пистов мотор – задвижване', 'Track bike – drive train')),
     material: lt(L('Кинематична схема', 'Kinematic diagram')),
     scale: '—',
     number: 'EL-SB-000',
-    author: 'Engineering Lab',
+    author: 'Mechanical Design',
     date: '2026',
     sheet: `1/${SHEETS}`,
   });

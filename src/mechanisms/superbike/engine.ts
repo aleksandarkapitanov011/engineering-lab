@@ -134,10 +134,14 @@ export const gear = (z: number, r: number, depth: number, z0: number, z1: number
 
 // ------------------------------------------------------------------ crankshaft
 
-/** Crank web: a lobe round the pin and a counterweight opposite it. */
+/**
+ * Crank web: a lobe round the pin and a counterweight opposite it. The counterweight turns just under the
+ * pistons' skirts at the bottom of their stroke (54.25 mm out) and the liners' ends; its bevel stays within
+ * z0…z1, clear of the rods beside it and the idler gear beyond the right-hand web.
+ */
 function web(phi: number, z0: number, z1: number): THREE.BufferGeometry {
   const s = new THREE.Shape();
-  const cw = 62;
+  const cw = 52;
   const n = 18;
   for (let i = 0; i <= n; i++) {
     const a = phi + 112 * deg + (i / n) * 136 * deg;
@@ -151,7 +155,8 @@ function web(phi: number, z0: number, z1: number): THREE.BufferGeometry {
     s.lineTo(px + 27 * Math.cos(a), py + 27 * Math.sin(a));
   }
   s.closePath();
-  return new THREE.ExtrudeGeometry(s, { depth: z1 - z0, bevelEnabled: true, bevelSize: 1.2, bevelThickness: 1.2, bevelSegments: 1, curveSegments: 6 }).translate(0, 0, z0);
+  const b = 1.2;
+  return new THREE.ExtrudeGeometry(s, { depth: z1 - z0 - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 1, curveSegments: 6 }).translate(0, 0, z0 + b);
 }
 
 export function crankshaft(k: MaterialKit): THREE.Group {
@@ -211,10 +216,12 @@ export function pistons(k: MaterialKit): THREE.Group {
     const crown = COMP;
     p.add(
       mesh(
+        // A low dome falling to its edge, where the tilted valve heads dip into the bore: 2 mm under them as
+        // they open round the overlap top dead centre.
         yRev([
-          [0, crown + 1.5],
-          [BORE_R - 6, crown + 2.5],
-          [BORE_R - 1, crown],
+          [0, crown],
+          [BORE_R - 6, crown - 2],
+          [BORE_R - 1, crown - 2.5],
           [BORE_R - 0.5, crown - 12],
           [BORE_R - 0.8, -6],
           [BORE_R - 3, -14],
@@ -228,13 +235,14 @@ export function pistons(k: MaterialKit): THREE.Group {
       mesh(zCyl(9, -30, 30), pinMat),
     );
     // Valve pockets in the crown (just a darker ring of combustion deposit).
-    p.add(mesh(new THREE.RingGeometry(BORE_R - 14, BORE_R - 9, 32).rotateX(-Math.PI / 2).translate(0, crown + 2.6, 0), k.paint('#55504a', 0.3, 0.7)));
+    const dome = (r: number): number => crown - (2 * r) / (BORE_R - 6) + 0.1;
+    p.add(mesh(yRev([[BORE_R - 14, dome(BORE_R - 14)], [BORE_R - 9, dome(BORE_R - 9)]]), k.paint('#55504a', 0.3, 0.7)));
     // Con rod in its own frame: origin on the crank pin, +y towards the piston pin; I-beam shank.
     const r = new THREE.Group();
     r.name = `rod${i}`;
     const shank = new THREE.Shape();
-    shank.moveTo(-9, 18);
-    shank.lineTo(9, 18);
+    shank.moveTo(-9, 24); // from inside the big end, clear of the pin
+    shank.lineTo(9, 24);
     shank.lineTo(6, ROD - 9);
     shank.lineTo(-6, ROD - 9);
     shank.closePath();
@@ -242,9 +250,9 @@ export function pistons(k: MaterialKit): THREE.Group {
       mesh(
         mergeList([
           new THREE.ExtrudeGeometry(shank, { depth: 18, bevelEnabled: false }).translate(0, 0, -9),
-          // Big end (split cap with its two bolts) and small end.
-          new THREE.TorusGeometry(24, 5.5, 10, 32).scale(1, 1, 1.6),
-          zCyl(30, -9, 9).scale(1, 0.18, 1).translate(0, -24, 0),
+          // Big end (split cap with its two bolts) and small end; the big end's bore just clear of the pin.
+          new THREE.TorusGeometry(24.8, 5.5, 10, 32).scale(1, 1, 1.6),
+          zCyl(30, -9, 9).scale(1, 0.18, 1).translate(0, -25, 0),
           new THREE.TorusGeometry(12.5, 3.6, 8, 24).scale(1, 1, 2.4).translate(0, ROD, 0),
         ]),
         rodMat,
@@ -282,8 +290,14 @@ export function drivePistons(obj: THREE.Object3D, theta: number): void {
 
 // ------------------------------------------------------------------ cylinders
 
+/**
+ * The liners end above the big ends of the rods as they swing, also of the rod beside on the same pin, half in
+ * under the liner (the pistons' skirts leave them at the bottom of the stroke).
+ */
+const LINER_END = 64;
+
 export function cylinders(k: MaterialKit): THREE.Group {
-  const liner = k.paint('#a9afb6', 0.9, 0.22); // Nikasil-coated bore
+  const liner = k.paint('#a9afb6', 0.9, 0.22); // Nikasil-coated bore: a thin skin, the block round it
   const gasket = k.paint('#6d6a64', 0.8, 0.4);
   const geos: THREE.BufferGeometry[] = [];
   const gaskets: THREE.BufferGeometry[] = [];
@@ -293,13 +307,13 @@ export function cylinders(k: MaterialKit): THREE.Group {
     geos.push(
       along(
         yRev([
-          [BORE_R, 52],
-          [BORE_R + 4, 52],
-          [BORE_R + 4, DECK - 6],
+          [BORE_R, LINER_END],
+          [BORE_R + 1, LINER_END],
+          [BORE_R + 1, DECK - 6],
           [BORE_R + 7, DECK - 4],
           [BORE_R + 7, DECK],
           [BORE_R, DECK],
-          [BORE_R, 52],
+          [BORE_R, LINER_END],
         ]),
         u,
         at,
@@ -342,6 +356,39 @@ function spring(len: number): THREE.BufferGeometry {
     pts.push(V(11 * Math.cos(a), (i / (turns * 16)) * len, 11 * Math.sin(a)));
   }
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), turns * 16, 1.7, 6, false);
+}
+
+/** A round room something turns or slides in: along `dir` from `at`, from t0 to t1, out to radius r (mm). */
+export interface Room {
+  at: THREE.Vector3;
+  dir: THREE.Vector3;
+  t0: number;
+  t1: number;
+  r: number;
+}
+
+/**
+ * The room the moving parts of the top end take (mm, crank frame): each bore, where the piston slides and the
+ * rod swings, with its liner round it; each valve with its spring and tappet, from its head (down by its lift)
+ * to the tappet's top; each camshaft with its lobes as they turn, and its drive gear.
+ */
+export function topEndRooms(): Room[] {
+  const rooms: Room[] = [];
+  for (const c of CYLS) {
+    const u = axis(c.bank);
+    const at = V(0, 0, c.z);
+    rooms.push({ at, dir: u, t0: 30, t1: DECK - 6, r: BORE_R + 2 }, { at, dir: u, t0: DECK - 6, t1: DECK + 1, r: BORE_R + 10 });
+    for (const kind of ['I', 'E'] as Kind[])
+      for (const dz of [-VALVE_DZ, VALVE_DZ])
+        rooms.push({ at: valveFace(c.bank, kind).setZ(c.z + dz), dir: valveAxis(c.bank, kind), t0: -CAM_LIFT - 1, t1: VALVE_L + 5, r: 16 });
+  }
+  for (const { bank, kind } of CAMS) {
+    const [z0, z1, g0, g1] = bank === 'F' ? [-84, 70, 65.5, 69.5] : [-73, 84, -72.5, -69];
+    const centre = camCentre(bank, kind);
+    rooms.push({ at: centre.clone().setZ(z0 + 1), dir: V(0, 0, 1), t0: 0, t1: z1 - z0 - 2, r: CAM_RB + CAM_LIFT + 1 });
+    rooms.push({ at: centre.clone().setZ(g0), dir: V(0, 0, 1), t0: 0, t1: g1 - g0, r: 27 });
+  }
+  return rooms;
 }
 
 export function valvetrain(k: MaterialKit): THREE.Group {
@@ -412,7 +459,7 @@ export function valvetrain(k: MaterialKit): THREE.Group {
     plugMetal.push(
       along(
         mergeList([
-          yRev([[0, VALVE_A - 2], [6, VALVE_A - 2], [7, VALVE_A + 22], [0, VALVE_A + 22]], 16),
+          yRev([[0, VALVE_A - 2], [6, VALVE_A - 2], [7, VALVE_A + 23], [0, VALVE_A + 23]], 16),
           new THREE.CylinderGeometry(9, 9, 10, 6).translate(0, VALVE_A + 28, 0),
         ]),
         u,

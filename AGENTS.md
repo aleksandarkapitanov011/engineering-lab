@@ -13,11 +13,19 @@ technical drawings) and **Theory** (a spiral notebook with a quiz).
 Finished models: spur gear pair, bevel gear pair, two-stage helical-bevel gearbox and the **superbike** (a V4
 sports motorcycle, the featured model and where most current work happens). See [docs/mechanisms.md](docs/mechanisms.md).
 
+## New model requests
+
+When the owner names a mechanism to build, follow [the complete model workflow](docs/model-workflow.md)
+from design through all four tabs, testing, repair and handoff in the same task. A short request is enough.
+Read the applicable code and callers first. Give the owner a short plan in Bulgarian before editing.
+Use English for code, comments, documentation and commit messages. Respect explicit scope limits.
+
 ## Commands
 
 ```bash
 npm install
 npm run dev            # Vite with --host (agents' preview config uses port 5174: .claude/launch.json)
+npm run model:check -- <id>  # verify the requested playable ID, tab contracts and translations
 npx vitest run         # unit tests – must pass before every commit
 npm run build          # tsc --noEmit (strict, tests included) + vite build – must pass before every commit
 ```

@@ -17,11 +17,13 @@ export const I_FINAL = Z_R / Z_F;
 export const I_TOTAL = I_PRIMARY * I_SIXTH * I_FINAL;
 
 /**
- * The gear in use: 6th, unless the gear-change motion is running ('N' while the dogs are out). `ratio` is the
- * gearbox ratio the drive turns at (in neutral, the last gear's: the wheel rolls on). `pace` is the share of
- * the set speed the drive turns at (the braking motion slows it down).
+ * The drive's gear: the kinematics turn in 6th, unless the gear-change motion is running ('N' while the dogs
+ * are out). `ratio` is the gearbox ratio the drive turns at (in neutral, the last gear's: the wheel rolls on).
+ * `pace` is the share of the set speed the drive turns at (the braking motion slows it down). `auto`: the
+ * gear shown follows the road speed (riding.ts); off while the gear-change motion sets it. `cut`: the
+ * quickshifter is cutting the ignition for a gear change (the dash's QS lamp).
  */
-export const shift = { gear: '6', ratio: I_SIXTH, pace: 1 };
+export const shift = { gear: '6', ratio: I_SIXTH, pace: 1, auto: true, cut: false };
 
 /** Rolling radius of the tyres: 200/60 ZR17 at the back, 120/70 ZR17 at the front. */
 export const R_TYRE = 336;
@@ -40,6 +42,8 @@ export const WHEELBASE = FW.x - RW.x;
 export const RAKE_DEG = 24.5;
 /** Fork offset: the legs (and the axle) ahead of the steering axis, as fork.ts builds them. */
 export const FORK_OFFSET = 30;
+/** Steering lock each way (degrees): the fork turns this far in the steering motion, and nothing may stand in its way. */
+export const STEER_LOCK_DEG = 22;
 /** Trail: from the tyre contact point forward to where the steering axis meets the ground (≈ 110 mm). */
 export const TRAIL = (F_ROLL * Math.sin((RAKE_DEG * Math.PI) / 180) - FORK_OFFSET) / Math.cos((RAKE_DEG * Math.PI) / 180);
 

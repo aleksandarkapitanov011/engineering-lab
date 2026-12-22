@@ -49,6 +49,14 @@ chainFin, fork, wheelF, brakeF, fender, bars, rearsets, tank, seat, tail, nose, 
   + `rearMaster`; `brakeR` = `rearCaliper` + `rearLineArm`; `rearsets` → `splitPedal` + `splitGearLever`.
 - Toggles: fairings (`FAIRINGS`), chain covers (`CHAIN_COVERS`). Paint: the bodywork materials (`PAINT`), white by default, remembered.
 - Forces panel (`forces.ts`, physics in `physics.ts`): accelerating in a gear, braking, cornering – arrows on the model.
+- FEA panel (`stress.ts`, meshing and plots in `fea.ts`, solver `src/core/fem2d.ts`): plane-stress models of the
+  front disc carrier (braking torque in at the ten bobbins, held at the six hub bolts) and the rear sprocket with its
+  real teeth (chain pull spread over five seats from the tight run back along the wrap, held at the six studs).
+  Both are 7075-T6, solved once per unit load and scaled by the Forces view's loads. The sprocket mesh is graded
+  (fine round the loaded teeth) and follows the wheel's turn (cached per tight seat). Plots: von Mises contour in
+  bands with an MPa scale, the deformed shape magnified, a teeth close-up and a four-mesh convergence study
+  (Δ = the shown mesh against the finest). Peaks are read more than 4.5 / 3 mm from the loaded nodes (Saint-Venant).
+  The geometry is shared with the 3D parts: `CARRIER` (brakes.ts), `rearSprocketOutline` / `REAR_SEATS` (chain.ts).
 - Drawings (`drawing.ts`, `drawings/`): kinematic diagram, general view 1:10, assembly drawings of the engine, the
   gearbox with the clutch, the rear suspension with the chain, and the front end – drawn in ink from the 3D model.
 - Theory (`theory.ts`, figures in `theoryFigs.ts` / `theoryFigs2.ts`): 11 pages – drive, V4 engine, gearbox and

@@ -12,12 +12,20 @@ installing, running and building for Android.
 | [tabs.md](tabs.md) | Model, Assemble, Drawing and Theory tabs |
 | [i18n.md](i18n.md) | Bulgarian / English |
 | [deploy.md](deploy.md) | PWA and offline cache, GitHub Pages, Android |
+| [lab-tools.md](lab-tools.md) | Offline browser tests, surface clearance, licensed imports and texture compression |
+| [model-factory.md](model-factory.md) | Generate and check teaching drives, CAD solids and visual references |
+| [engineering-contract.md](engineering-contract.md) | Units, coordinate frames and shared specs |
+| [model-generator.md](model-generator.md) | Creating unregistered drafts |
+| [education-framework.md](education-framework.md) | Lessons and worked examples |
+| [blender-pipeline.md](blender-pipeline.md) | Blender export and geometry checks |
+| [team-review.md](team-review.md) | Local agent setup and review |
 | [testing.md](testing.md) | The test suite and what it covers |
 | [mechanisms.md](mechanisms.md) | The models in the catalogue |
 | [superbike.md](superbike.md) | The superbike: source model, frame, dimensions, kinematics, parts |
 | [superbike-parts.md](superbike-parts.md) | Every part built in code on top of the model |
 | [superbike-motions.md](superbike-motions.md) | Bump, braking, gear change, steering |
 | [superbike-rear-brake-and-gear-lever.md](superbike-rear-brake-and-gear-lever.md) | Rear hydraulics, pedal, gear lever, wiring |
+| [model-workflow.md](model-workflow.md) | From one model request to a tested bilingual mechanism |
 | [adding-a-mechanism.md](adding-a-mechanism.md) | Step by step |
 | [browser-debugging.md](browser-debugging.md) | Inspecting the scene and checking collisions |
 | [history.md](history.md) | How the project grew |

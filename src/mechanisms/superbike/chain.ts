@@ -9,6 +9,7 @@ import type { MaterialKit } from '../../three/materials';
 import { extrudeCentered } from '../../three/geom';
 import { CS, RW, S, Z_F, Z_R } from './params';
 import { SPROCKET_R, boltAngle, windowAngle } from './sprocketData';
+import { flangeHex, hexNut, place, threadEnd, washer } from './fasteners';
 
 export const PITCH = 15.875; // chain 520 (5/8″)
 /** Across the bike, the plane of the chain (left side): just outside the tyre and the wheel hub, inside the
@@ -37,10 +38,11 @@ const mesh = (g: THREE.BufferGeometry, m: THREE.Material): THREE.Mesh => new THR
  */
 export const SAG = 16;
 
-/** Chain path round the rear (centre 0, 0) and the front sprocket, counter-clockwise seen from +z. */
-function makePath() {
-  const fx = CS.x - RW.x;
-  const fy = CS.y - RW.y;
+/**
+ * The loop round the rear sprocket (centre 0, 0) and the front one (centre fx, fy), counter-clockwise seen from
+ * +z: its four stretches (lower run, front arc, upper run, rear arc) and the place a distance along it.
+ */
+function loop(fx: number, fy: number) {
   const d = Math.hypot(fx, fy);
   const phi = Math.atan2(fy, fx);
   const b = Math.acos((RR - RF) / d);
@@ -91,14 +93,41 @@ function makePath() {
     s -= lens[2];
     return pr(phi + b + s / RR, RR);
   };
-  // A whole, even number of links; the rollers are at s = i · L / N.
+  return { lens, L, at, lowAt, phi, b, upF, upR };
+}
+
+/** Chain path round the rear (centre 0, 0) and the front sprocket, counter-clockwise seen from +z. */
+function makePath() {
+  const fx = CS.x - RW.x;
+  const fy = CS.y - RW.y;
+  const { lens, L, at, lowAt, phi, b, upF, upR } = loop(fx, fy);
+  // A whole, even number of links. The loop is not a whole number of pitches (1768.5 mm, 111.4 pitches), so
+  // a link's place along it is counted in links, λ: round the sprockets a link takes a full PITCH, as their
+  // teeth do, and along the two runs a little less, `run` (0.8 % short: the runs take up the odd fraction).
+  // (Spread evenly, the rollers drifted up to a millimetre off the seats across a wrap, into the teeth.)
   const links = 2 * Math.round(L / PITCH / 2);
   const pitch = L / links;
-  // Seat angles so that, at angle 0, the rollers on each sprocket sit in its seats.
-  const s3 = lens[0] + lens[1] + lens[2];
-  const phaseR = phi + b + (Math.ceil(s3 / pitch) * pitch - s3) / RR;
-  const phaseF = phi - b + (Math.ceil(lens[0] / pitch) * pitch - lens[0]) / RF;
-  return { at, lowAt, L, links, pitch, phaseR, phaseF, phi, b, front: [fx, fy] as [number, number], upF, upR };
+  const arcs = (lens[1] + lens[3]) / PITCH;
+  const run = (lens[0] + lens[2]) / (links - arcs);
+  const spans = [lens[0] / run, lens[1] / PITCH, lens[2] / run, lens[3] / PITCH];
+  const steps = [run, PITCH, run, PITCH];
+  /** Distance along the loop (mm) of the place λ links round it. */
+  const along = (l0: number): number => {
+    let l = ((l0 % links) + links) % links;
+    let s = 0;
+    for (let k = 0; k < 4; k++) {
+      if (l < spans[k] || k === 3) return s + Math.min(l, spans[k]) * steps[k];
+      l -= spans[k];
+      s += lens[k];
+    }
+    return s;
+  };
+  // Seat angles so that, at angle 0, the rollers round each sprocket sit in its seats (the first roller on
+  // each arc is at the next whole λ past the arc's start).
+  const l3 = spans[0] + spans[1] + spans[2];
+  const phaseR = phi + b + ((Math.ceil(l3) - l3) * PITCH) / RR;
+  const phaseF = phi - b + ((Math.ceil(spans[0]) - spans[0]) * PITCH) / RF;
+  return { at, along, lowAt, L, links, pitch, phaseR, phaseF, phi, b, front: [fx, fy] as [number, number], upF, upR, spans };
 }
 export const PATH = makePath();
 export const LINKS = PATH.links;
@@ -106,7 +135,9 @@ export const LINKS = PATH.links;
 /** Sprocket outline: roller seats on the pitch circle, teeth with rounded flanks in between. */
 function sprocketShape(z: number, r: number, phase: number): THREE.Shape {
   const tip = r + 0.36 * PITCH;
-  const seat = ROLLER_R + 0.25;
+  // The seat is a little wider than the roller: the roller leaving for the upper run lifts off it at the
+  // seat's edge, more so as the swingarm swings up (the run then climbs more steeply to the front sprocket).
+  const seat = ROLLER_R + 0.45;
   const s = new THREE.Shape();
   let first = true;
   const pt = (x: number, y: number): void => {
@@ -119,21 +150,25 @@ function sprocketShape(z: number, r: number, phase: number): THREE.Shape {
     const a = phase + (k / z) * Math.PI * 2;
     const cx = r * Math.cos(a);
     const cy = r * Math.sin(a);
-    // Seat: the half of the roller towards the centre.
-    for (let j = 0; j <= 8; j++) {
-      const ps = a - Math.PI / 2 - 0.25 - (j / 8) * (Math.PI - 0.5);
+    // Seat: the half of the roller towards the centre, up to just under the pitch circle on either side.
+    for (let j = 0; j <= 10; j++) {
+      const ps = a - Math.PI / 2 - 0.1 - (j / 10) * (Math.PI - 0.2);
       pt(cx + seat * Math.cos(ps), cy + seat * Math.sin(ps));
     }
-    // Flank up to a narrow rounded tip halfway to the next seat.
+    // Flank opening out from the seat to a narrow tip halfway to the next seat (f in half tooth spaces): at
+    // least 6.3 mm from the roller's centre line at 0.2 PITCH over the pitch circle, and slim above it, so that
+    // the rollers coming onto the sprocket and leaving it, which ride up over their seats along the straight
+    // runs (up to 5 mm on the small front one), clear the teeth. (The flank used to start inside the roller.)
     const am = a + Math.PI / z;
     const half = Math.PI / z;
+    const f0 = Math.max(0.78, (6.3 / (r + 0.2 * PITCH)) * (z / Math.PI));
     for (const [f, rr] of [
-      [0.42, r + 0.2 * PITCH],
-      [0.72, tip - 1.2],
-      [0.88, tip],
-      [1.12, tip],
-      [1.28, tip - 1.2],
-      [1.58, r + 0.2 * PITCH],
+      [f0, r + 0.2 * PITCH],
+      [0.86, tip - 1.4],
+      [0.93, tip],
+      [1.07, tip],
+      [1.14, tip - 1.4],
+      [2 - f0, r + 0.2 * PITCH],
     ] as [number, number][]) {
       const aa = am + (f - 1) * half;
       pt(rr * Math.cos(aa), rr * Math.sin(aa));
@@ -159,10 +194,26 @@ export function frontSprocket(k: MaterialKit): THREE.Group {
   s.holes.push(circle(13, 0, 0, 6)); // splined bore, drawn as a hexagon
   const teeth = extrudeCentered(s, 7.6, { bevel: 0.5, curveSegments: 4 }).translate(0, 0, CHAIN_Z);
   const hub = zCyl(19, CHAIN_Z - 9, CHAIN_Z + 9, 32);
-  const nut = new THREE.CylinderGeometry(12.5, 12.5, 8, 6).rotateX(Math.PI / 2).translate(0, 0, CHAIN_Z - 13);
+  // Lock washer, the nut (chamfered both sides) and the threaded end of the shaft standing out of it.
+  const out = new THREE.Vector3(0, 0, -1);
+  const nut = mergeAll([
+    place(washer(20.5, 34, 1), new THREE.Vector3(0, 0, CHAIN_Z - 9), out),
+    hexNut(12.5, 7).rotateX(Math.PI / 2).translate(0, 0, CHAIN_Z - 13.5),
+    place(threadEnd(20, 2.6, 1.5), new THREE.Vector3(0, 0, CHAIN_Z - 17), out),
+  ]);
   const shaft = zCyl(12, CHAIN_Z - 10, -70, 20); // out of the engine case (its face is at z -71 … -79)
   return scaledGroup(mesh(teeth, k.darkSteel()), mesh(hub, k.steel()), mesh(nut, k.chrome()), mesh(shaft, k.bearingSteel()));
 }
+
+/** Outline of the rear sprocket's teeth (rear wheel frame, mm), as the 3D plate is cut: for its stress analysis. */
+export function rearSprocketOutline(): [number, number][] {
+  return sprocketShape(Z_R, RR, PATH.phaseR)
+    .getPoints()
+    .map((p) => [p.x, p.y] as [number, number]);
+}
+
+/** Pitch radius of the rear sprocket as the model draws it, and the angle of its first roller seat (rad). */
+export const REAR_SEATS = { r: RR, phase: PATH.phaseR, seat: ROLLER_R + 0.45 };
 
 /** Rear sprocket on the rear hub (rear wheel frame): lightened aluminium with its carrier bolts. */
 export function rearSprocket(k: MaterialKit): THREE.Group {
@@ -190,7 +241,11 @@ export function rearSprocket(k: MaterialKit): THREE.Group {
   // Six M8 nuts on the arms between the windows (drawings/sprocket.ts: SPROCKET_R).
   for (let i = 0; i < SPROCKET_R.bolts; i++) {
     const a = boltAngle(i);
-    bolts.push(new THREE.CylinderGeometry(6.5, 6.5, 5, 6).rotateX(Math.PI / 2).translate(SPROCKET_R.pcd / 2 * Math.cos(a), SPROCKET_R.pcd / 2 * Math.sin(a), CHAIN_Z - 5));
+    // Flange nut on the face of the sprocket, the stud's thread standing out of it: all of it 1 mm short of
+    // the swingarm's inner face (z −150), which the nuts pass under as the wheel turns.
+    const seat = new THREE.Vector3((SPROCKET_R.pcd / 2) * Math.cos(a), (SPROCKET_R.pcd / 2) * Math.sin(a), CHAIN_Z - SPROCKET_R.b / 2);
+    const out = new THREE.Vector3(0, 0, -1);
+    bolts.push(place(flangeHex(12, 5), seat, out), place(threadEnd(8, 1, 1.25), seat.clone().addScaledVector(out, 5), out));
   }
   // Carrier (cush drive) from the sprocket in to the hub.
   const carrier = zCyl(50, CHAIN_Z + 3, -86, 40); // into the wheel hub (its left face is at z -88)
@@ -221,7 +276,7 @@ function mergeAll(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 /** The chain (rear wheel frame): inner and outer links as instanced meshes, moved round the path. */
 export function chain(k: MaterialKit): THREE.Group {
-  const p = PATH.pitch;
+  const p = PITCH; // a link's own length: its rollers sit a PITCH apart round the sprockets (PATH.along)
   const plate = (zc: number, h: number, waist: number): THREE.BufferGeometry => {
     // Figure-of-eight side plate: round ends, a waist in the middle.
     const s = new THREE.Shape();
@@ -269,21 +324,93 @@ function rivet(x: number, side: 1 | -1): THREE.BufferGeometry {
   return head.translate(x, 0, side * 7.9);
 }
 
+/**
+ * The path for the swingarm turned by `d` (rad, about its spindle at `pivot`, mm, chassis frame) from rest.
+ * The chain goes round with the arm, but the front sprocket stays on the engine, 66 mm ahead of the spindle:
+ * seen from the arm, its centre swings round the spindle by −d and its teeth turn by −d. The loop is laid
+ * round it there, and the links are counted along it so that the rollers stay in the seats of both sprockets:
+ * round the rear one as at rest, round the front one turned on with its teeth; the two runs take up the
+ * difference (a few hundredths of a millimetre a link).
+ */
+function armPath(d: number, pivot: { x: number; y: number }) {
+  const geo = armLoop(d, pivot);
+  const [s0, s1, s2] = PATH.spans;
+  const n = LINKS;
+  // Where the front and the rear arcs begin, in links round the loop.
+  const l1 = s0 + (geo.phi - geo.b - (PATH.phi - PATH.b) + d) * (RF / PITCH);
+  const l3 = s0 + s1 + s2 + (geo.phi + geo.b - (PATH.phi + PATH.b)) * (RR / PITCH);
+  const f = geo.lens[1] / PITCH;
+  const start = l3 + geo.lens[3] / PITCH - n; // the lower run's start: the rear arc's end
+  const [a, b, c2] = [geo.lens[0], geo.lens[0] + geo.lens[1], geo.lens[0] + geo.lens[1] + geo.lens[2]];
+  const along = (l0: number): number => {
+    const l = ((((l0 - start) % n) + n) % n) + start;
+    if (l < l1) return ((l - start) / (l1 - start)) * a;
+    if (l < l1 + f) return a + (l - l1) * PITCH;
+    if (l < l3) return b + ((l - l1 - f) / (l3 - l1 - f)) * geo.lens[2];
+    return c2 + (l - l3) * PITCH;
+  };
+  return { at: geo.at, along };
+}
+
+/** The loop seen from the swingarm turned by `d` about its spindle: round the front sprocket turned by −d. */
+function armLoop(d: number, pivot: { x: number; y: number }) {
+  const [x, y] = turn(CS.x, CS.y, -d, pivot);
+  return loop(x - RW.x, y - RW.y);
+}
+
+/** The point (x, y) turned by `a` (rad) about `c`. */
+const turn = (x: number, y: number, a: number, c: { x: number; y: number }): [number, number] => {
+  const co = Math.cos(a);
+  const si = Math.sin(a);
+  return [c.x + (x - c.x) * co - (y - c.y) * si, c.y + (x - c.x) * si + (y - c.y) * co];
+};
+
+/**
+ * The lower run's line (mm, bike frame, the chassis's: the place of the roller centres) with the swingarm turned
+ * by `d` about its spindle at `pivot`: from the rear sprocket, which goes with the arm, to the front one, which
+ * stays on the engine. For what has to stand clear of the run as it moves (guards.ts).
+ */
+export function lowerRun(d: number, pivot: { x: number; y: number }, samples = 64): [number, number][] {
+  const geo = armLoop(d, pivot);
+  return Array.from({ length: samples + 1 }, (_, i) => {
+    const [x, y] = geo.lowAt(i / samples);
+    return turn(x + RW.x, y + RW.y, d, pivot);
+  });
+}
+
+/** The chain's state for driveChain: the wheel angle it was last driven by and the swingarm's turn. */
+type ChainState = { angle: number; arm: number; pivot: { x: number; y: number } };
+
+/**
+ * Lays the chain round the front sprocket for the swingarm turned by `d` (rad, from rest, about its spindle at
+ * `pivot`, mm) as the suspension moves (motion.ts); 0 puts it back.
+ */
+export function setChainArm(obj: THREE.Object3D, d: number, pivot: { x: number; y: number }): void {
+  const st = obj.userData.chain as ChainState | undefined;
+  obj.userData.chain = { angle: st?.angle ?? 0, arm: d, pivot } satisfies ChainState;
+  driveChain(obj, st?.angle ?? 0);
+}
+
 const mtx = new THREE.Matrix4();
 const q = new THREE.Quaternion();
 const one = V(1, 1, 1);
 const zAxis = V(0, 0, 1);
 /** Moves the chain links round their path by the rear wheel angle. */
 export function driveChain(obj: THREE.Object3D, angle: number): void {
-  const p = PATH.pitch;
-  const shift = angle * RR;
+  // The sprockets turn by a tooth for each PITCH the chain runs: the links move on by that, counted in links
+  // (PATH.along), so the rollers stay in the seats however far the wheel turns. (Carried round by the
+  // distance itself, they came back 0.4 of a pitch off the seats on every lap and ended up on the teeth.)
+  const shift = (angle * RR) / PITCH;
   const ins = obj.getObjectByName('links-inner') as THREE.InstancedMesh | undefined;
   const outs = obj.getObjectByName('links-outer') as THREE.InstancedMesh | undefined;
   const rings = obj.getObjectByName('links-rings') as THREE.InstancedMesh | undefined;
   if (!ins || !outs) return;
+  const st = obj.userData.chain as ChainState | undefined;
+  obj.userData.chain = { angle, arm: st?.arm ?? 0, pivot: st?.pivot ?? { x: 0, y: 0 } } satisfies ChainState;
+  const path = st?.arm ? armPath(st.arm, st.pivot) : PATH;
   for (let i = 0; i < LINKS; i++) {
-    const a = PATH.at(i * p + shift);
-    const b = PATH.at((i + 1) * p + shift);
+    const a = path.at(path.along(i + shift));
+    const b = path.at(path.along(i + 1 + shift));
     q.setFromAxisAngle(zAxis, Math.atan2(b[1] - a[1], b[0] - a[0]));
     mtx.compose(V(a[0], a[1], CHAIN_Z), q, one);
     if (i % 2 === 0) ins.setMatrixAt(i >> 1, mtx);

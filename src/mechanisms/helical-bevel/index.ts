@@ -34,7 +34,7 @@ export const thumbnail = `<svg viewBox="0 0 120 80" aria-hidden="true">
 export const helicalBevel: Mechanism = {
   kind: 'mechanism',
   id: 'helical-bevel-gearbox',
-  category: 'mechanisms',
+  category: 'gears',
   title: L('Цилиндрично-коничен редуктор', 'Helical-bevel gearbox'),
   subtitle: L(
     `Косозъба и конична двойка, i = ${I_TOTAL}, изходен вал под 90°`,
