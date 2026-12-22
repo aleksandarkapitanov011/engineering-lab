@@ -21,7 +21,8 @@ describe('model pack', () => {
   it('gives the same objects back', async () => {
     const mat = withFinish(new THREE.MeshStandardMaterial({ name: 'steel', color: '#8090a0', roughness: 0.3, metalness: 1, side: THREE.DoubleSide }), FINISHES.carbon, 2);
     mat.userData.glow = new THREE.Color('#ff2200');
-    mat.userData.liteOf = new THREE.MeshPhysicalMaterial(); // (never written)
+    // The studio material the light one was made from comes along.
+    mat.userData.liteOf = withFinish(new THREE.MeshPhysicalMaterial({ name: 'steel', clearcoat: 0.7, anisotropy: 0.4 }), FINISHES.gear, 3);
     const root = new THREE.Group();
     const valve = new THREE.Mesh(new THREE.SphereGeometry(2, 24, 16), mat);
     valve.name = 'valve0';
@@ -48,7 +49,9 @@ describe('model pack', () => {
     expect(v.material.color.getHexString()).toBe('8090a0');
     expect([v.material.roughness, v.material.metalness, v.material.side]).toEqual([0.3, 1, THREE.DoubleSide]);
     expect(v.material.userData.glow).toBeInstanceOf(THREE.Color);
-    expect(v.material.userData.liteOf).toBeUndefined();
+    const studio = v.material.userData.liteOf as THREE.MeshPhysicalMaterial;
+    expect([studio.type, studio.clearcoat, studio.anisotropy]).toEqual(['MeshPhysicalMaterial', 0.7, 0.4]);
+    expect(studio.customProgramCacheKey()).toBe((mat.userData.liteOf as THREE.Material).customProgramCacheKey());
     expect(v.material.customProgramCacheKey()).toBe(mat.customProgramCacheKey());
     expect(l.material).toBe(v.material); // still shared
     expect([r.visible, r.matrixAutoUpdate, r.matrix.elements[12], r.material.opacity, r.material.depthWrite]).toEqual([false, false, 7, 0.4, false]);
@@ -68,7 +71,7 @@ describe('model pack', () => {
 
   it('refuses what it cannot hold', async () => {
     await expect(pack(new THREE.Group().add(new THREE.Line()))).rejects.toThrow('groups and meshes');
-    await expect(pack(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhysicalMaterial()))).rejects.toThrow('light look');
+    await expect(pack(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshToonMaterial()))).rejects.toThrow('cannot be kept');
   });
 });
 

@@ -9,7 +9,7 @@
  * batch and skipped itself; one that is highlighted, cut, painted by a stress field or swapped draws itself.
  */
 import * as THREE from 'three';
-import { lookOf } from './bundle';
+import { lookOf, usesUv } from './bundle';
 
 type Mat = THREE.MeshStandardMaterial;
 
@@ -18,21 +18,21 @@ function commonLook(m: THREE.Mesh, seen: Map<object, number>): string | null {
   const mat = m.material as Mat;
   // See-through pieces are drawn back to front, one by one; only those with an order of their own (decals) go together.
   if (mat.transparent && (mat.depthWrite || !m.renderOrder)) return null;
-  if (!mat.isMeshStandardMaterial || mat.vertexColors || mat.alphaTest || Object.hasOwn(mat, 'onBeforeCompile')) return null;
+  if (!mat.isMeshStandardMaterial || mat.vertexColors || mat.alphaTest) return null;
   const { name, color, roughness, metalness, userData } = mat;
   mat.name = '';
   mat.color = WHITE;
   mat.roughness = mat.metalness = 1;
-  mat.userData = {};
+  mat.userData = userData.finish ? { finish: userData.finish } : {};
   try {
-    const uv = textured(mat) ? Object.keys(m.geometry.attributes).filter((n) => n.startsWith('uv')).sort().join() : '';
-    return [lookOf(mat, seen), uv, m.castShadow, m.receiveShadow, m.renderOrder].join('|');
+    const uv = usesUv(mat) ? Object.keys(m.geometry.attributes).filter((n) => n.startsWith('uv')).sort().join() : '';
+    const look = lookOf(mat, seen); // (null: a shader of its own, other than a surface finish)
+    return look && [look, uv, m.castShadow, m.receiveShadow, m.renderOrder].join('|');
   } finally {
     Object.assign(mat, { name, color, roughness, metalness, userData });
   }
 }
 const WHITE = new THREE.Color(1, 1, 1);
-const textured = (mat: THREE.Material): boolean => Object.values(mat).some((v) => (v as THREE.Texture | null)?.isTexture);
 
 /** Roughness and metalness travel in the fourth number of the piece's colour. */
 const pack = (roughness: number, metalness: number): number => Math.round(roughness * 1000) + 0.25 + metalness * 0.5;
@@ -53,7 +53,7 @@ function batchOf(list: THREE.Mesh[], material: Mat): THREE.BatchedMesh {
     const shapes = [...new Set(list.map((m) => m.geometry))];
     const sum = (n: (g: THREE.BufferGeometry) => number): number => shapes.reduce((a, g) => a + n(g), 0);
     const all = (master = new THREE.BatchedMesh(list.length, sum((g) => g.attributes.position.count), sum((g) => g.index!.count), material));
-    const names = ['position', 'normal', ...(textured(material) ? Object.keys(shapes[0].attributes).filter((n) => n.startsWith('uv')) : [])];
+    const names = ['position', 'normal', ...(usesUv(material) ? Object.keys(shapes[0].attributes).filter((n) => n.startsWith('uv')) : [])];
     const ids = new Map(
       shapes.map((g) => {
         const only = new THREE.BufferGeometry().setIndex(g.index);
@@ -138,8 +138,14 @@ export class PartBatch {
       src.userData = tags;
       material.color.set(1, 1, 1);
       material.roughness = material.metalness = 1;
-      material.onBeforeCompile = readPacked;
-      material.customProgramCacheKey = () => 'batch';
+      // A surface finish (finish.ts) goes by the position on the piece itself: it stays as it is.
+      const finish = Object.hasOwn(src, 'onBeforeCompile') ? src.onBeforeCompile : null;
+      const key = finish ? `batch:${src.customProgramCacheKey()}` : 'batch';
+      material.onBeforeCompile = (shader, renderer) => {
+        finish?.(shader, renderer);
+        readPacked(shader);
+      };
+      material.customProgramCacheKey = () => key;
       const batch = batchOf(list, material);
       batch.castShadow = first.castShadow;
       batch.receiveShadow = first.receiveShadow;
@@ -261,13 +267,17 @@ const batches = new WeakMap<THREE.Scene, PartBatch>();
 
 /**
  * Compiles the shaders of a scene without blocking the page, where the GPU driver can. Pieces that a batch draws are
- * left out: their own shaders are needed only once they stand out.
+ * left out: their own shaders are needed only once they stand out. `target`: what the scene will be drawn into, when not
+ * the screen (the shaders differ).
  */
-export function compileScene(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Promise<unknown> {
+export function compileScene(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null = null): Promise<unknown> {
   const back = batches.get(scene)?.setAside();
+  const was = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
   try {
     return renderer.compileAsync(scene, camera);
   } finally {
+    renderer.setRenderTarget(was);
     back?.();
   }
 }

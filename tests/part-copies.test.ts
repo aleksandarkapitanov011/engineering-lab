@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { builtPart, copyPart } from '../src/three/partCopies';
 import { FINISHES, withFinish } from '../src/three/finish';
+import { liten } from '../src/three/lite';
 import type { Mechanism } from '../src/core/types';
 
 const box = (): THREE.BufferGeometry => new THREE.BoxGeometry(1, 2, 3);
@@ -62,6 +63,20 @@ describe('copyPart', () => {
     expect(m.customProgramCacheKey()).toBe(mat.customProgramCacheKey());
     expect(m.userData.liteOf).toBe(studio);
     expect(mat.userData.liteOf).toBe(studio); // the source is as it was
+  });
+
+  it('gives the studio look from the same shape', () => {
+    const studio = withFinish(new THREE.MeshPhysicalMaterial({ clearcoat: 1 }), FINISHES.enamel);
+    const root = new THREE.Group().add(new THREE.Mesh(box(), studio), new THREE.Mesh(box(), new THREE.MeshBasicMaterial()));
+    liten(root, new Map());
+    const [paint, plain] = root.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[];
+    expect(paint.material.type).toBe('MeshStandardMaterial');
+    const [p, q] = copyPart(root, new Map(), 'studio').children as THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>[];
+    expect(p.geometry).toBe(paint.geometry);
+    expect(p.material).not.toBe(studio);
+    expect(p.material.clearcoat).toBe(1);
+    expect(p.material.customProgramCacheKey()).toBe(studio.customProgramCacheKey());
+    expect(q.material.type).toBe(plain.material.type);
   });
 });
 

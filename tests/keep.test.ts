@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import '../src/mechanisms';
 import { catalogue, getMechanism } from '../src/core/registry';
-import { KEEP_CACHE, bigFiles, bigSize, isKept, keep } from '../src/three/keep';
+import { KEEP_CACHE, bigFiles, bigSize, isKept, keep, packKept } from '../src/three/keep';
 
 const bike = getMechanism('superbike')!;
 const onDisk = (url: string): string => `public/${url.replace(/^(\.?\/)/, '').replace(/\?.*/, '')}`;
@@ -48,6 +48,15 @@ describe('keeping a model on the device', () => {
     device('view-');
     await expect(keep(bike, () => undefined)).rejects.toThrow('404');
     expect(await isKept(bike)).toBe(false);
+  });
+
+  it('tells whether the model itself is there, so that it can be read ahead without traffic', async () => {
+    const kept = device();
+    expect(await packKept(bike)).toBe(false);
+    kept.set(bigFiles(bike)[0], new Response('x'));
+    expect(await packKept(bike)).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await packKept(getMechanism('spur-gear')!)).toBe(false);
   });
 
   it('uses the cache the service worker serves from', () => {

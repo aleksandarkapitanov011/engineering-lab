@@ -53,6 +53,11 @@ export class StudioPost {
     this.composer.render();
   }
 
+  /** Where the scene itself is drawn: shaders for a target differ from those for the screen. */
+  get sceneTarget(): THREE.WebGLRenderTarget {
+    return this.composer.readBuffer;
+  }
+
   dispose(): void {
     this.bloom.dispose();
     this.composer.dispose();

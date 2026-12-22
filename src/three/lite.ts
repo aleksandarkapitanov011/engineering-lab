@@ -66,7 +66,8 @@ export function liteMaterial(src: THREE.Material, cache: Map<THREE.Material, THR
   m.userData.liteOf = src;
   // Woven carbon keeps its weave (not just its colour): without it the part would read as plain black plastic.
   const kept = s.userData.finish as { finish: Finish; scale: number } | undefined;
-  if (kept) withFinish(m, kept.finish, kept.scale);
+  delete m.userData.finish;
+  if (kept?.finish.weave) withFinish(m, kept.finish, kept.scale);
   cache.set(src, m);
   return m;
 }

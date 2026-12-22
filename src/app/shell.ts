@@ -19,6 +19,7 @@ import { drawingTab } from '../tabs/drawing';
 import { gearLogo } from '../ui/logo';
 import { createBackdrop } from '../ui/backdrop';
 import { downloadButton } from './download';
+import { packKept } from '../three/keep';
 import { createLoadingScreen } from './loading';
 import { theoryTab } from '../tabs/theory';
 
@@ -243,6 +244,7 @@ export class Shell {
 
   /** The featured model: big headline, its numbers and the picture on the black stage. */
   private hero(mech: Mechanism): HTMLElement {
+    this.warmUp(mech);
     const cat = getCategory(mech.category);
     const plural = (n: number, one: StringKey, many: StringKey): string => (n === 1 ? t(one) : t(many));
     const stats = [
@@ -382,6 +384,7 @@ export class Shell {
   /** A model that can be opened. */
   /** A model that can be opened. */
   private card(entry: CatalogEntry): HTMLElement {
+    if (entry.kind === 'mechanism') this.warmUp(entry);
     const card = h(
       'button',
       { class: 'cell', 'aria-label': lt(entry.title) },
@@ -420,6 +423,19 @@ export class Shell {
 
   private showLocked(): void {
     showDialog(t('lockedTitle'), h('p', null, t('lockedBody')), [{ label: t('ok'), primary: true }]);
+  }
+
+  /**
+   * A big model that is on the device already is read while the home screen stands idle: a tap then opens it at once.
+   * One that is not is left alone (it may be somebody's mobile data).
+   */
+  private warmUp(mech: Mechanism): void {
+    if (!import.meta.env.PROD || !mech.preload || this.loaded.has(mech.id)) return;
+    window.setTimeout(() => {
+      void packKept(mech)
+        .then((kept) => (kept ? mech.preload!().then(() => void this.loaded.add(mech.id)) : undefined))
+        .catch(() => undefined); // (opening it will say what is wrong)
+    }, 700);
   }
 
   /** Mechanisms whose assets are loaded (see Mechanism.preload). */

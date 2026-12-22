@@ -4,6 +4,8 @@
  */
 import * as THREE from 'three';
 import { MeshoptEncoder } from 'meshoptimizer';
+import { usesUv } from '../src/three/bundle';
+import { studioMaterial } from '../src/three/partCopies';
 import { MATERIALS, PACK_MAGIC, PACK_VERSION, packValue, type PackAttribute, type PackGeometry, type PackHeader, type PackNode, type View } from '../src/three/partsPack';
 
 export type PictureWriter = (tex: THREE.Texture) => Promise<{ bytes: Uint8Array; mime: string }>;
@@ -63,12 +65,12 @@ export async function writePack(parts: Map<string, THREE.Object3D>, sources: str
   const header: PackHeader = { sources, geometries: [], textures: [], materials: [], parts: {} };
 
   const geometryIds = new Map<THREE.BufferGeometry, number>();
-  // Texture coordinates are kept only where a picture is shown.
+  // Texture coordinates are kept only where one of the looks uses them.
   const mapped = new Set<THREE.BufferGeometry>();
   for (const p of parts.values())
     p.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh && Object.values(m.material).some((v) => (v as THREE.Texture | null)?.isTexture)) mapped.add(m.geometry);
+      if (m.isMesh && [m.material as THREE.Material, studioMaterial(m.material as THREE.Material)].some(usesUv)) mapped.add(m.geometry);
     });
   const geometry = (g: THREE.BufferGeometry): number => {
     const hit = geometryIds.get(g);
@@ -155,8 +157,9 @@ export async function writePack(parts: Map<string, THREE.Object3D>, sources: str
   const material = async (m: THREE.Material, canvas: boolean): Promise<number> => {
     const hit = materialIds.get(m);
     if (hit !== undefined) return hit;
-    if (!MATERIALS[m.type]) throw new Error(`material ${m.name || m.uuid}: ${m.type} is not in the light look`);
-    const { liteOf: _, ...tags } = m.userData;
+    if (!MATERIALS[m.type]) throw new Error(`material ${m.name || m.uuid}: ${m.type} cannot be kept`);
+    const { liteOf, ...tags } = m.userData;
+    const studio = liteOf ? await material(liteOf as THREE.Material, canvas) : undefined;
     if (Object.hasOwn(m, 'onBeforeCompile') && !tags.finish) throw new Error(`material ${m.name}: a shader of its own`);
     const plain = new MATERIALS[m.type]() as unknown as Record<string, unknown>;
     const props: Record<string, unknown> = {};
@@ -165,7 +168,7 @@ export async function writePack(parts: Map<string, THREE.Object3D>, sources: str
       if ((v as THREE.Texture | null)?.isTexture) props[k] = { $: 'texture', v: await texture(v as THREE.Texture, canvas) };
       else if (!same(plain[k], v)) props[k] = packValue(v);
     }
-    header.materials.push({ type: m.type, props, tags: packValue(tags) as Record<string, unknown> });
+    header.materials.push({ type: m.type, props, tags: packValue(tags) as Record<string, unknown>, ...(studio === undefined ? {} : { studio }) });
     materialIds.set(m, header.materials.length - 1);
     return header.materials.length - 1;
   };

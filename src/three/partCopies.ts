@@ -34,6 +34,10 @@ function withoutTags<T extends { userData: Record<string, unknown> }>(src: T, co
   }
 }
 
+export type Look = 'light' | 'studio';
+/** The studio material a light one was made from; itself when both looks use the same. */
+export const studioMaterial = (m: THREE.Material): THREE.Material => (m.userData.liteOf as THREE.Material | undefined) ?? m;
+
 function copyMaterial(src: THREE.Material, done: Map<THREE.Material, THREE.Material>): THREE.Material {
   let out = done.get(src);
   if (!out) {
@@ -64,17 +68,19 @@ function ownCanvas(mesh: THREE.Mesh): void {
 
 /**
  * A copy of a built part. Geometry is shared, except on a mesh with `userData.gives` (bent in place while the
- * model runs). `materials` maps the originals to their copies, so meshes that shared one still do.
+ * model runs). `materials` maps the originals to their copies, so meshes that shared one still do. `look`: the
+ * parts are kept in the light look; the studio's materials hang on the light ones.
  */
-export function copyPart<T extends THREE.Object3D>(src: T, materials = new Map<THREE.Material, THREE.Material>()): T {
+export function copyPart<T extends THREE.Object3D>(src: T, materials = new Map<THREE.Material, THREE.Material>(), look: Look = 'light'): T {
   const out = withoutTags(src, (s) => s.clone(false));
   const mesh = out as unknown as THREE.Mesh;
   if (mesh.isMesh) {
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map((m) => copyMaterial(m, materials)) : copyMaterial(mesh.material, materials);
+    const own = (m: THREE.Material): THREE.Material => copyMaterial(look === 'studio' ? studioMaterial(m) : m, materials);
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
     if (mesh.userData.gives) mesh.geometry = withoutTags(mesh.geometry, (g) => g.clone());
     ownCanvas(mesh);
   }
-  for (const c of src.children) out.add(copyPart(c, materials));
+  for (const c of src.children) out.add(copyPart(c, materials, look));
   return out;
 }
 
@@ -96,18 +102,22 @@ export function builtPart(mech: Mechanism, id: string, build: () => THREE.Object
   return part;
 }
 
-let look: { kit: MaterialKit; light: Map<THREE.Material, THREE.Material> } | null = null;
+let kit: { studio: MaterialKit; light: Map<THREE.Material, THREE.Material> } | null = null;
 
-/** A part in the light look, finished: built once, or from the mechanism's file. Copy it, never show it itself. */
+/**
+ * A finished part in the light look, with the studio's materials on the light ones (see `copyPart`): built once, or
+ * from the mechanism's file. Copy it, never show it itself.
+ */
 export function lightPart(mech: Mechanism, def: PartDef): THREE.Object3D {
   return builtPart(mech, def.id, () => {
-    look ??= { kit: createCinematicKit(), light: new Map() };
-    const g = new THREE.Group().add(def.build({ materials: look.kit }));
-    liten(g, look.light);
+    kit ??= { studio: createCinematicKit(), light: new Map() };
+    const g = new THREE.Group().add(def.build({ materials: kit.studio }));
+    // (Joined by the studio look, the finer of the two, so that one shape serves both.)
     prepare(g, true, true);
+    liten(g, kit.light);
     // A see-through surface with two sides is drawn twice by three, and its shader looked up again both times, in
     // every frame. Once is enough for decals, meshes and faded parts.
-    for (const m of meshesOf(g)) (m.material as THREE.Material).forceSinglePass = true;
+    for (const m of meshesOf(g)) for (const mat of [m.material as THREE.Material, studioMaterial(m.material as THREE.Material)]) mat.forceSinglePass = true;
     return g;
   });
 }
