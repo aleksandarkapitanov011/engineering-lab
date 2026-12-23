@@ -20,6 +20,7 @@ import { tensionAt, teethCarrying } from '../src/mechanisms/chain-drive/closeup'
 import { KEY_ALLOW, STEEL_ALLOW, chainAllow, stressModel } from '../src/mechanisms/chain-drive/stress';
 import { LIMIT, NOMINAL, ORDER_AT, elongationOf, rollersAt } from '../src/mechanisms/chain-drive/measure';
 import { ANGLE_ALLOWED, mountedOf } from '../src/mechanisms/chain-drive/mounting';
+import { failureTorques } from '../src/mechanisms/chain-drive/overload';
 
 type P3 = [number, number, number];
 
@@ -300,5 +301,23 @@ describe('Roller chain drive', () => {
     const pose = mt.evaluate(mt.presets[0].values, P.D0.n1).poses.drum;
     expect(pose.origin).toEqual([P.DRUM.x, P.DRUM.y, 0]);
     expect(pose.axis).toEqual([0, 0, 1]);
+  });
+
+  it('overloaded, nothing slips: the motor stalls first, the hub keyways go before the chain', () => {
+    const f = failureTorques(P.D0);
+    expect(f.motor).toBeCloseTo(2.9 * P.D0.T1, 6);
+    // Every part holds more than the nominal; the large hub goes first, as it carries twice the torque.
+    const steel = Object.entries(f).filter(([k]) => k !== 'motor');
+    for (const [, T] of steel) expect(T).toBeGreaterThan(f.motor);
+    expect(Math.min(...steel.map(([, T]) => T))).toBe(f.hub2);
+    expect(f.chainYield).toBeLessThan(f.chainBreak);
+    // The chain breaks when its tight side reaches the breaking load.
+    expect((f.chainBreak * 2000) / P.D0.d1 + LD.chainState(P.D0, P.POWER_KW).F2).toBeCloseTo(P.CHAIN.Fu, 6);
+    // The study runs at the nominal and past the last failure.
+    const ov = chainDrive.overload!;
+    const r = ov.evaluate({ load: P.D0.T1 }, P.D0.n1);
+    expect(r.warnings.length).toBeGreaterThan(0);
+    const past = ov.evaluate({ load: f.chainBreak + 1 }, P.D0.n1);
+    expect(JSON.stringify(past.values)).not.toMatch(/NaN/);
   });
 });
