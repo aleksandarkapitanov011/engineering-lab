@@ -27,6 +27,9 @@ const PLOT_H = 260;
 /** A whole case runs in about this many seconds. */
 const SHOW_IN = 14;
 
+/** The colour scale worked out once, 512 steps. */
+const SCALE = Uint8Array.from({ length: 512 * 3 }, (_, i) => Math.round(rainbow(Math.floor(i / 3) / 511)[i % 3] * 255));
+
 export function createHeatPanel(def: HeatDef, on: { angles(): Record<string, number>; parts(): void; chosen(): void; map(w: number, h: number, colours: Uint8Array): void }): HeatPanel {
   let shown: HeatCase = def.cases[0];
   /** What was set in each case stays when another one is looked at. */
@@ -39,6 +42,7 @@ export function createHeatPanel(def: HeatDef, on: { angles(): Record<string, num
   let plotIndex = 0;
   let sinceText = 0;
   let sincePlot = 0;
+  let plotTakes = 0;
   let timer = 0;
   let later = 0;
   const ready = new Set(def.cases.filter((c) => !c.prepare));
@@ -101,11 +105,13 @@ export function createHeatPanel(def: HeatDef, on: { angles(): Record<string, num
     if (temperatures.length !== w * rowsN) [temperatures, colours] = [new Float32Array(w * rowsN), new Uint8Array(4 * w * rowsN)];
     run.temperatures(time, temperatures);
     const [lo, hi] = run.range;
-    temperatures.forEach((T, i) => {
-      const c = rainbow(Math.min(1, Math.max(0, (T - lo) / (hi - lo))));
-      for (let k = 0; k < 3; k++) colours[4 * i + k] = Math.round(c[k] * 255);
+    for (let i = 0; i < temperatures.length; i++) {
+      const c = 3 * Math.round(511 * Math.min(1, Math.max(0, (temperatures[i] - lo) / (hi - lo))));
+      colours[4 * i] = SCALE[c];
+      colours[4 * i + 1] = SCALE[c + 1];
+      colours[4 * i + 2] = SCALE[c + 2];
       colours[4 * i + 3] = 255;
-    });
+    }
     on.map(w, rowsN, colours);
     slider.value = String(time);
     clock.textContent = run.duration > 180 ? `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')} min` : `${fmt(time, 1)} s`;
@@ -237,9 +243,12 @@ export function createHeatPanel(def: HeatDef, on: { angles(): Record<string, num
         sinceText = 0;
         nowEl.replaceChildren(...rows(run.now(time)));
       }
-      if (sincePlot > 0.07 && run.plots[plotIndex].moving) {
+      // (A plot that takes long to draw is drawn less often: it gets a fifth of the time at most.)
+      if (sincePlot > Math.max(0.07, 5 * plotTakes) && run.plots[plotIndex].moving) {
         sincePlot = 0;
+        const from = performance.now();
         drawPlot();
+        plotTakes = 0.7 * plotTakes + (0.3 * (performance.now() - from)) / 1000;
       }
       return true;
     },

@@ -23,7 +23,7 @@ const FILM = { ring: 8000, skirt: 1800, land: 250, jet: 2500, mist: 350, oil: 10
 /** The liner is hotter than the water behind it: a little at rest, more under full load (heatCylinderCase.ts works it out). */
 const LINER = { rest: 12, full: 35, lag: 3 };
 /** Before and after the pull. */
-const EASY = { n: 4500, load: 0.12 };
+export const EASY = { n: 4500, load: 0.12 };
 /** Limits, °C: the alloy goes soft for good; the oil in the first groove turns to coke and the ring sticks. And the clearance cold, mm on the diameter, low on the skirt. */
 export const LIMIT = { crown: 330, groove: 250, gap: 0.11 };
 
@@ -40,7 +40,7 @@ export const pistonSection = (d = 1): Section => {
   return d === 1 ? (kept ??= make()) : make();
 };
 
-const linerT = (load: number, water: number): number => water + LINER.rest + (LINER.full - LINER.rest) * load;
+export const linerT = (load: number, water: number): number => water + LINER.rest + (LINER.full - LINER.rest) * load;
 /** What touches a face of the piston at a speed and load. */
 export function pistonTouch(n: number, load: number, jets: boolean, water: number): (f: Face) => Touch | null {
   const gas = gasCycle(n, load);

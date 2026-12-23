@@ -1,7 +1,8 @@
 /** The heat section of the bike, inside the engine: the gas of a working cycle, the piston. */
 import { describe, expect, it } from 'vitest';
 import { superbike } from '../src/mechanisms/superbike';
-import { BORE_R, COMP, CYLS, boreAxis, pinDistance } from '../src/mechanisms/superbike/engine';
+import { BORE_R, COMP, CYLS, DECK, LINER_END, VALVE_DZ, boreAxis, pinDistance, valveAxis, valveFace, valveLift } from '../src/mechanisms/superbike/engine';
+import { cylinderHeat, cylinderRun, exposed, fromPiston, sections, type CylinderRide } from '../src/mechanisms/superbike/heatCylinderCase';
 import { gasCycle } from '../src/mechanisms/superbike/heatGas';
 import { AL2618, PISTON, pistonHeat, pistonRun, pistonSection, type PistonRide } from '../src/mechanisms/superbike/heatPistonCase';
 import { runSection, section, type Run } from '../src/mechanisms/superbike/heatSection';
@@ -138,5 +139,99 @@ describe('the piston', () => {
       expect(place(p(-60, 0))).toBeNull();
     }
     expect(pistonSection().n).toBeGreaterThan(500);
+  });
+});
+
+describe('the cylinder and its valves', () => {
+  const HARD: CylinderRide = { n: 12000, load: 1, pull: 30, water: 90 };
+  const topOf = (d: Run, s = 30): number => {
+    const m = d.t.findIndex((t) => t >= s - 1e-9);
+    return Math.max(...d.T.subarray(m * d.sec.n, (m + 1) * d.sec.n));
+  };
+
+  it('energy: what comes in is what goes out and what is held, in the wall and in both valves', () => {
+    const d = cylinderHeat(HARD);
+    for (const r of [d.wall, d.E, d.I]) expect(balance(r)).toBeLessThan(1e-3);
+  });
+
+  it('the wall feels the gas for longer the nearer it is to the head, and at the bottom not at all', () => {
+    let last = 0;
+    for (let y = LINER_END; y < DECK; y += 6) {
+      const { share } = exposed(12000, 1, y);
+      expect(share).toBeGreaterThanOrEqual(last);
+      last = share;
+    }
+    expect(exposed(12000, 1, LINER_END + 2).share).toBe(0);
+    expect(exposed(12000, 1, DECK - 0.5).share).toBe(1);
+  });
+
+  it('the wall gets from the piston just what its rings and skirt give', () => {
+    const q = fromPiston(12000, 1, 90);
+    let W = 0;
+    for (let y = LINER_END + 0.5; y < DECK; y++) W += q(y) * 2 * Math.PI * (BORE_R / 1000) * 1e-3;
+    const p = pistonHeat({ ...FULL, pull: 300 });
+    const m = p.t.findIndex((t) => t >= 300 - 1e-9);
+    expect(W / (p.ways.rings[m] + p.ways.skirt[m])).toBeCloseTo(1, 2);
+  });
+
+  it('the wall by hand: the water takes over the heat through its film', () => {
+    const d = cylinderHeat({ ...HARD, pull: 200 }).wall;
+    const m = d.t.findIndex((t) => t >= 200 - 1e-9);
+    // Mean temperature of the wet outside over the water: Q / (h·A).
+    const over = d.ways.water[m] / (9000 * 2 * Math.PI * ((BORE_R + 7) / 1000) * 0.052);
+    expect(over).toBeGreaterThan(20);
+    expect(over).toBeLessThan(45);
+    expect(topOf(d, 200) - 90).toBeGreaterThan(over);
+  });
+
+  it('exhaust valve over intake valve over wall; each within what is measured in such engines', () => {
+    const d = cylinderHeat(HARD);
+    const [E, I, W] = [topOf(d.E), topOf(d.I), topOf(d.wall)];
+    expect(E).toBeGreaterThan(680);
+    expect(E).toBeLessThan(850);
+    expect(I).toBeGreaterThan(300);
+    expect(I).toBeLessThan(500);
+    expect(W).toBeGreaterThan(140);
+    expect(W).toBeLessThan(200);
+    expect(topOf(cylinderHeat({ ...HARD, load: 0.5 }).E)).toBeLessThan(E - 80);
+    expect(topOf(cylinderHeat({ ...HARD, water: 110 }).wall)).toBeGreaterThan(W + 10);
+    for (const c of cylinderRun(HARD).checks()) expect(c.safety, c.label.en).toBeGreaterThan(1);
+  });
+
+  it('the seat takes most of the heat of the exhaust valve', () => {
+    const { ways, t } = cylinderHeat(HARD).E;
+    const m = t.findIndex((x) => x >= 30 - 1e-9);
+    expect(ways.seat[m]).toBeGreaterThan(3 * ways.guide[m]);
+  });
+
+  it('colours the four walls and the sixteen valves where they stand, not the springs', () => {
+    const theta = 4.2;
+    const r = cylinderRun(HARD, theta);
+    const s = sections();
+    const [wall, valves] = r.fields.map((f) => f.place);
+    const T = new Float32Array(r.map.w * r.map.h);
+    r.temperatures(30, T);
+    const read = (q: [number, number] | null): number => T[Math.min(r.map.h - 1, Math.floor(q![1] * r.map.h)) * r.map.w + Math.floor(q![0] * r.map.w)];
+    // Points come in the frame of the part's body, or of the bike where it has none.
+    const part = superbike.parts.find((p) => p.id === 'cylinders')!;
+    expect(part.body).toBeUndefined();
+    const [ox, oy] = part.position!;
+    for (const c of CYLS) {
+      const u = boreAxis(c.bank);
+      const on = (up: number, side: number): [number, number, number] => [ox + u.x * up * S, oy + u.y * up * S, (c.z + side) * S];
+      expect(read(wall(on(DECK - 8, BORE_R + 0.3)))).toBeGreaterThan(read(wall(on(LINER_END + 3, BORE_R + 0.3))));
+      expect(wall(on(120, 0))).toBeNull();
+      for (const kind of ['I', 'E'] as const)
+        for (const dz of [-VALVE_DZ, VALVE_DZ]) {
+          const v = valveAxis(c.bank, kind);
+          const p = valveFace(c.bank, kind).setZ(c.z + dz).addScaledVector(v, -valveLift(c, kind, theta));
+          const near = (up: number, side = 0): [number, number, number] => [(p.x + v.x * up - v.y * side) * S, (p.y + v.y * up + v.x * side) * S, p.z * S];
+          expect(read(valves(near(1)))).toBeGreaterThan(kind === 'E' ? 600 : 300);
+          expect(read(valves(near(1)))).toBeLessThan(kind === 'E' ? 850 : 480);
+          expect(valves(near(40, 2.9))).not.toBeNull();
+          expect(valves(near(40, 11))).toBeNull();
+        }
+    }
+    expect(s.E.n).toBeGreaterThan(500);
   });
 });

@@ -1,5 +1,6 @@
 /** The heat section of the bike: the parts that get hot, each with its own calculation (heat*Case.ts). */
 import type { HeatDef } from '../../core/types';
+import { cylinderCase } from './heatCylinderCase';
 import { discCase } from './heatDiscCase';
 import { pistonCase } from './heatPistonCase';
 import { radiatorCase } from './heatRadiatorCase';
@@ -7,6 +8,6 @@ import { radiatorCase } from './heatRadiatorCase';
 export function createHeat(): HeatDef {
   return {
     title: { bg: 'Топлина', en: 'Heat' },
-    cases: [discCase(), pistonCase(), radiatorCase()],
+    cases: [discCase(), pistonCase(), cylinderCase(), radiatorCase()],
   };
 }

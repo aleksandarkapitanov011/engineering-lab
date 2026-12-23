@@ -46,11 +46,12 @@ export function section(rs: [number, number], ys: [number, number], d: number, s
   const cell = new Int32Array(nr * ny).fill(-1);
   const r: number[] = [];
   const y: number[] = [];
-  for (let i = 0; i < nr; i++)
-    for (let j = 0; j < ny; j++) {
-      const [a, b] = [rs[0] + (i + 0.5) * d, ys[0] + (j + 0.5) * d];
-      if (solid(a, b)) (cell[i * ny + j] = r.length), r.push(a), y.push(b);
-    }
+  // Numbered along the shorter side first: neighbours get near numbers (the work grows with the square of that).
+  for (let q = 0; q < nr * ny; q++) {
+    const [i, j] = ny > nr ? [q % nr, Math.floor(q / nr)] : [Math.floor(q / ny), q % ny];
+    const [a, b] = [rs[0] + (i + 0.5) * d, ys[0] + (j + 0.5) * d];
+    if (solid(a, b)) (cell[i * ny + j] = r.length), r.push(a), y.push(b);
+  }
   const m = d / 1000;
   const at = (i: number, j: number): number => (i < 0 || j < 0 || i >= nr || j >= ny ? -1 : cell[i * ny + j]);
   const links: Link[] = [];
