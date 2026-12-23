@@ -28,6 +28,28 @@ import {
   valveLift,
   wheelRate,
 } from '../src/mechanisms/superbike/physics';
+import {
+  BRAKE,
+  COOL,
+  A_MASTER,
+  A_PAD,
+  S_BEST,
+  WET,
+  afterUpshift,
+  brakeChain,
+  discHeat,
+  emergencyStop,
+  filmLoad,
+  filmThickness,
+  eccentricity,
+  BEARING,
+  grip,
+  meanPistonSpeed,
+  piston,
+  radiatorUA,
+  waterHeat,
+} from '../src/mechanisms/superbike/physicsMore';
+import { CRANK_R, ROD } from '../src/mechanisms/superbike/engine';
 import { I_TOTAL } from '../src/mechanisms/superbike/params';
 import { CYLS, valveLift as engineLift } from '../src/mechanisms/superbike/engine';
 
@@ -108,10 +130,63 @@ describe('superbike physics', () => {
   });
 });
 
+describe('superbike physics, pages 12–17', () => {
+  it('brakes: one pressure, forces as the areas, and enough torque to brake the wheel at 1 g', () => {
+    const b = brakeChain(1);
+    expect(b.pad / (b.finger * BRAKE.lever)).toBeCloseTo(A_PAD / A_MASTER, 9);
+    expect((b.p * A_PAD) / b.pad).toBeCloseTo(1, 9);
+    expect(brakeChain(0.5).torque).toBeLessThan(b.torque / 2); // (less load goes to the front)
+    expect(b.p / 1e5).toBeGreaterThan(10);
+    expect(b.p / 1e5).toBeLessThan(60);
+    expect(discHeat(200)).toBeCloseTo(4 * discHeat(100), 6);
+  });
+
+  it('ABS: the grip peaks at a small slip; the locked wheel needs a longer way', () => {
+    expect(grip(S_BEST)).toBeCloseTo(WET.peak, 9);
+    expect(grip(1)).toBeLessThan(WET.peak);
+    const abs = emergencyStop(100, true);
+    const locked = emergencyStop(100, false);
+    const ideal = (100 / 3.6) ** 2 / (2 * WET.peak * 9.81);
+    expect(abs.distance).toBeGreaterThan(ideal);
+    expect(abs.distance).toBeLessThan(ideal * 1.15);
+    expect(locked.distance).toBeGreaterThan(abs.distance * 1.1);
+    expect(Math.max(...locked.s)).toBeCloseTo(1, 3);
+    expect(Math.max(...abs.s.slice(0, 300))).toBeLessThan(0.35);
+  });
+
+  it('gear change: the revs drop less and less towards the top gears, with the same road speed', () => {
+    for (let k = 0; k < 5; k++) expect(speedKmh(afterUpshift(14000, k), k + 1)).toBeCloseTo(speedKmh(14000, k), 6);
+    expect(afterUpshift(14000, 4)).toBeGreaterThan(afterUpshift(14000, 0));
+  });
+
+  it('piston: the full stroke, r·ω²·(1 + r/l) at the top, less at the bottom', () => {
+    const w = (14000 * Math.PI) / 30;
+    expect(piston(180, 14000).x).toBeCloseTo(2 * CRANK_R, 6);
+    expect(piston(0, 14000).acc / ((CRANK_R / 1000) * w * w * (1 + CRANK_R / ROD))).toBeCloseTo(1, 4);
+    expect(-piston(180, 14000).acc).toBeLessThan(piston(0, 14000).acc);
+    expect(piston(0, 14000).acc / piston(0, 7000).acc).toBeCloseTo(4, 6);
+    expect(meanPistonSpeed(14000)).toBeCloseTo(24.97, 2);
+  });
+
+  it('cooling: the wind is enough on the move, at a standstill only the fans are', () => {
+    const away = (v: number, fan: boolean, T: number): number => radiatorUA(v, fan) * (T - COOL.air);
+    for (const v of [50, 130]) expect(away(v, false, COOL.full)).toBeGreaterThan(waterHeat(v));
+    expect(away(0, false, COOL.fanOn)).toBeLessThan(waterHeat(0));
+    expect(away(0, true, COOL.fanOff)).toBeGreaterThan(waterHeat(0));
+  });
+
+  it('oil film: it carries the load, and grows with the speed', () => {
+    expect(filmLoad(6000, eccentricity(6000)) / BEARING.load).toBeCloseTo(1, 6);
+    expect(filmThickness(14000)).toBeGreaterThan(filmThickness(1200));
+    expect(filmThickness(1200)).toBeGreaterThan(1);
+    expect(filmThickness(14000)).toBeLessThan(BEARING.c * 1000);
+  });
+});
+
 describe('superbike theory notebook', () => {
-  it('has eleven pages, each with 3–5 sentences in both languages', () => {
-    expect(theory).toHaveLength(11);
-    expect(new Set(theory.map((p) => p.id)).size).toBe(11);
+  it('has seventeen pages, each with 3–5 sentences in both languages', () => {
+    expect(theory).toHaveLength(17);
+    expect(new Set(theory.map((p) => p.id)).size).toBe(17);
     for (const p of theory) {
       expect(p.sentences.length).toBeGreaterThanOrEqual(3);
       expect(p.sentences.length).toBeLessThanOrEqual(5);

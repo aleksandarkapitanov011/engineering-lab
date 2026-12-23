@@ -1,4 +1,5 @@
 import type { QuizQuestion } from '../../core/types';
+import { A_MASTER, A_PAD, S_BEST } from './physicsMore';
 import { I_FINAL, I_PRIMARY, I_SIXTH, I_TOTAL, TRAIL, Z_F, Z_R } from './params';
 
 const L = (bg: string, en: string) => ({ bg: bg.replace(/(\d)\.(\d)/g, '$1,$2'), en });
@@ -43,5 +44,28 @@ export const quiz: QuizQuestion[] = [
     ],
     correct: 0,
     explain: L('При спиране вилката е конзола, запъната в скобите: моментът е най-голям горе. Леките тънки тръби отдолу намаляват неподресорената маса и колелото следва пътя по-добре.', 'Under braking the fork is a cantilever held in the clamps: the moment is largest at the top. The light thin tubes at the bottom cut the unsprung mass, so the wheel follows the road better.'),
+  },
+  {
+    q: L('Защо на буталата в спирачния апарат силата е по-голяма, отколкото на буталото в помпата?', 'Why is the force on the caliper pistons larger than on the piston of the pump?'),
+    options: [
+      L('Налягането е същото, но площта им е по-голяма', 'The pressure is the same, but their area is larger'),
+      L('Налягането расте по пътя през маркуча', 'The pressure grows on its way through the hose'),
+      L('Течността се нагрява и се разширява', 'The fluid heats up and expands'),
+      L('Дискът ги дърпа навътре', 'The disc pulls them in'),
+    ],
+    correct: 0,
+    explain: L(`F₂ = F₁·A₂/A₁. Тук площта зад една накладка е ${(A_PAD / A_MASTER).toFixed(1)} пъти по-голяма от тази на помпата. В замяна буталото в помпата трябва да мине по-дълъг път.`, `F₂ = F₁·A₂/A₁. Here the area behind one pad is ${(A_PAD / A_MASTER).toFixed(1)} times that of the pump. In return the piston of the pump has to travel further.`),
+  },
+  {
+    q: L('При какво приплъзване гумата спира най-добре?', 'At what slip does a tyre brake best?'),
+    options: [L(`Около ${Math.round(S_BEST * 100)} %`, `About ${Math.round(S_BEST * 100)} %`), L('0 % – без приплъзване', '0 % – no slip'), L('50 %', '50 %'), L('100 % – блокирано колело', '100 % – a locked wheel')],
+    correct: 0,
+    explain: L('Без никакво приплъзване гумата не предава спирачна сила, а блокирана се влачи и държи по-слабо. ABS държи колелото около най-доброто място.', 'With no slip at all a tyre passes on no braking force, and a locked one drags and grips less. The ABS keeps the wheel near the best point.'),
+  },
+  {
+    q: L('Оборотите се удвояват. Как се променя силата, нужна да обърне буталото в края на хода?', 'The revs double. How does the force needed to turn the piston round at the end of its stroke change?'),
+    options: [L('Става 4 пъти по-голяма', 'It becomes 4 times larger'), L('Става 2 пъти по-голяма', 'It becomes twice as large'), L('Става 8 пъти по-голяма', 'It becomes 8 times larger'), L('Не се променя', 'It does not change')],
+    correct: 0,
+    explain: L('F = m·r·ω²·(1 + r/l): силата зависи от квадрата на оборотите. Затова червената черта е толкова важна.', 'F = m·r·ω²·(1 + r/l): the force goes with the square of the revs. That is why the red line matters so much.'),
   },
 ];
