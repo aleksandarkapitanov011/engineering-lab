@@ -2,12 +2,18 @@
  * Notebook pages of the V-belt drive: why the wedge grips three times as hard as a flat belt, the tight and the slack
  * strand with Euler–Eytelwein, choosing the number of belts by the catalogue method, tensioning by the deflection
  * test with the load it puts on the shafts, and the fan law that makes a pulley change dangerous. Every number comes
- * from params.ts.
+ * from params.ts; the pages on creep, alignment, overload and the life of the belts take theirs from the Model-tab
+ * tools (loads.ts, mounting.ts, overload.ts, fatigue.ts).
  */
 import type { LText, TheoryPage } from '../../core/types';
 import { animated, arrowDefs, label, makeRoot, svg } from '../../ui/illus';
 import { fmt, lt } from '../../i18n';
-import { BETA1_DEG, D0, D1, D2, KS, LD, MU, MU_EFF, POWER_KW, RPM, SPA } from './params';
+import { ladderIllustration } from '../common/studyPages';
+import { BELT_LIFE, BELT_REQUIRED, fatigueOf } from './fatigue';
+import { beltState } from './loads';
+import { ALLOWED_DEG, mountedOf } from './mounting';
+import { BREAKDOWN, failureTorques } from './overload';
+import { BETA1_DEG, D0, D1, D2, KS, LD, MU, MU_EFF, POWER_KW, RPM, SLIP, SPA } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const INK = 'var(--text)';
@@ -265,6 +271,199 @@ function fanPage(host: HTMLElement) {
   });
 }
 
+// ------------------------------------------------------------------ 6. Creep and the active arc
+
+const RUN = beltState(D0, POWER_KW, 1);
+/** The power the grip passes at T₀, kW. */
+const PEAK_P = (RUN.FuMax * RUN.z * RUN.v) / 1000;
+
+/** The small pulley: the idle arc and the active arc at the exit growing with the power until the belt slips. */
+function creepPage(host: HTMLElement) {
+  const root = makeRoot(host, 400, 300);
+  const c = { x: 260, y: 160, r: 82 };
+  const beta = D0.beta1;
+  const delta = (beta - Math.PI) / 2;
+  // Screen angles (y down): the belt comes in at the bottom, wraps the right side and leaves at the top.
+  const aIn = Math.PI / 2 + delta;
+  const aOut = -Math.PI / 2 - delta;
+  const P = (a: number, r = c.r): [number, number] => [c.x + r * Math.cos(a), c.y + r * Math.sin(a)];
+  const arcPath = (a0: number, a1: number, r: number): string => {
+    let d = '';
+    for (let k = 0; k <= 40; k++) {
+      const [x, y] = P(a0 + ((a1 - a0) * k) / 40, r);
+      d += `${k ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)} `;
+    }
+    return d;
+  };
+  svg('circle', { cx: c.x, cy: c.y, r: c.r - 6, fill: STEEL, stroke: INK, 'stroke-width': 1.4 }, root);
+  svg('circle', { cx: c.x, cy: c.y, r: 10, fill: 'var(--paper, #fff)', stroke: INK, 'stroke-width': 1.2 }, root);
+  const [bx, by] = P(aIn);
+  const [tx, ty] = P(aOut);
+  const tight = svg('line', { x1: 20, y1: by, x2: bx, y2: by, stroke: RED, 'stroke-width': 6 }, root);
+  const slack = svg('line', { x1: tx, y1: ty, x2: 20, y2: ty, stroke: BLUE, 'stroke-width': 3 }, root);
+  svg('path', { d: arcPath(aIn, aOut, c.r), fill: 'none', stroke: BELT, 'stroke-width': 6 }, root);
+  const active = svg('path', { d: '', fill: 'none', stroke: ACC, 'stroke-width': 7 }, root);
+  label(root, 30, by - 10, 'F₁', { size: 14, color: RED, weight: 700, anchor: 'start' });
+  label(root, 30, ty - 10, 'F₂', { size: 14, color: BLUE, weight: 700, anchor: 'start' });
+  label(root, c.x + c.r + 6, c.y + 50, lt(L('покойна', 'idle')), { size: 12, color: DIM, anchor: 'start' });
+  const actLab = label(root, 0, 0, lt(L('работна φ', 'active φ')), { size: 12, color: ACC, weight: 700, anchor: 'start' });
+  const head = label(root, 20, 26, '', { size: 13, anchor: 'start', weight: 700, color: ACC });
+  const top = Math.min(1.08 * PEAK_P, 15);
+  return animated(root, (t) => {
+    const u = 0.5 - 0.5 * Math.cos((t / 6) * Math.PI);
+    const power = 0.3 + (top - 0.3) * u;
+    const s = beltState(D0, power, 1);
+    const phi = Math.min(beta, s.active);
+    const slips = s.slipSafety < 1;
+    active.setAttribute('d', arcPath(aOut + phi, aOut, c.r));
+    active.setAttribute('stroke', slips ? RED : ACC);
+    const [lx, ly] = P(aOut + phi / 2, c.r + 12);
+    actLab.setAttribute('x', String(lx));
+    actLab.setAttribute('y', String(ly));
+    tight.setAttribute('stroke-width', String(3 + 5 * Math.min(1, s.F1 / 700)));
+    slack.setAttribute('stroke-width', String(3 + 5 * Math.min(1, s.F2 / 700)));
+    head.textContent = lt(
+      slips
+        ? L(`${fmt(power, 1)} kW: φ запълва ${fmt(BETA1_DEG, 0)}° – приплъзва`, `${fmt(power, 1)} kW: φ fills ${fmt(BETA1_DEG, 0)}° – it slips`)
+        : L(`${fmt(power, 1)} kW: φ = ${fmt((phi * 180) / Math.PI, 0)}° от ${fmt(BETA1_DEG, 0)}°`, `${fmt(power, 1)} kW: φ = ${fmt((phi * 180) / Math.PI, 0)}° of ${fmt(BETA1_DEG, 0)}°`),
+    );
+    head.setAttribute('fill', slips ? RED : ACC);
+  });
+}
+
+// ------------------------------------------------------------------ 7. Alignment
+
+const OFF3 = mountedOf(D0, 3, 0, 0, 1);
+const MIX = mountedOf(D0, 2, 0.3, 0, 1);
+
+/** Top view of the two pulleys: an offset grows, then an angle; the bar adds them up against 0.5°. */
+function alignPage(host: HTMLElement) {
+  const root = makeRoot(host, 400, 300);
+  const y0 = 110;
+  const xm = 90;
+  const xf = 300;
+  const W = 34; // pulley width on the page
+  const ex = 6; // the offset and the angle drawn this many times larger (on top of the page scale)
+  svg('rect', { x: xm - 44, y: y0 - W / 2, width: 88, height: W, fill: STEEL, stroke: INK, 'stroke-width': 1.2 }, root);
+  const fan = svg('rect', { x: xf - 62, y: y0 - W / 2, width: 124, height: W, fill: STEEL, stroke: INK, 'stroke-width': 1.2 }, root);
+  const belt = svg('line', { x1: xm, y1: y0, x2: xf, y2: y0, stroke: BELT, 'stroke-width': 5 }, root);
+  svg('line', { x1: 20, y1: y0 - W / 2, x2: 385, y2: y0 - W / 2, stroke: '#d9a400', 'stroke-width': 2 }, root);
+  label(root, 22, y0 - W / 2 - 8, lt(L('линия по челото', 'straight edge')), { size: 11, color: '#b08600', anchor: 'start' });
+  label(root, xm, y0 + W / 2 + 18, `ø${D1}`, { size: 12, color: DIM });
+  label(root, xf, y0 + W / 2 + 18, `ø${D2}`, { size: 12, color: DIM });
+  // The bar of the allowed misalignment.
+  const bar = { x: 40, y: 220, w: 320, h: 18 };
+  const scale = 1.4 * ALLOWED_DEG;
+  svg('rect', { x: bar.x, y: bar.y, width: bar.w, height: bar.h, fill: 'var(--line)' }, root);
+  const offBar = svg('rect', { x: bar.x, y: bar.y, width: 0, height: bar.h, fill: GREEN }, root);
+  const angBar = svg('rect', { x: bar.x, y: bar.y, width: 0, height: bar.h, fill: '#7fd8a6' }, root);
+  const limX = bar.x + (ALLOWED_DEG / scale) * bar.w;
+  svg('line', { x1: limX, y1: bar.y - 6, x2: limX, y2: bar.y + bar.h + 6, stroke: RED, 'stroke-width': 2, 'stroke-dasharray': '4 3' }, root);
+  label(root, limX, bar.y + bar.h + 20, `${fmt(ALLOWED_DEG, 1)}°`, { size: 12, color: RED, weight: 700 });
+  const head = label(root, 20, 26, '', { size: 13, anchor: 'start', weight: 700, color: ACC });
+  return animated(root, (t) => {
+    const u = (t % 8) / 8;
+    const off = 2 * Math.min(1, u / 0.4);
+    const ang = 0.3 * Math.min(1, Math.max(0, (u - 0.45) / 0.35));
+    const m = mountedOf(D0, off, ang, 0, 1);
+    const dy = off * ex * 1.2;
+    fan.setAttribute('transform', `translate(0 ${dy.toFixed(1)}) rotate(${(-ang * ex * 4).toFixed(2)} ${xf} ${y0})`);
+    belt.setAttribute('y2', String(y0 + dy));
+    offBar.setAttribute('width', String((m.offsetDeg / scale) * bar.w));
+    angBar.setAttribute('x', String(bar.x + (m.offsetDeg / scale) * bar.w));
+    angBar.setAttribute('width', String((m.angularDeg / scale) * bar.w));
+    const bad = m.use > 1;
+    offBar.setAttribute('fill', bad ? RED : GREEN);
+    angBar.setAttribute('fill', bad ? '#ff8a6a' : '#7fd8a6');
+    head.textContent = lt(
+      L(
+        `Δ = ${fmt(off, 1)} mm (${fmt(m.offsetDeg, 2)}°) + α = ${fmt(ang, 2)}° = ${fmt(m.totalDeg, 2)}°`,
+        `Δ = ${fmt(off, 1)} mm (${fmt(m.offsetDeg, 2)}°) + α = ${fmt(ang, 2)}° = ${fmt(m.totalDeg, 2)}°`,
+      ),
+    );
+    head.setAttribute('fill', bad ? RED : ACC);
+  });
+}
+
+// ------------------------------------------------------------------ 8. Overload
+
+const FT = failureTorques(D0);
+const overloadPage = ladderIllustration({
+  rungs: [
+    { label: L('Ремъците приплъзват', 'The belts slip'), at: FT.belts, kind: 'function' },
+    { label: L('Двигателят спира', 'The motor stalls'), at: FT.motor, kind: 'function' },
+    { label: L('Втулката на вентилатора', 'The fan bush slips'), at: FT.bush2, kind: 'function' },
+    { label: L('Втулката на двигателя', 'The motor bush slips'), at: FT.bush1, kind: 'function' },
+    { label: L('Каналът във вала на вентилатора', 'The keyway in the fan shaft'), at: FT.fanKeyway, kind: 'yield' },
+    { label: L('Каналът във вала на двигателя', 'The keyway in the motor shaft'), at: FT.motorKeyway, kind: 'yield' },
+    { label: L('Шпонките', 'The keys'), at: Math.min(FT.fanKey, FT.motorKey), kind: 'yield' },
+    { label: L('Валовете се усукват', 'The shafts twist'), at: Math.min(FT.fanShaft, FT.motorShaft), kind: 'yield' },
+  ],
+  nominal: D0.T1,
+  max: Math.ceil((1.08 * Math.max(FT.fanShaft, FT.motorShaft)) / 100) * 100,
+  unit: 'N·m',
+  caption: L('моментът расте – лентите светват една след друга', 'the torque grows – the bars light up one by one'),
+});
+
+// ------------------------------------------------------------------ 9. The life of the belts
+
+const LIFE = (k: number, temp = BELT_LIFE.refTemp): number => fatigueOf(D0, POWER_KW, k, temp).belt.hours;
+const K_SLIP = (() => {
+  let k = 0.75;
+  while (k < 1.5 && beltState(D0, POWER_KW, k).slipSafety < 1) k += 0.005;
+  return k;
+})();
+
+/** Belt life against the tension (log hours) at 30 and 50 °C, with a point running along it. */
+function lifePage(host: HTMLElement) {
+  const root = makeRoot(host, 400, 300);
+  const box = { l: 56, r: 380, t: 50, b: 236 };
+  const k0 = 0.75;
+  const k1 = 2;
+  const X = (k: number): number => box.l + ((k - k0) / (k1 - k0)) * (box.r - box.l);
+  const Y = (H: number): number => box.b - ((Math.log10(Math.min(1e6, Math.max(10, H))) - 1) / 5) * (box.b - box.t);
+  for (let e = 1; e <= 6; e++) {
+    svg('line', { x1: box.l, y1: Y(10 ** e), x2: box.r, y2: Y(10 ** e), stroke: 'var(--line)', 'stroke-width': 1 }, root);
+    label(root, box.l - 6, Y(10 ** e) + 4, `10${'⁰¹²³⁴⁵⁶'[e]}`, { size: 11, anchor: 'end', color: DIM });
+  }
+  for (let k = 1; k <= 2.001; k += 0.5) {
+    svg('line', { x1: X(k), y1: box.t, x2: X(k), y2: box.b, stroke: 'var(--line)', 'stroke-width': 1 }, root);
+    label(root, X(k), box.b + 16, fmt(k, 1), { size: 11, color: DIM });
+  }
+  label(root, box.r, box.b + 32, 'T / T₀', { size: 12, anchor: 'end', weight: 600 });
+  label(root, box.l, box.t - 8, lt(L('живот на ремъците, h', 'belt life, h')), { size: 12, anchor: 'start', weight: 600 });
+  svg('line', { x1: box.l, y1: Y(BELT_REQUIRED), x2: box.r, y2: Y(BELT_REQUIRED), stroke: RED, 'stroke-width': 1.2, 'stroke-dasharray': '5 4' }, root);
+  label(root, box.r - 2, Y(BELT_REQUIRED) - 5, `${fmt(BELT_REQUIRED, 0)} h`, { size: 11, anchor: 'end', color: RED });
+  const curve = (temp: number): string => {
+    let d = '';
+    for (let i = 0; i <= 120; i++) {
+      const k = k0 + ((k1 - k0) * i) / 120;
+      d += `${i ? 'L' : 'M'}${X(k).toFixed(1)} ${Y(LIFE(k, temp)).toFixed(1)} `;
+    }
+    return d;
+  };
+  svg('path', { d: curve(50), fill: 'none', stroke: DIM, 'stroke-width': 1.4, 'stroke-dasharray': '5 4' }, root);
+  label(root, X(1.9), Y(LIFE(1.9, 50)) + 16, '50 °C', { size: 11, anchor: 'middle', color: DIM });
+  svg('path', { d: curve(BELT_LIFE.refTemp), fill: 'none', stroke: ACC, 'stroke-width': 2.4 }, root);
+  const dot = svg('circle', { cx: 0, cy: 0, r: 5.5, fill: GREEN }, root);
+  const head = label(root, box.l, 24, '', { size: 13, anchor: 'start', weight: 700, color: ACC });
+  return animated(root, (t) => {
+    const u = 0.5 - 0.5 * Math.cos((t / 6) * Math.PI);
+    const k = 0.77 + 1.13 * u;
+    const H = LIFE(k);
+    dot.setAttribute('cx', String(X(k)));
+    dot.setAttribute('cy', String(Y(H)));
+    const bad = H < BELT_REQUIRED;
+    dot.setAttribute('fill', bad ? RED : GREEN);
+    head.textContent = lt(
+      k < K_SLIP
+        ? L(`${fmt(k, 2)}·T₀: приплъзва – ${fmt(H, 0)} h`, `${fmt(k, 2)}·T₀: slips – ${fmt(H, 0)} h`)
+        : L(`${fmt(k, 2)}·T₀: ${fmt(H, 0)} h`, `${fmt(k, 2)}·T₀: ${fmt(H, 0)} h`),
+    );
+    head.setAttribute('fill', bad ? RED : ACC);
+  });
+}
+
 export const theory: TheoryPage[] = [
   {
     id: 'wedge',
@@ -350,5 +549,73 @@ export const theory: TheoryPage[] = [
     },
     formula: 'P<sub>2</sub> / P<sub>1</sub> = (n<sub>2</sub> / n<sub>1</sub>)<sup>3</sup>',
     illustration: fanPage,
+  },
+  {
+    id: 'creep',
+    title: L('Пълзене и работна дъга', 'Creep and the active arc'),
+    sentences: [
+      L(`Ремъкът е еластичен: на малката шайба влиза с F₁ = ${fmt(RUN.F1, 0)} N, излиза с F₂ = ${fmt(RUN.F2, 0)} N – по пътя ==се скъсява== и пълзи назад по венеца.`, `A belt is elastic: it comes onto the small pulley with F₁ = ${fmt(RUN.F1, 0)} N and leaves with F₂ = ${fmt(RUN.F2, 0)} N – on the way it ==shortens== and creeps back over the rim.`),
+      L(`Не по цялата дъга: в **покойната дъга** седи неподвижно, а пълзи и сменя опъването си само в **работната дъга** φ – тук ${fmt((RUN.active * 180) / Math.PI, 0)}° от ${fmt(BETA1_DEG, 0)}°.`, `Not over the whole arc: over the **idle arc** it sits still, and it creeps and changes its tension only over the **active arc** φ – here ${fmt((RUN.active * 180) / Math.PI, 0)}° of ${fmt(BETA1_DEG, 0)}°.`),
+      L(`Пълзенето струва около ${fmt(100 * SLIP, 0)} % от оборотите: затова ремъчната предавка няма точно отношение.`, `The creep costs about ${fmt(100 * SLIP, 0)} % of the speed: that is why a belt drive has no exact ratio.`),
+      L('С товара работната дъга расте. Когато __запълни цялата дъга__ на малката шайба, пълзенето става приплъзване.', 'The active arc grows with the load. When it __fills the whole arc__ of the small pulley, creep becomes slip.'),
+    ],
+    annotations: {
+      caption: L('фиг. 6 – мощността расте, работната дъга също', 'fig. 6 – the power grows, and so does the active arc'),
+      formulaNote: L('същата формула на Ойлер, решена за ъгъла', 'the same Euler formula, solved for the angle'),
+      sticky: L('Инструментът **Дъга** в Модел показва опъването на всяко парче ремък.', 'The **Arc** tool in Model shows the tension of every piece of the belt.'),
+    },
+    formula: 'φ = ln((F<sub>1</sub> − F<sub>c</sub>) / (F<sub>2</sub> − F<sub>c</sub>)) / μ′ ≤ β<sub>1</sub>',
+    illustration: creepPage,
+  },
+  {
+    id: 'align',
+    title: L('Шайбите в една равнина', 'The pulleys in one plane'),
+    sentences: [
+      L('Линия, опряна на челото на малката шайба, трябва да допре ==челото на голямата в две точки==.', 'A straight edge laid on the face of the small pulley must touch ==the face of the large one at two points==.'),
+      L(`Клиновият ремък понася около **${fmt(ALLOWED_DEG, 1)}°** общо. Отместване Δ се превръща в ъгъл atan(Δ/a): ${fmt(3, 0)} mm на ${fmt(D0.a, 0)} mm са ${fmt(OFF3.offsetDeg, 2)}°.`, `A V-belt takes about **${fmt(ALLOWED_DEG, 1)}°** in all. An offset Δ becomes an angle atan(Δ/a): ${fmt(3, 0)} mm over ${fmt(D0.a, 0)} mm is ${fmt(OFF3.offsetDeg, 2)}°.`),
+      L(`Отместването и ъгълът на вала ==се събират==: 2 mm и 0,3° поотделно минават, заедно са ${fmt(MIX.totalDeg, 2)}° – ${fmt(100 * MIX.use, 0)} %.`, `The offset and the angle of the shaft ==add up==: 2 mm and 0.3° pass each alone, together they are ${fmt(MIX.totalDeg, 2)}° – ${fmt(100 * MIX.use, 0)} %.`),
+      L('Разминатият ремък влиза в канала встрани, __трие едната си страна__, обръща се и изскача.', 'A misaligned belt enters the groove to one side, __rubs one of its flanks__, turns over and jumps off.'),
+    ],
+    annotations: {
+      caption: L('фиг. 7 – шайбите отгоре; отместването и ъгълът са преувеличени', 'fig. 7 – the pulleys from above; the offset and the angle exaggerated'),
+      formulaNote: L('a – междуосие; α – ъгъл между валовете', 'a – centre distance; α – angle between the shafts'),
+      warning: L('Сменя се **целият комплект** ремъци: нов до стар носи повечето товар и се износва бързо.', 'The **whole set** of belts is changed: a new one next to old ones carries most of the load and wears fast.'),
+    },
+    formula: 'atan(Δ / a) + α ≤ 0,5°',
+    illustration: alignPage,
+  },
+  {
+    id: 'overload',
+    title: L('Кое поддава първо', 'What gives way first'),
+    sentences: [
+      L(`Номиналният момент е ${fmt(D0.T1, 1)} N·m. Първи поддават ==ремъците== – приплъзват при ${fmt(FT.belts, 0)} N·m, едва ${fmt(FT.belts / D0.T1, 1)} пъти повече.`, `The nominal torque is ${fmt(D0.T1, 1)} N·m. The ==belts== give way first – they slip at ${fmt(FT.belts, 0)} N·m, only ${fmt(FT.belts / D0.T1, 1)} times as much.`),
+      L(`Двигателят не дава повече от ${fmt(BREAKDOWN, 1)}·T_N = ${fmt(FT.motor, 0)} N·m. Конусните втулки държат с триене до ${fmt(FT.bush2, 0)} и ${fmt(FT.bush1, 0)} N·m.`, `The motor gives no more than ${fmt(BREAKDOWN, 1)}·T_N = ${fmt(FT.motor, 0)} N·m. The taper bushes grip by friction up to ${fmt(FT.bush2, 0)} and ${fmt(FT.bush1, 0)} N·m.`),
+      L('Шпонката във втулката е **резерв**: носи момента едва след като втулката се превърти.', 'The key in a bush is a **reserve**: it carries the torque only after the bush has slipped.'),
+      L(`Валовете се усукват чак при около ${fmt(Math.min(FT.fanShaft, FT.motorShaft), 0)} N·m. Предавката е __сама на себе си предпазител__ – докато ремъците не са пренапънати.`, `The shafts twist only at about ${fmt(Math.min(FT.fanShaft, FT.motorShaft), 0)} N·m. The drive is __its own fuse__ – as long as the belts are not over-tensioned.`),
+    ],
+    annotations: {
+      caption: L('фиг. 8 – синьо: спира да работи, оранжево: провлачва се', 'fig. 8 – blue: stops working, orange: yields'),
+      formulaNote: L('всички моменти са на вала на двигателя', 'all torques at the motor shaft'),
+      warning: L('Пренапънатите ремъци **не приплъзват** – тогава ударът отива в лагерите и валовете.', 'Over-tensioned belts **do not slip** – then the shock goes into the bearings and the shafts.'),
+    },
+    formula: 'T<sub>grip</sub> = z · F<sub>u,max</sub> · d<sub>1</sub> / 2,  F<sub>u,max</sub> = 2·(T − F<sub>c</sub>)·(e − 1)/(e + 1)',
+    illustration: overloadPage,
+  },
+  {
+    id: 'life',
+    title: L('Колко живее ремъкът', 'How long a belt lives'),
+    sentences: [
+      L(`При всяка обиколка ремъкът ==се огъва два пъти==. Най-тежко е там, където опънатият клон завива по малката шайба: F₁ плюс огъването.`, `On every round a belt ==bends twice==. It is hardest where the tight strand turns over the small pulley: F₁ plus the bending.`),
+      L(`Животът пада стръмно с тази сила – тук като на ${BELT_LIFE.m}-та степен. Отпуснат ремък **приплъзва и изгаря**, пренапънат **се уморява**.`, `The life falls steeply with that force – here as its ${BELT_LIFE.m}th power. A slack belt **slips and burns**, an over-tight one **tires**.`),
+      L(`При T₀ ремъците живеят около ${fmt(LIFE(1), 0)} h, при 1,5·T₀ – ${fmt(LIFE(1.5), 0)} h. Затова опъването на нов комплект се __проверява отново__ след разработването.`, `At T₀ the belts live about ${fmt(LIFE(1), 0)} h, at 1.5·T₀ ${fmt(LIFE(1.5), 0)} h. So the tension of a new set is __checked again__ after the run-in.`),
+      L(`Топлината старее гумата: всеки ${BELT_LIFE.halving} °C над ${BELT_LIFE.refTemp} °C разполовяват живота. Предпазителят на ремъците трябва да диша.`, `Heat ages the rubber: every ${BELT_LIFE.halving} °C above ${BELT_LIFE.refTemp} °C halves the life. The belt guard must breathe.`),
+    ],
+    annotations: {
+      caption: L('фиг. 9 – животът според опъването при 30 и 50 °C', 'fig. 9 – the life against the tension at 30 and 50 °C'),
+      formulaNote: L('оценка за тенденцията, не каталог', 'an estimate of the trend, not a catalogue'),
+      sticky: L('Ремъците са **консуматив**: сменят се по план, а валовете и лагерите остават.', 'Belts are a **consumable**: they are changed on schedule, while the shafts and the bearings stay.'),
+    },
+    formula: 'H ∝ (F<sub>1</sub> + F<sub>b</sub>)<sup>−11</sup> · 2<sup>−(ϑ − 30)/10</sup>',
+    illustration: lifePage,
   },
 ];
