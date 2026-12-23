@@ -17,6 +17,7 @@ import * as P from '../src/mechanisms/v-belt-drive/params';
 import * as LD from '../src/mechanisms/v-belt-drive/loads';
 import { pointAt, tensionLoop } from '../src/mechanisms/v-belt-drive/closeup';
 import { stressModel, IRON_ALLOW } from '../src/mechanisms/v-belt-drive/stress';
+import { ALLOWED_DEG, mountedOf } from '../src/mechanisms/v-belt-drive/mounting';
 
 type P3 = [number, number, number];
 
@@ -229,6 +230,34 @@ describe('V-belt drive', () => {
     const r = vBeltDrive.stress!.evaluate({ power: P.POWER_KW, k: 1, screw: 20 }, P.RPM, { motor: 0.3, fan: 0.2 });
     expect(r.warnings[0].level).toBe('ok');
     for (const f of r.fields) for (const p of [[60, 10, 40], [0, -30, 57], [-30, 20, -100]] as P3[]) expect(Number.isFinite(f.stress(p))).toBe(true);
+  });
+
+  it('the mounting view adds the offset and the angle and finds the wrong fitting', () => {
+    const mt = vBeltDrive.mounting!;
+    const levels = (v: Record<string, number>) => mt.evaluate(v, P.RPM).warnings.map((w) => w.level);
+    // Every preset gives a full result; the right one is the only one without an error.
+    for (const pr of mt.presets) {
+      const r = mt.evaluate(pr.values, P.RPM);
+      expect(r.warnings.length).toBeGreaterThan(0);
+      expect(JSON.stringify(r.values)).not.toMatch(/NaN|Infinity/);
+    }
+    expect(levels(mt.presets[0].values)).toEqual(['ok']);
+    // 5 mm over the centre distance is within the limit alone; 2 mm and 0.3° are each fine but together too much.
+    const off = mountedOf(P.D0, 5, 0, 0, 1);
+    expect(off.offsetDeg).toBeCloseTo(Math.atan(5 / P.D0.a) * (180 / Math.PI), 9);
+    expect(mountedOf(P.D0, 0, 0.3, 0, 1).use).toBeLessThan(1);
+    expect(mountedOf(P.D0, 2, 0, 0, 1).use).toBeLessThan(1);
+    expect(mountedOf(P.D0, 2, 0.3, 0, 1).totalDeg).toBeGreaterThan(ALLOWED_DEG);
+    expect(levels({ offset: 0, angular: 1, mixed: 0, fitting: 1 })).toContain('error');
+    // A mixed set loads the new belt more.
+    const mixed = mountedOf(P.D0, 0, 0, 1, 1);
+    expect(mixed.shareNew).toBeGreaterThan(0.55);
+    expect(levels({ offset: 0, angular: 0, mixed: 0, fitting: 2 })).toEqual(['error']);
+    expect(levels({ offset: 0, angular: 0, mixed: 0, fitting: 3 })).toEqual(['error']);
+    // The fan pulley stays where it is when nothing is wrong: its middle maps to the pulley centre.
+    const pose = mt.evaluate(mt.presets[0].values, P.RPM).poses.fan;
+    expect(pose.origin).toEqual([P.FAN.x, P.FAN.y, 0]);
+    expect(pose.axis).toEqual([0, 0, 1]);
   });
 
   it('draws every sheet', () => {
