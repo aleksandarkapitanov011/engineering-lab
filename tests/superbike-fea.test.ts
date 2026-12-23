@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONVERGENCE, carrierSolution, solveCarrier, solveStudy, sprocketSolution, tightSeat } from '../src/mechanisms/superbike/stress';
 import { plateMesh, slot } from '../src/mechanisms/superbike/fea';
 import { CARRIER } from '../src/mechanisms/superbike/brakes';
-import { REAR_SEATS } from '../src/mechanisms/superbike/chain';
+import { CHAIN_Z, REAR_SEATS } from '../src/mechanisms/superbike/chain';
 import { DISC_Z } from '../src/mechanisms/superbike/glb';
 import { S, Z_R } from '../src/mechanisms/superbike/params';
 import { superbike } from '../src/mechanisms/superbike';
@@ -115,6 +115,21 @@ describe('track bike FEA – the view', () => {
     const ratio = b.checks[0].stress / a.checks[0].stress;
     expect(ratio).toBeCloseTo(bikeForces(9500, 0, 1, 80, 60).brake.Bf / bikeForces(9500, 0, 0.5, 80, 60).brake.Bf, 6);
     expect(ratio).toBeGreaterThan(2);
+  });
+
+  it('the colours follow the load, not the wheel: the sprocket is hot at the tight run however the wheel stands', () => {
+    const z = CHAIN_Z * S;
+    for (const wheelR of [0, 0.35, 1.7, -4]) {
+      const field = stress.evaluate({ part: 2, k: 1 }, 9500, { wheelR }).fields[0].stress;
+      const around = Array.from({ length: 720 }, (_, i) => {
+        const a = (i / 720) * 2 * Math.PI;
+        const r = (REAR_SEATS.r - REAR_SEATS.seat - 0.5) * S;
+        return { a, s: field([r * Math.cos(a), r * Math.sin(a), z]) };
+      });
+      const hot = around.reduce((b, q) => (q.s > b.s ? q : b));
+      // The chain's top run leaves the sprocket at the top.
+      expect(Math.abs(hot.a - Math.PI / 2), `wheel at ${wheelR}`).toBeLessThan(0.35);
+    }
   });
 
   it('no throttle, no sprocket stress; full throttle loads it', () => {

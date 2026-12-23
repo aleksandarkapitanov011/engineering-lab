@@ -21,6 +21,8 @@ const R_RING = 34.5;
 const DIR = new THREE.Vector3(-0.15, -0.1, 1).normalize();
 /** Along the bar: the grip, and the master cylinder's clamp (its middle). */
 const GRIP = [96, 200];
+/** The bar for its stress analysis: radius [mm along the bar, mm] (the boss runs out into it), the grip. */
+export const BAR_SHAPE = { radius: [[-4, 17.5], [2, 17.5], [5, 16.8], [11, 14.6], [14, 14.2], [16.5, 14.2], [17.3, 11], [202, 11]], grip: GRIP } as const;
 const M = 27;
 /** The lever's pivot pin (bar frame, along its y). */
 export const LEVER_PIVOT = new THREE.Vector3(76, 0, M + 12);

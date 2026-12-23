@@ -10,7 +10,7 @@ import type { CloseUpDef, CloseUpOverlay, FlowDef, FlowOverlay3D, FlowState, For
 import { solveSpeeds } from '../core/kinematics';
 import { fmt, lt, t, tr } from '../i18n';
 import { Viewer, webglAvailable } from '../three/viewer';
-import { MechanismScene } from '../three/mechanismScene';
+import { MechanismScene, type StressColour } from '../three/mechanismScene';
 import { ForceArrows } from '../three/forceArrows';
 import { cssColour, legendGradient, rainbow, scaleValue, type StressMode } from '../three/colormap';
 import { h, fromHTML } from '../ui/dom';
@@ -35,6 +35,8 @@ function translateCtx(ctx: CanvasRenderingContext2D): CanvasRenderingContext2D {
 
 /** Extra slow motion in the close-up so the contact can be followed by eye. */
 const CLOSEUP_SLOWDOWN = 10;
+/** Colour (sRGB) of the places of a part that its stress analysis leaves out, and how solid they are drawn. */
+const NOT_WORKED_OUT: [number, number, number, number] = [0.45, 0.5, 0.58, 0.16];
 
 export const VISUAL_SCALE = 1 / SLOWED_DEFAULT;
 
@@ -1316,15 +1318,20 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
         () => scene?.bodyAngles() ?? {},
         (r, mode, max) => {
           if (panel !== 'stress' || !scene) return;
-          const fields = new Map<string, (p: [number, number, number]) => [number, number, number]>();
-          for (const f of r.fields) fields.set(f.partId, (p) => rainbow(scaleValue(mode, f.stress(p), f.allowable, max)));
+          const fields = new Map<string, StressColour>();
+          for (const f of r.fields) fields.set(f.partId, (p) => {
+            const s = f.stress(p);
+            // (Exactly 0 where nothing is worked out: grey and see-through, not the blue of a low stress.)
+            return s > 0 || !max ? rainbow(scaleValue(mode, s, f.allowable, max)) : NOT_WORKED_OUT;
+          });
           // Another part chosen in the panel: closer to it, from where the camera looks.
           const shown = r.fields.map((f) => f.partId);
-          if (stressShown && stressShown !== shown.join() && viewer) {
-            const s = scene.boundingSphere(shown);
+          const chosen = [...shown, ...r.checks.map((c) => c.label.en)].join();
+          if (stressShown && stressShown !== chosen && viewer) {
+            const s = scene.fieldSphere(new Map(r.fields.map((f) => [f.partId, f.stress]))) ?? scene.boundingSphere(shown);
             viewer.viewFrom(viewer.viewDirection(), [s.center.x, s.center.y, s.center.z], s.radius * 1.15, true);
           }
-          stressShown = shown.join();
+          stressShown = chosen;
           const painted = scene.paintStress(fields);
           void viewer?.warmUp(); // (the first time: the few shaders of this look, in the background)
           void painted.then((done) => done && viewer?.requestRender());

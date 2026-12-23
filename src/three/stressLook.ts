@@ -32,13 +32,16 @@ export class StressLook {
     return cut(m, own);
   }
 
-  /** Matte and slightly dimmed, so lit faces don't clip to white and the colours stay saturated. */
+  /**
+   * Matte and slightly dimmed, so lit faces don't clip to white and the colours stay saturated. The colours carry
+   * how solid the part is there: the places left out of an analysis are drawn as a loose grain, to see through.
+   */
   paint(own: Mat): Mat {
     // (A picture on the part, e.g. the tread of a tyre, still shows through the colours.)
     const key = [own.map?.uuid, own.side].join('|');
     let m = this.painted.get(key);
     if (!m) {
-      m = new THREE.MeshStandardMaterial({ vertexColors: true, toneMapped: false, roughness: 0.88, metalness: 0, envMapIntensity: 0.22, map: own.map, side: own.side });
+      m = new THREE.MeshStandardMaterial({ vertexColors: true, alphaHash: true, toneMapped: false, roughness: 0.88, metalness: 0, envMapIntensity: 0.22, map: own.map, side: own.side });
       m.color.setRGB(0.8, 0.8, 0.8);
       this.painted.set(key, m);
     }

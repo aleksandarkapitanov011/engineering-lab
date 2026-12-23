@@ -12,7 +12,7 @@
 import type { LText } from '../../core/types';
 import { holdPlateInSteps, type Material2D } from '../../core/fem2d';
 import { fmt, lt } from '../../i18n';
-import { DIM, FONT, INK, finishMesh, niceStep, type NodeLoad, type PlateMesh, type PlateModel, type Pt } from './fea';
+import { DIM, FONT, INK, finishMesh, niceStep, type NodeLoad, type PlateMesh, type PlateModel, type PlateSolution, type Pt } from './fea';
 
 /** A force f (N) at a point. */
 export interface PointForce {
@@ -53,6 +53,22 @@ const nodesWhere = (mesh: PlateMesh, is: (x: number, y: number, n: number) => bo
   for (let n = 0; n < mesh.x.length; n++) if (is(mesh.x[n], mesh.y[n], n)) out.push(n);
   return out;
 };
+
+/**
+ * The same solution seen from the zone that holds the part: its displacements less the zone's own movement (a
+ * free body is kept from drifting at two far nodes, which says nothing of how it is really held). Stresses stay.
+ */
+export function seenFrom(sol: PlateSolution, zone: (x: number, y: number) => boolean): PlateSolution {
+  const { x, y } = sol.mesh;
+  const nodes = nodesWhere(sol.mesh, zone);
+  const mean = (of: (n: number) => number): number => nodes.reduce((t, n) => t + of(n), 0) / nodes.length;
+  const [cx, cy] = [mean((n) => x[n]), mean((n) => y[n])];
+  const u = sol.fem.u;
+  const [ux, uy] = [mean((n) => u[2 * n]), mean((n) => u[2 * n + 1])];
+  const turn = mean((n) => (x[n] - cx) * u[2 * n + 1] - (y[n] - cy) * u[2 * n]) / mean((n) => (x[n] - cx) ** 2 + (y[n] - cy) ** 2);
+  const own = Float64Array.from(u, (v, i) => (i % 2 ? v - uy - turn * (x[(i - 1) / 2] - cx) : v - ux + turn * (y[i / 2] - cy)));
+  return { ...sol, fem: { ...sol.fem, u: own } };
+}
 
 /** Spreads a force over the nodes of a zone so that together they give exactly that force, acting at its point. */
 export function spread(mesh: PlateMesh, zone: (x: number, y: number) => boolean, { at, f }: PointForce): NodeLoad[] {

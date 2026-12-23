@@ -31,7 +31,7 @@ const L = (bg: string, en: string): LText => ({ bg, en });
 export const nb = (v: number, d = 0): string => v.toFixed(d).replace('.', ',');
 export const kN = (f: number): string => (Math.abs(f) >= 1000 ? `${nb(f / 1000, 2)} kN` : `${Math.round(f)} N`);
 
-interface Metal {
+export interface Metal {
   name: string;
   E: number;
   nu: number;
@@ -40,7 +40,7 @@ interface Metal {
 export const AL7075: Metal = { name: '7075-T6', E: 71700, nu: 0.33, Rp: 460 };
 const AL6082: Metal = { name: '6082-T6', E: 70000, nu: 0.33, Rp: 260 };
 const TI64: Metal = { name: 'Ti-6Al-4V', E: 114000, nu: 0.34, Rp: 880 };
-const CRMO: Metal = { name: '34CrNiMo6', E: 210000, nu: 0.3, Rp: 900 };
+export const CRMO: Metal = { name: '34CrNiMo6', E: 210000, nu: 0.3, Rp: 900 };
 /** Safety against yield asked for. */
 export const S_REQ = 1.5;
 
@@ -51,6 +51,8 @@ export interface StressCase {
   forces: BikeForces;
   rpm: number;
   angles: Record<string, number>;
+  /** Deceleration of the braking (g). */
+  brakeG: number;
   /** The road's push on the rear wheel in a bump, as a multiple of the steady wheel load. */
   bump: number;
 }
@@ -67,8 +69,8 @@ export const check = (metal: Metal, label: LText, stress: number, note: LText): 
 });
 export const material = (m: Metal): LabValue => ({ label: L('Материал', 'Material'), value: `${m.name}: E = ${nb(m.E / 1000, 1)} GPa, ν = ${nb(m.nu, 2)}, Rp0,2 = ${m.Rp} MPa` });
 export const size = (label: LText, s: PlateSolution): LabValue => ({ label, value: `${s.mesh.tri.length / 3} / ${s.mesh.x.length}` });
-const ELEMENTS = L('Елементи / възли', 'Elements / nodes');
-const BALANCE: LabWarning = {
+export const ELEMENTS = L('Елементи / възли', 'Elements / nodes');
+export const BALANCE: LabWarning = {
   level: 'info',
   text: L(
     'Детайлът е отделен от мотора: белите стрелки са всички сили върху него, също и тези от опорите. Те се уравновесяват, затова няма изкуствено закрепване.',
@@ -76,8 +78,8 @@ const BALANCE: LabWarning = {
   ),
 };
 
-const circle = (x: number, y: number, r: number, n = 96): Pt[] => Array.from({ length: n }, (_, i) => [x + r * Math.cos((2 * Math.PI * i) / n), y + r * Math.sin((2 * Math.PI * i) / n)]);
-const unit = (a: Pt, b: Pt): Pt => {
+export const circle = (x: number, y: number, r: number, n = 96): Pt[] => Array.from({ length: n }, (_, i) => [x + r * Math.cos((2 * Math.PI * i) / n), y + r * Math.sin((2 * Math.PI * i) / n)]);
+export const unit = (a: Pt, b: Pt): Pt => {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
   return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
 };
@@ -268,7 +270,7 @@ const ARM_STRIP: Strip & { h: number[]; w: number[] } = (() => {
   };
 })();
 
-const tubeStrip = (y0: number, y1: number, R: (y: number) => number, r: number, n = 18): Strip => {
+export const tubeStrip = (y0: number, y1: number, R: (y: number) => number, r: number, n = 18): Strip => {
   const count = Math.round((y1 - y0) / 3.5);
   const ys = Array.from({ length: count + 1 }, (_, i) => y0 + ((y1 - y0) * i) / count);
   return {
@@ -291,7 +293,7 @@ const SEAT = 40;
 const INNER_STRIP = tubeStrip(FOOT_TOP - SEAT, INNER_TOP, () => R_INNER, R_INNER - WALL.inner);
 const OUTER_STRIP = tubeStrip(OUTER_BOTTOM, TOP, outerR, R_OUTER - WALL.outer);
 
-function* stripModel(strip: Strip, metal: Metal): Generator<void, PlateModel> {
+export function* stripModel(strip: Strip, metal: Metal): Generator<void, PlateModel> {
   const mesh = stripMesh(strip);
   yield;
   return yield* freePlate(mesh, { E: metal.E, nu: metal.nu, t: 1 });
@@ -341,7 +343,7 @@ export function alongStrip(strip: Strip, mesh: PlateSolution['mesh'], fem: FemRe
 }
 
 const near = (p: Pt, r: number) => (x: number, y: number): boolean => Math.hypot(x - p[0], y - p[1]) <= r;
-const band = (y: number, half: number) => (_x: number, q: number): boolean => Math.abs(q - y) <= half;
+export const band = (y: number, half: number) => (_x: number, q: number): boolean => Math.abs(q - y) <= half;
 
 function loadArm(model: PlateModel, { axle, rocker, pivot }: ReturnType<typeof armForces>): PlateSolution {
   const { mesh } = model;
@@ -416,7 +418,7 @@ export function solvePartStudy(): Record<'rod' | 'rocker', { elements: number[];
   const of = (r: PlateSolution[]): { elements: number[]; peak: number[] } => ({ elements: r.map((s) => s.mesh.tri.length / 3), peak: r.map((s) => s.peak) });
   return { rod: of(ROD_H.map((h) => loadRod(modelOf(rodModel(h)), true))), rocker: of(ROCKER_H.map((h) => loadRocker(modelOf(rockerModel(h))))) };
 }
-const study = (c: Convergence, scale: number): StressPlot => convergencePlot(L('Сходимост на мрежата', 'Mesh convergence'), () => [{ ...c, peak: c.peak.map((p) => p * scale) }]);
+export const study = (c: Convergence, scale: number): StressPlot => convergencePlot(L('Сходимост на мрежата', 'Mesh convergence'), () => [{ ...c, peak: c.peak.map((p) => p * scale) }]);
 
 // ------------------------------------------------------------------ what the panel shows
 
@@ -520,10 +522,10 @@ export function shockRocker(c: StressCase): StressResult {
   };
 }
 
-const FEM_C = '#ff9f43';
-const BEAM_C = '#3d8bff';
-const THEORY = L('гредова теория', 'beam theory');
-const FEM = L('крайни елементи', 'finite elements');
+export const FEM_C = '#ff9f43';
+export const BEAM_C = '#3d8bff';
+export const THEORY = L('гредова теория', 'beam theory');
+export const FEM = L('крайни елементи', 'finite elements');
 
 export function swingarm(c: StressCase): StressResult {
   const F = armForces(c);
@@ -577,7 +579,8 @@ export function swingarm(c: StressCase): StressResult {
   };
 }
 
-const INVERSE = (() => {
+/** From the model into the fork's leg frame (mm). */
+export const INVERSE = (() => {
   const a = (RAKE_DEG * Math.PI) / 180;
   return (p: Vec3): [number, number, number] => {
     const [x, y] = [p[0] / S - FW.x, p[1] / S - FW.y];
