@@ -7,7 +7,11 @@ import type { LText, TheoryPage } from '../../core/types';
 import { animated, arrowDefs, label, makeRoot, svg } from '../../ui/illus';
 import { fmt, lt } from '../../i18n';
 import { setLine } from '../common/plot';
-import { ALLOW, COUPLING, C_RADIAL, J0, JAW_H, KA_PUMP, LEG_W, OVERLAP, POWER_KW, RM, RPM, START_RATIO, TEMP_C } from './params';
+import { elastomerTemperatureFactor, vibrationFrequencyFactor } from '../../core/engineering';
+import { ladderIllustration, wohlerIllustration } from '../common/studyPages';
+import { BETA_KEYWAY, PUMP_STEEL, SHAFT_K, SHAFT_ND, TKW_SHARE, fatigueOf } from './fatigue';
+import { failureTorques } from './overload';
+import { ALLOW, BORE, COUPLING, C_RADIAL, J0, JAW_H, KA_PUMP, LEG_W, OVERLAP, POWER_KW, RM, RPM, START_RATIO, TEMP_C } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const INK = 'var(--text)';
@@ -207,6 +211,102 @@ function misalignPage(host: HTMLElement) {
   });
 }
 
+// ------------------------------------------------------------------ 5. Overload and fatigue
+
+const FT = failureTorques(J0);
+const LADDER_MAX = Math.ceil((FT.jaws * 1.08) / 100) * 100;
+/** A piston pump with the allowed offset: at 20 °C (St = 1, the base the temperature scales) and at the model's 40 °C. */
+const COLD = fatigueOf(J0, 2, ALLOW.radial, 20);
+const PISTON = fatigueOf(J0, 2, ALLOW.radial, TEMP_C);
+const PISTON_ALONE = fatigueOf(J0, 2, 0, TEMP_C);
+const WIDE = fatigueOf(J0, 0, 0.4, TEMP_C);
+
+const overloadPage = ladderIllustration({
+  rungs: [
+    { label: L('Краката на звездата се смачкват', 'The spider legs crush'), at: FT.spider, kind: 'function' },
+    { label: L('Каналът в главина B', 'The keyway in hub B'), at: FT.hubKeywayB, kind: 'yield' },
+    { label: L('Каналът в главина A', 'The keyway in hub A'), at: FT.hubKeywayA, kind: 'yield' },
+    { label: L('Шпонка B се смачква', 'Key B crushes'), at: FT.keyB, kind: 'yield' },
+    { label: L('Шпонка A се смачква', 'Key A crushes'), at: FT.keyA, kind: 'yield' },
+    { label: L('Каналът във вала на двигателя', 'The keyway in the motor shaft'), at: FT.shaftKeywayA, kind: 'yield' },
+    { label: L(`Валът ø${BORE.pump} се усуква`, `The ø${BORE.pump} shaft twists`), at: FT.pumpShaft, kind: 'yield' },
+    { label: L('Гърбиците се огъват', 'The jaws bend'), at: FT.jaws, kind: 'yield' },
+  ],
+  nominal: J0.T,
+  max: LADDER_MAX,
+  unit: 'N·m',
+  caption: L('моментът расте – лентите светват една след друга', 'the torque grows – the bars light up one by one'),
+});
+
+/** The amplitude the spider takes against the frequency, as the spider warms from 20 to 80 °C, with the two vibrations. */
+function vibrationPage(host: HTMLElement) {
+  const root = makeRoot(host, 400, 300);
+  const box = { l: 50, r: 380, t: 56, b: 236 };
+  const TKW = COLD.TKW;
+  const top = Math.ceil((1.2 * TKW) / 10) * 10;
+  const X = (f: number): number => box.l + (Math.log10(f) / 3) * (box.r - box.l);
+  const Y = (T: number): number => box.b - (T / top) * (box.b - box.t);
+  for (const f of [1, 10, 100, 1000]) {
+    svg('line', { x1: X(f), y1: box.t, x2: X(f), y2: box.b, stroke: 'var(--line)', 'stroke-width': 1 }, root);
+    label(root, X(f), box.b + 16, String(f), { size: 11, color: DIM });
+  }
+  for (let T = 0; T <= top; T += 20) {
+    svg('line', { x1: box.l, y1: Y(T), x2: box.r, y2: Y(T), stroke: 'var(--line)', 'stroke-width': 1 }, root);
+    label(root, box.l - 6, Y(T) + 4, String(T), { size: 11, anchor: 'end', color: DIM });
+  }
+  label(root, box.r, box.b + 32, lt(L('честота f, Hz', 'frequency f, Hz')), { size: 12, anchor: 'end', weight: 600 });
+  label(root, box.l, box.t - 8, 'T_W, N·m', { size: 12, anchor: 'start', weight: 600 });
+  const curve = (St: number): string => {
+    let d = '';
+    for (let k = 0; k <= 60; k++) {
+      const f = 10 ** ((3 * k) / 60);
+      d += `${k ? 'L' : 'M'}${X(f).toFixed(1)} ${Y(TKW / (St * vibrationFrequencyFactor(f))).toFixed(1)} `;
+    }
+    return d;
+  };
+  svg('path', { d: curve(1), fill: 'none', stroke: DIM, 'stroke-width': 1.4, 'stroke-dasharray': '5 4' }, root);
+  label(root, X(1.3), Y(TKW) - 6, `T_KW = ${fmt(TKW, 0)} N·m (20 °C)`, { size: 11, anchor: 'start', color: DIM });
+  const warm = svg('path', { d: curve(1), fill: 'none', stroke: BLUE, 'stroke-width': 2.4 }, root);
+  const s = COLD.spider;
+  const dot = (f: number, T: number, text: LText, dy: number) => {
+    const c = svg('circle', { cx: X(f), cy: Y(T), r: 5, fill: GREEN }, root);
+    label(root, X(f) + 8, Y(T) + dy, lt(text), { size: 11, anchor: 'start', weight: 700 });
+    return c;
+  };
+  const pump = dot(s.fPump, s.TW, L(`бутална помпа ±${fmt(s.TW, 1)}`, `piston pump ±${fmt(s.TW, 1)}`), 18);
+  const offset = dot(s.fTurn, s.Te, L(`несъосност ${fmt(ALLOW.radial, 2)} mm`, `offset ${fmt(ALLOW.radial, 2)} mm`), -9);
+  const head = label(root, box.l, 24, '', { size: 13, anchor: 'start', weight: 700, color: ACC });
+  return animated(root, (t) => {
+    const u = 0.5 - 0.5 * Math.cos((t / 5) * Math.PI);
+    const temp = 20 + 60 * u;
+    const St = elastomerTemperatureFactor(temp);
+    warm.setAttribute('d', curve(St));
+    const pu = s.usePump * St;
+    const ou = s.useOffset * St;
+    pump.setAttribute('fill', pu >= 1 ? RED : GREEN);
+    offset.setAttribute('fill', ou >= 1 ? RED : GREEN);
+    head.textContent = lt(
+      L(
+        `${fmt(temp, 0)} °C, St = ${fmt(St, 2)}: ${fmt(100 * pu, 0)} % + ${fmt(100 * ou, 0)} % = ${fmt(100 * (pu + ou), 0)} %`,
+        `${fmt(temp, 0)} °C, St = ${fmt(St, 2)}: ${fmt(100 * pu, 0)} % + ${fmt(100 * ou, 0)} % = ${fmt(100 * (pu + ou), 0)} %`,
+      ),
+    );
+    head.setAttribute('fill', pu + ou >= 1 ? RED : ACC);
+  });
+}
+
+const shaftPage = wohlerIllustration({
+  curves: [
+    { label: L('гладък образец', 'smooth specimen'), sigmaD: PUMP_STEEL.sigmaBW, ND: SHAFT_ND, k: SHAFT_K, sigmaMax: 500, color: '#8a96a3', dashed: true },
+    { label: L('краят на канала', 'the end of the keyway'), sigmaD: PISTON.shaft.sigmaD, ND: SHAFT_ND, k: SHAFT_K, sigmaMax: 500, color: BLUE },
+  ],
+  spots: [
+    { label: L(`${fmt(ALLOW.radial, 2)} mm`, `${fmt(ALLOW.radial, 2)} mm`), sigmaA: PISTON.shaft.sigmaA, color: GREEN, curve: 1 },
+    { label: L(`${fmt(0.4, 1)} mm`, `${fmt(0.4, 1)} mm`), sigmaA: WIDE.shaft.sigmaA, color: ACC, curve: 1 },
+  ],
+  caption: L('каналът, размерът и струговането свалят кривата', 'the keyway, the size and the turning lower the curve'),
+});
+
 export const theory: TheoryPage[] = [
   {
     id: 'torque',
@@ -275,5 +375,56 @@ export const theory: TheoryPage[] = [
     },
     formula: 'F<sub>r</sub> = C<sub>r</sub> · ΔK<sub>r</sub>',
     illustration: misalignPage,
+  },
+  {
+    id: 'overload',
+    title: L('Кое поддава първо', 'What gives way first'),
+    sentences: [
+      L(`Номиналният момент е ${fmt(J0.T, 1)} N·m. Първа поддава ==звездата== – при T_Kmax / St = ${fmt(FT.spider, 0)} N·m, около ${fmt(FT.spider / J0.T, 1)} пъти повече.`, `The nominal torque is ${fmt(J0.T, 1)} N·m. The ==spider== gives way first – at T_Kmax / St = ${fmt(FT.spider, 0)} N·m, about ${fmt(FT.spider / J0.T, 1)} times as much.`),
+      L('Тогава гърбиците опират метал в метал и пак въртят: съединителят е **fail-safe** – чука, но помпата не спира изведнъж.', 'Then the jaws meet metal on metal and still drive: the coupling is **fail-safe** – it knocks, but the pump does not stop at once.'),
+      L(`После каналът в главина B на тънкия вал ø${BORE.pump} (${fmt(FT.hubKeywayB, 0)} N·m) – нормализираната главина е по-мека от шпонката – и шпонките (${fmt(FT.keyB, 0)} и ${fmt(FT.keyA, 0)} N·m).`, `Then the keyway in hub B on the thin ø${BORE.pump} shaft (${fmt(FT.hubKeywayB, 0)} N·m) – the normalised hub is softer than the key – and the keys (${fmt(FT.keyB, 0)} and ${fmt(FT.keyA, 0)} N·m).`),
+      L(`Последни се огъват късите дебели гърбици – при ${fmt(FT.jaws, 0)} N·m. Слабото звено е евтиното и лесно сменяемо: __звездата__.`, `The short thick jaws bend last – at ${fmt(FT.jaws, 0)} N·m. The weak link is the cheap one that is easy to replace: __the spider__.`),
+    ],
+    annotations: {
+      caption: L('фиг. – синьо: спира да работи, оранжево: провлачва се', 'fig. – blue: stops working, orange: yields'),
+      formulaNote: L('St – температурата сваля и максималния момент', 'St – the temperature lowers the maximum torque too'),
+      warning: L('По-твърдата звезда (98 Shore A) държи повече от канала в главина B – тогава **първа поддава стомана**.', 'The harder spider (98 Shore A) holds more than the keyway in hub B – then **steel gives way first**.'),
+    },
+    formula: 'T<sub>fail</sub> = T<sub>Kmax</sub> / S<sub>t</sub>,  p = 2·T / (d·(h − t<sub>1</sub>)·l<sub>w</sub>) = R<sub>e</sub>',
+    illustration: overloadPage,
+  },
+  {
+    id: 'vibration',
+    title: L('Трептения и звездата', 'Vibration and the spider'),
+    sentences: [
+      L('Моментът на помпата не е гладък: лопатките, зъбите или буталата го ==пулсират== няколко пъти на оборот. Несъосността мачка и отпуска всеки крак веднъж на оборот.', 'The torque of a pump is not smooth: the vanes, the teeth or the pistons make it ==pulse== a few times a turn. An offset squeezes and lets go every leg once a turn.'),
+      L(`Полиуретанът превръща част от всеки цикъл в топлина. Затова каталогът дава трайна амплитуда T_KW ≈ ${fmt(100 * TKW_SHARE, 0)} % от T_KN при 10 Hz – тук ${fmt(COLD.TKW, 0)} N·m.`, `Polyurethane turns part of each cycle into heat. So the catalogue gives a vibratory torque T_KW ≈ ${fmt(100 * TKW_SHARE, 0)} % of T_KN at 10 Hz – here ${fmt(COLD.TKW, 0)} N·m.`),
+      L('Амплитудата се умножава с **St** (топлината) и със **Sf = √(f/10)** (честотата): бързото трептене грее повече.', 'The amplitude is multiplied by **St** (the heat) and by **Sf = √(f/10)** (the frequency): a fast vibration warms more.'),
+      L(`Буталната помпа сама е ${fmt(100 * PISTON_ALONE.spider.use, 0)} %, несъосност ${fmt(ALLOW.radial, 2)} mm – ${fmt(100 * PISTON.spider.useOffset, 0)} %. Двете се събират: __${fmt(100 * PISTON.spider.use, 0)} %__ – звездата се напуква.`, `The piston pump alone is ${fmt(100 * PISTON_ALONE.spider.use, 0)} %, a ${fmt(ALLOW.radial, 2)} mm offset ${fmt(100 * PISTON.spider.useOffset, 0)} %. The two add up: __${fmt(100 * PISTON.spider.use, 0)} %__ – the spider cracks.`),
+    ],
+    annotations: {
+      caption: L('фиг. – звездата загрява от 20 до 80 °C и кривата пада', 'fig. – the spider warms from 20 to 80 °C and the curve falls'),
+      formulaNote: L('DIN 740-2; Sf = 1 до 10 Hz', 'DIN 740-2; Sf = 1 up to 10 Hz'),
+      sticky: L('При бутална помпа центровката се прави **по-точно** от допуска в каталога.', 'With a piston pump the alignment is made **finer** than the catalogue allows.'),
+    },
+    formula: 'Σ T<sub>W</sub> · S<sub>t</sub> · S<sub>f</sub> ≤ T<sub>KW</sub>,  S<sub>f</sub> = √(f / 10)',
+    illustration: vibrationPage,
+  },
+  {
+    id: 'shaft-fatigue',
+    title: L('Валът и несъосността', 'The shaft and the offset'),
+    sentences: [
+      L('Силата на несъосността стои, валът на помпата се върти през нея: всяко влакно в края на канала минава ==от опън в натиск== веднъж на оборот.', 'The force of the offset stands still and the pump shaft turns through it: every fibre at the end of the keyway goes ==from tension to compression== once a turn.'),
+      L(`Гладкият образец от 1.4021 издържа σbW = ${PUMP_STEEL.sigmaBW} MPa. Краят на канала (βk = ${fmt(BETA_KEYWAY, 1)}), ø${BORE.pump} и струговането го свалят до σD ≈ ${fmt(PISTON.shaft.sigmaD, 0)} MPa.`, `A smooth 1.4021 specimen takes σbW = ${PUMP_STEEL.sigmaBW} MPa. The end of the keyway (βk = ${fmt(BETA_KEYWAY, 1)}), ø${BORE.pump} and the turning bring it down to σD ≈ ${fmt(PISTON.shaft.sigmaD, 0)} MPa.`),
+      L(`При ${fmt(ALLOW.radial, 2)} mm σa = ${fmt(PISTON.shaft.sigmaA, 1)} MPa, при 0,4 mm – ${fmt(WIDE.shaft.sigmaA, 1)} MPa: валът е **десетки пъти** под трайната си якост.`, `At ${fmt(ALLOW.radial, 2)} mm σa = ${fmt(PISTON.shaft.sigmaA, 1)} MPa, at 0.4 mm ${fmt(WIDE.shaft.sigmaA, 1)} MPa: the shaft is **tens of times** below its endurance limit.`),
+      L(`Несъосността не чупи стоманата – тя __изяжда звездата и лагерите__: при 0,4 mm в тях влизат ${fmt(WIDE.shaft.Fmis, 0)} N при всеки оборот.`, `An offset does not break the steel – it __eats the spider and the bearings__: at 0.4 mm ${fmt(WIDE.shaft.Fmis, 0)} N go into them every turn.`),
+    ],
+    annotations: {
+      caption: L('фиг. – пунктир: гладкият образец, плътно: краят на канала', 'fig. – dashed: the smooth specimen, solid: the end of the keyway'),
+      formulaNote: L('DIN 743: концентратор, размер, повърхност', 'DIN 743: notch, size, surface'),
+      sticky: L('Инструментът **Умора** в Модел показва звездата и вала един до друг.', 'The **Fatigue** tool in Model shows the spider and the shaft side by side.'),
+    },
+    formula: 'σ<sub>a</sub> = M / W ≤ σ<sub>D</sub> = σ<sub>bW</sub> / (β<sub>k</sub>/K<sub>2</sub> + 1/K<sub>F</sub> − 1)',
+    illustration: shaftPage,
   },
 ];
