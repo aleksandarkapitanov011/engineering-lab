@@ -260,6 +260,26 @@ describe('V-belt drive', () => {
     expect(pose.axis).toEqual([0, 0, 1]);
   });
 
+  it('the measuring exercise: the shaft under the insert bearings is h7, so the nominal size is good', () => {
+    const ms = vBeltDrive.measure!;
+    expect(ms.spec).toEqual({ nominal: 40, es: 0, ei: -0.025 });
+    let seed = 7;
+    const rng = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const samples = ms.samples(8, rng);
+    expect(samples).toHaveLength(8);
+    // The model’s own shaft comes first and is good; every kind of verdict turns up.
+    expect(samples[0]).toMatchObject({ actual: 39.99, verdict: 'ok' });
+    expect(new Set(samples.map((x) => x.verdict))).toEqual(new Set(['ok', 'large', 'small']));
+    for (const x of samples) {
+      const v = x.actual > 40 + 1e-9 ? 'large' : x.actual < 39.975 ? 'small' : 'ok';
+      expect(x.verdict).toBe(v);
+      expect(Math.round(x.actual * 100)).toBeCloseTo(x.actual * 100, 6);
+      expect(x.explain.en).not.toMatch(/NaN|undefined/);
+    }
+    // 40.00 itself is good here, unlike a pressed-on bearing seat.
+    expect(samples.some((x) => x.actual === 40 && x.verdict === 'ok')).toBe(true);
+  });
+
   it('draws every sheet', () => {
     for (const d of vBeltDrive.drawings) {
       const svg = d.render();
