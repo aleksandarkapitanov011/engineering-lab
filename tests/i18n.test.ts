@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { lt, missing, normalise, enNumber, setLang, tr, registerDictionary } from '../src/i18n';
+import { fmt, lt, missing, normalise, enNumber, setLang, tr, registerDictionary } from '../src/i18n';
 import { spurGear } from '../src/mechanisms/spur-gear';
 import { catalogue, categories } from '../src/core/registry';
 import '../src/mechanisms';
@@ -141,5 +141,13 @@ describe('translation mechanics', () => {
   it('normalises numbers and converts grouping', () => {
     expect(normalise('ø20 k6 и 1,25·m').key).toBe('ø{0} k{1} и {2}·m');
     expect(enNumber('11 900,5')).toBe('11,900.5');
+  });
+
+  it('thousands written in English stay as they are', () => {
+    setLang('en');
+    expect(tr(`${fmt(12000)} min⁻¹`)).toBe('12,000 min⁻¹');
+    expect(tr(`${fmt(-1234.5, 1)} N`)).toBe('-1,234.5 N');
+    expect(tr('1,35')).toBe('1.35');
+    setLang('bg');
   });
 });
