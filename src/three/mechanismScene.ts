@@ -65,6 +65,9 @@ const CAP_COLOR = '#b4553f';
 const BLACK = new THREE.Color(0, 0, 0);
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
+/** The colour (sRGB) of a part at a point of its body, and how solid it is there (1 if left out). */
+export type StressColour = (p: [number, number, number]) => [number, number, number, number?];
+
 export class MechanismScene {
   /** Join a part's small still pieces of one look (bundle.ts). Off only to inspect the pieces one by one. */
   static bundling = true;
@@ -201,6 +204,30 @@ export class MechanismScene {
     const box = new THREE.Box3();
     for (const p of this.parts.values()) if (!only || only.includes(p.def.id)) for (const m of p.meshes) box.expandByObject(m);
     return box.getBoundingSphere(new THREE.Sphere());
+  }
+
+  /** The sphere round the places where a part's field has a value (above 0), from a part of its points; null: nowhere. */
+  fieldSphere(fields: Map<string, (p: [number, number, number]) => number>): THREE.Sphere | null {
+    this.root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    const v = new THREE.Vector3();
+    const toFrame = new THREE.Matrix4();
+    for (const [id, field] of fields) {
+      const p = this.parts.get(id);
+      if (!p) continue;
+      const inv = p.def.body ? this.bodies.get(p.def.body)!.pivot.matrixWorld.clone().invert() : new THREE.Matrix4();
+      const total = p.meshes.reduce((n, m) => n + m.geometry.getAttribute('position').count, 0);
+      const step = Math.max(1, Math.floor(total / 6000));
+      for (const mesh of p.meshes) {
+        const pos = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+        toFrame.multiplyMatrices(inv, mesh.matrixWorld);
+        for (let i = 0; i < pos.count; i += step) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(toFrame);
+          if (field([v.x, v.y, v.z]) > 0) box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld));
+        }
+      }
+    }
+    return box.isEmpty() ? null : box.getBoundingSphere(new THREE.Sphere());
   }
 
   minY(): number {
@@ -476,14 +503,14 @@ export class MechanismScene {
    * together when the promise is kept (false: a newer call has taken over). Until then the parts are plain grey, or
    * keep the colours they had.
    */
-  async paintStress(fields: Map<string, (p: [number, number, number]) => [number, number, number]> | null): Promise<boolean> {
+  async paintStress(fields: Map<string, StressColour> | null): Promise<boolean> {
     const run = ++this.paintings;
     if (!fields) {
       this.dressStress(null);
       return true;
     }
     const pieces: { mesh: THREE.Mesh; colors: Float32Array }[] = [];
-    const jobs: { field: (p: [number, number, number]) => [number, number, number]; toFrame: THREE.Matrix4; pos: THREE.BufferAttribute; colors: Float32Array; from: number }[] = [];
+    const jobs: { field: StressColour; toFrame: THREE.Matrix4; pos: THREE.BufferAttribute; colors: Float32Array; from: number }[] = [];
     this.root.updateMatrixWorld(true);
     for (const [id, field] of fields) {
       const p = this.parts.get(id);
@@ -491,7 +518,7 @@ export class MechanismScene {
       const frameInv = p.def.body ? this.bodies.get(p.def.body)!.pivot.matrixWorld.clone().invert() : new THREE.Matrix4();
       for (const mesh of p.meshes) {
         const pos = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-        const colors = new Float32Array(pos.count * 3);
+        const colors = new Float32Array(pos.count * 4);
         const toFrame = frameInv.clone().multiply(mesh.matrixWorld);
         for (let from = 0; from < pos.count; from += 2000) jobs.push({ field, toFrame, pos, colors, from });
         pieces.push({ mesh, colors });
@@ -506,9 +533,10 @@ export class MechanismScene {
           v.fromBufferAttribute(pos, i).applyMatrix4(toFrame);
           // Fields return sRGB; WebGL vertex colours are linear.
           const c = field([v.x, v.y, v.z]);
-          colors[3 * i] = srgbToLinear(c[0]);
-          colors[3 * i + 1] = srgbToLinear(c[1]);
-          colors[3 * i + 2] = srgbToLinear(c[2]);
+          colors[4 * i] = srgbToLinear(c[0]);
+          colors[4 * i + 1] = srgbToLinear(c[1]);
+          colors[4 * i + 2] = srgbToLinear(c[2]);
+          colors[4 * i + 3] = c[3] ?? 1;
         }
       },
       () => run === this.paintings,
@@ -539,7 +567,7 @@ export class MechanismScene {
       if (!painted) {
         painted = new THREE.BufferGeometry().setIndex(mesh.geometry.index);
         for (const [name, a] of Object.entries(mesh.geometry.attributes)) painted.setAttribute(name, a);
-        painted.setAttribute('color', new THREE.BufferAttribute(new Float32Array(mesh.geometry.getAttribute('position').count * 3).fill(0.4), 3));
+        painted.setAttribute('color', new THREE.BufferAttribute(new Float32Array(mesh.geometry.getAttribute('position').count * 4).fill(0.4), 4));
         painted.userData = { ...mesh.geometry.userData };
         this.painted.set(mesh, painted);
       }

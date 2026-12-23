@@ -24,9 +24,11 @@ import { buttonScrew, flangeHex, hexNut, place as seatOn, threadedRod } from './
 export const PIVOT = { x: 586, y: 442 };
 const AX = RW;
 /** Across the bike: arm centres behind (rear) and in front of (front) the step, and the arm width. */
-const Z_REAR = 168;
+export const Z_REAR = 168;
 const Z_FRONT = 109;
 const WIDTH = 36;
+/** The rear axle's radius. */
+export const R_AXLE = 17;
 
 /** Station of the arms (of 44) where the cross tube joins them. */
 const CROSS_AT = 28;
@@ -278,7 +280,8 @@ export function swingarmArms(k: MaterialKit): THREE.Group {
   const cross = zCyl(21, -Z_FRONT, Z_FRONT, tube.x, tube.y);
   const bosses = [-1, 1].map((s) => zCyl(28, s * 104, s * (Z_FRONT + WIDTH / 2 + 1), PIVOT.x, PIVOT.y, 32));
   const zo = Z_REAR + WIDTH / 2; // outer faces of the arm ends
-  const axle = zCyl(17, -zo - 12, zo + 12, AX.x, AX.y);
+  // (In rings along its length, so that the stress view has points to colour where the axle bends most.)
+  const axle = new THREE.CylinderGeometry(R_AXLE, R_AXLE, 2 * (zo + 12), 28, 18).rotateX(Math.PI / 2).translate(AX.x, AX.y, 0);
   const nuts = [-1, 1].flatMap((s) => [
     zCyl(23, s * zo, s * (zo + 2.5), AX.x, AX.y, 32), // washer
     // Axle nut (36 mm across the flats, chamfered both sides): wider than the axle it holds.

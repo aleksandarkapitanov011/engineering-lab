@@ -40,8 +40,8 @@ export const LEG = new THREE.Matrix4().makeBasis(FWD, AXIS, new THREE.Vector3(0,
 export const legPoint = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyMatrix4(LEG);
 
 /** A round section along Y from y0 to y1 at (x, z), radius r0 at the bottom and r1 at the top. */
-const yCyl = (r0: number, r1: number, y0: number, y1: number, x: number, z: number, seg = 40): THREE.BufferGeometry =>
-  new THREE.CylinderGeometry(r1, r0, y1 - y0, seg).translate(x, (y0 + y1) / 2, z);
+const yCyl = (r0: number, r1: number, y0: number, y1: number, x: number, z: number, seg = 40, rings = 1): THREE.BufferGeometry =>
+  new THREE.CylinderGeometry(r1, r0, y1 - y0, seg, rings).translate(x, (y0 + y1) / 2, z);
 const xCyl = (r: number, x0: number, x1: number, y: number, z: number, seg = 6): THREE.BufferGeometry =>
   new THREE.CylinderGeometry(r, r, Math.abs(x1 - x0), seg).rotateZ(Math.PI / 2).translate((x0 + x1) / 2, y, z);
 /** A flat outline drawn in the X–Z plane (shape x → X, shape y → Z), thick along Y from y0 to y1. */
@@ -205,6 +205,15 @@ const pocketPath = (e: 1 | -1, grow = 0): THREE.Path => {
   return roundedPath(e > 0 ? pts : pts.reverse(), 6, new THREE.Path());
 };
 
+/** The top clamp in the plane of the plate (X forwards, Z across; leg frame, mm), for its stress analysis: the outline, the pockets, the bores round the legs, the stem, the heights. */
+export const topPlate = (): { outline: [number, number][]; pockets: [number, number][][]; bores: [number, number, number][]; stem: [number, number]; y: [number, number, number] } => ({
+  outline: topOutline().getPoints(16).map((p) => [p.x, p.y]),
+  pockets: ([1, -1] as const).map((e) => pocketPath(e).getPoints(8).map((p) => [p.x, p.y])),
+  bores: [-1, 1].map((e) => [LEG_X, e * LEG_Z, CLAMP_TOP.bore]),
+  stem: [-OFFSET, 0],
+  y: [CLAMP_TOP.y0, CLAMP_TOP.floor, CLAMP_TOP.y1],
+});
+
 function topClamp(): { body: THREE.BufferGeometry[]; floors: THREE.BufferGeometry[]; slits: THREE.BufferGeometry[]; bolts: THREE.BufferGeometry[]; nut: THREE.BufferGeometry[] } {
   const { y0, floor, y1, bore, ear } = CLAMP_TOP;
   const bores = [-1, 1].map((e) => {
@@ -282,9 +291,10 @@ export function fork(k: MaterialKit): THREE.Group {
     // Outer tube with a slightly thicker, chamfered bottom where the bushes and the seal sit.
     outer.push(yCyl(R_OUTER + 2, R_OUTER + 2, OUTER_BOTTOM, OUTER_BOTTOM + 34, x, z));
     outer.push(yCyl(R_OUTER + 2, R_OUTER, OUTER_BOTTOM + 34, OUTER_BOTTOM + 40, x, z));
-    outer.push(yCyl(R_OUTER, R_OUTER, OUTER_BOTTOM + 40, TOP, x, z));
+    // (In rings along the tubes: points for the colours of the stress view.)
+    outer.push(yCyl(R_OUTER, R_OUTER, OUTER_BOTTOM + 40, TOP, x, z, 40, 14));
     // Inner tube, from the foot up into the outer tube.
-    inner.push(yCyl(R_INNER, R_INNER, FOOT_TOP - 4, OUTER_BOTTOM + 30, x, z));
+    inner.push(yCyl(R_INNER, R_INNER, FOOT_TOP - 4, OUTER_BOTTOM + 30, x, z, 40, 4));
     // Dust wiper at the mouth of the outer tube.
     black.push(yCyl(R_INNER + 2.5, R_OUTER + 1.5, OUTER_BOTTOM - 7, OUTER_BOTTOM + 1, x, z));
     // Foot: the axle clamp, bored through for the axle, rising into the collar round the inner tube.

@@ -29,7 +29,7 @@ import {
 } from '../src/mechanisms/superbike/stressParts';
 import type { Vec3 } from '../src/core/types';
 
-const at = (o: Partial<StressCase> = {}, k = 0, brake = 1.1): StressCase => ({ forces: bikeForces(9500, k, brake, 80, 60), rpm: 9500, angles: {}, bump: 1.4, ...o });
+const at = (o: Partial<StressCase> = {}, k = 0, brake = 1.1): StressCase => ({ forces: bikeForces(9500, k, brake, 80, 60), rpm: 9500, angles: {}, brakeG: brake, bump: 1.4, ...o });
 const size = ({ f }: PointForce): number => Math.hypot(...f);
 const loadsOf = (s: PlateSolution): PointForce[] => s.loads.map((l) => ({ at: [s.mesh.x[l.node], s.mesh.y[l.node]], f: [l.fx, l.fy] }));
 const sound = (m: PlateMesh): boolean => {
@@ -169,9 +169,9 @@ describe('track bike FEA, free bodies – against hand calculations', () => {
 describe('track bike FEA – the choice of parts', () => {
   const stress = superbike.stress!;
   const parts = stress.params.find((p) => p.id === 'part')!;
-  const ids = ['wheelF', 'sprocketR', 'pistons', 'shock', 'swingarm', 'fork'];
+  const ids = ['wheelF', 'sprocketR', 'pistons', 'shock', 'swingarm', 'fork', 'crankshaft', 'wheelF', 'brakeF', 'fork', 'bars', 'swingarm'];
 
-  it('each choice shows its own part, with sound numbers; the new parts are safe at the start values', () => {
+  it('each choice shows its own part, with sound numbers, and safe at the start values but for the two the panel warns of', () => {
     expect(parts.options).toHaveLength(ids.length);
     const start = Object.fromEntries(stress.params.map((p) => [p.id, p.default]));
     for (const [i, id] of ids.entries()) {
@@ -181,8 +181,11 @@ describe('track bike FEA – the choice of parts', () => {
         expect(superbike.parts.some((p) => p.id === id)).toBe(true);
         expect(r.plots.length).toBeGreaterThanOrEqual(3);
         for (const v of r.values) expect(v.value).not.toMatch(/NaN|Infinity|undefined/);
-        // (The sprocket is not, at the peak torque in first gear: 1.41, and the panel says so.)
-        if (id !== 'sprocketR') for (const c of r.checks) expect(c.safety, `${c.label.en} at ${rpm}`).toBeGreaterThan(c.required);
+        // (At the peak torque the sprocket in first gear comes to 1.41 and the crankshaft to 1.2, above yield both.)
+        const thin = id === 'sprocketR' || id === 'crankshaft';
+        expect(r.warnings.some((w) => w.level === 'warn' || w.level === 'error')).toBe(r.checks.some((c) => c.safety < c.required));
+        if (thin) expect(r.checks[0].safety).toBeGreaterThan(1.1);
+        else for (const c of r.checks) expect(c.safety, `${c.label.en} at ${rpm}`).toBeGreaterThan(c.required);
       }
     }
   });

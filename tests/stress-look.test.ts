@@ -3,9 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { spurGear } from '../src/mechanisms/spur-gear';
 import { srgbToLinear } from '../src/three/colormap';
-import { MechanismScene } from '../src/three/mechanismScene';
+import { MechanismScene, type StressColour } from '../src/three/mechanismScene';
 
-type Field = (p: [number, number, number]) => [number, number, number];
+type Field = StressColour;
 const only = (id: string, f: Field): Map<string, Field> => new Map([[id, f]]);
 
 describe('the stress view', () => {
@@ -44,6 +44,18 @@ describe('the stress view', () => {
     void scene.paintStress(null);
     expect(await third).toBe(false);
     expect((scene.parts.get('pinion')!.meshes[0].material as THREE.MeshStandardMaterial).vertexColors).toBe(false);
+  });
+
+  it('draws the places left out of an analysis see-through, and finds the sphere round the others', async () => {
+    const alpha = (): number[] => [...scene.parts.get('pinion')!.meshes[0].geometry.getAttribute('color').array].filter((_, i) => i % 4 === 3);
+    await scene.paintStress(only('pinion', (p) => (p[2] > 0 ? [1, 0, 0] : [0.4, 0.4, 0.4, 0.25])));
+    expect(new Set(alpha())).toEqual(new Set([1, 0.25]));
+    await scene.paintStress(null);
+    const whole = scene.fieldSphere(new Map([['pinion', () => 1]]))!;
+    const part = scene.fieldSphere(new Map([['pinion', (p: [number, number, number]) => (p[0] > 0 && p[1] > 0 ? 1 : 0)]]))!;
+    expect(part.radius).toBeLessThan(0.9 * whole.radius);
+    expect(whole.radius).toBeLessThan(1.05 * scene.boundingSphere(['pinion']).radius);
+    expect(scene.fieldSphere(new Map([['pinion', () => 0]]))).toBeNull();
   });
 
   it('is cut by the section plane when that is switched on meanwhile', async () => {

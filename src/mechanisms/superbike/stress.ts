@@ -1,7 +1,7 @@
 /**
- * Stress analysis of the track bike: finite element models (FEA) of six parts that carry its biggest loads, one shown
+ * Stress analysis of the track bike: finite element models (FEA) of twelve parts that carry its biggest loads, one shown
  * at a time, built and plotted by fea.ts (linear elastic, plane stress, constant-strain triangles). Here the two round
- * plates, held by their bolts; the con rod, the shock's rocker, the swingarm and the fork's tubes are in stressParts.ts.
+ * plates, held by their bolts; the con rod, the shock's rocker, the swingarm and the fork's tubes are in stressParts.ts, six more in stressMore.ts.
  *
  *  - the carrier of a front brake disc (7075-T6, 5 mm): the ten bobbins bring in the braking torque from the
  *    steel ring, the six bolts on the hub's flange hold it. The torque comes from the braking force of the
@@ -26,6 +26,7 @@ import { GEARS } from './gearbox';
 import { DISC_Z } from './glb';
 import { CS, F_TYRE, RW, S, Z_F, Z_R } from './params';
 import { SPROCKET_R, windowAngle } from './sprocketData';
+import { MORE_STEPS, brakeRing, caliper, crank, handlebar, rearAxle, topClampPart } from './stressMore';
 import { AL7075, PART_STEPS, S_REQ, check, conRod, forkLeg, kN, material, nb, shockRocker, size, swingarm, type StressCase } from './stressParts';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -221,7 +222,7 @@ const sprocketSteps = sprocketModel(SPROCKET_M[SHOWN.sprocket]);
  * results: the two plates first, then the other parts. A timer that comes late means a busy page (the model is loading): it goes first, for a few seconds at most.
  */
 function prepareStress(): void {
-  const queue = [carrierSteps, sprocketSteps, ...PART_STEPS];
+  const queue = [carrierSteps, sprocketSteps, ...PART_STEPS, ...MORE_STEPS];
   let patience = 200;
   let due = 0;
   const wait = (ms: number): void => {
@@ -283,6 +284,9 @@ export { CONVERGENCE, solveStudy, carrierSolution, sprocketSolution, solveCarrie
 
 const convergence = (c: Convergence, scale: number): StressPlot => convergencePlot(L('Сходимост на мрежата', 'Mesh convergence'), () => [{ ...c, peak: c.peak.map((p) => p * scale) }]);
 
+/** A point of a wheel turned by `a`, in the part as built (the field's points stand still, the mesh turns with the wheel). */
+const unturned = (x: number, y: number, a: number): Pt => [x * Math.cos(a) + y * Math.sin(a), y * Math.cos(a) - x * Math.sin(a)];
+
 function discCarrier({ forces, angles }: StressCase): StressResult {
   // Braking torque on each front disc: the road's braking force on the front tyre at its rolling radius.
   const Tdisc = (forces.brake.Bf * F_TYRE) / 1000 / 2;
@@ -301,7 +305,7 @@ function discCarrier({ forces, angles }: StressCase): StressResult {
           const y = p[1] / S;
           const r = Math.hypot(x, y);
           if (Math.abs(Math.abs(p[2] / S) - zCarrier) > CARRIER.t / 2 + 0.8 || r > CARRIER.rOut + 1 || r < CARRIER.bore - 1) return 0;
-          return (at(x, y, sol.fem.nodalVm) ?? 0) * total;
+          return (at(...unturned(x, y, angles.wheelF ?? 0), sol.fem.nodalVm) ?? 0) * total;
         },
       },
     ],
@@ -337,7 +341,7 @@ function rearSprocket({ forces, angles }: StressCase): StressResult {
       {
         partId: 'sprocketR',
         allowable: ALLOWABLE,
-        stress: (p: Vec3) => (Math.abs(p[2] / S - CHAIN_Z) > SPROCKET_R.b / 2 + 0.8 ? 0 : (at(p[0] / S, p[1] / S, sol.fem.nodalVm) ?? 0) * pull),
+        stress: (p: Vec3) => (Math.abs(p[2] / S - CHAIN_Z) > SPROCKET_R.b / 2 + 0.8 ? 0 : (at(...unturned(p[0] / S, p[1] / S, rot), sol.fem.nodalVm) ?? 0) * pull),
       },
     ],
     checks: [check(AL7075, L('Задно зъбно колело', 'Rear sprocket'), sol.peak * pull, L('Най-голямото напрежение е в основата на най-натоварения зъб.', 'The highest stress is at the root of the most loaded tooth.'))],
@@ -376,6 +380,12 @@ const PARTS: { name: LText; of: (c: StressCase) => StressResult; braked?: boolea
   { name: L('Коромисло', 'Shock rocker'), of: shockRocker },
   { name: L('Махало', 'Swingarm'), of: swingarm },
   { name: L('Вилка', 'Fork'), of: forkLeg, braked: true },
+  { name: L('Колянов вал', 'Crankshaft'), of: crank },
+  { name: L('Спирачен диск', 'Brake disc'), of: brakeRing, braked: true },
+  { name: L('Спирачен апарат', 'Brake caliper'), of: caliper, braked: true },
+  { name: L('Горна скоба', 'Top clamp'), of: topClampPart, braked: true },
+  { name: L('Кормило', 'Handlebar'), of: handlebar, braked: true },
+  { name: L('Задна ос', 'Rear axle'), of: rearAxle },
 ];
 
 export function createStress(): StressDef {
@@ -383,8 +393,8 @@ export function createStress(): StressDef {
   return {
     title: L('Якост – FEA', 'Strength – FEA'),
     intro: L(
-      'Шест детайла, през които минават най-големите сили – изберете един. Цветовете върху модела са напрежението по фон Мизес, сметнато с крайни елементи (FEA). Оборотите идват от плъзгача на модела.',
-      'Six parts that carry the biggest forces – choose one. The colours on the model are the von Mises stress, worked out with finite elements (FEA). The engine speed comes from the model slider.',
+      'Дванадесет детайла, през които минават най-големите сили – изберете един. Цветовете върху модела са напрежението по фон Мизес, сметнато с крайни елементи (FEA). Оборотите идват от плъзгача на модела.',
+      'Twelve parts that carry the biggest forces – choose one. The colours on the model are the von Mises stress, worked out with finite elements (FEA). The engine speed comes from the model slider.',
     ),
     note: L(
       'Равнинно напрегнато състояние, линейно-еластичен материал. Моделите са разделени на триъгълни елементи; цветовете са на ивици, всяка с една дванадесета от скалата вдясно. Белите стрелки са силите, сивите точки – закрепените възли (само при носача и зъбното колело), кръгчето е най-голямото напрежение. Деформацията е увеличена, за да се види; пунктирът е формата без натоварване. „Сходимост на мрежата“: същият модел с четири все по-фини мрежи; синята точка е мрежата в изгледите, а Δ е разликата на нейния пик от този на най-фината. „Сравнение с греда“: същото напрежение, сметнато по формулата за огъване σ = M·y / I.',
@@ -392,7 +402,7 @@ export function createStress(): StressDef {
     ),
     params: [
       { id: 'part', label: L('Детайл', 'Part'), kind: 'choice', options: PARTS.map((_, i) => i + 1), default: 1, format: (v) => lt(PARTS[v - 1].name) },
-      { id: 'k', label: L('Предавка', 'Gear'), kind: 'choice', options: GEARS.map((_, i) => i + 1), default: 1, format: (v) => `${v}`, hint: L('За зъбното колело, коромислото и махалото.', 'For the sprocket, the rocker and the swingarm.') },
+      { id: 'k', label: L('Предавка', 'Gear'), kind: 'choice', options: GEARS.map((_, i) => i + 1), default: 1, format: (v) => `${v}`, hint: L('За зъбното колело, коромислото, махалото и задната ос.', 'For the sprocket, the rocker, the swingarm and the rear axle.') },
       {
         id: 'brake',
         label: L('Спиране – закъснение', 'Braking – deceleration'),
@@ -402,7 +412,7 @@ export function createStress(): StressDef {
         step: 0.05,
         default: 1.1,
         format: (v) => `${nb(v, 2)} g`,
-        hint: L('За носача на диска и вилката.', 'For the disc carrier and the fork.'),
+        hint: L('За диска, носача му, спирачния апарат, вилката, горната скоба и кормилото.', 'For the disc, its carrier, the caliper, the fork, the top clamp and the handlebar.'),
       },
       {
         id: 'bump',
@@ -413,7 +423,7 @@ export function createStress(): StressDef {
         step: 0.1,
         default: 1.4,
         format: (v) => `× ${nb(v, 1)}`,
-        hint: L('За коромислото и махалото. 1 е гладък път.', 'For the rocker and the swingarm. 1 is a smooth road.'),
+        hint: L('За коромислото, махалото и задната ос. 1 е гладък път.', 'For the rocker, the swingarm and the rear axle. 1 is a smooth road.'),
       },
     ],
     evaluate(values, rpm, angles): StressResult {
@@ -423,7 +433,7 @@ export function createStress(): StressDef {
       rpm = Number.isFinite(rpm) ? Math.max(0, rpm) : 0;
       const part = PARTS[Math.round(val('part', 1)) - 1] ?? PARTS[0];
       const forces = bikeForces(rpm, k, brakeG, 80, 60);
-      const r = part.of({ forces, rpm, angles, bump: Math.max(0, val('bump', 1.4)) });
+      const r = part.of({ forces, rpm, angles, brakeG, bump: Math.max(0, val('bump', 1.4)) });
       if (part.braked && forces.brake.stoppie)
         r.warnings.push({ level: 'info', text: L('При това закъснение задното колело се вдига: предната спирачка поема цялото спиране.', 'At this deceleration the rear wheel lifts: the front brake does all the braking.') });
       for (const c of r.checks)

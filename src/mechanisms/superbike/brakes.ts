@@ -14,7 +14,8 @@ import { HOSE, LEG_Z, LEG, legPoint } from './fork';
 import { flangeHex, place, washer } from './fasteners';
 
 /** The calipers' angle round the axle (from forward: behind the fork leg, a little above the axle). */
-const ANGLE = THREE.MathUtils.degToRad(155);
+/** Where the front calipers sit round the axle. */
+export const ANGLE = THREE.MathUtils.degToRad(155);
 
 /**
  * The floating discs, Ø 330 mm: a cross-drilled steel ring from R_ROTOR to R_OUT on an aluminium carrier that reaches out to R_CARRIER, joined by ten bobbins on the circle R_BOBBIN across the
@@ -43,7 +44,24 @@ const PSI = 0.24;
 const PAD_IN = 129;
 const PAD_OUT = 161;
 const PAD_PSI = PSI - 0.05;
+/** Three staggered rows of 5 mm holes in the ring, 24 in each: radius, offset (swept back a little, as drilled for the pads to wipe them clean). */
+const HOLE_ROWS: [number, number][] = [
+  [126, 0],
+  [140, 0.5],
+  [154, 1],
+];
+const HOLES = 24;
+/** The steel ring and the pads on it, for its stress analysis (stressMore.ts): the holes' middles and radius, the pads' reach. */
+export const ROTOR = {
+  rIn: R_ROTOR,
+  rOut: R_OUT,
+  hole: 2.5,
+  holes: HOLE_ROWS.flatMap(([r, off]) => Array.from({ length: HOLES }, (_, i): [number, number] => [r, ((i + off * 0.33) / HOLES) * Math.PI * 2])),
+  pad: { rIn: PAD_IN, rOut: PAD_OUT, half: PAD_PSI },
+};
 const POCKET = 22.8;
+/** The caliper body in a cut along the radius, for its stress analysis: the halves, the bridges over the disc's edge and their reach round the disc (rad). */
+export const CALIPER = { rIn: R_BODY_IN, rOut: R_BODY_OUT, gap: BODY_GAP, out: BODY_OUT, bridge: { rIn: R_OUT + 3, rOut: R_BODY_OUT + 6, out: BODY_OUT - 2, reach: 0.13 }, half: PSI };
 /** The pad pin's radius round the axle (clear of the disc's edge, R_OUT). */
 const R_PIN = 169;
 /** The radial mounts: bolts on the circle R_LUG, ± LUG_A from the middle (≈ 94 mm apart). */
@@ -637,20 +655,11 @@ function frontDiscs(k: MaterialKit): THREE.Group {
     });
   const ring = new THREE.Shape(circle(R_OUT));
   ring.holes.push(new THREE.Path(circle(R_ROTOR, 240, true)));
-  // Three staggered rows of 5 mm holes, swept back a little (as drilled for the pads to wipe them clean).
-  const ROWS: [number, number][] = [
-    [126, 0],
-    [140, 0.5],
-    [154, 1],
-  ];
-  const N = 24;
-  for (const [r, off] of ROWS)
-    for (let i = 0; i < N; i++) {
-      const a = ((i + off * 0.33) / N) * Math.PI * 2;
-      const h = new THREE.Path();
-      h.absarc(r * Math.cos(a), r * Math.sin(a), 2.5, 0, Math.PI * 2, true);
-      ring.holes.push(h);
-    }
+  for (const [r, a] of ROTOR.holes) {
+    const h = new THREE.Path();
+    h.absarc(r * Math.cos(a), r * Math.sin(a), ROTOR.hole, 0, Math.PI * 2, true);
+    ring.holes.push(h);
+  }
   const carrier = new THREE.Shape(circle(R_CARRIER));
   carrier.holes.push(new THREE.Path(circle(CARRIER.bore, 96, true)));
   // Six windows between the spokes.

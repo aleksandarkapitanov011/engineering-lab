@@ -37,7 +37,7 @@ const SPRING_TOP = 58;
 type Bank = 'F' | 'R';
 const BANK_ANGLE: Record<Bank, number> = { F: 42 * deg, R: 132 * deg };
 /** The crank pins: angle in the crank and position across the bike. */
-const PINS = { A: { phi: 42 * deg, z: -50 }, B: { phi: 112 * deg, z: 50 } };
+export const PINS = { A: { phi: 42 * deg, z: -50 }, B: { phi: 112 * deg, z: 50 } };
 
 interface Cyl {
   bank: Bank;
@@ -136,6 +136,9 @@ export const gear = (z: number, r: number, depth: number, z0: number, z1: number
 
 // ------------------------------------------------------------------ crankshaft
 
+/** The crankshaft's journals and webs (mm), for its stress analysis: radii, the counterweight's arc (half angle), the webs and pins either side of a throw's middle, the ends of the main journals. */
+export const CRANK_SHAPE = { main: 21, pin: 19, lobe: 27, cw: 52, cwHalf: 68 * deg, web: [21, 31], journals: [[-118, -81], [-19, 19]] } as const;
+
 /**
  * Crank web: a lobe round the pin and a counterweight opposite it. The counterweight turns just under the
  * pistons' skirts at the bottom of their stroke (54.25 mm out) and the liners' ends; its bevel stays within
@@ -143,7 +146,7 @@ export const gear = (z: number, r: number, depth: number, z0: number, z1: number
  */
 function web(phi: number, z0: number, z1: number): THREE.BufferGeometry {
   const s = new THREE.Shape();
-  const cw = 52;
+  const cw = CRANK_SHAPE.cw;
   const n = 18;
   for (let i = 0; i <= n; i++) {
     const a = phi + 112 * deg + (i / n) * 136 * deg;
