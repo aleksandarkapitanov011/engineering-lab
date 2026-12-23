@@ -2,8 +2,9 @@
  * Lesson on roller chain drives at three levels (docs/education-framework.md): what a chain drive is for, the parts
  * of a roller chain, how the rollers in the seats carry the drive without slip, the ratio and the chain speed, how a
  * drive is chosen (design power, pitch from the rating curves, teeth, links and centre distance, sag), the pull and
- * the load on the shafts, the polygon effect, the pressure in the joints, wear and lubrication. Every worked problem
- * is recomputed with src/core/engineering by the tests.
+ * the load on the shafts, the polygon effect, the pressure in the joints, wear and lubrication, how the teeth share
+ * the pull, the alignment of the sprockets, what gives way first under overload, the two lives of a chain and how
+ * its elongation is measured. Every worked problem is recomputed with src/core/engineering by the tests.
  */
 import type { LessonDef, Level, Paragraph } from '../../core/education';
 import type { LText } from '../../core/types';
@@ -76,6 +77,11 @@ export const lesson: LessonDef = {
         '**Polygon effect**: the chain wraps the sprocket as a polygon. Its speed pulses with every tooth by 1 − cos(180°/z) – 1.36 % with 19 teeth, 6 % with 9. More teeth – smoother running.',
         'engineer',
       ),
+      p(
+        'Силата не се дели поравно между зъбите в обхвата. Всяка ролка подава на следващото звено само дял q = sin α / sin(α + 360°/z) от силата си – 0,71 при 19 зъба. Затова първите 7 от 9-те зъба в обхвата на малкото колело носят 90 % от товара, а първият сам – 29 %.',
+        'The pull is not shared evenly by the teeth in the wrap. Each roller hands on to the next link only a share q = sin α / sin(α + 360°/z) of its pull – 0.71 with 19 teeth. So the first 7 of the 9 teeth in the wrap of the small sprocket carry 90 % of the load, and the first one alone 29 %.',
+        'engineer',
+      ),
     ],
     sequence: [
       p('Двигателят върти редуктора, изходящият вал – малкото колело. Колелото навива горния клон и дърпа голямото колело, а с него и барабана.', 'The motor turns the gear unit, its output shaft the small sprocket. The sprocket winds in the upper side and pulls the large sprocket round, and the drum with it.'),
@@ -115,6 +121,16 @@ export const lesson: LessonDef = {
         '**Fatigue of the plates** at low and middle speeds – cracks from the holes; **impacts on rollers and bushes** at high speeds – cracked rollers. The two limits are the two sides of the rating curve.',
         'engineer',
       ),
+      p(
+        'Веригата не може да приплъзне като ремък, затова при заклинване целият момент минава през нея. В модела мотор-редукторът спира при 2,9 пъти номиналния момент, но при рязък удар инерцията на ротора минава през него: първи се смачкват каналите в главините (3,1 пъти), после шпонките; веригата се удължава трайно при 6,4 пъти и се къса при 12,9 пъти. Затова на транспортьора се слага срязващ щифт или фрикционен ограничител на момента, настроен на 1,5–2 пъти номиналния.',
+        'A chain cannot slip like a belt, so in a jam the whole torque goes through it. In the model the gearmotor stalls at 2.9 times the nominal torque, but in a sudden shock the inertia of the rotor goes through it: first the keyways in the hubs crush (3.1 times), then the keys; the chain stretches for good at 6.4 times and breaks at 12.9 times. That is why a conveyor gets a shear pin or a friction torque limiter set to 1.5–2 times the nominal.',
+        'intermediate',
+      ),
+      p(
+        'Веригата има два живота. Пластините се уморяват от опъването до F₁ при всяка обиколка – при мощността на веригата издържат 15 000 h, под нея животът расте като шеста степен. Шарнирите се износват от завъртането под товар при всяко навиване на колело – този живот зависи най-вече от смазването. В модела смазваната верига се износва за около 20 500 h, преди пластините да се уморят (около 39 900 h); суха и прашна – за около 1200 h.',
+        'A chain has two lives. The plates tire from being pulled to F₁ on every round – at the rating of the chain they last 15 000 h, below it the life grows as the sixth power. The joints wear from turning under load every time they wrap a sprocket – this life depends above all on the lubrication. In the model the oiled chain wears out in about 20 500 h, before the plates tire (about 39 900 h); dry and dusty in about 1200 h.',
+        'engineer',
+      ),
     ],
     diagnostics: [
       p('Тракане и удари, веригата се „качва“ по зъбите или прескача; ръждиви петна по пластините – сухи шарнири.', 'Clatter and knocks, the chain climbs the teeth or jumps; rust stains on the plates – dry joints.'),
@@ -128,6 +144,11 @@ export const lesson: LessonDef = {
         'Wear on one side of the teeth and of the inner plates means sprockets out of one plane. A straightedge against the faces of both sprockets shows it.',
         'engineer',
       ),
+      p(
+        'По-точно удължението се мери с вътрешен микрометър с челюсти между ролка 1 и ролка 9 на опънатия клон: на нова 16A разстоянието между ролките е 203,2 − 15,88 = 187,32 mm. До 1,5 % (190,37 mm) веригата работи, до 3 % (193,42 mm) се поръчва нова, над това се сменя веднага – заедно с колелата, ако зъбите им са с кукички.',
+        'More precisely the elongation is measured with a jaw-type inside micrometer between roller 1 and roller 9 on the tight side: on a new 16A the gap between the rollers is 203.2 − 15.88 = 187.32 mm. Up to 1.5 % (190.37 mm) the chain runs on, up to 3 % (193.42 mm) a new one is ordered, above that it is replaced at once – with the sprockets, if their teeth are hooked.',
+        'engineer',
+      ),
     ],
     maintenance: [
       p('Смазване редовно – масло в шарнирите, не грес отгоре. Проверка на провисването и на клипса.', 'Lubricate regularly – oil into the joints, not grease on top. Check the sag and the clip.'),
@@ -139,6 +160,11 @@ export const lesson: LessonDef = {
       p(
         'Въртящата се верига хваща пръсти и дрехи: на машината тя е под предпазен капак. В модела капакът е махнат, за да се вижда предавката.',
         'A running chain catches fingers and clothing: on the machine it sits under a guard. In the model the guard is left off so the drive can be seen.',
+        'intermediate',
+      ),
+      p(
+        'Колелата се подравняват с линия по челата: тя трябва да допре голямото колело в две точки. Допуска се до 1 mm отместване и валове, успоредни до 1/300 (0,19°), а двете грешки се събират – 0,75 mm и 0,1° заедно вече са 127 % от допустимото. Клипсът на съединителното звено се слага със затворения край напред, по посоката на движение.',
+        'The sprockets are aligned with a straight edge on their faces: it must touch the large sprocket at two points. Up to 1 mm of offset and shafts parallel to 1/300 (0.19°) are allowed, and the two errors add up – 0.75 mm and 0.1° together are already 127 % of the allowed. The spring clip of the connecting link goes on with its closed end leading, in the direction of travel.',
         'intermediate',
       ),
     ],
@@ -226,6 +252,36 @@ export const lesson: LessonDef = {
       name: L('Допустимо удължение', 'Allowed elongation'),
       expression: 'ΔL ≤ min(3 %, 200 / z₂ %) · X · p',
       symbols: [{ symbol: 'ΔL', meaning: L('удължение на цялата верига', 'elongation of the whole chain'), unit: 'mm' }],
+      level: 'engineer',
+    },
+    {
+      id: 'tooth-share',
+      name: L('Дял на зъба', 'Share of a tooth'),
+      expression: 'q = sin α / sin(α + 360°/z);  F_k = (F₁ − F₂) · q^(k−1) · (1 − q)',
+      symbols: [
+        { symbol: 'α', meaning: L('ъгъл на гнездото, около 35°', 'seat angle, about 35°'), unit: '°' },
+        { symbol: 'F_k', meaning: L('сила на k-тия зъб от опънатия клон', 'force on the k-th tooth from the tight side'), unit: 'N' },
+      ],
+      level: 'engineer',
+    },
+    {
+      id: 'align',
+      name: L('Несъосност на колелата', 'Misalignment of the sprockets'),
+      expression: 'Δ / Δ_max + α / α_max ≤ 1;  Δ_max = 1 mm,  α_max = atan(1/300) = 0,19°',
+      symbols: [
+        { symbol: 'Δ', meaning: L('отместване на челата', 'offset of the faces'), unit: 'mm' },
+        { symbol: 'α', meaning: L('ъгъл между валовете', 'angle between the shafts'), unit: '°' },
+      ],
+      level: 'intermediate',
+    },
+    {
+      id: 'plate-life',
+      name: L('Живот на пластините', 'Life of the plates'),
+      expression: 'H = 15 000 h · (σ_R / σ)⁶',
+      symbols: [
+        { symbol: 'σ', meaning: L('пиково напрежение при отвора на пластината', 'peak stress at the hole of the plate'), unit: 'MPa' },
+        { symbol: 'σ_R', meaning: L('същото при силата, при която веригата носи мощността си', 'the same at the pull at which the chain carries its rating'), unit: 'MPa' },
+      ],
       level: 'engineer',
     },
   ],
@@ -355,6 +411,40 @@ export const lesson: LessonDef = {
       answer: { symbol: 'ΔL', value: 67.06, unit: 'mm' },
       compute: (g) => chainWearLimit(g['z₂']) * g.X * g.p,
     },
+    {
+      id: 'align-model',
+      title: L('Две малки грешки заедно', 'Two small errors together'),
+      level: 'intermediate',
+      given: [
+        { symbol: 'Δ', value: 0.75, unit: 'mm' },
+        { symbol: 'α', value: 0.1, unit: '°' },
+      ],
+      steps: [
+        L('Допустимият ъгъл е atan(1/300) = 0,191°.', 'The allowed angle is atan(1/300) = 0.191°.'),
+        L('Отместването използва 0,75 / 1 = 75 %, ъгълът – 0,1 / 0,191 = 52 %.', 'The offset uses 0.75 / 1 = 75 %, the angle 0.1 / 0.191 = 52 %.'),
+        L('Заедно 1,27 – 127 % от допустимото. Поотделно всяко минава, заедно – не: колелото се мести по вала.', 'Together 1.27 – 127 % of the allowed. Each passes alone, together they do not: the sprocket is moved along its shaft.'),
+      ],
+      answer: { symbol: 'Δ/Δ_max + α/α_max', value: 1.27, unit: '–' },
+      compute: (g) => g['Δ'] / 1 + g['α'] / ((Math.atan(1 / 300) * 180) / Math.PI),
+    },
+    {
+      id: 'break-model',
+      title: L('При какъв момент се къса веригата', 'At what torque the chain breaks'),
+      level: 'engineer',
+      given: [
+        { symbol: 'F_u', value: 55600, unit: 'N' },
+        { symbol: 'F₂', value: 122.3, unit: 'N' },
+        { symbol: 'z₁', value: 19, unit: '–' },
+        { symbol: 'p', value: 25.4, unit: 'mm' },
+      ],
+      steps: [
+        L('d₁ = p / sin(180°/z₁) = 25,4 / sin(9,47°) = 154,3 mm.', 'd₁ = p / sin(180°/z₁) = 25.4 / sin(9.47°) = 154.3 mm.'),
+        L('Опънатият клон стига F_u, а отпуснатият носи F₂: моментът е (55 600 − 122) · 0,0772 m.', 'The tight side reaches F_u while the slack side carries F₂: the torque is (55 600 − 122) · 0.0772 m.'),
+        L('T = 4281 N·m – 12,9 пъти номиналните 332 N·m. Много преди това се смачкват каналите в главините.', 'T = 4281 N·m – 12.9 times the nominal 332 N·m. Long before that the keyways in the hubs crush.'),
+      ],
+      answer: { symbol: 'T_break', value: 4281, unit: 'N·m' },
+      compute: (g) => ((g.F_u - g['F₂']) * sprocketPitchDiameter(g.p, g['z₁'])) / 2000,
+    },
   ],
   exercises: [
     {
@@ -455,6 +545,45 @@ export const lesson: LessonDef = {
       explain: L('200 / 95 = 2,1 % < 3 % – голямото колело е по-взискателно: 0,021 · 120 · 19,05 = 48,1 mm.', '200 / 95 = 2.1 % < 3 % – the large sprocket is stricter: 0.021 · 120 · 19.05 = 48.1 mm.'),
       solve: (g) => chainWearLimit(g['z₂']) * g.X * g.p,
     },
+    {
+      id: 'measure-191',
+      level: 'engineer',
+      prompt: L(
+        'Вътрешният микрометър показва 191,0 mm между ролка 1 и ролка 9 на верига 16A (стъпка 25,4 mm, ролка ø15,88). Колко е удължението? Какво се прави?',
+        'The inside micrometer reads 191.0 mm between roller 1 and roller 9 of a 16A chain (pitch 25.4 mm, roller ø15.88). What is the elongation? What is done?',
+      ),
+      given: [
+        { symbol: 's', value: 191.0, unit: 'mm' },
+        { symbol: 'p', value: 25.4, unit: 'mm' },
+        { symbol: 'd₁', value: 15.88, unit: 'mm' },
+      ],
+      answer: { symbol: 'ΔL / L', unit: '%' },
+      hint: L('Осем стъпки между центровете: s + d₁ спрямо 8·p.', 'Eight pitches between the centres: s + d₁ against 8·p.'),
+      explain: L(
+        '(191,0 + 15,88 − 203,2) / 203,2 = 1,81 % – над 1,5 %, под 3 %: веригата работи, но се поръчва нова.',
+        '(191.0 + 15.88 − 203.2) / 203.2 = 1.81 % – over 1.5 %, under 3 %: the chain runs on, but a new one is ordered.',
+      ),
+      solve: (g) => (100 * (g.s + g['d₁'] - 8 * g.p)) / (8 * g.p),
+    },
+    {
+      id: 'plate-life-85',
+      level: 'engineer',
+      prompt: L(
+        'При мощността на веригата пластините издържат 15 000 h. В модела напрежението при отворите е 85 % от това при мощността на веригата. Колко издържат пластините?',
+        'At the rating of the chain the plates last 15 000 h. In the model the stress at the holes is 85 % of the one at the rating. How long do the plates last?',
+      ),
+      given: [
+        { symbol: 'H_R', value: 15000, unit: 'h' },
+        { symbol: 'σ / σ_R', value: 0.85, unit: '–' },
+      ],
+      answer: { symbol: 'H', unit: 'h' },
+      hint: L('H = H_R · (σ_R / σ)⁶', 'H = H_R · (σ_R / σ)⁶'),
+      explain: L(
+        '15 000 / 0,85⁶ = 15 000 / 0,377 = 39 800 h. Само 15 % по-малко напрежение – и животът расте 2,7 пъти. Затова смазаната верига в модела се износва, преди пластините да се уморят.',
+        '15 000 / 0.85⁶ = 15 000 / 0.377 = 39 800 h. Only 15 % less stress – and the life grows 2.7 times. That is why the oiled chain in the model wears out before its plates tire.',
+      ),
+      solve: (g) => g.H_R / g['σ / σ_R'] ** 6,
+    },
   ],
   quiz: [
     {
@@ -552,6 +681,48 @@ export const lesson: LessonDef = {
       options: [L('Около 1,15·F – опънатият клон и теглото на отпуснатия', 'About 1.15·F – the tight side and the weight of the slack one'), L('2·F – както при ремъка', '2·F – as for a belt'), L('Нищо – веригата не натиска вала', 'Nothing – a chain does not load the shaft')],
       correct: 0,
       explain: L('Без предварително опъване валът носи почти само работната сила – много по-малко от ремък със същата мощност.', 'Without pretension the shaft carries almost only the working pull – far less than a belt of the same power.'),
+    },
+    {
+      level: 'beginner',
+      q: L('Лентата на транспортьора се заклинва. Приплъзва ли веригата, както ремъкът?', 'The conveyor belt jams. Does the chain slip, as a belt would?'),
+      options: [L('Не – целият момент минава през нея', 'No – the whole torque goes through it'), L('Да – прескача зъбите', 'Yes – it jumps the teeth'), L('Да – колелата се превъртат на валовете', 'Yes – the sprockets turn on their shafts')],
+      correct: 0,
+      explain: L('Веригата предава с форма и не приплъзва. Затова на транспортьора се слага срязващ щифт или ограничител на момента.', 'A chain drives by form fit and does not slip. That is why a conveyor gets a shear pin or a torque limiter.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Как си делят товара зъбите в обхвата на малкото колело?', 'How do the teeth in the wrap of the small sprocket share the load?'),
+      options: [L('Първите няколко носят почти всичко', 'The first few carry almost all of it'), L('Всички поравно', 'All of them evenly'), L('Само последният зъб', 'Only the last tooth')],
+      correct: 0,
+      explain: L('Всяка ролка подава нататък само дял q от силата си (0,71 при 19 зъба): първите 7 от 9 зъба носят 90 %.', 'Each roller hands on only a share q of its pull (0.71 with 19 teeth): the first 7 of the 9 teeth carry 90 %.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Отместване 0,75 mm и ъгъл на вала 0,1° поотделно са в допуска. А заедно?', 'An offset of 0.75 mm and a shaft angle of 0.1° are each within the limit. And together?'),
+      options: [L('Не – двете грешки се събират до 127 %', 'No – the two errors add up to 127 %'), L('Да – всяка е в допуска', 'Yes – each is within the limit'), L('Компенсират се', 'They cancel out')],
+      correct: 0,
+      explain: L('0,75 / 1 mm = 75 %, 0,1 / 0,19° = 52 %. Вътрешните пластини трият зъбите отстрани и веригата може да падне.', '0.75 / 1 mm = 75 %, 0.1 / 0.19° = 52 %. The inner plates rub the teeth sideways and the chain may come off.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Как се слага клипсът на съединителното звено?', 'Which way does the spring clip of the connecting link go on?'),
+      options: [L('Затвореният край напред, по посоката на движение', 'Closed end leading, in the direction of travel'), L('Отвореният край напред', 'Open end leading'), L('Няма значение', 'It does not matter')],
+      correct: 0,
+      explain: L('С отворения край напред клипсът закача водачи и предпазители и може да се свали – веригата се разкопчава.', 'With its open end leading the clip catches guides and guards and may come off – the chain comes apart.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Какво слага край на смазваната верига в модела?', 'What ends the life of the oiled chain in the model?'),
+      options: [L('Износването на шарнирите – около 20 500 h', 'The wear of the joints – about 20 500 h'), L('Умората на пластините', 'The fatigue of the plates'), L('Скъсване при пускане', 'Breaking at a start')],
+      correct: 0,
+      explain: L('Пластините работят на 85 % от напрежението при мощността на веригата и биха издържали около 39 900 h. Шарнирите стигат 3 % удължение по-рано. Суха, веригата се износва за около 1200 h.', 'The plates run at 85 % of the stress at the rating and would last about 39 900 h. The joints reach 3 % elongation sooner. Dry, the chain wears out in about 1200 h.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Микрометърът показва 194,0 mm между ролка 1 и ролка 9 на 16A (нова: 187,32 mm). Какво се прави?', 'The micrometer reads 194.0 mm between roller 1 and roller 9 of a 16A (new: 187.32 mm). What is done?'),
+      options: [L('Веригата се сменя веднага и се гледат зъбите на колелата', 'The chain is replaced at once and the sprocket teeth are checked'), L('Провисването се донастройва', 'The sag is re-set'), L('Нищо – разликата е под 7 mm', 'Nothing – the difference is under 7 mm')],
+      correct: 0,
+      explain: L('(194,0 + 15,88 − 203,2) / 203,2 = 3,3 % – над границата от 3 %. Удължената верига се качва по зъбите и прескача.', '(194.0 + 15.88 − 203.2) / 203.2 = 3.3 % – over the 3 % limit. A lengthened chain climbs the teeth and jumps them.'),
     },
   ],
 };
