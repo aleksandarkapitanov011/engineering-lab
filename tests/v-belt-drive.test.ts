@@ -14,12 +14,14 @@ import { GDT_NOTES } from '../src/ui/gdt';
 import { createMaterialKit } from '../src/three/materials';
 import { vBeltDrive } from '../src/mechanisms/v-belt-drive';
 import * as P from '../src/mechanisms/v-belt-drive/params';
+import { lt } from '../src/i18n';
 import * as LD from '../src/mechanisms/v-belt-drive/loads';
 import { pointAt, tensionLoop } from '../src/mechanisms/v-belt-drive/closeup';
 import { stressModel, IRON_ALLOW } from '../src/mechanisms/v-belt-drive/stress';
 import { ALLOWED_DEG, mountedOf } from '../src/mechanisms/v-belt-drive/mounting';
 import { failureTorques } from '../src/mechanisms/v-belt-drive/overload';
 import { BELT_LIFE, fatigueOf } from '../src/mechanisms/v-belt-drive/fatigue';
+import { STAGES, cycleAt } from '../src/mechanisms/v-belt-drive/motion';
 
 type P3 = [number, number, number];
 
@@ -338,6 +340,24 @@ describe('V-belt drive', () => {
       expect(r.warnings.some((w) => w.level === 'error')).toBe(true);
       expect(JSON.stringify(r.values)).not.toMatch(/NaN|Infinity/);
     }
+  });
+
+  it('the working cycle: the belts slip at the start, grip while running and the drive comes to rest', () => {
+    const m = vBeltDrive.motions![0];
+    const grip = LD.beltState(P.D0, P.POWER_KW, 1).Tgrip / P.D0.T1;
+    // At the start the motor runs ahead and the belts pass no more than their grip.
+    const early = cycleAt(P.D0, 0.8);
+    expect(early.slipping).toBe(true);
+    expect(early.fan).toBeLessThan(early.motor);
+    expect(early.torque).toBeCloseTo(grip, 6);
+    for (let t = 0; t < m.duration; t += 0.05) {
+      const c = cycleAt(P.D0, t);
+      expect(c.fan).toBeLessThanOrEqual(c.motor + 1e-9);
+      expect(c.torque).toBeLessThanOrEqual(grip + 1e-9);
+      expect(lt(m.captionAt!(t))).not.toMatch(/NaN|undefined/);
+    }
+    expect(cycleAt(P.D0, (STAGES.start + STAGES.run) / 2)).toEqual({ motor: 1, fan: 1, torque: 1, slipping: false });
+    expect(m.rates!(STAGES.rest - 0.1)).toEqual({ motor: 0, fan: 0 });
   });
 
   it('draws every sheet', () => {
