@@ -19,7 +19,7 @@
 | `closeUp` | Camera flies into the working zone; a live overlay |
 | `stress` | Colours parts by stress (FEM / beam theory / Hertz); optional `note` explains its plots (default: the gear tooth models) |
 | `flow` | CFD: the calculated air round the mechanism at a chosen speed; `load` fetches its file, `createOverlay` draws it and gives the material the parts wear meanwhile |
-| `heat` | How parts warm up and cool down: `params`, `run(values)` gives the temperatures over time as a small map, where each point of a part sits on it (`fields[].place`), numbers, plots that follow the time and strength checks; `prepare` does the slow part once, in small steps |
+| `heat` | How parts warm up and cool down, one or more `cases` to choose from, each with its own `params`; `run(values)` gives the temperatures over time as a small map, where each point of a part sits on it (`fields[].place`), numbers, plots that follow the time and strength checks; `prepare` does the slow part once, in small steps |
 | `mounting` | Mounting errors: body poses, a plot, live markers |
 | `measure` | Measuring exercise with a micrometer |
 | `motions` | Motions the Model tab can play ([superbike-motions.md](superbike-motions.md)) |

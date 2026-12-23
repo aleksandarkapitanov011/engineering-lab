@@ -92,11 +92,30 @@ chainFin, fork, wheelF, brakeF, fender, bars, rearsets, tank, seat, tail, nose, 
     (known ≈ 1.05). The bike: c·A = 0.36 m², A = 0.53 m²; the rest of the app uses the usual 0.32 m² (`physics.ts`).
   - Simplified: solid radiator, mannequin rider, details below 16 mm lost, no side wind. No lift is shown: it was not
     checked against anything known.
-- Heat panel (`heat.ts`): a front brake disc through one stop or up to ten. `heatDisc.ts` works out a section of the ring
+- Heat panel (`heat.ts`): six cases, each in its own `heat*Case.ts` (settings, plots, checks). Shared: `heatPlots.ts` (axes),
+  `heatSection.ts` (sections of bodies of revolution on `src/core/heat.ts`, their place on the map), `heatGas.ts` (one
+  working cycle degree by degree: burning, Woschni's heat to the walls; about 103 bar and 2670 K, 25 % more work than the
+  real engine's torque, as friction is not in it). A new case is one more file in the list of `heat.ts`.
+- Heat, brake disc: a front disc through one stop or up to ten. `heatDisc.ts` works out a section of the ring
   (49 × 5 cells over half the thickness, implicit steps, about 10 ms a stop) and the exact stresses of a plain ring;
   `heatRing.ts` the stresses at the drilled holes by finite elements, on a sector with one hole of each row. The peak is
   read at least 3 mm from the cuts of the sector, where the mesh has slivers. Assumed: steel and pad properties
   (constant), 650 °C for the pads, Limpert's cooling formula; the heat into the carrier is left out.
+- Heat, piston: a section with 1 mm cells; the wall behind the rings follows the load with a lag of 3 s. Assumed: oil jets,
+  films, 330 °C for the crown, 250 °C for the first groove, 0.11 mm cold clearance.
+- Heat, cylinder and valves: the wall feels the gas only while the piston is below and gets what the piston case gives off
+  through rings and skirt; the two valves have 0.5 mm cells. The wall is asked for in the frame of the bike, the valves in
+  that of the crank, at the crank angle shown. Assumed: seat, guide and water films, the head's temperature, 850 / 550 /
+  200 °C for exhaust valve, intake valve and oil film. The roof of the chamber is only estimated.
+- Heat, exhaust: `heatExhaust.ts` follows the gas along the pipes' own centre lines (`silencer.ts`) in 10 mm cells; the
+  silencers are divided from the inside out too. The right silencer gets three cylinders, the left one, as the pipes are
+  drawn. 760 °C for titanium is where exhaust alloys are tried in air (Kosaka, Fox, Faller, Ti-2007), pure titanium is
+  held good to 600 °C there. Assumed: 1 mm walls, the packing, how much wind reaches each place, 870 °C for steel, 200 °C
+  for the carbon's resin.
+- Heat, radiators: the numbers of the theory page about cooling (`physicsMore.ts`); the water is one temperature in the
+  engine and cools along its way in the cores. Assumed: heat into the water = the engine's work + 3 kW, 75 l/min at 10 000 min⁻¹.
+- Heat, tyres: `heatTyre.ts`, a strip from bead to bead averaged over a turn, on a made-up lap of ten corners. Slip, the share
+  of the heat that stays in the rubber, pressures and the grip curve are assumed: it is for comparing, not for exact degrees.
 - Drawings (`drawing.ts`, `drawings/`): kinematic diagram, general view 1:10, assembly drawings of the engine, the
   gearbox with the clutch, the rear suspension with the chain, and the front end – drawn in ink from the 3D model.
 - Theory (`theory.ts`, `theoryMore.ts`, `theoryRide.ts`, figures in `theoryFigs.ts` and `theoryFigs2.ts` – `theoryFigs4.ts`, numbers in
