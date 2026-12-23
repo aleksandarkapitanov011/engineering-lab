@@ -286,8 +286,11 @@ the keys, pulleys and bushes turn with their bodies, linked as belt wheels (`int
 same direction, n₂ = n₁·d₁/d₂ – the 1 % slip is only in the readouts). The belts do not spin: their printed marks
 run round the loop (`beltLoop`, the datum line, 1400 mm) by the motor angle × the datum radius (`PartDef.drive`).
 The assembly order: key, pulley, bush on each shaft, then the belts – with the motor moved in, tensioned by the
-deflection test, checked with a straightedge. 5 theory pages (why the wedge grips, tight and slack side, how many
-belts, tension and the test, the pulley and the fan law), a lesson at three levels, 3 drawings (the drive along the
+deflection test, checked with a straightedge. 9 theory pages (why the wedge grips, tight and slack side, how many
+belts, tension and the test, the pulley and the fan law, creep and the active arc, the pulleys in one plane, what
+gives way first, how long a belt lives – the last four drawn from `loads.ts`, `mounting.ts`, `overload.ts` and
+`fatigue.ts`), a lesson at three levels (with the grip, the misalignment, the overload order and the belt life),
+3 drawings (the drive along the
 shafts at 1:5 with a, the slope, β₁, the strands and the parts list; the small pulley in half-section with the SPA
 groove at 4:1 and the belt in it; the design sheet with the power bars and the strand forces against the slip
 limit).
