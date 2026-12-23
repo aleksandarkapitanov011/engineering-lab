@@ -185,4 +185,22 @@ describe('Roller chain drive', () => {
     expect(at(2).mechanism.maxInputRpm).toBe(Math.round(P.RPM / 14));
     for (let i = 0; i < lab.presets.length; i++) expect(JSON.stringify(at(i).values)).not.toMatch(/NaN|Infinity/);
   });
+
+  it('the forces: the shafts carry little more than the pull, the belt bends the drum shaft more', () => {
+    const f = chainDrive.forces!;
+    const r = f.evaluate({ power: P.POWER_KW, sag: 2 }, P.D0.n1);
+    expect(r.warnings[0].level).toBe('ok');
+    expect(r.checks.every((c) => c.safety >= c.required)).toBe(true);
+    const n = (g: string) => r.arrows.filter((a) => a.group === g).length;
+    expect([n('sides'), n('shafts'), n('bearings')]).toEqual([4, 2, 5]);
+    const s = LD.chainState(P.D0, P.POWER_KW);
+    expect(r.arrows.find((a) => a.group === 'shafts')!.magnitude).toBeLessThan(1.1 * s.F);
+    // The belt on the drum pulls harder than the chain on the sprocket.
+    expect(s.onDrum[0]).toBeGreaterThan(s.shaftLoad);
+    // Pulled tight, the chain loads the shafts even at rest.
+    const rest = f.evaluate({ power: 0, sag: 0.2 }, P.D0.n1);
+    expect(rest.warnings.some((w) => w.level === 'warn')).toBe(true);
+    expect(rest.arrows.find((a) => a.group === 'shafts')!.magnitude).toBeGreaterThan(1500);
+    for (const a of r.arrows) expect(a.magnitude).toBeGreaterThan(0);
+  });
 });
