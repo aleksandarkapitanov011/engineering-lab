@@ -257,6 +257,13 @@ reserve. The line of centres rises at 30°, so the fan housing fits above the ba
 anticlockwise seen from the pulley side, so the lower strand is the tight one. A guard is left off, and the
 drawing says that in a plant one is required.
 
+The 3D parts are detailed like the jaw coupling’s machines: phosphated cast pulleys with machined grooves, cast
+fillets, a solid web on the small one and five spokes on the large one; taper bushes with two socket set screws, the
+empty jacking hole and the size cast in; matte rubber belts with their print; cast pillow blocks with slotted feet,
+the bearing insert and its seals; a pedestal welded from plate with openings, gussets and machined pads; angle-iron
+frames, lifting lugs, an inlet guard, a drain plug, a nameplate and a rotation arrow on the fan housing; corner
+plates on the base frame and a tension scale on each rail.
+
 The design follows the catalogue method for narrow V-belts to DIN 7753 / ISO 4184 (`core/engineering/transmission.ts`:
 `beltDatumLength`, `beltCentreDistance`, `wrapAngle`, `arcCorrectionFactor`, `beltsNeeded`, `beltForces`,
 `wedgeFriction`, `eulerLimit`): P_d = 7.5 · Ks 1.2 = 9 kW (a fan, 16–24 h); 450 mm wanted → L = 1436 → the standard

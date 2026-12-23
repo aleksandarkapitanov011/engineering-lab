@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import type { LText, PartBuildContext, PartDef } from '../../core/types';
 import type { Pt } from '../../core/involute';
-import { circlePath, extrudeCentered, greaseNipple, keyedBorePath, merge, revolve, roundedRect, steppedShaft } from '../../three/geom';
+import { circlePath, creased, extrudeCentered, greaseNipple, keyedBorePath, merge, revolve, roundedRect, steppedShaft } from '../../three/geom';
 import { block, boltAt, buildMotor, IEC132, MOTOR_LENGTH, plateX, plateZ, rodX, rodZ } from '../common/machines';
 import {
   BASE,
@@ -28,6 +28,7 @@ import {
   HOUSING,
   KEY_FAN,
   KEY_MOTOR,
+  LD,
   PILLOW,
   PILLOW_Z,
   PULLEY_W,
@@ -43,7 +44,7 @@ const nb = (v: number, d = 0): string => v.toFixed(d).replace('.', ',');
 const deg = Math.PI / 180;
 const FAN_COLOR = '#2c7a4b';
 const PEDESTAL_COLOR = '#3a3f45';
-const BLOCK_COLOR = '#2a2e33';
+const BLOCK_COLOR = '#4d5966';
 const RAIL_COLOR = '#43494f';
 export const BELT_COLOR = '#1c1d1f';
 
@@ -70,6 +71,50 @@ function framePlate(outline: Pt[], holes: Pt[][], z0: number, z1: number): THREE
   const s = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
   for (const h of holes) s.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, y))));
   return new THREE.ExtrudeGeometry(s, { depth: z1 - z0, bevelEnabled: false }).translate(0, 0, z0);
+}
+
+type Kit = PartBuildContext['materials'];
+
+/** Rubber, raw castings, phosphated steel: the studio kit gives every paint a clear coat, these surfaces have none. */
+function matte(m: THREE.Material, roughness: number, metalness = 0): THREE.Material {
+  const p = m as THREE.MeshPhysicalMaterial;
+  p.metalness = metalness;
+  p.roughness = roughness;
+  if (p.clearcoat !== undefined) p.clearcoat = 0;
+  return m;
+}
+const rubber = (materials: Kit): THREE.Material => matte(materials.paint('#151619', 0, 0.9), 0.8);
+
+/** A plate in the (z, y) plane with openings, extruded along x from x0 to x1 (as plateX, with holes). */
+function plateXHoles(outline: Pt[], holes: Pt[][], x0: number, x1: number): THREE.BufferGeometry {
+  const v = ([z, y]: Pt): THREE.Vector2 => new THREE.Vector2(-z, y);
+  const sh = new THREE.Shape(outline.map(v));
+  for (const h of holes) sh.holes.push(new THREE.Path(h.map(v)));
+  return new THREE.ExtrudeGeometry(sh, { depth: x1 - x0, bevelEnabled: false }).rotateY(Math.PI / 2).translate(x0, 0, 0);
+}
+
+/** Corner points of a rectangle with rounded corners, centred at (cx, cy), counter-clockwise. */
+function roundedPts(cx: number, cy: number, w: number, h: number, r: number, n = 5): Pt[] {
+  const pts: Pt[] = [];
+  const c: [number, number, number][] = [
+    [cx + w / 2 - r, cy - h / 2 + r, -Math.PI / 2],
+    [cx + w / 2 - r, cy + h / 2 - r, 0],
+    [cx - w / 2 + r, cy + h / 2 - r, Math.PI / 2],
+    [cx - w / 2 + r, cy - h / 2 + r, Math.PI],
+  ];
+  for (const [x, y, a0] of c) for (let k = 0; k <= n; k++) pts.push([x + r * Math.cos(a0 + (k / n) * (Math.PI / 2)), y + r * Math.sin(a0 + (k / n) * (Math.PI / 2))]);
+  return pts;
+}
+
+/** Text on a plate, drawn as rows of small blocks – the way the motor nameplate does it. */
+function textBlocks(text: string, x: number, y: number, z: number, glyph = 2.2, height = 3.2): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  let cx = x;
+  for (const ch of text) {
+    if (ch !== ' ') out.push(new THREE.BoxGeometry(ch === '1' || ch === 'I' ? glyph * 0.45 : glyph, height, 0.4).translate(cx, y, z));
+    cx += glyph * 1.35;
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ Fixed parts
@@ -103,8 +148,18 @@ function baseFrame({ materials }: PartBuildContext) {
   for (const x of [-150, 150, PED.x0 + 20, PED.x1 - 20]) paint.push(channelZ(BASE.z0 + 45, BASE.z1 - 45, x - 22, 1));
   // Top plates where the rails, the pedestal and the housing feet stand.
   for (const z of FOOT_Z) paint.push(block(0, z, RAIL.L + 20, RAIL.w + 30, yB - 12, 12, 3));
-  paint.push(block((PED.x0 + PED.x1) / 2, (PED.z0 + PED.z1) / 2, PED.x1 - PED.x0 + 40, PED.z1 - PED.z0 + 40, yB - 12, 12, 3));
+  paint.push(block((PED_FOOT.x0 + PED_FOOT.x1) / 2, (PED_FOOT.z0 + PED_FOOT.z1) / 2, PED_FOOT.x1 - PED_FOOT.x0 + 16, PED_FOOT.z1 - PED_FOOT.z0 + 16, yB - 12, 12, 3));
   paint.push(block(FAN.x, (HOUSING.z0 + HOUSING.z1) / 2, 420, HOUSING.z1 - HOUSING.z0 + 50, yB - 12, 12, 3));
+  // Corner plates welded over the joints of the channels, and lifting holes through them.
+  for (const [x, z, sx, sz] of [
+    [BASE.x0, BASE.z0, 1, 1], [BASE.x1, BASE.z0, -1, 1], [BASE.x0, BASE.z1, 1, -1], [BASE.x1, BASE.z1, -1, -1],
+  ] as [number, number, number, number][]) {
+    const tri = new THREE.Shape([new THREE.Vector2(x, -z), new THREE.Vector2(x + sx * 110, -z), new THREE.Vector2(x, -z - sz * 110)]);
+    const hole = new THREE.Path();
+    hole.absarc(x + sx * 30, -z - sz * 30, 11, 0, 2 * Math.PI, false);
+    tri.holes.push(hole);
+    paint.push(new THREE.ExtrudeGeometry(tri, { depth: 10, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, yB, 0));
+  }
   const dark: THREE.BufferGeometry[] = [];
   // Anchor bolts into the foundation at the corners and halfway along.
   for (const x of [BASE.x0 + 25, (BASE.x0 + BASE.x1) / 2, BASE.x1 - 25])
@@ -136,6 +191,8 @@ function rails({ materials }: PartBuildContext) {
     steel.push(rodX(7.6, xs0, RAIL.L / 2 + 26, yB + RAIL_H + 14, z, 16));
     dark.push(boltAt(16, [RAIL.L / 2 + 26, yB + RAIL_H + 14, z], 'x+'));
     dark.push(new THREE.CylinderGeometry(13, 13, 12, 6).rotateZ(Math.PI / 2).translate(RAIL.L / 2 - 34, yB + RAIL_H + 14, z));
+    // A scale on the top of the rail beside the foot: a mark every 5 mm over the travel, longer every 25 mm.
+    for (let k = 0; k <= RAIL.travel / 5; k++) dark.push(new THREE.BoxGeometry(1, 0.4, k % 5 === 0 ? 9 : 5).translate(FOOT_X - RAIL.travel / 2 + 5 * k, yB + RAIL_H + 0.2, z + half - 4 - (k % 5 === 0 ? 4.5 : 2.5)));
   }
   return meshes([
     [paint, materials.paint(RAIL_COLOR, 0.45, 0.5)],
@@ -162,50 +219,119 @@ function motor({ materials }: PartBuildContext) {
   return m;
 }
 
-/** The pedestal under the fan bearings: a top plate on two side plates, open front and back walls, gussets. */
+/** Foot plate of the pedestal: wider on the free side (−x) and at the back for the gussets; the rails are at +x. */
+const PED_FOOT = { x0: PED.x0 - 60, x1: PED.x1 + 15, z0: PED.z0 - 45, z1: PED.z1 + 5, h: 14 };
+
+/**
+ * The pedestal under the fan bearings, welded from plate: a foot plate bolted to the frame, two side walls and a
+ * front and back wall with rounded openings, gussets on the free sides, the top plate with a machined pad under
+ * each pillow block.
+ */
 function pedestal({ materials }: PartBuildContext) {
   const paint: THREE.BufferGeometry[] = [];
-  const h = PED.top - yB;
-  paint.push(block((PED.x0 + PED.x1) / 2, (PED.z0 + PED.z1) / 2, PED.x1 - PED.x0, PED.z1 - PED.z0, PED.top, 16, 4));
-  for (const x of [PED.x0 + 6, PED.x1 - 6]) paint.push(block(x, (PED.z0 + PED.z1) / 2, 12, PED.z1 - PED.z0 - 30, yB, h, 2));
-  // Front and back walls with a large opening.
-  const wall = (z0: number, z1: number): THREE.BufferGeometry => {
-    const o: Pt[] = [[PED.x0 + 12, yB], [PED.x1 - 12, yB], [PED.x1 - 12, PED.top], [PED.x0 + 12, PED.top]];
-    const hole: Pt[] = [[PED.x0 + 40, yB + 40], [PED.x0 + 40, PED.top - 40], [PED.x1 - 40, PED.top - 40], [PED.x1 - 40, yB + 40]];
-    return framePlate(o, [hole], z0, z1);
-  };
-  paint.push(wall(PED.z0 + 15, PED.z0 + 25), wall(PED.z1 - 25, PED.z1 - 15));
-  // A foot plate with its bolts.
-  paint.push(block((PED.x0 + PED.x1) / 2, (PED.z0 + PED.z1) / 2, PED.x1 - PED.x0 + 30, PED.z1 - PED.z0 + 10, yB, 12, 4));
+  const steel: THREE.BufferGeometry[] = [];
+  const f = PED_FOOT;
+  const yF = yB + f.h;
+  const h = PED.top - yF;
+  paint.push(block((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2, f.x1 - f.x0, f.z1 - f.z0, yB, f.h, 6));
+  // Side walls (planes x = const) with a long opening.
+  const zc = (PED.z0 + PED.z1) / 2;
+  const side: Pt[] = [[PED.z1 - 10, yF], [PED.z0 + 10, yF], [PED.z0 + 10, PED.top], [PED.z1 - 10, PED.top]];
+  const sideHole = roundedPts(zc, yF + h / 2, PED.z1 - PED.z0 - 120, h - 100, 26).reverse();
+  paint.push(plateXHoles(side, [sideHole], PED.x0, PED.x0 + 12), plateXHoles(side, [sideHole], PED.x1 - 12, PED.x1));
+  // Front and back walls (planes z = const) between the side walls.
+  const cx = (PED.x0 + PED.x1) / 2;
+  const wallPts: Pt[] = [[PED.x0 + 12, yF], [PED.x1 - 12, yF], [PED.x1 - 12, PED.top], [PED.x0 + 12, PED.top]];
+  const wallHole = roundedPts(cx, yF + h / 2 - 10, PED.x1 - PED.x0 - 90, h - 120, 22).reverse();
+  paint.push(framePlate(wallPts, [wallHole], PED.z0 + 10, PED.z0 + 20), framePlate(wallPts, [wallHole], PED.z1 - 20, PED.z1 - 10));
+  // Gussets: two on the free side, two at the back.
+  for (const zg of [PED.z0 + 60, PED.z1 - 60]) paint.push(plateZ([[PED.x0, yF], [PED.x0, yF + 130], [PED.x0 - 52, yF]], zg - 5, zg + 5));
+  for (const xg of [PED.x0 + 45, PED.x1 - 45]) paint.push(plateX([[PED.z0 + 10, yF], [PED.z0 - 38, yF], [PED.z0 + 10, yF + 120]], xg - 5, xg + 5));
+  // The top plate, a little over the walls, and the machined pads the pillow blocks stand on.
+  paint.push(block(cx, zc, PED.x1 - PED.x0 + 16, PED.z1 - PED.z0 + 16, PED.top, 16, 4));
+  for (const z of PILLOW_Z) steel.push(block(FAN.x, z, PILLOW.L + 8, PILLOW.A - 8, PED.top + 16, 2, 2));
   const dark: THREE.BufferGeometry[] = [];
-  for (const x of [PED.x0 - 4, PED.x1 + 4]) for (const z of [PED.z0 + 10, (PED.z0 + PED.z1) / 2, PED.z1 - 10]) dark.push(boltAt(16, [x, yB + 12, z], 'y+'));
+  for (const [x, z] of [
+    [f.x0 + 22, f.z0 + 22], [f.x0 + 22, f.z1 - 22], [f.x0 + 22, zc],
+    [cx, f.z0 + 18], [PED.x1 - 12, f.z0 + 18], [PED.x0 + 10, f.z0 + 18],
+  ] as [number, number][]) dark.push(boltAt(16, [x, yF, z], 'y+'));
   return meshes([
     [paint, materials.paint(PEDESTAL_COLOR, 0.4, 0.55)],
+    [steel, materials.steel()],
     [dark, materials.darkSteel()],
   ]);
 }
 
-/** Two pillow blocks: a cast housing on a foot with two bolts, the ball-shaped seat, a grease nipple on top. */
+/** Bore of the pillow block housing and the faces of the bearing insert in it (outer ring, seals). */
+const PB = { bore: 37, outer: 31.5, seal: 26.6, halfW: 12, bossHalf: 19 };
+
+/**
+ * Two cast pillow blocks: a foot with two slotted holes for the bolts, a body that rises from it with hollow-ground
+ * flanks to the round boss, the boss with its grease nipple, and in its bore the bearing insert – outer ring and
+ * the two rubber seals – whose wide inner ring turns with the shaft (part “rings”).
+ */
 function pillowBlocks({ materials }: PartBuildContext) {
   const cast: THREE.BufferGeometry[] = [];
   const dark: THREE.BufferGeometry[] = [];
   const steel: THREE.BufferGeometry[] = [];
+  const ring: THREE.BufferGeometry[] = [];
+  const seals: THREE.BufferGeometry[] = [];
   const y0 = FAN.y - PILLOW.H;
+  const footH = 15;
+  const depth = PILLOW.A - 14;
   for (const z of PILLOW_Z) {
-    cast.push(block(FAN.x, z, PILLOW.L, PILLOW.A - 14, y0, 16, 6));
-    // The seat round the bearing: a bulged ring about the shaft.
-    const prof: Pt[] = [[21, -PILLOW.A / 2 + 6], [PILLOW.R - 8, -PILLOW.A / 2 + 6], [PILLOW.R - 2, -PILLOW.A / 4], [PILLOW.R, 0], [PILLOW.R - 2, PILLOW.A / 4], [PILLOW.R - 8, PILLOW.A / 2 - 6], [21, PILLOW.A / 2 - 6], [21, -PILLOW.A / 2 + 6]];
-    cast.push(revolve(prof, 48).translate(FAN.x, FAN.y, z));
-    // The web from the seat down to the foot, wider at the bottom.
-    cast.push(plateZ([[FAN.x - 62, y0 + 15], [FAN.x + 62, y0 + 15], [FAN.x + 34, FAN.y - 14], [FAN.x - 34, FAN.y - 14]], z - 12, z + 12));
-    for (const s of [-1, 1]) {
-      cast.push(block(FAN.x + (s * PILLOW.J) / 2, z, 30, PILLOW.A - 14, y0 + 14, 6, 6));
-      dark.push(boltAt(PILLOW.bolt, [FAN.x + (s * PILLOW.J) / 2, y0 + 20, z], 'y+'));
+    // The foot: rounded ends, two slots along its length so the block can be lined up before the bolts are tightened.
+    const foot = roundedRect(PILLOW.L, depth, 9);
+    for (const sx of [-1, 1]) {
+      const cx = (sx * PILLOW.J) / 2;
+      const slot = new THREE.Path();
+      slot.absarc(cx + 5, 0, 9, -Math.PI / 2, Math.PI / 2, false);
+      slot.absarc(cx - 5, 0, 9, Math.PI / 2, (3 * Math.PI) / 2, false);
+      foot.holes.push(slot);
     }
-    steel.push(greaseNipple().translate(FAN.x, FAN.y + PILLOW.R - 1, z));
+    cast.push(extrudeCentered(foot, footH, { bevel: 1.2, curveSegments: 10 }).rotateX(Math.PI / 2).translate(FAN.x, y0 + footH / 2, z));
+    // Bosses round the slots, a little proud of the foot, where the washers seat.
+    for (const sx of [-1, 1]) cast.push(block(FAN.x + (sx * PILLOW.J) / 2, z, 40, depth - 4, y0 + footH, 2, 8));
+    // The body: from the foot up the sides of the boss, its flanks curved in (a cast shape), hollowed under the bore.
+    const right: Pt[] = [];
+    const n = 10;
+    const xb = 74;
+    const xt = 43;
+    const yt = FAN.y - 8;
+    const ft = y0 + footH;
+    for (let k = 0; k <= n; k++) {
+      const u = k / n;
+      right.push([FAN.x + (1 - u) ** 2 * xb + 2 * u * (1 - u) * (xt + 4) + u * u * xt, (1 - u) ** 2 * ft + 2 * u * (1 - u) * (ft + 3) + u * u * yt]);
+    }
+    const th = Math.atan2(yt - FAN.y, xt);
+    const arc: Pt[] = [];
+    for (let k = 0; k <= 16; k++) {
+      const a = th - ((Math.PI + 2 * th) * k) / 16; // from the right, down under the shaft, to the left
+      arc.push([FAN.x + 39 * Math.cos(a), FAN.y + 39 * Math.sin(a)]);
+    }
+    const left = right.map(([x, y]) => [2 * FAN.x - x, y] as Pt).reverse();
+    cast.push(plateZ([[FAN.x - xb, y0 + 2], [FAN.x + xb, y0 + 2], ...right, ...arc, ...left], z - 13, z + 13));
+    // The boss: a ring about the shaft with a rounded outside, its faces set back from the bearing.
+    const R = PILLOW.R;
+    const bh = PB.bossHalf;
+    cast.push(
+      revolve(
+        [[PB.bore, -bh + 1], [PB.bore + 1, -bh], [R - 6, -bh], [R - 2, -bh + 4], [R, -bh + 10], [R, bh - 10], [R - 2, bh - 4], [R - 6, bh], [PB.bore + 1, bh], [PB.bore, bh - 1], [PB.bore, -bh + 1]],
+        64,
+      ).translate(FAN.x, FAN.y, z),
+    );
+    // A small pad on top for the grease nipple.
+    cast.push(new THREE.CylinderGeometry(7, 8, 8, 16).translate(FAN.x, FAN.y + R + 2, z));
+    steel.push(greaseNipple().translate(FAN.x, FAN.y + R + 6, z));
+    // The bearing insert seen in the bore: the outer ring and a seal on each side.
+    ring.push(revolve([[PB.outer, -PB.halfW], [PB.bore, -PB.halfW], [PB.bore, PB.halfW], [PB.outer, PB.halfW], [PB.outer, -PB.halfW]], 64).translate(FAN.x, FAN.y, z));
+    for (const sz of [-1, 1]) seals.push(revolve(sz < 0 ? [[PB.seal, -PB.halfW + 1.5], [PB.outer, -PB.halfW + 1.5]] : [[PB.outer, PB.halfW - 1.5], [PB.seal, PB.halfW - 1.5]], 64).translate(FAN.x, FAN.y, z));
+    for (const sx of [-1, 1]) dark.push(boltAt(PILLOW.bolt, [FAN.x + (sx * PILLOW.J) / 2, y0 + footH + 2, z], 'y+'));
   }
   return meshes([
     [cast, materials.paint(BLOCK_COLOR, 0.35, 0.6)],
+    [ring, materials.bearingSteel()],
+    [seals, rubber(materials)],
     [dark, materials.darkSteel()],
     [steel, materials.chrome()],
   ]);
@@ -282,10 +408,58 @@ function housing({ materials }: PartBuildContext) {
   for (const [dx, dy] of [[-38, 8], [38, 8], [-38, 62], [38, 62]]) dark.push(boltAt(7, [FAN.x - 170 + dx, FAN.y + 140 + dy, HOUSING.z1 + 4], 'z+'));
   // A shaft seal plate on the front wall.
   const seal = [revolve([[BORE.fan / 2 + 1, 0], [46, 0], [46, 6], [BORE.fan / 2 + 1, 6], [BORE.fan / 2 + 1, 0]], 48).translate(FAN.x, FAN.y, HOUSING.z1)];
+  // Angle-iron frames round both edges of the spiral, standing proud of the walls.
+  // A C-shaped band: out along the spiral and the top of the duct, back along the inside.
+  const spiralPts = (scale: number): Pt[] => housingOutline(scale).slice(0, 97);
+  const band: Pt[] = [...spiralPts(1.045), [xEnd + 10, FAN.y + HOUSING.rE * 1.045], [xEnd + 10, FAN.y + HOUSING.rE * 0.995], ...spiralPts(0.995).reverse()];
+  paint.push(framePlate(band, [], HOUSING.z0 - 4, HOUSING.z0 + 26), framePlate(band, [], HOUSING.z1 - 26, HOUSING.z1 + 4));
+  // Two lifting lugs on top: one on the spiral, one on the duct.
+  const tl = 2 * Math.PI + (75 * Math.PI) / 180;
+  const lugs: [number, number][] = [
+    [FAN.x + housingRadius(tl) * Math.cos(tl), FAN.y + housingRadius(tl) * Math.sin(tl)],
+    [FAN.x - HOUSING.ductL + 90, FAN.y + HOUSING.rE * 1.045],
+  ];
+  for (const [x, y] of lugs) {
+    const lug: Pt[] = [[x - 34, y - 6], [x + 34, y - 6], [x + 34, y + 20]];
+    for (let k = 0; k <= 12; k++) lug.push([x + 34 * Math.cos((k / 12) * Math.PI), y + 20 + 30 * Math.sin((k / 12) * Math.PI)]);
+    lug.push([x - 34, y + 20]);
+    paint.push(framePlate(lug, [Array.from({ length: 24 }, (_, k) => [x + 14 * Math.cos((-k / 24) * 2 * Math.PI), y + 28 + 14 * Math.sin((-k / 24) * 2 * Math.PI)] as Pt)], zc - 8, zc + 8));
+  }
+  // The drain at the lowest point of the spiral: a welded socket and a hex plug.
+  dark.push(new THREE.CylinderGeometry(16, 16, 18, 24).translate(FAN.x + 40, yBottom - 7, zc));
+  dark.push(new THREE.CylinderGeometry(12, 12, 10, 6).translate(FAN.x + 40, yBottom - 21, zc));
+  // The inlet guard on the back: rings and cross bars over the inlet cone.
+  const guard: THREE.BufferGeometry[] = [];
+  const zg = HOUSING.z0 - 62;
+  for (const rr of [48, 92, 136, HOUSING.inletR - 2]) guard.push(new THREE.TorusGeometry(rr, rr > 160 ? 4 : 2.5, 8, Math.round(rr / 2.5)).translate(FAN.x, FAN.y, zg));
+  for (const a of [Math.PI / 4, (3 * Math.PI) / 4]) guard.push(new THREE.CylinderGeometry(3, 3, 2 * HOUSING.inletR - 6, 10).rotateZ(a).translate(FAN.x, FAN.y, zg - 3));
+  // The nameplate and the arrow of the direction of rotation on the front wall.
+  const zf = HOUSING.z1;
+  const plate = [new THREE.BoxGeometry(96, 58, 1.2).translate(FAN.x + 175, FAN.y - 150, zf + 0.6)];
+  const rows: THREE.BufferGeometry[] = textBlocks('RADIAL FAN', FAN.x + 175 - 30, FAN.y - 130, zf + 1.3, 3.6, 5);
+  for (let k = 0; k < 4; k++) rows.push(new THREE.BoxGeometry(k % 2 ? 58 : 76, 2.4, 0.4).translate(FAN.x + 175 - (k % 2 ? 9 : 0), FAN.y - 144 - k * 8, zf + 1.4));
+  for (const [dx, dy] of [[-42, 23], [42, 23], [-42, -23], [42, -23]]) rows.push(rodZ(2.2, zf + 1.2, zf + 2.4, FAN.x + 175 + dx, FAN.y - 150 + dy, 10));
+  // The arrow runs counter-clockwise (as seen from the front), the way the pulleys turn.
+  const arrow = new THREE.Shape();
+  const r0 = 186;
+  const r1 = 200;
+  const a0 = (-50 * Math.PI) / 180;
+  const a1 = (12 * Math.PI) / 180;
+  arrow.absarc(0, 0, r1, a0, a1, false);
+  const ah = (14 * Math.PI) / 180;
+  arrow.lineTo((r1 + 12) * Math.cos(a1), (r1 + 12) * Math.sin(a1));
+  arrow.lineTo(((r0 + r1) / 2) * Math.cos(a1 + ah), ((r0 + r1) / 2) * Math.sin(a1 + ah));
+  arrow.lineTo((r0 - 12) * Math.cos(a1), (r0 - 12) * Math.sin(a1));
+  arrow.absarc(0, 0, r0, a1, a0, true);
+  const decal = [new THREE.ExtrudeGeometry(arrow, { depth: 0.6, bevelEnabled: false, curveSegments: 24 }).translate(FAN.x, FAN.y, zf + 0.1)];
   return meshes([
     [paint, materials.paint(FAN_COLOR, 0.35, 0.5)],
     [dark, materials.darkSteel()],
     [seal, materials.darkSteel()],
+    [guard, materials.darkSteel()],
+    [plate, materials.paint('#c9ced3', 0.7, 0.35)],
+    [rows, matte(materials.paint('#1a1c1f', 0, 0.7), 0.7)],
+    [decal, materials.paint('#c8312b', 0, 0.5)],
   ]);
 }
 
@@ -304,9 +478,42 @@ const key = (k: { b: number; h: number; t1: number; L: number }, d: number) => (
 /** Radii of the taper of the bush: large end at the front (+z), the bush 25.4 long, centred at z = 0. */
 const bushR = (z: number): number => BUSH.D / 2 - (BUSH.L / 2 - z) * Math.tan(BUSH.halfAngleDeg * deg);
 
+/** A closed kidney-shaped opening between radii ra and rb, from angle a0 to a1 (a spoke gap of a cast pulley). */
+function kidney(ra: number, rb: number, a0: number, a1: number, n = 14): THREE.Path {
+  const rm = (ra + rb) / 2;
+  const re = (rb - ra) / 2;
+  const pts: THREE.Vector2[] = [];
+  const at = (r: number, a: number): THREE.Vector2 => new THREE.Vector2(r * Math.cos(a), r * Math.sin(a));
+  for (let k = 0; k <= n; k++) pts.push(at(rb, a0 + ((a1 - a0) * k) / n));
+  for (let k = 1; k < 6; k++) {
+    const t = (k / 6) * Math.PI;
+    const c = at(rm, a1);
+    pts.push(new THREE.Vector2(c.x + re * Math.cos(a1 + t), c.y + re * Math.sin(a1 + t)));
+  }
+  for (let k = 0; k <= n; k++) pts.push(at(ra, a1 - ((a1 - a0) * k) / n));
+  for (let k = 1; k < 6; k++) {
+    const t = (k / 6) * Math.PI;
+    const c = at(rm, a0);
+    pts.push(new THREE.Vector2(c.x + re * Math.cos(a0 + Math.PI + t), c.y + re * Math.sin(a0 + Math.PI + t)));
+  }
+  return new THREE.Path(pts);
+}
+
+/** A quarter-round fillet (r, z) from p0 to p1 about the centre c, as a profile for revolve(). */
+function fillet(c: Pt, rad: number, a0: number, a1: number, n = 5): Pt[] {
+  return Array.from({ length: n + 1 }, (_, k) => {
+    const a = a0 + ((a1 - a0) * k) / n;
+    return [c[0] + rad * Math.cos(a), c[1] + rad * Math.sin(a)] as Pt;
+  });
+}
+
+const PULLEY_HUB_R = 40;
+const WEB_T = 12;
+
 /**
- * A V-belt pulley SPA with two grooves, centred at z = 0 (the belt plane): the rim with its grooves (revolved), the
- * web – solid on the small pulley, with four holes on the large one – and the hub with the tapered bore for the bush.
+ * A V-belt pulley SPA with two grooves, centred at z = 0 (the belt plane), cast iron and phosphated black: the grooves
+ * and the lands between them machined bright, the rim, the web with cast fillets at the rim and the hub – solid on
+ * the small pulley, five spokes on the large one – and the hub with the tapered bore for the bush.
  */
 const pulley = (dd: number) => ({ materials }: PartBuildContext) => {
   const r = dd / 2;
@@ -315,25 +522,49 @@ const pulley = (dd: number) => ({ materials }: PartBuildContext) => {
   const ro = r + SPA.b;
   const rb = r - SPA.h;
   const rimIn = rb - 7;
-  const prof: Pt[] = [[rimIn, -half], [ro - 1, -half], [ro, -half + 1]];
+  // Machined: from the back corner over both grooves to the front corner.
+  const groove: Pt[] = [[ro - 1, -half], [ro, -half + 1]];
   for (const c of [-SPA.e / 2, SPA.e / 2]) {
     const top = SPA.bd / 2 + SPA.b * t;
     const bot = SPA.bd / 2 - SPA.h * t;
-    prof.push([ro, c - top - 0.8], [ro - 0.6, c - top], [rb, c - bot], [rb, c + bot], [ro - 0.6, c + top], [ro, c + top + 0.8]);
+    groove.push([ro, c - top - 0.8], [ro - 0.6, c - top], [rb, c - bot], [rb - 0.4, c], [rb, c + bot], [ro - 0.6, c + top], [ro, c + top + 0.8]);
   }
-  prof.push([ro, half - 1], [ro - 1, half], [rimIn, half], [rimIn, -half]);
-  const rim = revolve(prof, 96);
-  const hubR = 40;
+  groove.push([ro, half - 1], [ro - 1, half]);
+  const bright = [revolve(groove, 128)];
+  // Cast and phosphated: the faces of the rim, its inside, the web and the hub.
+  const hubR = PULLEY_HUB_R;
   const z0 = -BUSH.L / 2;
   const z1 = BUSH.L / 2;
-  const hub = revolve([[bushR(z0) + 0.05, z0], [hubR, z0], [hubR + 1, z0 + 1], [hubR + 1, z1 - 1], [hubR, z1], [bushR(z1) + 0.05, z1], [bushR(z0) + 0.05, z0]], 64);
-  // The web: an annulus from the hub to the rim, 12 mm thick, with lightening holes on the large pulley.
-  const s = new THREE.Shape();
-  s.absarc(0, 0, rimIn + 0.5, 0, Math.PI * 2, false);
-  s.holes.push(circlePath(hubR - 0.5));
-  if (rimIn - hubR > 30) for (let k = 0; k < 4; k++) s.holes.push(circlePath((rimIn - hubR) * 0.32, ((hubR + rimIn) / 2) * Math.cos(k * Math.PI / 2 + Math.PI / 4), ((hubR + rimIn) / 2) * Math.sin(k * Math.PI / 2 + Math.PI / 4)));
-  const web = extrudeCentered(s, 12, { bevel: 1, curveSegments: 48 });
-  return new THREE.Mesh(merge([rim, hub, web]), materials.paint('#30353a', 0.55, 0.45));
+  const cast: THREE.BufferGeometry[] = [
+    revolve([[rimIn + 1.5, -half], [ro - 1, -half]], 128),
+    revolve([[ro - 1, half], [rimIn + 1.5, half], [rimIn, half - 1.5], [rimIn, -half + 1.5], [rimIn + 1.5, -half]], 128),
+    revolve([[bushR(z0) + 0.05, z0], [hubR - 1, z0], [hubR, z0 + 1], [hubR, z1 - 1], [hubR - 1, z1], [bushR(z1) + 0.05, z1], [bushR(z0) + 0.05, z0]], 72),
+  ];
+  // Fillets where the web meets the hub and the rim, on both sides.
+  const f = 5;
+  const w = WEB_T / 2;
+  cast.push(revolve(fillet([hubR + f, -w - f], f, Math.PI, Math.PI / 2), 72), revolve(fillet([hubR + f, w + f], f, -Math.PI / 2, -Math.PI), 72));
+  cast.push(revolve(fillet([rimIn - f, -w - f], f, Math.PI / 2, 0), 96), revolve(fillet([rimIn - f, w + f], f, 0, -Math.PI / 2), 96));
+  // The web: solid on the small pulley, five spokes with kidney-shaped gaps on the large one.
+  const web = new THREE.Shape();
+  web.absarc(0, 0, rimIn + 0.5, 0, Math.PI * 2, false);
+  web.holes.push(circlePath(hubR - 0.5));
+  const ra = hubR + 9;
+  const rbk = rimIn - 9;
+  if (rbk - ra > 20) {
+    const n = 5;
+    // Half the angle between two gaps: half a spoke (11) plus the round end of the gap, at the middle radius.
+    const spoke = (11 + (rbk - ra) / 2) / ((ra + rbk) / 2);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * 2 * Math.PI + Math.PI / 2;
+      web.holes.push(kidney(ra, rbk, a + spoke, a + (2 * Math.PI) / n - spoke));
+    }
+  }
+  cast.push(extrudeCentered(web, WEB_T, { bevel: 1.2, curveSegments: 64 }));
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(merge(cast), matte(materials.paint('#22262b', 0, 0.5), 0.55)));
+  g.add(new THREE.Mesh(merge(bright), materials.steel()));
+  return g;
 };
 
 /** The taper bush 1610: the split cone with its keyed bore, centred at z = 0, and its two grub screws on the front. */
@@ -357,12 +588,29 @@ const bush = (bore: number, k: { b: number; t2: number }) => ({ materials }: Par
   }
   g.computeVertexNormals();
   const geo = g.rotateZ(Math.PI / 2);
-  const dark: THREE.BufferGeometry[] = [];
-  // The slot of the split, and the two grub screws in their half-holes on the joint with the pulley.
-  dark.push(new THREE.BoxGeometry(1.4, BUSH.D / 2 - bore / 2 - 0.5, BUSH.L + 0.2).translate(0, -(BUSH.D / 2 + bore / 2) / 2, 0));
-  for (const a of [Math.PI / 6, Math.PI + Math.PI / 6]) dark.push(rodZ(BUSH.screwD / 2, z1 - 14, z1 + 0.3, (BUSH.D / 2 - 1) * Math.cos(a), (BUSH.D / 2 - 1) * Math.sin(a), 6));
+  const screws: THREE.BufferGeometry[] = [];
+  const black: THREE.BufferGeometry[] = [];
+  // The slot of the split.
+  black.push(new THREE.BoxGeometry(1.4, BUSH.D / 2 - bore / 2 - 0.5, BUSH.L + 0.2).translate(0, -(BUSH.D / 2 + bore / 2) / 2, 0));
+  // Two socket set screws in their half-holes on the joint with the pulley, each with its hexagon socket.
+  const rs = BUSH.D / 2 - 1;
+  for (const a of [Math.PI / 6, Math.PI + Math.PI / 6]) {
+    const x = rs * Math.cos(a);
+    const y = rs * Math.sin(a);
+    screws.push(rodZ(BUSH.screwD / 2, z1 - 14, z1 + 0.3, x, y, 20));
+    black.push(new THREE.CylinderGeometry(2.6, 2.6, 0.4, 6).rotateX(Math.PI / 2).translate(x, y, z1 + 0.35));
+  }
+  // The third hole, threaded in the bush only, stays empty: a screw turned into it pushes the bush out.
+  const af = -Math.PI / 6;
+  black.push(new THREE.CylinderGeometry(BUSH.screwD / 2 - 0.4, BUSH.screwD / 2 - 0.4, 0.2, 20).rotateX(Math.PI / 2).translate(rs * Math.cos(af), rs * Math.sin(af), z1 + 0.06));
+  // The size, cast into the face.
+  black.push(...textBlocks('1610', -21, 17.5, z1 + 0.1, 1.6, 2.4));
   const out = new THREE.Group();
-  out.add(new THREE.Mesh(geo, materials.steel()), new THREE.Mesh(merge(dark), materials.darkSteel()));
+  out.add(
+    new THREE.Mesh(geo, materials.darkSteel()),
+    new THREE.Mesh(merge(screws), matte(materials.paint('#2a2c30', 0, 0.4), 0.38, 0.7)),
+    new THREE.Mesh(merge(black), matte(materials.paint('#08090a', 0, 0.8), 0.8)),
+  );
   return out;
 };
 
@@ -429,7 +677,8 @@ function beltGeometry(zc: number): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
-  return g.toNonIndexed();
+  // Smooth along the loop, hard at the corners of the section.
+  return creased(g.toNonIndexed(), 40);
 }
 
 /** Marks printed on the back of each belt: they run round with the belt and show it moving. */
@@ -457,8 +706,10 @@ function loopAt(s: number): { p: [number, number]; n: [number, number] } {
 /** The belts: two SPA belts in the grooves, and their printed marks, moved along the loop by the motor angle. */
 function belts({ materials }: PartBuildContext) {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(merge([beltGeometry(BELT_Z - SPA.e / 2), beltGeometry(BELT_Z + SPA.e / 2)]), materials.paint(BELT_COLOR, 0.05, 0.8)));
-  const marks = new THREE.InstancedMesh(new THREE.BoxGeometry(16, 0.4, 6), materials.paint('#d8d4c8', 0.1, 0.7), 2 * MARKS_PER_BELT);
+  g.add(new THREE.Mesh(merge([beltGeometry(BELT_Z - SPA.e / 2), beltGeometry(BELT_Z + SPA.e / 2)]), rubber(materials)));
+  // The print on the back of the belt: section, length and standard, in white.
+  const print = merge(textBlocks(`SPA ${LD} ISO 4184`, -22, 0, 0, 1.7, 3.6)).rotateX(Math.PI / 2);
+  const marks = new THREE.InstancedMesh(print, matte(materials.paint('#e4e1d8', 0, 0.7), 0.7), 2 * MARKS_PER_BELT);
   marks.name = 'marks';
   g.add(marks);
   placeMarks(g, 0);
