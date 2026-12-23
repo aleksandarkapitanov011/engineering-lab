@@ -17,6 +17,9 @@ import * as P from '../src/mechanisms/chain-drive/params';
 import { driveChain, SEAT_R } from '../src/mechanisms/chain-drive/parts';
 import * as LD from '../src/mechanisms/chain-drive/loads';
 import { tensionAt, teethCarrying } from '../src/mechanisms/chain-drive/closeup';
+import { KEY_ALLOW, STEEL_ALLOW, chainAllow, stressModel } from '../src/mechanisms/chain-drive/stress';
+
+type P3 = [number, number, number];
 
 describe('Roller chain drive', () => {
   it('is registered in the belt and chain drives folder', () => {
@@ -225,5 +228,29 @@ describe('Roller chain drive', () => {
     expect(Math.min(...counts)).toBe(Math.round(s.F2));
     c.dispose();
     expect(JSON.stringify(chainDrive.closeUp!.facts(P.D0.n1))).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('the stress view: the chain plates and the keys work most, the shafts are half used', () => {
+    const m = stressModel(P.D0, P.POWER_KW);
+    // The plates: the allowed stress is what the rated pull gives, so their use is about the use of the rating.
+    expect(m.platePeak / m.allow).toBeCloseTo((m.s.F1 * P.D0.cfg.Ks) / ((1000 * P.D0.rating.linkPlate) / P.D0.v), 6);
+    expect(chainAllow(P.D0)).toBeGreaterThan(m.platePeak);
+    expect(m.s.jointP).toBeLessThan(m.pa);
+    expect(m.key1P).toBeLessThan(KEY_ALLOW);
+    expect(m.key2P).toBeLessThan(KEY_ALLOW);
+    expect(m.outShaft.peak).toBeLessThan(STEEL_ALLOW);
+    expect(m.drumShaft.peak).toBeLessThan(STEEL_ALLOW);
+    // The moment at the front bearing of the drum is the pull of the chain times the overhang.
+    const at = m.drumShaft.momentAt(P.PILLOW_Z[0] + 1e-6);
+    expect(Math.hypot(at[0], at[1])).toBeCloseTo(m.s.shaftLoad * (P.CHAIN_Z - P.PILLOW_Z[0]), 0);
+    // Behind the rear bearing the shaft is free.
+    const end = m.drumShaft.momentAt(P.PILLOW_Z[1] - 1);
+    expect(Math.hypot(end[0], end[1])).toBeLessThan(1e-6 * m.s.shaftLoad);
+    const r = chainDrive.stress!.evaluate({ power: P.POWER_KW, sag: 2 }, P.D0.n1, { driver: 0.3, drum: 0.2 });
+    expect(r.warnings[0].level).toBe('ok');
+    for (const f of r.fields) for (const p of [[60, 10, 40], [0, -30, 57], [12, 3, 9], [-30, 20, -100]] as P3[]) expect(Number.isFinite(f.stress(p))).toBe(true);
+    // A link: the plate is most stressed at the edge of a hole, less at its waist.
+    const chain = r.fields.find((f) => f.partId === 'chain')!;
+    expect(chain.stress([P.CHAIN.d2 / 2 + 0.6, 0, 11])).toBeGreaterThan(chain.stress([P.CHAIN.p / 2, 8, 11]));
   });
 });

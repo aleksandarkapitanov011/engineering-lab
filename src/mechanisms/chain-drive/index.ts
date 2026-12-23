@@ -16,6 +16,7 @@ import { chainPreview } from './preview';
 import { createLab } from './lab';
 import { createForces } from './forces';
 import { createCloseUp } from './closeup';
+import { createStress } from './stress';
 import { CHAIN, CHAIN_Z, D0, DRUM, Z1, Z2, type Drive } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -79,6 +80,7 @@ export function mechanismFor(d: Drive): Mechanism {
     preview: chainPreview,
     forces: createForces(d),
     closeUp: createCloseUp(d),
+    stress: createStress(d),
   };
 }
 
