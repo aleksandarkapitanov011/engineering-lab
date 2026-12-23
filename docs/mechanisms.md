@@ -247,6 +247,44 @@ power, speed (960 / 1450 / 2900 min⁻¹), KA, the temperature at the spider, th
 - `motion.ts` – Working: a direct start (up to 2.3·T), running, a shock (2.2·T), a stop; the pump body lags the
   motor by φ = T / C_T and the spider by half (×3, rigs turned about the axis).
 
+## V-belt drive – `v-belt-drive/` (Learn basics → Belt and chain drives)
+
+The first model of the belt and chain drives folder. The 7.5 kW four-pole motor of the jaw coupling (IEC 132,
+1450 min⁻¹, shared through `common/machines.ts`) stands on two slide rails and drives a radial fan through two narrow
+V-belts SPA 1400: a ø140 × 2 pulley on the motor, ø200 × 2 on the fan shaft (two pillow blocks on a welded pedestal,
+an overhung backward-curved impeller ø500 in a log-spiral housing), both on taper bushes 1610 with the key only as a
+reserve. The line of centres rises at 30°, so the fan housing fits above the base; both pulleys turn
+anticlockwise seen from the pulley side, so the lower strand is the tight one. A guard is left off, and the
+drawing says that in a plant one is required.
+
+The design follows the catalogue method for narrow V-belts to DIN 7753 / ISO 4184 (`core/engineering/transmission.ts`:
+`beltDatumLength`, `beltCentreDistance`, `wrapAngle`, `arcCorrectionFactor`, `beltsNeeded`, `beltForces`,
+`wedgeFriction`, `eulerLimit`): P_d = 7.5 · Ks 1.2 = 9 kW (a fan, 16–24 h); 450 mm wanted → L = 1436 → the standard
+1400 mm → a = 431.9 mm; β₁ = 172.0°, c₁ = 0.982 (interpolated in (d₂ − d₁)/a), c₃ = 0.91; the belt rating
+5.56 kW + 0.44 for the ratio → 5.36 kW corrected → z = 1.68 → 2. Forces per belt: F_u 423 N, F_c 14.7 N,
+F₁ 553 N, F₂ 130 N, static tension T₀ = 0.9 (F₁ + F₂)/2 = 308 N, deflection test 6.9 mm at 20.9–30.5 N, shaft load
+1227 N (1841 N with new belts at 1.5 T₀). The method’s tension ratio (F₁ − F_c)/(F₂ − F_c) = 4.67 sits on the
+Euler–Eytelwein limit e^(μ′β₁) = 4.66 with μ′ = ln 5 / π (the ratio 5 the method uses at 180°).
+
+Sources: the belt ratings (SPA at 1450 min⁻¹: ø118 4.03 … ø200 9.53 kW), the ratio addition, the arc and length
+factors, the service factor and the tension and deflection-test formulas (W = 0.13 kg/m, Y = 26.1 N for SPA) are
+from one maker’s DIN/ISO V-belt design manual
+(<https://www.allworldmachinery.com/customer/docs/MITSUBOSHI_BELT_VBELT-DIN_DESIGNMAN_V844-E.pdf>); the groove
+(bd 11, b 2.75, h 11, e 15, f 10, 34°/38°) is ISO 4183. Estimated, not from a catalogue: the taper bush 1610 sizes
+(bore up to 42, 8° taper, 20 N·m screws), the pillow block (centre height 49.2), the fan wheel and housing, the base
+frame and the rails; the rating at another speed is scaled linearly from 1450 min⁻¹ (a rough first estimate).
+
+The motor, rails, base, pedestal, pillow blocks, housing, both shafts, the bearing rings and the impeller are fixed;
+the keys, pulleys and bushes turn with their bodies, linked as belt wheels (`internal-gear` with the datum diameters:
+same direction, n₂ = n₁·d₁/d₂ – the 1 % slip is only in the readouts). The belts do not spin: their printed marks
+run round the loop (`beltLoop`, the datum line, 1400 mm) by the motor angle × the datum radius (`PartDef.drive`).
+The assembly order: key, pulley, bush on each shaft, then the belts – with the motor moved in, tensioned by the
+deflection test, checked with a straightedge. 5 theory pages (why the wedge grips, tight and slack side, how many
+belts, tension and the test, the pulley and the fan law), a lesson at three levels, 3 drawings (the drive along the
+shafts at 1:5 with a, the slope, β₁, the strands and the parts list; the small pulley in half-section with the SPA
+groove at 4:1 and the belt in it; the design sheet with the power bars and the strand forces against the slip
+limit).
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
@@ -256,7 +294,8 @@ The featured model and current focus: [superbike.md](superbike.md).
 `discMicrometer.ts` (3D disc micrometer), `sketch.ts` (hand-drawn sketch pen), `tools.ts` (standard ways to mount
 and remove parts), `drafting.ts` (shared drawing helpers: bilingual notes, balloons, parts list, data tables, extra
 hatch patterns), `plot.ts` (axes and curves for the notebook graphs), `pedestal.ts` (a bearing pedestal, whole or split into a
-lower half and a cap, for the shaft models).
+lower half and a cap, for the shaft models), `machines.ts` (the detailed IEC 132 motor and the plate, rod and bolt
+helpers the drives share).
 
 ## Teasers
 

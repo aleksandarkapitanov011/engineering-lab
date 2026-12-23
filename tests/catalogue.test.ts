@@ -4,7 +4,7 @@ import { catalogue, categories, categoriesIn, entriesIn, getCategory, registerEn
 
 describe('catalogue folders', () => {
   it('has the machines folder, the gear drives and the machine element folders, in that order', () => {
-    expect(categories().map((c) => c.id)).toEqual(['vehicles', 'gears', 'fasteners', 'shaft-hub', 'shafts', 'bearings', 'couplings']);
+    expect(categories().map((c) => c.id)).toEqual(['vehicles', 'gears', 'fasteners', 'shaft-hub', 'shafts', 'bearings', 'couplings', 'belt-chain']);
   });
 
   it('lists only models that can be opened, and every folder has one', () => {
@@ -17,7 +17,7 @@ describe('catalogue folders', () => {
 
   it('splits the home screen into the complex models and the basics', () => {
     expect(categoriesIn('complex').map((c) => c.id)).toEqual(['vehicles']);
-    expect(categoriesIn('basics').map((c) => c.id)).toEqual(['gears', 'fasteners', 'shaft-hub', 'shafts', 'bearings', 'couplings']);
+    expect(categoriesIn('basics').map((c) => c.id)).toEqual(['gears', 'fasteners', 'shaft-hub', 'shafts', 'bearings', 'couplings', 'belt-chain']);
     // The track bike is the complex model; every gear drive, the gearbox too, is in the basics.
     expect(entriesIn('vehicles').map((e) => e.id)).toEqual(['superbike']);
     expect(entriesIn('gears').map((e) => e.id)).toEqual(['spur-gear', 'bevel-gear', 'helical-bevel-gearbox']);
@@ -26,6 +26,7 @@ describe('catalogue folders', () => {
     expect(entriesIn('shafts').map((e) => e.id)).toEqual(['gear-shaft']);
     expect(entriesIn('bearings').map((e) => e.id)).toEqual(['bearing-unit']);
     expect(entriesIn('couplings').map((e) => e.id)).toEqual(['jaw-coupling']);
+    expect(entriesIn('belt-chain').map((e) => e.id)).toEqual(['v-belt-drive']);
     expect(sectionOf('gears')).toBe('basics');
   });
 

@@ -20,6 +20,8 @@ import { bearingUnit } from './bearing-unit';
 import { bearingsPreview } from './bearing-unit/preview';
 import { jawCoupling } from './jaw-coupling';
 import { couplingsPreview } from './jaw-coupling/preview';
+import { vBeltDrive } from './v-belt-drive';
+import { beltChainPreview } from './v-belt-drive/preview';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -145,6 +147,21 @@ registerCategory({
   preview: couplingsPreview,
 });
 
+registerCategory({
+  id: 'belt-chain',
+  title: { bg: 'Ремъчни и верижни предавки', en: 'Belt and chain drives' },
+  subtitle: {
+    bg: 'Клинови ремъци от двигател към вентилатор: предавателно отношение, брой ремъци, опъване',
+    en: 'V-belts from a motor to a fan: ratio, number of belts, tension',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
+    <circle ${line} cx="34" cy="40" r="22"/><circle ${line} cx="92" cy="40" r="14"/>
+    <circle ${thin} cx="34" cy="40" r="5"/><circle ${thin} cx="92" cy="40" r="4"/>
+    <path ${line} d="M33 18 L92 26 M33 62 L92 54"/>
+  </svg>`,
+  preview: beltChainPreview,
+});
+
 
 // ---------------------------------------------------------------- Models
 
@@ -156,4 +173,5 @@ registerEntry(keyedHub);
 registerEntry(gearShaft);
 registerEntry(bearingUnit);
 registerEntry(jawCoupling);
+registerEntry(vBeltDrive);
 registerEntry(superbike);

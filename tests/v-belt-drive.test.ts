@@ -1,0 +1,140 @@
+/**
+ * V-belt drive (Learn basics → belt and chain drives): data checks with English inline everywhere, the lesson checks
+ * (every worked problem recomputed), the catalogue design worked by hand – centre distance, arc, number of belts,
+ * forces and the deflection test – the belt loop against the standard length, the kinematics, every part builds into
+ * a model of a sensible size, the belt marks move with the motor, and every sheet draws.
+ */
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import '../src/mechanisms';
+import { getMechanism } from '../src/core/registry';
+import { checkMechanism } from '../src/core/quality';
+import { checkLesson, lessonAt } from '../src/core/education';
+import { GDT_NOTES } from '../src/ui/gdt';
+import { createMaterialKit } from '../src/three/materials';
+import { vBeltDrive } from '../src/mechanisms/v-belt-drive';
+import * as P from '../src/mechanisms/v-belt-drive/params';
+
+describe('V-belt drive', () => {
+  it('is registered in the belt and chain drives folder', () => {
+    expect(getMechanism('v-belt-drive')?.category).toBe('belt-chain');
+  });
+
+  it('passes the data checks, English inline included', () => {
+    const r = checkMechanism(vBeltDrive, { inlineEnglish: true, sharedNotes: Object.keys(GDT_NOTES) });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('has a lesson whose printed answers match the engineering library', () => {
+    expect(checkLesson(vBeltDrive.lesson!)).toEqual([]);
+    const at = (l: 'beginner' | 'intermediate' | 'engineer') => lessonAt(vBeltDrive.lesson!, l);
+    expect(at('beginner').formulas.length).toBeLessThan(at('intermediate').formulas.length);
+    expect(at('intermediate').examples.length).toBeLessThan(at('engineer').examples.length);
+    expect(vBeltDrive.quiz).toBe(vBeltDrive.lesson!.quiz);
+  });
+
+  it('designs the drive by the catalogue method', () => {
+    const d = P.D0;
+    expect(d.T1).toBeCloseTo(49.39, 2);
+    expect(d.i).toBeCloseTo(200 / 140, 9);
+    expect(d.n2).toBeCloseTo(1004.85, 1);
+    expect(d.v).toBeCloseTo(10.629, 3);
+    expect(d.Pd).toBeCloseTo(9, 9);
+    // The standard length 1400 gives the centre distance; the loop of the model closes on it.
+    expect(d.a).toBeCloseTo(431.92, 1);
+    expect(P.LD_CHECK).toBeCloseTo(P.LD, 6);
+    expect(P.SPA_LENGTHS).toContain(P.LD);
+    expect(P.BETA1_DEG).toBeCloseTo(172.03, 2);
+    expect(d.c1).toBeCloseTo(0.9822, 4);
+    expect(d.c3).toBe(0.91);
+    // ø140 at 1450 min⁻¹: 5.56 kW and 0.44 for the ratio 1.43.
+    expect(d.Pbasic).toBeCloseTo(5.56, 9);
+    expect(d.Padd).toBeCloseTo(0.44, 9);
+    expect(d.Pbelt).toBeCloseTo(5.363, 3);
+    expect(d.zExact).toBeCloseTo(1.678, 3);
+    expect(d.z).toBe(2);
+    // ISO 4183: above ø118 the SPA groove is 38°.
+    expect(P.SPA.angle(P.D1)).toBe(38);
+    expect(P.SPA.angle(118)).toBe(34);
+  });
+
+  it('works out the tension, the deflection test and the shaft load', () => {
+    const f = P.D0.forces;
+    expect(f.Fu).toBeCloseTo(423.4, 1);
+    expect(f.Fc).toBeCloseTo(14.69, 2);
+    expect(f.F1 - f.F2).toBeCloseTo(f.Fu, 6);
+    expect(f.F1).toBeCloseTo(553.5, 1);
+    expect(f.F2).toBeCloseTo(130.1, 1);
+    expect(f.T0).toBeCloseTo(307.6, 1);
+    expect(f.shaftMin).toBeCloseTo(1227.4, 0);
+    expect(f.shaftMax).toBeCloseTo(1.5 * f.shaftMin, 6);
+    // The method tensions the belt right up to Euler’s limit at the design power.
+    expect(P.D0.euler).toBeCloseTo(4.656, 3);
+    expect(Math.abs(P.D0.ratio - P.D0.euler) / P.D0.euler).toBeLessThan(0.01);
+    expect(P.D0.span).toBeCloseTo(430.88, 1);
+    expect(P.D0.deflection).toBeCloseTo(6.89, 2);
+    expect(P.D0.testMin).toBeCloseTo(20.86, 2);
+    expect(P.D0.testMax).toBeCloseTo(30.47, 2);
+    // The key is only a reserve; even alone it would carry the torque.
+    expect(P.D0.keyFanP).toBeGreaterThan(P.D0.keyMotorP);
+    expect(P.D0.keyFanP).toBeLessThan(100);
+  });
+
+  it('turns the fan the same way, slower by the ratio of the diameters', () => {
+    const link = vBeltDrive.kinematics.links[0];
+    expect(link).toMatchObject({ from: 'motor', to: 'fan', zFrom: P.D1, zTo: P.D2 });
+    const fan = vBeltDrive.kinematics.bodies.find((b) => b.id === 'fan')!;
+    expect(Math.hypot(fan.origin[0], fan.origin[1])).toBeCloseTo(P.D0.a, 6);
+    expect((Math.atan2(fan.origin[1], -fan.origin[0]) * 180) / Math.PI).toBeCloseTo(P.INCLINE_DEG, 6);
+  });
+
+  it('builds every part into a model of a sensible size', () => {
+    const kit = createMaterialKit();
+    const all = new THREE.Box3();
+    for (const p of vBeltDrive.parts) {
+      const o = p.build({ materials: kit });
+      o.position.set(...p.position);
+      const pivot = new THREE.Group();
+      const body = vBeltDrive.kinematics.bodies.find((b) => b.id === p.body);
+      if (body) pivot.position.set(...body.origin);
+      pivot.add(o);
+      pivot.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(pivot);
+      expect(b.isEmpty(), p.id).toBe(false);
+      all.union(b);
+    }
+    const size = all.getSize(new THREE.Vector3());
+    expect(size.x).toBeCloseTo(P.BASE.x1 - P.BASE.x0, -2);
+    expect(size.x).toBeLessThan(1200);
+    expect(size.y).toBeLessThan(1100);
+  });
+
+  it('moves the belt marks with the motor, by the datum radius', () => {
+    const kit = createMaterialKit();
+    const def = vBeltDrive.parts.find((p) => p.id === 'belts')!;
+    const g = def.build({ materials: kit });
+    const marks = g.getObjectByName('marks') as THREE.InstancedMesh;
+    const at = (angle: number): THREE.Vector3 => {
+      def.drive!(g, angle);
+      const m = new THREE.Matrix4();
+      marks.getMatrixAt(0, m);
+      return new THREE.Vector3().setFromMatrixPosition(m);
+    };
+    const p0 = at(0);
+    // A full turn of the loop brings every mark back to where it was.
+    const turn = (2 * P.LD) / P.D1;
+    expect(at(turn).distanceTo(p0)).toBeLessThan(1);
+    // A small turn moves the mark by the same arc as the pulley’s datum circle.
+    const small = 0.05;
+    expect(at(small).distanceTo(p0)).toBeCloseTo((small * P.D1) / 2, 0);
+  });
+
+  it('draws every sheet', () => {
+    for (const d of vBeltDrive.drawings) {
+      const svg = d.render();
+      expect(svg.startsWith('<svg'), d.id).toBe(true);
+      expect(svg).not.toMatch(/NaN|undefined/);
+    }
+  });
+});
