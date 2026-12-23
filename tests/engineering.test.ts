@@ -271,6 +271,36 @@ describe('transmission', () => {
     // 2·500/15.875 + 30 + (30/2π)²·15.875/500 = 63.0 + 30 + 0.72 = 93.7 → 94
     expect(E.chainLinks(15.875, 15, 45, 500)).toBe(94);
   });
+  it('V-belt drive: length, centre distance and arc of contact', () => {
+    expect(E.beltDatumLength(140, 200, 450)).toBeCloseTo(1436.07, 1);
+    const a = E.beltCentreDistance(1400, 140, 200);
+    expect(a).toBeCloseTo(431.96, 1);
+    expect(E.beltDatumLength(140, 200, a)).toBeCloseTo(1400, 9);
+    expect(E.radToDeg(E.wrapAngle(140, 200, a))).toBeCloseTo(172.03, 2);
+    expect(E.wrapAngle(150, 150, 300)).toBeCloseTo(Math.PI, 12);
+    expect(() => E.beltCentreDistance(500, 140, 200)).toThrow(RangeError);
+  });
+  it('V-belt drive: correction factor and number of belts', () => {
+    expect(E.arcCorrectionFactor(100, 100, 400)).toBe(1);
+    expect(E.arcCorrectionFactor(100, 140, 200)).toBeCloseTo(0.97, 12);
+    expect(E.arcCorrectionFactor(140, 200, 431.96)).toBeCloseTo(0.9822, 4);
+    expect(E.beltsNeeded(9, 6, 0.9822, 0.91)).toBe(2);
+    expect(E.beltsNeeded(9, 4.5, 1, 1)).toBe(2);
+    expect(E.beltsNeeded(9.0001, 4.5, 1, 1)).toBe(3);
+  });
+  it('V-belt drive: forces, tension and the slip limit', () => {
+    const f = E.beltForces(9, 2, 10.629, 0.9822, 0.13, E.degToRad(172.04));
+    expect(f.Fu).toBeCloseTo(423.4, 1);
+    expect(f.F1 - f.F2).toBeCloseTo(f.Fu, 9);
+    expect(f.T0).toBeCloseTo(307.6, 0);
+    expect(f.shaftMin).toBeCloseTo(1227.4, 0);
+    expect(f.shaftMax / f.shaftMin).toBeCloseTo(1.5, 12);
+    // At 180° the catalogue method works with F1/F2 = 5 (centrifugal force left out).
+    const g = E.beltForces(9, 2, 10, 1, 0, Math.PI);
+    expect(g.F1 / g.F2).toBeCloseTo(5, 12);
+    expect(E.eulerLimit(Math.log(5) / Math.PI, Math.PI)).toBeCloseTo(5, 12);
+    expect(E.wedgeFriction(0.3, 38)).toBeCloseTo(0.9215, 3);
+  });
 });
 
 describe('hydraulics', () => {
