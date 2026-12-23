@@ -1,7 +1,8 @@
 /**
  * Lesson on shaft couplings at three levels (docs/education-framework.md): what a coupling is for, rigid and
  * flexible couplings, how a jaw coupling passes the torque through its spider, how a size is chosen, the pressure on
- * the legs and the twist, and the three kinds of misalignment. Every worked problem is recomputed with
+ * the legs and the twist, the three kinds of misalignment, what gives way first under overload, the vibratory torque of
+ * the spider (DIN 740-2) and the start and the shock it softens. Every worked problem is recomputed with
  * src/core/engineering by the tests.
  */
 import type { LessonDef, Level, Paragraph } from '../../core/education';
@@ -14,6 +15,7 @@ import {
   requiredCouplingTorque,
   spiderPressure,
   torqueFromPower,
+  vibrationFrequencyFactor,
 } from '../../core/engineering';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -68,6 +70,16 @@ export const lesson: LessonDef = {
         'Polyurethane is a spring: under the torque the hubs turn against each other by φ = T/C_T. This spring and its internal friction damp the shocks and move the resonances of the drive.',
         'engineer',
       ),
+      p(
+        'При пускане направо двигателят дава около 2,3 пъти номиналния момент и звездата се усуква най-много тогава; при удар от помпата тя поема върха като пружина и го разтяга във времето.',
+        'At a direct start the motor gives about 2.3 times its nominal torque and the spider twists most then; at a shock from the pump it takes the peak like a spring and spreads it in time.',
+        'intermediate',
+      ),
+      p(
+        'Звездата се уморява от трептения, не от постоянния момент: пулсацията на помпата и люлеенето на краката от несъосността се събират и всяко се умножава с температурния St и честотния Sf = √(f/10) коефициент (DIN 740-2). Сборът трябва да е под трайната амплитуда T_KW.',
+        'The spider tires from vibration, not from the steady torque: the pulsation of the pump and the swing of the legs from an offset add up, each multiplied by the temperature factor St and the frequency factor Sf = √(f/10) (DIN 740-2). The sum must stay below the vibratory torque T_KW.',
+        'engineer',
+      ),
     ],
     sequence: [
       p('Шпонки и главини на двата вала (загрети), звездата в главината на двигателя, придвижване на машините до разстоянието E, центриране, затягане на краката, предпазител.', 'Keys and hubs on both shafts (warmed), the spider into the motor hub, bringing the machines to the distance E, lining up, tightening the feet, the guard.'),
@@ -90,6 +102,11 @@ export const lesson: LessonDef = {
       p(
         'Несъосността не чупи съединителя веднага: краката се огъват при всеки оборот, загряват и се ронят; силата Fr = C_r·ΔKr междувременно изяжда лагерите.',
         'Misalignment does not break the coupling at once: the legs flex every turn, warm up and crumble; meanwhile the force Fr = C_r·ΔKr eats the bearings.',
+        'intermediate',
+      ),
+      p(
+        'При претоварване първа поддава звездата (в модела при около 6,4 пъти номиналния момент): краката се смачкват, но гърбиците опират метал в метал и пак въртят. След нея идват каналът в главината на тънкия вал и шпонките – затова с по-твърда звезда се проверяват и те.',
+        'Under overload the spider gives way first (in the model at about 6.4 times the nominal torque): the legs are crushed, but the jaws meet metal on metal and still drive. Next come the keyway in the hub on the thin shaft and the keys – so with a harder spider they are checked too.',
         'intermediate',
       ),
     ],
@@ -166,6 +183,18 @@ export const lesson: LessonDef = {
       ],
       level: 'engineer',
       source: 'DIN 6892',
+    },
+    {
+      id: 'vibration',
+      name: L('Трайна амплитуда на звездата', 'Vibratory torque of the spider'),
+      expression: 'Σ T_W · St · Sf ≤ T_KW;  Sf = √(f / 10)',
+      symbols: [
+        { symbol: 'T_W', meaning: L('амплитуда на пулсиращия момент', 'amplitude of the pulsating torque'), unit: 'N·m' },
+        { symbol: 'f', meaning: L('честота на трептенето (импулси на оборот · n / 60)', 'frequency of the vibration (pulses a turn · n / 60)'), unit: 'Hz' },
+        { symbol: 'T_KW', meaning: L('трайна амплитуда от каталога при 10 Hz', 'vibratory torque from the catalogue at 10 Hz'), unit: 'N·m' },
+      ],
+      level: 'engineer',
+      source: 'DIN 740-2',
     },
   ],
   examples: [
@@ -270,6 +299,23 @@ export const lesson: LessonDef = {
       answer: { symbol: 'Fr', value: 255, unit: 'N' },
       compute: (g) => misalignmentForce(g.C_r, g['ΔKr']),
     },
+    {
+      id: 'vibration-piston',
+      title: L('Бутална помпа на звездата', 'A piston pump on the spider'),
+      level: 'engineer',
+      given: [
+        { symbol: 'T_W', value: 12.35, unit: 'N·m' },
+        { symbol: 'St', value: 1.2, unit: '–' },
+        { symbol: 'f', value: 72.5, unit: 'Hz' },
+      ],
+      steps: [
+        L('Три бутала при 1450 min⁻¹: f = 3 · 1450 / 60 = 72,5 Hz; пулсация ±25 % от 49,4 N·m – T_W = 12,35 N·m.', 'Three pistons at 1450 min⁻¹: f = 3 · 1450 / 60 = 72.5 Hz; a pulsation of ±25 % of 49.4 N·m – T_W = 12.35 N·m.'),
+        L('Sf = √(72,5 / 10) = 2,69; T_W · St · Sf = 12,35 · 1,2 · 2,69 = 39,9 N·m.', 'Sf = √(72.5 / 10) = 2.69; T_W · St · Sf = 12.35 · 1.2 · 2.69 = 39.9 N·m.'),
+        L('T_KW ≈ 49 N·m: 81 % – сама помпата е в границата, но несъосност 0,17 mm добавя още 45 % и сборът е 126 %.', 'T_KW ≈ 49 N·m: 81 % – the pump alone is within the limit, but a 0.17 mm offset adds another 45 % and the sum is 126 %.'),
+      ],
+      answer: { symbol: 'T_W·St·Sf', value: 39.9, unit: 'N·m' },
+      compute: (g) => g.T_W * g.St * vibrationFrequencyFactor(g.f),
+    },
   ],
   exercises: [
     {
@@ -311,6 +357,20 @@ export const lesson: LessonDef = {
       hint: L('Fr = C_r · ΔKr', 'Fr = C_r · ΔKr'),
       explain: L('600 N – повече от двойното на допустимото; звездата загрява и се напуква.', '600 N – more than twice the allowed; the spider warms up and cracks.'),
       solve: (g) => misalignmentForce(g.C_r, g['ΔKr']),
+    },
+    {
+      id: 'vibration-gear',
+      level: 'engineer',
+      prompt: L('Зъбна помпа с 9 зъба при 1450 min⁻¹ пулсира с T_W = 4 N·m; звездата е на 40 °C (St = 1,2). Каква амплитуда се сравнява с T_KW?', 'A gear pump with 9 teeth at 1450 min⁻¹ pulses with T_W = 4 N·m; the spider is at 40 °C (St = 1.2). What amplitude is compared with T_KW?'),
+      given: [
+        { symbol: 'T_W', value: 4, unit: 'N·m' },
+        { symbol: 'St', value: 1.2, unit: '–' },
+        { symbol: 'f', value: 217.5, unit: 'Hz' },
+      ],
+      answer: { symbol: 'T_W·St·Sf', unit: 'N·m' },
+      hint: L('f = 9 · 1450 / 60; Sf = √(f / 10)', 'f = 9 · 1450 / 60; Sf = √(f / 10)'),
+      explain: L('Sf = √21,75 = 4,66 → 4 · 1,2 · 4,66 = 22,4 N·m – малката, но бърза пулсация тежи колкото голяма бавна.', 'Sf = √21.75 = 4.66 → 4 · 1.2 · 4.66 = 22.4 N·m – a small but fast pulsation weighs as much as a large slow one.'),
+      solve: (g) => g.T_W * g.St * vibrationFrequencyFactor(g.f),
     },
   ],
   quiz: [
@@ -376,6 +436,41 @@ export const lesson: LessonDef = {
       options: [L('Когато ъгълът трябва да се следи точно – серво и вретена', 'When the angle must be followed exactly – servos and spindles'), L('При помпи', 'For pumps'), L('При малки моменти', 'For small torques')],
       correct: 0,
       explain: L('Звездата се усуква с около 1,2° още при момента на модела – за точно позициониране се ползват торсионно твърди съединители.', 'The spider twists about 1.2° already at the torque of the model – precise positioning uses torsionally stiff couplings.'),
+    },
+    {
+      level: 'beginner',
+      q: L('Моментът расте над номиналния. Кое поддава първо в гърбичния съединител?', 'The torque grows past the nominal one. What gives way first in the jaw coupling?'),
+      options: [L('Звездата', 'The spider'), L('Гърбиците', 'The jaws'), L('Валът на двигателя', 'The motor shaft')],
+      correct: 0,
+      explain: L('Краката се смачкват при T_Kmax / St; гърбиците поддават последни. Звездата е евтиното слабо звено.', 'The legs are crushed at T_Kmax / St; the jaws give way last. The spider is the cheap weak link.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Кога звездата се усуква най-много?', 'When does the spider twist most?'),
+      options: [L('При пускане направо', 'At a direct start'), L('При работа с номиналния момент', 'Running at the nominal torque'), L('При спиране', 'At a stop')],
+      correct: 0,
+      explain: L('Двигателят дава около 2,3 пъти номиналния момент, докато помпата набере обороти; φ = T / C_T расте с него.', 'The motor gives about 2.3 times its nominal torque while the pump comes up to speed; φ = T / C_T grows with it.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Защо по-твърдата звезда 98 Shore A не е винаги по-добрият избор?', 'Why is the harder 98 Shore A spider not always the better choice?'),
+      options: [L('Тя гаси по-малко и при удар първа поддава стомана', 'It damps less, and at a shock steel gives way first'), L('Тя носи по-малък момент', 'It carries less torque'), L('Тя не се побира в главините', 'It does not fit the hubs')],
+      correct: 0,
+      explain: L('Тя държи повече от канала в главината на тънкия вал – вече не е предпазителят на веригата.', 'It holds more than the keyway in the hub on the thin shaft – it is no longer the fuse of the chain.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Защо малката пулсация на центробежната помпа също се смята?', 'Why does even the small pulsation of a centrifugal pump count?'),
+      options: [L('Лопатките пулсират бързо, а Sf = √(f/10) расте с честотата', 'The vanes pulse fast, and Sf = √(f/10) grows with the frequency'), L('Тя се събира с постоянния момент', 'It adds to the steady torque'), L('Тя загрява вала', 'It warms the shaft')],
+      correct: 0,
+      explain: L('6 лопатки при 1450 min⁻¹ дават 145 Hz: Sf ≈ 3,8 – полиуретанът грее от всеки цикъл.', '6 vanes at 1450 min⁻¹ give 145 Hz: Sf ≈ 3.8 – the polyurethane warms with every cycle.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Несъосност 0,4 mm. Кое се уморява?', 'A 0.4 mm offset. What tires?'),
+      options: [L('Звездата и лагерите, не валът', 'The spider and the bearings, not the shaft'), L('Валът на помпата в канала', 'The pump shaft at the keyway'), L('Шпонките', 'The keys')],
+      correct: 0,
+      explain: L('Валът е десетки пъти под трайната си якост, а звездата е над T_KW и лагерите носят 600 N при всеки оборот.', 'The shaft is tens of times below its endurance limit, while the spider is past T_KW and the bearings carry 600 N every turn.'),
     },
   ],
 };
