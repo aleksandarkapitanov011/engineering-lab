@@ -199,8 +199,8 @@ The base, the motor, the pump and both shaft ends are fixed; the keys and hub A 
 with its own body, key B and hub B with the pump (all coupled 1:1 – the elastic twist is too small to draw). The
 guard is a static part with its own toggle (`toggles`). The assembly order: key A, hub A (warmed, set screw), the
 spider (optional, locked by hub B – the coupling still drives without it, metal on metal), key B, hub B, the guard.
-4 theory pages (how the torque gets across, choosing the size, pressure on the legs and twist, the three kinds of
-misalignment), a lesson at three levels, 3 drawings (assembly section through a jaw of each hub with the parts list,
+7 theory pages (how the torque gets across, choosing the size, pressure on the legs and twist, the three kinds of
+misalignment, what gives way first, vibration and the spider, the shaft and the offset), a lesson at three levels, 3 drawings (assembly section through a jaw of each hub with the parts list,
 hub A at 2:1 with the bore as datum A and the runout of the outside and the jaw faces, the selection sheet with the
 torque chain, a leg between two jaws and the spider, key and misalignment tables).
 
@@ -230,6 +230,16 @@ power, speed (960 / 1450 / 2900 min⁻¹), KA, the temperature at the spider, th
   is posed raised and tilted (×15, ×4), the spider half as much, hub B moved by the true change of E.
 - `measure.ts` – Measuring: the gap E = 26 ± 0.5 mm with a jaw-type inside micrometer (5…30 mm,
   `MeasureDef.inside`) over a leg, turning with the coupling; too small or too large is put right by moving hub B.
+- `overload.ts` – Overload: the torque grows and every load with it; the spider goes first at T_Kmax / St (317 N·m,
+  ×6.4) and the coupling stays fail-safe, then the keyway in hub B on the thin pump shaft (normalised C45, softer
+  than the key), hub A, both keys, the keyways in the shafts, the shafts in torsion, the jaws last. With 98 Shore A
+  the hub B keyway goes before the spider and the note says the spider is no longer the fuse.
+- `fatigue.ts` – Fatigue: the spider after DIN 740-2 – the pulsation of the pump (centrifugal, gear or piston) and
+  the once-a-turn swing of the legs from an offset, each × St × Sf (`vibrationFrequencyFactor`, √(f/10)), add up
+  against T_KW ≈ 0.26·T_KN; a piston pump (81 %) and the allowed 0.17 mm (45 %) are 126 % together. The pump shaft
+  at the end of its keyway in rotating bending after DIN 743 stays about 70 times below its endurance limit.
+- `motion.ts` – Working: a direct start (up to 2.3·T), running, a shock (2.2·T), a stop; the pump body lags the
+  motor by φ = T / C_T and the spider by half (×3, rigs turned about the axis), the guard hidden while it plays.
 
 ## Superbike – `superbike/`
 
