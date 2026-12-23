@@ -118,6 +118,27 @@ describe('V-belt drive', () => {
     expect(size.y).toBeLessThan(1100);
   });
 
+  it('the belts are closed and face outwards (a single-sided material shows them solid)', () => {
+    const kit = createMaterialKit();
+    const g = vBeltDrive.parts.find((p) => p.id === 'belts')!.build({ materials: kit });
+    const mesh = g.children.find((c) => (c as THREE.Mesh).isMesh && !(c as THREE.InstancedMesh).isInstancedMesh) as THREE.Mesh;
+    const pos = mesh.geometry.getAttribute('position');
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    let volume = 0;
+    for (let i = 0; i < pos.count; i += 3) {
+      a.fromBufferAttribute(pos, i);
+      b.fromBufferAttribute(pos, i + 1);
+      c.fromBufferAttribute(pos, i + 2);
+      volume += a.dot(b.clone().cross(c)) / 6;
+    }
+    // Outward winding gives a positive volume: two belts of the section area times the loop length.
+    expect(volume).toBeGreaterThan(0);
+    expect(volume / (2 * LD.BELT_AREA * P.LD)).toBeGreaterThan(0.85);
+    expect(volume / (2 * LD.BELT_AREA * P.LD)).toBeLessThan(1.15);
+  });
+
   it('moves the belt marks with the motor, by the datum radius', () => {
     const kit = createMaterialKit();
     const def = vBeltDrive.parts.find((p) => p.id === 'belts')!;

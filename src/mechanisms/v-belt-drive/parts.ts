@@ -672,7 +672,8 @@ function beltGeometry(zc: number): THREE.BufferGeometry {
     for (let k = 0; k < np; k++) {
       const a = i * np + k;
       const b = i * np + ((k + 1) % np);
-      idx.push(a, a + np, b, b, a + np, b + np);
+      // Wound so that the faces look outwards: the loop runs counter-clockwise, the section round its inside.
+      idx.push(a, b, a + np, b, b + np, a + np);
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
