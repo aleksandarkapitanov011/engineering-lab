@@ -22,6 +22,7 @@ import { LIMIT, NOMINAL, ORDER_AT, elongationOf, rollersAt } from '../src/mechan
 import { ANGLE_ALLOWED, mountedOf } from '../src/mechanisms/chain-drive/mounting';
 import { failureTorques } from '../src/mechanisms/chain-drive/overload';
 import { CHAIN_REQUIRED, fatigueOf } from '../src/mechanisms/chain-drive/fatigue';
+import { STAGES, cycleAt } from '../src/mechanisms/chain-drive/motion';
 
 type P3 = [number, number, number];
 
@@ -338,5 +339,17 @@ describe('Roller chain drive', () => {
     expect(fat.evaluate(fat.presets![0].values, P.D0.n1).warnings[0].level).toBe('ok');
     expect(fat.evaluate(fat.presets![2].values, P.D0.n1).warnings[0].level).toBe('error');
     for (const pr of fat.presets!) expect(JSON.stringify(fat.evaluate(pr.values, P.D0.n1).values)).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('the working cycle: no slip, the start goes through the chain, the drive comes to rest', () => {
+    const m = chainDrive.motions![0];
+    for (let t = 0; t <= STAGES.rest; t += 0.25) {
+      const r = m.rates!(t);
+      expect(r.driver).toBe(r.drum);
+      expect(m.captionAt!(t).en).not.toMatch(/NaN|undefined/);
+    }
+    expect(Math.max(...Array.from({ length: 40 }, (_, i) => cycleAt(i * 0.06).torque))).toBeCloseTo(P.START_RATIO, 6);
+    expect(cycleAt(5).torque).toBe(1);
+    expect(cycleAt(STAGES.rest - 0.1).speed).toBe(0);
   });
 });
