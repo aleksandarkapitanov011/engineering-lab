@@ -18,6 +18,7 @@ import { driveChain, SEAT_R } from '../src/mechanisms/chain-drive/parts';
 import * as LD from '../src/mechanisms/chain-drive/loads';
 import { tensionAt, teethCarrying } from '../src/mechanisms/chain-drive/closeup';
 import { KEY_ALLOW, STEEL_ALLOW, chainAllow, stressModel } from '../src/mechanisms/chain-drive/stress';
+import { LIMIT, NOMINAL, ORDER_AT, elongationOf, rollersAt } from '../src/mechanisms/chain-drive/measure';
 
 type P3 = [number, number, number];
 
@@ -252,5 +253,28 @@ describe('Roller chain drive', () => {
     // A link: the plate is most stressed at the edge of a hole, less at its waist.
     const chain = r.fields.find((f) => f.partId === 'chain')!;
     expect(chain.stress([P.CHAIN.d2 / 2 + 0.6, 0, 11])).toBeGreaterThan(chain.stress([P.CHAIN.p / 2, 8, 11]));
+  });
+
+  it('the measuring exercise: the elongation over 8 pitches between the rollers', () => {
+    const ms = chainDrive.measure!;
+    expect(ms.spec.nominal).toBeCloseTo(8 * P.CHAIN.p - P.CHAIN.d1, 9);
+    expect(ms.spec.es).toBeCloseTo(0.03 * 8 * P.CHAIN.p, 2);
+    expect(ms.inside).toBe(true);
+    let seed = 11;
+    const rng = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const samples = ms.samples(8, rng);
+    expect(samples).toHaveLength(8);
+    expect(samples[0].verdict).toBe('ok');
+    expect(new Set(samples.map((x) => x.verdict))).toEqual(new Set(['ok', 'order', 'replace']));
+    for (const x of samples) {
+      const e = elongationOf(x.actual);
+      expect(x.verdict).toBe(e > LIMIT + 1e-6 ? 'replace' : e > ORDER_AT + 1e-6 ? 'order' : 'ok');
+      expect(x.actual).toBeGreaterThanOrEqual(ms.range[0]);
+      expect(x.actual).toBeLessThanOrEqual(ms.range[1]);
+      expect(x.explain.en).not.toMatch(/NaN|undefined/);
+    }
+    // The micrometer sits on the tight side: the nine rollers there are 8 pitches apart.
+    for (const a of [0, 0.4, 2.1]) expect(rollersAt(a).len).toBeCloseTo(8 * P.CHAIN.p, 6);
+    expect(NOMINAL).toBe(187.32);
   });
 });
