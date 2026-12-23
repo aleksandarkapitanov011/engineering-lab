@@ -47,16 +47,16 @@ function smallPlot(o: SVGSVGElement, x0: number, x1: number, y0: number, h: numb
   line(o, x0, y0, x1 + 4, y0, { stroke: INK, 'stroke-width': 1.1 });
   line(o, x0, y0, x0, y0 - h - 4, { stroke: INK, 'stroke-width': 1.1 });
 }
-const curve = (o: Element, color: string, width = 2): SVGPathElement => svg('path', { d: '', fill: 'none', stroke: color, 'stroke-width': width, 'stroke-linejoin': 'round' }, o);
+export const curve = (o: Element, color: string, width = 2): SVGPathElement => svg('path', { d: '', fill: 'none', stroke: color, 'stroke-width': width, 'stroke-linejoin': 'round' }, o);
 /** Makes one mesh see-through (its material may be shared: it gets its own). */
-function ghost(m: THREE.Mesh, opacity: number): void {
+export function ghost(m: THREE.Mesh, opacity: number): void {
   const g = (m.material as THREE.MeshStandardMaterial).clone();
   g.transparent = true;
   g.opacity = opacity;
   g.depthWrite = false;
   m.material = g;
 }
-const at = (el: SVGElement, x: number, y: number): void => {
+export const at = (el: SVGElement, x: number, y: number): void => {
   el.setAttribute('cx', x.toFixed(1));
   el.setAttribute('cy', y.toFixed(1));
 };

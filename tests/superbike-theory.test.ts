@@ -49,6 +49,7 @@ import {
   radiatorUA,
   waterHeat,
 } from '../src/mechanisms/superbike/physicsMore';
+import * as ride from '../src/mechanisms/superbike/physicsRide';
 import { CRANK_R, ROD } from '../src/mechanisms/superbike/engine';
 import { I_TOTAL } from '../src/mechanisms/superbike/params';
 import { CYLS, valveLift as engineLift } from '../src/mechanisms/superbike/engine';
@@ -183,10 +184,69 @@ describe('superbike physics, pages 12–17', () => {
   });
 });
 
+describe('superbike physics, pages 18–23', () => {
+  it('grip: braking and cornering together stay on the circle', () => {
+    for (const a of [0, 0.4, 0.8, 1.1]) expect(Math.hypot(a, ride.gripLeft(a))).toBeCloseTo(ride.gripLeft(0), 9);
+    expect(ride.gripLeft(5)).toBe(0);
+  });
+
+  it('countersteering: the wheel first points the other way, then into the turn, and holds the lean', () => {
+    const run = Array.from({ length: 91 }, (_, i) => ride.turnIn(i / 100, 100));
+    expect(run[10].steer).toBeLessThan(-0.05);
+    expect(run[10].lean).toBeGreaterThan(0);
+    for (let i = 1; i < run.length; i++) expect(run[i].lean).toBeGreaterThanOrEqual(run[i - 1].lean);
+    const end = run[90];
+    expect(end.lean).toBeCloseTo(35, 6);
+    // Steady: the sideways acceleration balances the lean.
+    expect(ride.sideAccel(end.steer, 100) / 9.81).toBeCloseTo(Math.tan((35 * Math.PI) / 180), 2);
+    expect(ride.leanTorque(1, 100)).toBeGreaterThan(20 * ride.gyroTorque(20, 100));
+  });
+
+  it('intake: the air of one gulp, four times every two turns, is the flow through the engine', () => {
+    const perSecond = (ride.AIR_SHOT * 4 * (14000 / 120)) / 1000; // g/s
+    expect(perSecond / (ride.airFlow(14000) * 1.2)).toBeCloseTo(1, 6);
+    expect(ride.AIR_SHOT / ride.FUEL_SHOT).toBeCloseTo(ride.AFR, 9);
+    expect(ride.AFR).toBeLessThan(ride.AFR_EXACT);
+    expect(ride.ramGain(300)).toBeCloseTo(4 * ride.ramGain(150), 9);
+  });
+
+  it('exhaust: at the tuned speed the wave is back in the middle of the overlap; a shorter pipe tunes higher', () => {
+    expect(ride.waveBack(ride.tunedSpeed())).toBeCloseTo(360, 6);
+    expect(ride.tunedSpeed(1)).toBeGreaterThan(ride.tunedSpeed(1.2));
+    expect(ride.PIPE_LENGTH).toBeGreaterThan(0.8);
+    expect(ride.PIPE_LENGTH).toBeLessThan(1.8);
+    expect(ride.waveBack(6000)).toBeLessThan(ride.waveBack(14000));
+  });
+
+  it('bearing: twice the load, an eighth of the life; the balls together carry the load', () => {
+    expect(ride.lifeKm(1) / ride.lifeKm(2)).toBeCloseTo(8, 9);
+    let sum = 0;
+    for (let i = 0; i < ride.BALL.balls; i++) {
+      const cs = Math.max(0, Math.cos((i / ride.BALL.balls) * 2 * Math.PI));
+      sum += ride.topBall() * cs ** 1.5 * cs;
+    }
+    expect(sum / ride.P_BEARING).toBeGreaterThan(0.9); // (Stribeck's 5 rather than 4.37 allows for the clearance)
+    expect(sum / ride.P_BEARING).toBeLessThan(1.25);
+    expect(ride.CAGE).toBeGreaterThan(0.5);
+    expect(ride.CAGE).toBeLessThan(1);
+  });
+
+  it('bolt: safe when tight, the outside load is shared, a loose bolt takes it all', () => {
+    const F0 = ride.preload(ride.BOLT.M);
+    expect(ride.boltStress(F0)).toBeLessThan(0.7 * ride.BOLT.Rp);
+    const j = ride.joint(F0, 10000);
+    expect(j.bolt - j.clamp).toBeCloseTo(10000, 6);
+    expect(j.bolt - F0).toBeLessThan(2500);
+    expect(ride.joint(0, 10000)).toEqual({ bolt: 10000, clamp: 0 });
+    expect(ride.USEFUL).toBeGreaterThan(0.1);
+    expect(ride.USEFUL).toBeLessThan(0.2);
+  });
+});
+
 describe('superbike theory notebook', () => {
-  it('has seventeen pages, each with 3–5 sentences in both languages', () => {
-    expect(theory).toHaveLength(17);
-    expect(new Set(theory.map((p) => p.id)).size).toBe(17);
+  it('has twenty-three pages, each with 3–5 sentences in both languages', () => {
+    expect(theory).toHaveLength(23);
+    expect(new Set(theory.map((p) => p.id)).size).toBe(23);
     for (const p of theory) {
       expect(p.sentences.length).toBeGreaterThanOrEqual(3);
       expect(p.sentences.length).toBeLessThanOrEqual(5);

@@ -61,10 +61,11 @@ chainFin, fork, wheelF, brakeF, fender, bars, rearsets, tank, seat, tail, nose, 
   The geometry is shared with the 3D parts: `CARRIER` (brakes.ts), `rearSprocketOutline` / `REAR_SEATS` (chain.ts).
 - Drawings (`drawing.ts`, `drawings/`): kinematic diagram, general view 1:10, assembly drawings of the engine, the
   gearbox with the clutch, the rear suspension with the chain, and the front end – drawn in ink from the 3D model.
-- Theory (`theory.ts`, `theoryMore.ts`, figures in `theoryFigs.ts` / `theoryFigs2.ts` / `theoryFigs3.ts`, numbers in `physics.ts` /
-  `physicsMore.ts`): 17 pages – drive, V4 engine, gearbox and
+- Theory (`theory.ts`, `theoryMore.ts`, `theoryRide.ts`, figures in `theoryFigs.ts` and `theoryFigs2.ts` – `theoryFigs4.ts`, numbers in
+  `physics.ts`, `physicsMore.ts`, `physicsRide.ts`): 23 pages – drive, V4 engine, gearbox and
   tractive force, steering geometry, braking, air drag, clutch, valve train, chain, suspension, leaning, brake
-  hydraulics, ABS, gear change, piston forces, cooling, oil film – and a quiz.
+  hydraulics, ABS, gear change, piston forces, cooling, oil film, the circle of grip, countersteering,
+  intake, exhaust wave, ball bearing, bolt preload – and a quiz.
 
 More: [superbike-parts.md](superbike-parts.md), [superbike-motions.md](superbike-motions.md),
 [superbike-rear-brake-and-gear-lever.md](superbike-rear-brake-and-gear-lever.md).
