@@ -16,6 +16,8 @@ const deg = Math.PI / 180;
 /** Crank radius (stroke 53.5 mm), con rod length, piston pin to crown, bore radius. */
 export const CRANK_R = 26.75;
 export const ROD = 95;
+/** The con rod's shape (its stress analysis, stressParts.ts, meshes the same): the eyes are rings of radius R and half section a (in the plane) × c (across), the shank goes from half width w0 at y0 to w1 at y1, `depth` thick. */
+export const ROD_SHAPE = { big: { R: 24.8, a: 5.5, c: 8.8 }, small: { R: 12.5, a: 3.6, c: 8.64 }, shank: { w0: 9, y0: 24, w1: 6, y1: ROD - 9, depth: 18 } };
 const COMP = 24;
 export const BORE_R = 40.5;
 /** From the crank axis to the face of the head, and to the face of the valves. */
@@ -241,19 +243,20 @@ export function pistons(k: MaterialKit): THREE.Group {
     const r = new THREE.Group();
     r.name = `rod${i}`;
     const shank = new THREE.Shape();
-    shank.moveTo(-9, 24); // from inside the big end, clear of the pin
-    shank.lineTo(9, 24);
-    shank.lineTo(6, ROD - 9);
-    shank.lineTo(-6, ROD - 9);
+    const { big, small, shank: q } = ROD_SHAPE;
+    shank.moveTo(-q.w0, q.y0); // from inside the big end, clear of the pin
+    shank.lineTo(q.w0, q.y0);
+    shank.lineTo(q.w1, q.y1);
+    shank.lineTo(-q.w1, q.y1);
     shank.closePath();
     r.add(
       mesh(
         mergeList([
-          new THREE.ExtrudeGeometry(shank, { depth: 18, bevelEnabled: false }).translate(0, 0, -9),
+          new THREE.ExtrudeGeometry(shank, { depth: q.depth, bevelEnabled: false }).translate(0, 0, -q.depth / 2),
           // Big end (split cap with its two bolts) and small end; the big end's bore just clear of the pin.
-          new THREE.TorusGeometry(24.8, 5.5, 10, 32).scale(1, 1, 1.6),
+          new THREE.TorusGeometry(big.R, big.a, 10, 32).scale(1, 1, big.c / big.a),
           zCyl(30, -9, 9).scale(1, 0.18, 1).translate(0, -25, 0),
-          new THREE.TorusGeometry(12.5, 3.6, 8, 24).scale(1, 1, 2.4).translate(0, ROD, 0),
+          new THREE.TorusGeometry(small.R, small.a, 8, 24).scale(1, 1, small.c / small.a).translate(0, ROD, 0),
         ]),
         rodMat,
       ),
@@ -267,6 +270,14 @@ export function pistons(k: MaterialKit): THREE.Group {
   const g = scaledGroup(...out);
   drivePistons(g, 0);
   return g;
+}
+
+/** Where con rod i stands with the crank at θ (crank frame, mm): its crank pin, its piston pin, its place across the bike. */
+export function rodPlace(i: number, theta: number): { pin: [number, number]; top: [number, number]; z: number } {
+  const c = CYLS[i];
+  const u = axis(c.bank).multiplyScalar(pinDistance(c, theta));
+  const a = theta + PINS[c.pin].phi;
+  return { pin: [CRANK_R * Math.cos(a), CRANK_R * Math.sin(a)], top: [u.x, u.y], z: c.z };
 }
 
 export function drivePistons(obj: THREE.Object3D, theta: number): void {

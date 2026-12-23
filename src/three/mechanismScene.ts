@@ -13,6 +13,8 @@ import { PartBatch } from './batch';
 import { copyPart, lightPart, type Look } from './partCopies';
 import { meshesOf, prepare } from './prepare';
 import { srgbToLinear } from './colormap';
+import { inSlices } from './slices';
+import { StressLook } from './stressLook';
 
 interface MatState {
   mat: THREE.MeshStandardMaterial;
@@ -193,11 +195,11 @@ export class MechanismScene {
     this.batch = this.shared && meshes.length >= 150 ? new PartBatch(scene, meshes) : null;
   }
 
-  /** Bounding sphere of the assembled mechanism (for camera fitting). */
-  boundingSphere(): THREE.Sphere {
+  /** Bounding sphere of the assembled mechanism, or of some of its parts where they stand (for camera fitting). */
+  boundingSphere(only?: string[]): THREE.Sphere {
     this.root.updateMatrixWorld(true);
     const box = new THREE.Box3();
-    for (const p of this.parts.values()) for (const m of p.meshes) box.expandByObject(m);
+    for (const p of this.parts.values()) if (!only || only.includes(p.def.id)) for (const m of p.meshes) box.expandByObject(m);
     return box.getBoundingSphere(new THREE.Sphere());
   }
 
@@ -407,6 +409,8 @@ export class MechanismScene {
   }
 
   setSection(on: boolean): void {
+    const stressed = this.stressed?.ids ?? null;
+    this.dressStress(null);
     this.sectionOn = on;
     const planes = on ? [this.plane] : null;
     for (const p of this.parts.values()) {
@@ -418,6 +422,7 @@ export class MechanismScene {
       if (on) p.caps ??= this.cutFaces(p);
       for (const c of p.caps ?? []) c.visible = on;
     }
+    this.dressStress(stressed); // (cut like the rest)
   }
 
   /** Back faces rendered flat: under a clipping plane they read as a solid cut surface. */
@@ -457,63 +462,47 @@ export class MechanismScene {
     }
   }
 
-  /** Meshes painted by a stress field, with the geometry they had. */
-  private unpainted = new Map<THREE.Mesh, THREE.BufferGeometry>();
-  private stressSaved = new Map<THREE.MeshStandardMaterial, { color: THREE.Color; metalness: number; roughness: number; envMapIntensity: number }>();
+  private stressLook: StressLook | null = null;
+  /** The painted pieces: the built shape (shared by every scene of the model) with colours of its own. */
+  private readonly painted = new Map<THREE.Mesh, THREE.BufferGeometry>();
+  /** The parts painted now, with their built shapes. */
+  private stressed: { ids: Set<string>; built: Map<THREE.Mesh, THREE.BufferGeometry> } | null = null;
+  /** Counts the paintings: a newer one stops the one under way. */
+  private paintings = 0;
 
   /**
-   * Colours parts by a stress field (per vertex). `fields` maps part id → function of a point in the
-   * part's frame (body frame for rotating parts, world for static ones) → [r, g, b].
-   * Parts without a field are faded. Pass null to restore the normal look.
+   * Colours parts by a field (sRGB 0…1 at a point of the part's body frame) and fades the rest; null: the normal look.
+   * The look changes at once; the colours are worked out piece by piece, without holding up the page, and appear
+   * together when the promise is kept (false: a newer call has taken over). Until then the parts are plain grey, or
+   * keep the colours they had.
    */
-  paintStress(fields: Map<string, (p: [number, number, number]) => [number, number, number]> | null): void {
-    // `fields` return sRGB colours (0…1).
-    // Restore first.
-    for (const p of this.parts.values()) {
-      for (const m of p.meshes) {
-        const own = this.unpainted.get(m);
-        if (own) m.geometry = own;
-      }
-      for (const s of p.mats) {
-        const saved = this.stressSaved.get(s.mat);
-        if (saved) {
-          s.mat.color.copy(saved.color);
-          s.mat.metalness = saved.metalness;
-          s.mat.roughness = saved.roughness;
-          s.mat.envMapIntensity = saved.envMapIntensity;
-        }
-        s.mat.vertexColors = (s.mat.userData.colored as boolean | undefined) ?? s.mat.vertexColors;
-        s.mat.toneMapped = true;
-        s.mat.opacity = s.opacity;
-        s.mat.transparent = s.transparent;
-        s.mat.depthWrite = s.depthWrite;
-        (s.mat.emissive as THREE.Color | undefined)?.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
-        s.mat.needsUpdate = true;
-      }
+  async paintStress(fields: Map<string, (p: [number, number, number]) => [number, number, number]> | null): Promise<boolean> {
+    const run = ++this.paintings;
+    if (!fields) {
+      this.dressStress(null);
+      return true;
     }
-    this.stressSaved.clear();
-    this.unpainted.clear();
-    if (!fields) return;
-
+    const pieces: { mesh: THREE.Mesh; colors: Float32Array }[] = [];
+    const jobs: { field: (p: [number, number, number]) => [number, number, number]; toFrame: THREE.Matrix4; pos: THREE.BufferAttribute; colors: Float32Array; from: number }[] = [];
     this.root.updateMatrixWorld(true);
-    const v = new THREE.Vector3();
-    for (const [id, p] of this.parts) {
-      const field = fields.get(id);
-      if (!field) {
-        for (const s of p.mats) {
-          s.mat.transparent = true;
-          s.mat.opacity = Math.min(s.opacity, 0.12);
-          s.mat.depthWrite = false;
-          s.mat.needsUpdate = true;
-        }
-        continue;
-      }
+    for (const [id, field] of fields) {
+      const p = this.parts.get(id);
+      if (!p) continue;
       const frameInv = p.def.body ? this.bodies.get(p.def.body)!.pivot.matrixWorld.clone().invert() : new THREE.Matrix4();
       for (const mesh of p.meshes) {
-        const pos = mesh.geometry.getAttribute('position');
+        const pos = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
         const colors = new Float32Array(pos.count * 3);
         const toFrame = frameInv.clone().multiply(mesh.matrixWorld);
-        for (let i = 0; i < pos.count; i++) {
+        for (let from = 0; from < pos.count; from += 2000) jobs.push({ field, toFrame, pos, colors, from });
+        pieces.push({ mesh, colors });
+      }
+    }
+    if (!this.stressed || [...fields.keys()].some((id) => !this.stressed!.ids.has(id))) this.dressStress(new Set(fields.keys()));
+    const v = new THREE.Vector3();
+    await inSlices(
+      jobs,
+      ({ field, toFrame, pos, colors, from }) => {
+        for (let i = from; i < Math.min(pos.count, from + 2000); i++) {
           v.fromBufferAttribute(pos, i).applyMatrix4(toFrame);
           // Fields return sRGB; WebGL vertex colours are linear.
           const c = field([v.x, v.y, v.z]);
@@ -521,35 +510,43 @@ export class MechanismScene {
           colors[3 * i + 1] = srgbToLinear(c[1]);
           colors[3 * i + 2] = srgbToLinear(c[2]);
         }
-        // The colours go on a geometry of this mesh's own: the built one is shared by every scene of the model.
-        const painted = new THREE.BufferGeometry().setIndex(mesh.geometry.index);
-        for (const [name, a] of Object.entries(mesh.geometry.attributes)) painted.setAttribute(name, a);
-        painted.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-        painted.userData = { ...mesh.geometry.userData };
-        this.unpainted.set(mesh, mesh.geometry);
-        mesh.geometry = painted;
-      }
-      for (const s of p.mats) {
-        this.stressSaved.set(s.mat, {
-          color: s.mat.color.clone(),
-          metalness: s.mat.metalness,
-          roughness: s.mat.roughness,
-          envMapIntensity: s.mat.envMapIntensity,
-        });
-        s.mat.userData.colored ??= s.mat.vertexColors;
-        s.mat.vertexColors = true;
-        s.mat.toneMapped = false;
-        // Matte and slightly dimmed, so lit faces don't clip to white and the colours stay saturated.
-        s.mat.color.setRGB(0.8, 0.8, 0.8);
-        s.mat.metalness = 0;
-        s.mat.roughness = 0.88;
-        s.mat.envMapIntensity = 0.22;
-        s.mat.opacity = 1;
-        s.mat.transparent = false;
-        s.mat.depthWrite = true;
-        s.mat.needsUpdate = true;
-      }
+      },
+      () => run === this.paintings,
+      8,
+    );
+    if (run !== this.paintings) return false;
+    for (const { mesh, colors } of pieces) {
+      const own = this.painted.get(mesh)!.getAttribute('color') as THREE.BufferAttribute;
+      own.copyArray(colors).needsUpdate = true;
     }
+    return true;
+  }
+
+  /** The look of the stress view: these parts ready for their colours, the others faded; null: as before. */
+  private dressStress(ids: Set<string> | null): void {
+    if (this.stressed) {
+      this.wear(null);
+      for (const [m, built] of this.stressed.built) m.geometry = built;
+      this.stressed = null;
+    }
+    if (!ids) return;
+    const look = (this.stressLook ??= new StressLook());
+    const fieldOf = new Set([...ids].flatMap((id) => this.parts.get(id)?.meshes ?? []));
+    this.wear((own, mesh) => (mesh && fieldOf.has(mesh) ? look.paint(own) : look.fade(own, !mesh)), [], fieldOf);
+    const built = new Map<THREE.Mesh, THREE.BufferGeometry>();
+    for (const mesh of fieldOf) {
+      let painted = this.painted.get(mesh);
+      if (!painted) {
+        painted = new THREE.BufferGeometry().setIndex(mesh.geometry.index);
+        for (const [name, a] of Object.entries(mesh.geometry.attributes)) painted.setAttribute(name, a);
+        painted.setAttribute('color', new THREE.BufferAttribute(new Float32Array(mesh.geometry.getAttribute('position').count * 3).fill(0.4), 3));
+        painted.userData = { ...mesh.geometry.userData };
+        this.painted.set(mesh, painted);
+      }
+      built.set(mesh, mesh.geometry);
+      mesh.geometry = painted;
+    }
+    this.stressed = { ids, built };
   }
 
   /** What each mesh and part looked like before `wear`. */
@@ -558,8 +555,10 @@ export class MechanismScene {
   /**
    * Draws every part with one material (e.g. coloured by the pressure of the air on it), without the parts in `hidden`.
    * Null: the parts' own materials again. Set the normal look first (no highlight, no stress field).
+   * Or a material for each: by the own one of the piece, or of a whole batch (then without a mesh). The pieces in
+   * `alone` stay out of the batches.
    */
-  wear(material: THREE.Material | null, hidden: string[] = []): void {
+  wear(material: THREE.Material | ((own: THREE.MeshStandardMaterial, mesh?: THREE.Mesh) => THREE.Material) | null, hidden: string[] = [], alone?: Set<THREE.Mesh>): void {
     const was = this.undressed;
     if (was) {
       for (const [m, mat] of was.mats) m.material = mat;
@@ -576,9 +575,9 @@ export class MechanismScene {
         now.hidden.push(p.wrapper);
       }
       for (const m of p.meshes) {
-        if (drawn?.has(m)) continue;
+        if (drawn?.has(m) && !alone?.has(m)) continue;
         now.mats.set(m, m.material as THREE.Material);
-        m.material = material;
+        m.material = typeof material === 'function' ? material(m.material as THREE.MeshStandardMaterial, m) : material;
       }
     }
     this.undressed = now;
@@ -898,6 +897,8 @@ export class MechanismScene {
   }
 
   dispose(): void {
+    void this.paintStress(null);
+    this.stressLook?.dispose();
     this.wear(null);
     this.batch?.dispose();
     this.batch = null;

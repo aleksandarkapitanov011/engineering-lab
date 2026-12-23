@@ -137,7 +137,7 @@ export function clearArmTop(geo: THREE.BufferGeometry, gap: number): number {
  * view, width across the bike) at each station, joined into a smooth tube and closed at both ends.
  */
 /** Share of the section's half height and half width taken by its rounded corners. */
-const CORNER = 0.32;
+export const CORNER = 0.32;
 
 function sweep(st: Station[]): THREE.BufferGeometry {
   const ring: [number, number][] = [];

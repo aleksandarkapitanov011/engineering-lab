@@ -351,6 +351,7 @@ function createStressPanel(
   let plotIndex = 0;
   let last: { r: StressResult; max: number } | null = null;
   let timer = 0;
+  let pictures = 0;
 
   const warningsEl = h('ul', { class: 'lab-warnings', 'aria-live': 'polite' });
   const checksEl = h('ul', { class: 'chk-list' });
@@ -391,7 +392,7 @@ function createStressPanel(
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    last.r.plots[Math.min(plotIndex, last.r.plots.length - 1)].draw(translateCtx(ctx), w, hgt, colourFn);
+    last.r.plots[plotIndex].draw(translateCtx(ctx), w, hgt, colourFn);
   };
 
   const render = (): void => {
@@ -402,8 +403,13 @@ function createStressPanel(
         ? [h('span', null, '0'), h('span', null, '50 %'), h('span', null, t('stressAllow100'))]
         : [h('span', null, '0'), h('span', null, `${fmt(last.max / 2)}`), h('span', null, `${fmt(last.max)} MPa`)]),
     );
-    drawPlot();
-    onResult(last.r, mode, last.max);
+    // The numbers are there at once; the colours on the model and the plot (thousands of elements) take their time,
+    // each in a turn of its own.
+    window.clearTimeout(pictures);
+    pictures = window.setTimeout(() => {
+      if (last) onResult(last.r, mode, last.max);
+      pictures = window.setTimeout(() => requestAnimationFrame(drawPlot), 30);
+    });
   };
 
   const refresh = (): void => {
@@ -412,6 +418,8 @@ function createStressPanel(
     const r = def.evaluate({ ...values }, getRpm(), getAngles());
     const max = Math.max(1e-9, ...r.checks.map((c) => c.stress));
     last = { r, max };
+    // (Another part may have fewer plots.)
+    plotIndex = Math.max(0, Math.min(plotIndex, r.plots.length - 1));
     warningsEl.replaceChildren(...warningList(r.warnings));
     checksEl.replaceChildren(...r.checks.map(checkRow));
     valuesEl.replaceChildren(...r.values.flatMap((v) => [h('dt', null, lt(v.label)), h('dd', null, tr(v.value))]));
@@ -424,7 +432,8 @@ function createStressPanel(
   };
   const controls = paramControls(first.params, values, (immediate) => {
     window.clearTimeout(timer);
-    if (immediate) refresh();
+    // (The choice lights up first; a part shown for the first time may take a moment to work out.)
+    if (immediate) requestAnimationFrame(() => (timer = window.setTimeout(refresh)));
     else timer = window.setTimeout(refresh, 80);
   });
 
@@ -835,6 +844,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     ['top', 'viewTop'],
     ['side', 'viewSide'],
   ];
+  /** The parts the stress panel shows. */
+  let stressShown = '';
   /** What the camera frames: the model, or all its spread-out parts while exploded. */
   const framing = (): { target: [number, number, number]; radius: number } => {
     if (exploded && scene) {
@@ -1258,7 +1269,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     // Static views: rotating would move the loaded tooth away from its colours / the part from the gauge.
     playBtn.disabled = isStatic(p);
     playBtn.title = isStatic(p) ? t('stressPaused') : '';
-    if (was === 'stress' && p !== 'stress') scene?.paintStress(null);
+    if (was === 'stress' && p !== 'stress') void scene?.paintStress(null);
     if (was === 'flow' && p !== 'flow') syncFlow();
     if (isStatic(was) && !isStatic(p)) {
       playing = playingBeforeStress;
@@ -1307,8 +1318,16 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           if (panel !== 'stress' || !scene) return;
           const fields = new Map<string, (p: [number, number, number]) => [number, number, number]>();
           for (const f of r.fields) fields.set(f.partId, (p) => rainbow(scaleValue(mode, f.stress(p), f.allowable, max)));
-          scene.paintStress(fields);
-          viewer?.requestRender();
+          // Another part chosen in the panel: closer to it, from where the camera looks.
+          const shown = r.fields.map((f) => f.partId);
+          if (stressShown && stressShown !== shown.join() && viewer) {
+            const s = scene.boundingSphere(shown);
+            viewer.viewFrom(viewer.viewDirection(), [s.center.x, s.center.y, s.center.z], s.radius * 1.15, true);
+          }
+          stressShown = shown.join();
+          const painted = scene.paintStress(fields);
+          void viewer?.warmUp(); // (the first time: the few shaders of this look, in the background)
+          void painted.then((done) => done && viewer?.requestRender());
         },
       )
     : null;
@@ -1453,9 +1472,11 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     clearSelection();
     if (!isStatic(panel)) playingBeforeStress = playing;
     playing = false; // static analysis
+    stressShown = '';
     setPanel('stress');
     sheet.open(lt(base.stress.title), stressPanel.el, { kicker: lt(base.title) });
-    stressPanel.refresh();
+    // The panel is on its way before the calculation starts.
+    requestAnimationFrame(() => window.setTimeout(() => panel === 'stress' && stressPanel.refresh()));
     window.setTimeout(() => updateInsets(true, mech.camera.views.iso), 300);
   };
 
