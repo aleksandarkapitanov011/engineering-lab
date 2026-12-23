@@ -15,6 +15,7 @@ import { createMaterialKit } from '../src/three/materials';
 import { vBeltDrive } from '../src/mechanisms/v-belt-drive';
 import * as P from '../src/mechanisms/v-belt-drive/params';
 import * as LD from '../src/mechanisms/v-belt-drive/loads';
+import { pointAt, tensionLoop } from '../src/mechanisms/v-belt-drive/closeup';
 
 describe('V-belt drive', () => {
   it('is registered in the belt and chain drives folder', () => {
@@ -181,6 +182,29 @@ describe('V-belt drive', () => {
     // Slack belts slip and say so; at rest there is still the full pull on the shafts.
     expect(f.evaluate({ power: P.POWER_KW, k: 0.6 }, P.RPM).warnings[0].level).toBe('error');
     expect(f.evaluate({ power: 0, k: 1 }, P.RPM).arrows.find((a) => a.group === 'shafts')!.magnitude).toBeGreaterThan(1000);
+  });
+
+  it('the close-up keeps the tension over the idle arc and changes it over the active arc', () => {
+    const s = LD.beltState(P.D0, P.POWER_KW, 1);
+    const loop = tensionLoop(s);
+    // The loop is the belt’s datum length.
+    expect(loop.at(-1)!.s).toBeCloseTo(P.LD, -1);
+    // The strands carry F₁ and F₂; round the pulleys the tension runs between them.
+    expect(loop.filter((q) => q.zone === 'tight').every((q) => q.T === s.F1)).toBe(true);
+    expect(loop.filter((q) => q.zone === 'slack').every((q) => q.T === s.F2)).toBe(true);
+    expect(Math.max(...loop.map((q) => q.T))).toBeCloseTo(s.F1, 6);
+    expect(Math.min(...loop.map((q) => q.T))).toBeCloseTo(s.F2, 0);
+    // At the rated power the active arc is a part of the arc on the small pulley; at slip it fills it.
+    expect(s.active).toBeLessThan(P.D0.beta1);
+    expect(LD.beltState(P.D0, P.POWER_KW, 0.6).active).toBeGreaterThan(P.D0.beta1);
+    // The marked piece runs with the motor: a turn moves it by π·d₁.
+    expect(pointAt(loop, 0).T).toBeCloseTo(s.F1, 6);
+    const c = vBeltDrive.closeUp!.createOverlay();
+    const counts = Array.from({ length: 40 }, (_, i) => c.update(i * 0.5).contacts);
+    expect(Math.max(...counts)).toBe(Math.round(s.F1));
+    expect(Math.min(...counts)).toBeLessThan(s.F2 + 5);
+    c.dispose();
+    expect(JSON.stringify(vBeltDrive.closeUp!.facts(P.RPM))).not.toMatch(/NaN|Infinity/);
   });
 
   it('draws every sheet', () => {
