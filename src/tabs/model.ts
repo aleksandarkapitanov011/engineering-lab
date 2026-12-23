@@ -1230,7 +1230,9 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
 
   const heatPanel = base.heat
     ? createHeatPanel(base.heat, {
+        angles: () => scene?.bodyAngles() ?? {},
         parts: () => paintHeat(),
+        chosen: () => showHeatView(),
         map: (w, h, colours) => {
           scene?.setHeatMap(w, h, colours);
           viewer?.requestRender();
@@ -1246,10 +1248,10 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   };
   const showHeatView = (): void => {
     const fields = heatPanel?.fields();
-    if (!viewer || !scene || panel !== 'heat' || !fields) return;
+    if (!viewer || !scene || panel !== 'heat' || !heatPanel || !fields) return;
     updateInsets();
     const s = scene.fieldSphere(new Map(fields.map((f) => [f.partId, (p) => (f.place(p) ? 1 : 0)])));
-    if (s) viewer.viewFrom(base.heat!.dir, [s.center.x, s.center.y, s.center.z], s.radius * 1.15, true);
+    if (s) viewer.viewFrom(heatPanel.dir(), [s.center.x, s.center.y, s.center.z], s.radius * 1.15, true);
     markView(null);
   };
 

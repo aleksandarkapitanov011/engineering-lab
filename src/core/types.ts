@@ -502,6 +502,13 @@ export interface HeatRun {
 /** Optional heat analysis: how parts warm up and cool down. */
 export interface HeatDef {
   title: LText;
+  /** One at a time is chosen in the panel; the first is shown at once. */
+  cases: HeatCase[];
+}
+
+export interface HeatCase {
+  id: string;
+  label: LText;
   intro: LText;
   /** How it was calculated and what is simplified. */
   note: LText;
@@ -510,7 +517,8 @@ export interface HeatDef {
   dir: Vec3;
   /** What the checks and the still plots need once, whatever the parameters: worked out step by step, so the page goes on. */
   prepare?(): Iterable<void>;
-  run(values: Record<string, number>): HeatRun;
+  /** `bodyAngles`: as the kinematic bodies stand now (rad) – the parts are coloured where they are. */
+  run(values: Record<string, number>, bodyAngles: Record<string, number>): HeatRun;
 }
 
 /** Pose override of a kinematic body (e.g. a mounting error): where its axis is and an extra rotation. */

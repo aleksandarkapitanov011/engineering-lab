@@ -103,6 +103,8 @@ export function checkRow(c: StrengthCheck): HTMLElement {
   // Bar: the required value sits at 40 % of the track; the bar is capped at 100 %.
   const pct = Math.min(100, (c.safety / c.required) * 40);
   const f = (v: number, d: number): string => fmt(v, d);
+  // (Hundredths of a millimetre must not be rounded away.)
+  const digits = c.limit < 1 ? 3 : 0;
   return h(
     'li',
     { class: `chk ${ok ? 'ok' : 'bad'}` },
@@ -117,7 +119,7 @@ export function checkRow(c: StrengthCheck): HTMLElement {
     h(
       'div',
       { class: 'chk-nums' },
-      `${f(c.stress, 0)} ${c.unit} / ${t('limit')} ${f(c.limit, 0)} ${c.unit} · ${t('required')} S ≥ ${f(c.required, 1)}`,
+      `${f(c.stress, digits)} ${c.unit} / ${t('limit')} ${f(c.limit, digits)} ${c.unit} · ${t('required')} S ≥ ${f(c.required, 1)}`,
     ),
     c.note ? h('div', { class: 'lab-hint' }, lt(c.note)) : null,
   );

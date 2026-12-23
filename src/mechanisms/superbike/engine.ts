@@ -18,10 +18,10 @@ export const CRANK_R = 26.75;
 export const ROD = 95;
 /** The con rod's shape (its stress analysis, stressParts.ts, meshes the same): the eyes are rings of radius R and half section a (in the plane) × c (across), the shank goes from half width w0 at y0 to w1 at y1, `depth` thick. */
 export const ROD_SHAPE = { big: { R: 24.8, a: 5.5, c: 8.8 }, small: { R: 12.5, a: 3.6, c: 8.64 }, shank: { w0: 9, y0: 24, w1: 6, y1: ROD - 9, depth: 18 } };
-const COMP = 24;
+export const COMP = 24;
 export const BORE_R = 40.5;
 /** From the crank axis to the face of the head, and to the face of the valves. */
-const DECK = 148;
+export const DECK = 148;
 const VALVE_A = 150;
 /** Valve layout: face off the bore axis, stem tilt, stem length, cam base radius and lift. */
 const VALVE_B = 18;
@@ -55,7 +55,7 @@ export const CYLS: Cyl[] = [
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 /** Up the bore of a bank. */
-const axis = (b: Bank): THREE.Vector3 => V(Math.cos(BANK_ANGLE[b]), Math.sin(BANK_ANGLE[b]), 0);
+export const boreAxis = (b: Bank): THREE.Vector3 => V(Math.cos(BANK_ANGLE[b]), Math.sin(BANK_ANGLE[b]), 0);
 /** Across the bore, towards the middle of the V (the intake side). */
 const inward = (b: Bank): THREE.Vector3 => {
   const a = BANK_ANGLE[b] + (b === 'F' ? 90 : -90) * deg;
@@ -64,8 +64,8 @@ const inward = (b: Bank): THREE.Vector3 => {
 type Kind = 'I' | 'E';
 /** Valve axis (from the face out to the tappet) and the middle of its face. */
 const valveAxis = (b: Bank, k: Kind): THREE.Vector3 =>
-  axis(b).multiplyScalar(Math.cos(VALVE_TILT)).addScaledVector(inward(b), (k === 'I' ? 1 : -1) * Math.sin(VALVE_TILT));
-const valveFace = (b: Bank, k: Kind): THREE.Vector3 => axis(b).multiplyScalar(VALVE_A).addScaledVector(inward(b), k === 'I' ? VALVE_B : -VALVE_B);
+  boreAxis(b).multiplyScalar(Math.cos(VALVE_TILT)).addScaledVector(inward(b), (k === 'I' ? 1 : -1) * Math.sin(VALVE_TILT));
+const valveFace = (b: Bank, k: Kind): THREE.Vector3 => boreAxis(b).multiplyScalar(VALVE_A).addScaledVector(inward(b), k === 'I' ? VALVE_B : -VALVE_B);
 const camCentre = (b: Bank, k: Kind): THREE.Vector3 => valveFace(b, k).addScaledVector(valveAxis(b, k), VALVE_L + 4 + CAM_RB);
 /** Crank angle of full lift: exhaust 110° before the overlap TDC, intake 110° after it. */
 const peak = (c: Cyl, k: Kind): number => c.fire + (k === 'E' ? 250 : 470) * deg;
@@ -278,14 +278,14 @@ export function pistons(k: MaterialKit): THREE.Group {
 /** Where con rod i stands with the crank at θ (crank frame, mm): its crank pin, its piston pin, its place across the bike. */
 export function rodPlace(i: number, theta: number): { pin: [number, number]; top: [number, number]; z: number } {
   const c = CYLS[i];
-  const u = axis(c.bank).multiplyScalar(pinDistance(c, theta));
+  const u = boreAxis(c.bank).multiplyScalar(pinDistance(c, theta));
   const a = theta + PINS[c.pin].phi;
   return { pin: [CRANK_R * Math.cos(a), CRANK_R * Math.sin(a)], top: [u.x, u.y], z: c.z };
 }
 
 export function drivePistons(obj: THREE.Object3D, theta: number): void {
   CYLS.forEach((c, i) => {
-    const u = axis(c.bank);
+    const u = boreAxis(c.bank);
     const phi = PINS[c.pin].phi;
     const pin = V(CRANK_R * Math.cos(theta + phi), CRANK_R * Math.sin(theta + phi), 0);
     const top = u.clone().multiplyScalar(pinDistance(c, theta));
@@ -316,7 +316,7 @@ export function cylinders(k: MaterialKit): THREE.Group {
   const geos: THREE.BufferGeometry[] = [];
   const gaskets: THREE.BufferGeometry[] = [];
   for (const c of CYLS) {
-    const u = axis(c.bank);
+    const u = boreAxis(c.bank);
     const at = V(0, 0, c.z);
     geos.push(
       along(
@@ -389,7 +389,7 @@ export interface Room {
 export function topEndRooms(): Room[] {
   const rooms: Room[] = [];
   for (const c of CYLS) {
-    const u = axis(c.bank);
+    const u = boreAxis(c.bank);
     const at = V(0, 0, c.z);
     rooms.push({ at, dir: u, t0: 30, t1: DECK - 6, r: BORE_R + 2 }, { at, dir: u, t0: DECK - 6, t1: DECK + 1, r: BORE_R + 10 });
     for (const kind of ['I', 'E'] as Kind[])
@@ -469,7 +469,7 @@ export function valvetrain(k: MaterialKit): THREE.Group {
       }
     }
     // Spark plug in the middle of the chamber, along the bore.
-    const u = axis(c.bank);
+    const u = boreAxis(c.bank);
     plugMetal.push(
       along(
         mergeList([

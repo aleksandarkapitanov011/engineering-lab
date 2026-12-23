@@ -3,7 +3,7 @@
  * parameters, plots that follow the time, and the checks. The colours on the model come from a small map of
  * temperatures, worked out anew for each moment shown.
  */
-import type { HeatDef, HeatField, HeatRun, LabValue } from '../core/types';
+import type { HeatCase, HeatDef, HeatField, HeatRun, LabValue, Vec3 } from '../core/types';
 import { fmt, lt, t, tr } from '../i18n';
 import { inSlices } from '../three/slices';
 import { cssColour, legendGradient, rainbow } from '../three/colormap';
@@ -18,17 +18,19 @@ export interface HeatPanel {
   stop(): void;
   /** Moves the time on; true while it runs. */
   tick(dt: number): boolean;
-  /** The parts shown, once there is a case. */
+  /** The parts shown, once there is a case, and from where to look at them. */
   fields(): HeatField[] | null;
+  dir(): Vec3;
 }
 
 const PLOT_H = 260;
 /** A whole case runs in about this many seconds. */
 const SHOW_IN = 14;
 
-export function createHeatPanel(def: HeatDef, on: { parts(): void; map(w: number, h: number, colours: Uint8Array): void }): HeatPanel {
-  const values: Record<string, number> = {};
-  for (const p of def.params) values[p.id] = p.default;
+export function createHeatPanel(def: HeatDef, on: { angles(): Record<string, number>; parts(): void; chosen(): void; map(w: number, h: number, colours: Uint8Array): void }): HeatPanel {
+  let shown: HeatCase = def.cases[0];
+  /** What was set in each case stays when another one is looked at. */
+  const settings = new Map(def.cases.map((c) => [c, Object.fromEntries(c.params.map((p) => [p.id, p.default]))]));
   let run: HeatRun | null = null;
   let painted: HeatField[] | null = null;
   let time = 0;
@@ -39,13 +41,14 @@ export function createHeatPanel(def: HeatDef, on: { parts(): void; map(w: number
   let sincePlot = 0;
   let timer = 0;
   let later = 0;
-  let ready = !def.prepare;
-  let preparing: Promise<void> | null = null;
+  const ready = new Set(def.cases.filter((c) => !c.prepare));
+  const preparing = new Map<HeatCase, Promise<void>>();
   /** The part of the work that is done once, in short pieces: the page stays alive meanwhile. */
-  const prepared = (): Promise<void> =>
-    (preparing ??= inSlices(def.prepare?.() ?? [], () => undefined, undefined, 8).then(() => {
-      ready = true;
-    }));
+  const prepared = (c: HeatCase): Promise<void> => {
+    let p = preparing.get(c);
+    if (!p) preparing.set(c, (p = inSlices(c.prepare?.() ?? [], () => undefined, undefined, 8).then(() => void ready.add(c))));
+    return p;
+  };
 
   const playBtn = h('button', { class: 'icon-btn lab-step', onclick: () => setRunning(!running) });
   const slider = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: 0, 'aria-label': t('heatTime') }) as HTMLInputElement;
@@ -80,9 +83,9 @@ export function createHeatPanel(def: HeatDef, on: { parts(): void; map(w: number
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const plot = run.plots[plotIndex];
-    if (!plot.moving && !ready) {
+    if (!plot.moving && !ready.has(shown)) {
       ctx.clearRect(0, 0, w, PLOT_H);
-      void prepared().then(drawPlot);
+      void prepared(shown).then(drawPlot);
       return;
     }
     canvas.setAttribute('aria-label', lt(plot.label));
@@ -120,7 +123,8 @@ export function createHeatPanel(def: HeatDef, on: { parts(): void; map(w: number
 
   const calculate = (): void => {
     const was = run;
-    run = def.run({ ...values });
+    const c = shown;
+    run = c.run({ ...settings.get(c)! }, on.angles());
     const r = run;
     time = running && was ? Math.min(time, r.duration) : r.start;
     pace = [1, 2, 5, 10, 20, 50].find((k) => r.duration / k <= SHOW_IN) ?? 50;
@@ -129,8 +133,7 @@ export function createHeatPanel(def: HeatDef, on: { parts(): void; map(w: number
     labels.replaceChildren(...[0, 0.5, 1].map((x) => h('span', null, `${fmt(r.range[0] + x * (r.range[1] - r.range[0]))} °C`)));
     warningsEl.replaceChildren(...warningList(r.warnings));
     valuesEl.replaceChildren(...rows(r.values));
-    if (plotChips.childElementCount !== r.plots.length)
-      plotChips.replaceChildren(...r.plots.map((p, i) => h('button', { class: 'chip', 'aria-pressed': String(i === plotIndex), onclick: () => choosePlot(i) }, lt(p.label))));
+    plotChips.replaceChildren(...r.plots.map((p, i) => h('button', { class: 'chip', 'aria-pressed': String(i === plotIndex), onclick: () => choosePlot(i) }, lt(p.label))));
     if (painted !== r.fields) {
       painted = r.fields;
       on.parts();
@@ -139,26 +142,51 @@ export function createHeatPanel(def: HeatDef, on: { parts(): void; map(w: number
     // The checks take longer: after the rest is on the screen.
     window.clearTimeout(later);
     later = window.setTimeout(async () => {
-      await prepared();
+      await prepared(c);
       if (run === r) checksEl.replaceChildren(...r.checks().map(checkRow));
     }, 120);
   };
 
-  const controls = paramControls(def.params, values, () => {
+  const introEl = h('p', { class: 'lab-intro' });
+  const noteEl = h('p', { class: 'lab-hint' });
+  const paramsEl = h('div', { class: 'heat-params' });
+  const caseChips = h('div', { class: 'lab-choice heat-cases', role: 'group' });
+  const chooseCase = (c: HeatCase): void => {
+    shown = c;
+    plotIndex = 0;
+    if (running) setRunning(false);
+    caseChips.replaceChildren(...def.cases.map((q) => h('button', { class: 'chip', 'aria-pressed': String(q === c), onclick: () => q !== shown && (chooseCase(q), changed()) }, lt(q.label))));
+    introEl.textContent = lt(c.intro);
+    noteEl.textContent = lt(c.note);
+    checksEl.replaceChildren();
+    paramsEl.replaceChildren(
+      ...paramControls(c.params, settings.get(c)!, () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(calculate, 60);
+      }).els,
+    );
+  };
+  /** Another part was chosen: the button lights up first, then the calculation. */
+  const changed = (): void => {
     window.clearTimeout(timer);
-    timer = window.setTimeout(calculate, 60);
-  });
+    timer = window.setTimeout(() => {
+      calculate();
+      on.chosen();
+    }, 30);
+  };
   slider.addEventListener('input', () => {
     time = Number(slider.value);
     if (running) setRunning(false);
     else show(true);
   });
   setRunning(false);
+  chooseCase(shown);
 
   const el = h(
     'div',
     { class: 'lab' },
-    h('p', { class: 'lab-intro' }, lt(def.intro)),
+    def.cases.length > 1 ? caseChips : null,
+    introEl,
     h(
       'div',
       { class: 'lab-param' },
@@ -169,7 +197,7 @@ export function createHeatPanel(def: HeatDef, on: { parts(): void; map(w: number
     nowEl,
     h('div', { class: 'fem-legend flow-legend' }, h('p', { class: 'lab-hint' }, t('heatScale')), h('div', { class: 'fem-legend-bar', style: `background:${legendGradient()}` }), labels),
     warningsEl,
-    ...controls.els,
+    paramsEl,
     h('div', { class: 'info-label', style: 'margin-top:12px' }, t('heatPlots')),
     plotChips,
     canvas,
@@ -177,16 +205,20 @@ export function createHeatPanel(def: HeatDef, on: { parts(): void; map(w: number
     checksEl,
     h('div', { class: 'info-label', style: 'margin-top:12px' }, t('heatValues')),
     valuesEl,
-    h('p', { class: 'lab-hint' }, lt(def.note)),
+    noteEl,
   );
 
   return {
     el,
     open() {
-      if (!run) return calculate();
-      painted = run.fields;
-      on.parts();
-      show(true);
+      // (Worked out anew: the parts may stand elsewhere than the last time.)
+      const at = run && time;
+      painted = null;
+      calculate();
+      if (at !== null) {
+        time = Math.min(at, run!.duration);
+        show(true);
+      }
     },
     stop() {
       if (running) setRunning(false);
@@ -212,5 +244,6 @@ export function createHeatPanel(def: HeatDef, on: { parts(): void; map(w: number
       return true;
     },
     fields: () => run?.fields ?? null,
+    dir: () => shown.dir,
   };
 }

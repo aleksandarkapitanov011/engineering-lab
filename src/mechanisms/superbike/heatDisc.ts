@@ -14,6 +14,7 @@
  * Assumed: properties of steel and pads (the same at every temperature), the air at the holes, no heat into the carrier.
  * Units inside: SI and °C; radii in mm at the interface.
  */
+import { solveBanded } from '../../core/heat';
 import { DISC_HALF, ROTOR } from './brakes';
 import { bikeForces } from './forces';
 import { F_TYRE } from './params';
@@ -232,29 +233,8 @@ export function solveDisc(ride: Ride, g: Grid & { rim: number[] } = grid(), fine
   return out;
 }
 
-/** Solves A x = b in place: A symmetric, A[c·(b+1) + k] its entry (c, c−k). */
-function solveBanded(A: Float64Array, x: Float64Array, n: number, b: number): void {
-  const w = b + 1;
-  for (let c = 0; c < n; c++) {
-    for (let k = Math.min(b, c); k >= 0; k--) {
-      const d = c - k;
-      let s = A[c * w + k];
-      for (let q = Math.max(0, c - b, d - b); q < d; q++) s -= A[c * w + c - q] * A[d * w + d - q];
-      A[c * w + k] = k ? s / A[d * w] : Math.sqrt(s);
-    }
-    let s = x[c];
-    for (let k = 1; k <= Math.min(b, c); k++) s -= A[c * w + k] * x[c - k];
-    x[c] = s / A[c * w];
-  }
-  for (let c = n - 1; c >= 0; c--) {
-    let s = x[c];
-    for (let k = 1; k <= Math.min(b, n - 1 - c); k++) s -= A[(c + k) * w + k] * x[c + k];
-    x[c] = s / A[c * w];
-  }
-}
-
 /** Where the time `s` falls among the kept moments: between i and i + 1, `f` of the way. */
-export function momentOf(d: DiscHeat, s: number): { i: number; f: number } {
+export function momentOf(d: { t: Float64Array }, s: number): { i: number; f: number } {
   let [lo, hi] = [0, d.t.length - 1];
   const at = Math.min(d.t[hi], Math.max(0, s));
   while (hi - lo > 1) {
@@ -265,7 +245,7 @@ export function momentOf(d: DiscHeat, s: number): { i: number; f: number } {
   return { i: lo, f: (at - d.t[lo]) / (d.t[hi] - d.t[lo]) };
 }
 /** A row of a table kept moment by moment (`width` numbers each), at the time s. */
-export function rowAt(d: DiscHeat, table: ArrayLike<number>, width: number, s: number): number[] {
+export function rowAt(d: { t: Float64Array }, table: ArrayLike<number>, width: number, s: number): number[] {
   const { i, f } = momentOf(d, s);
   return Array.from({ length: width }, (_, k) => table[i * width + k] * (1 - f) + table[(i + 1) * width + k] * f);
 }

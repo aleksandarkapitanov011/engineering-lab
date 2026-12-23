@@ -60,14 +60,14 @@ function exercise(m: Mechanism, out: string[]): void {
     }
     for (const p of m.stress.params) if (p.format) out.push(tr(p.format(p.default)));
   }
-  if (m.heat) {
-    const first = Object.fromEntries(m.heat.params.map((p) => [p.id, p.default]));
-    for (const v of [first, { ...first, from: 300, stops: 10, gap: 5 }, { ...first, from: 100, to: 200 }]) {
-      const r = m.heat.run(v);
+  for (const c of m.heat?.cases ?? []) {
+    const ends = (to: (p: (typeof c.params)[number]) => number): Record<string, number> => Object.fromEntries(c.params.map((p) => [p.id, to(p)]));
+    for (const v of [ends((p) => p.default), ends((p) => p.min ?? p.default), ends((p) => p.max ?? p.default)]) {
+      const r = c.run(v, {});
       walk({ values: r.values, warnings: r.warnings, now: r.now(r.start), checks: r.checks() }, out);
       for (const p of r.plots) p.draw(textCtx(out), 320, 260, () => '#000', r.start);
     }
-    for (const p of m.heat.params) if (p.format) out.push(tr(p.format(p.default)));
+    for (const p of c.params) if (p.format) out.push(tr(p.format(p.default)));
   }
   if (m.mounting) {
     const vals = Object.fromEntries(m.mounting.params.map((p) => [p.id, p.default]));

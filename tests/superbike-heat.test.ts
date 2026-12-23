@@ -6,7 +6,7 @@ import { superbike } from '../src/mechanisms/superbike';
 import { ROTOR, DISC_HALF } from '../src/mechanisms/superbike/brakes';
 import { modelOf } from '../src/mechanisms/superbike/fea';
 import { DISC_Z } from '../src/mechanisms/superbike/glb';
-import { discRun, timeToRegain, worstPlain } from '../src/mechanisms/superbike/heat';
+import { discRun, timeToRegain, worstPlain } from '../src/mechanisms/superbike/heatDiscCase';
 import { STEEL, TO_DISC, cooling, discPower, flash, grid, ringStress, rowAt, solveDisc, yieldAt, type Ride } from '../src/mechanisms/superbike/heatDisc';
 import { HOLE_CONVERGENCE, heatedSector, holeEdges, sectorModel, solveHoleStudy, worstAtHoles } from '../src/mechanisms/superbike/heatRing';
 import { S } from '../src/mechanisms/superbike/params';
@@ -189,13 +189,13 @@ describe('heat of the front brake disc – stresses', () => {
 });
 
 describe('heat section', () => {
-  const heat = superbike.heat!;
+  const heat = superbike.heat!.cases[0];
   const first = Object.fromEntries(heat.params.map((p) => [p.id, p.default]));
 
   it('every setting gives sound numbers, plots that draw and three checks', () => {
     for (const p of heat.params)
       for (const x of [p.min!, p.max!]) {
-        const r = heat.run({ ...first, [p.id]: x });
+        const r = heat.run({ ...first, [p.id]: x }, {});
         expect(r.duration, p.id).toBeGreaterThan(5);
         expect(r.start).toBeLessThan(r.duration);
         const T = new Float32Array(r.map.w * r.map.h);
@@ -213,13 +213,13 @@ describe('heat section', () => {
   });
 
   it('checks: whole after one stop, not after ten hard ones; warns of too hot pads and of a pace the bike has no power for', () => {
-    const one = heat.run(first).checks();
+    const one = heat.run(first, {}).checks();
     expect(one).toHaveLength(3);
     for (const c of one) expect(c.safety, c.label.en).toBeGreaterThan(1);
     const hard = discRun({ from: 300, to: 80, g: 1.1, stops: 10, gap: 5, air: 40 });
     for (const c of hard.checks()) expect(c.safety, c.label.en).toBeLessThan(1);
     expect(hard.warnings.filter((w) => w.level === 'warn')).toHaveLength(2);
-    expect(heat.run(first).warnings).toHaveLength(0);
+    expect(heat.run(first, {}).warnings).toHaveLength(0);
     expect(timeToRegain(80, 250)).toBeGreaterThan(5);
     expect(timeToRegain(80, 250)).toBeLessThan(20);
     expect(timeToRegain(0, 100)).toBeGreaterThan(2.5);
@@ -238,8 +238,8 @@ describe('heat section', () => {
   });
 
   it('colours the two steel rings only, inner edge to outer edge; the parts stay the same from case to case', () => {
-    const { fields } = heat.run(first);
-    expect(heat.run({ ...first, stops: 2 }).fields).toBe(fields);
+    const { fields } = heat.run(first, {});
+    expect(heat.run({ ...first, stops: 2 }, {}).fields).toBe(fields);
     const place = fields[0].place;
     for (const side of [-1, 1]) {
       expect(place([ROTOR.rIn * S, 0, side * DISC_Z * S])![0]).toBeCloseTo(0, 6);
