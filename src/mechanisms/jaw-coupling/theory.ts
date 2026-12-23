@@ -330,7 +330,7 @@ export const theory: TheoryPage[] = [
     title: L('Избор на размера', 'Choosing the size'),
     sentences: [
       L(`Съединителят се избира по ==номиналния си момент T_KN==, не по T на двигателя. Помпата е лек режим: KA = ${fmt(KA_PUMP, 2)}.`, `A coupling is chosen by its ==rated torque T_KN==, not by the motor’s T. A pump is an easy duty: KA = ${fmt(KA_PUMP, 2)}.`),
-      L(`Под предпазителя е около ${TEMP_C} °C – полиуретанът е по-мек и St = ${fmt(J0.St, 1)}. Нужни са T·KA·St = **${fmt(J0.Treq, 0)} N·m**.`, `Under the guard it is about ${TEMP_C} °C – the polyurethane is softer and St = ${fmt(J0.St, 1)}. T·KA·St = **${fmt(J0.Treq, 0)} N·m** is needed.`),
+      L(`Около съединителя е ${TEMP_C} °C – полиуретанът е по-мек и St = ${fmt(J0.St, 1)}. Нужни са T·KA·St = **${fmt(J0.Treq, 0)} N·m**.`, `Round the coupling it is ${TEMP_C} °C – the polyurethane is softer and St = ${fmt(J0.St, 1)}. T·KA·St = **${fmt(J0.Treq, 0)} N·m** is needed.`),
       L(`При пускане двигателят дава ${fmt(START_RATIO, 1)} пъти T – ${fmt(J0.Tstart, 0)} N·m; срещу него стои максималният момент T_Kmax = ${COUPLING.TKmax} N·m.`, `At start the motor gives ${fmt(START_RATIO, 1)} times T – ${fmt(J0.Tstart, 0)} N·m; the maximum torque T_Kmax = ${COUPLING.TKmax} N·m stands against it.`),
       L(`Размерът с T_KN = ${COUPLING.TKN} N·m стига с резерв ${fmt(J0.safety, 1)} – той е избран заради __отвора ø38__ на двигателя, не заради момента.`, `The size with T_KN = ${COUPLING.TKN} N·m is enough with a margin of ${fmt(J0.safety, 1)} – it was chosen for the motor’s __ø38 bore__, not for the torque.`),
     ],

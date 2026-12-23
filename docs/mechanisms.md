@@ -197,8 +197,14 @@ allowed radial offset of 0.17 mm pushes the bearings with 255 N.
 
 The base, the motor, the pump and both shaft ends are fixed; the keys and hub A turn with the motor body, the spider
 with its own body, key B and hub B with the pump (all coupled 1:1 – the elastic twist is too small to draw). The
-guard is a static part with its own toggle (`toggles`). The assembly order: key A, hub A (warmed, set screw), the
-spider (optional, locked by hub B – the coupling still drives without it, metal on metal), key B, hub B, the guard.
+machines are detailed procedural models: the motor a fan-cooled IEC 132 frame (a finned section extruded along the
+frame, cast feet, the ribbed drive-end shield with its bearing cap and V-ring, the fan cowl with its grille, the
+terminal box with lid, gland, cable and nameplate, a lifting eye); the pump an end-suction pump (bearing bracket with
+oil sight glass and plugs, an open lantern showing the mechanical seal, the casing cover and its bolts, a swept
+spiral volute leaving tangentially upwards, flanged suction and discharge nozzles, a pressure gauge); the base plate
+stands on a channel frame with machined pads and anchor bolts. There is no guard over the coupling, so that it can
+be seen; the lesson says that in a plant one is required. The assembly order: key A, hub A (warmed, set screw), the
+spider (optional, locked by hub B – the coupling still drives without it, metal on metal), key B, hub B.
 7 theory pages (how the torque gets across, choosing the size, pressure on the legs and twist, the three kinds of
 misalignment, what gives way first, vibration and the spider, the shaft and the offset), a lesson at three levels, 3 drawings (assembly section through a jaw of each hub with the parts list,
 hub A at 2:1 with the bore as datum A and the runout of the outside and the jaw faces, the selection sheet with the
@@ -239,7 +245,7 @@ power, speed (960 / 1450 / 2900 min⁻¹), KA, the temperature at the spider, th
   against T_KW ≈ 0.26·T_KN; a piston pump (81 %) and the allowed 0.17 mm (45 %) are 126 % together. The pump shaft
   at the end of its keyway in rotating bending after DIN 743 stays about 70 times below its endurance limit.
 - `motion.ts` – Working: a direct start (up to 2.3·T), running, a shock (2.2·T), a stop; the pump body lags the
-  motor by φ = T / C_T and the spider by half (×3, rigs turned about the axis), the guard hidden while it plays.
+  motor by φ = T / C_T and the spider by half (×3, rigs turned about the axis).
 
 ## Superbike – `superbike/`
 

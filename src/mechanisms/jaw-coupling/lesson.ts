@@ -50,8 +50,8 @@ export const lesson: LessonDef = {
     components: [
       p('Две главини с гърбици, по една на всеки вал, и звезда от полиуретан между тях. Шпонки и винтове държат главините на валовете.', 'Two hubs with jaws, one on each shaft, and a polyurethane spider between them. Keys and set screws hold the hubs on the shafts.'),
       p(
-        'Около съединителя: основна плоча под двете машини, подложки под краката за центриране и предпазител отгоре – въртящите се части трябва да са покрити.',
-        'Round the coupling: a base plate under both machines, shims under the feet for lining up, and a guard on top – turning parts must be covered.',
+        'Около съединителя: основна плоча под двете машини, подложки под краката за центриране, а в цеха и предпазител отгоре – въртящите се части трябва да са покрити (тук е махнат, за да се вижда съединителят).',
+        'Round the coupling: a base plate under both machines, shims under the feet for lining up, and in the plant a guard on top – turning parts must be covered (it is left off here so the coupling can be seen).',
         'intermediate',
       ),
     ],
@@ -220,7 +220,7 @@ export const lesson: LessonDef = {
         { symbol: 'St', value: 1.2, unit: '–' },
       ],
       steps: [
-        L('Помпа с електродвигател: KA = 1,25. При 40 °C под предпазителя St = 1,2.', 'A pump with an electric motor: KA = 1.25. At 40 °C under the guard St = 1.2.'),
+        L('Помпа с електродвигател: KA = 1,25. При 40 °C около съединителя St = 1,2.', 'A pump with an electric motor: KA = 1.25. At 40 °C round the coupling St = 1.2.'),
         L('T_KN ≥ 49,39 · 1,25 · 1,2 = 74,1 N·m.', 'T_KN ≥ 49.39 · 1.25 · 1.2 = 74.1 N·m.'),
         L('Размерът на модела има T_KN = 190 N·m – два и половина пъти повече. Избран е заради отвора ø38 на двигателя.', 'The size of the model has T_KN = 190 N·m – two and a half times more. It was chosen for the motor’s ø38 bore.'),
       ],

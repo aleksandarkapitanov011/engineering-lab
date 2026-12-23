@@ -286,17 +286,14 @@ describe('jaw coupling', () => {
     expect(peak(6, 7.2)).toBeCloseTo(M.SHOCK, 2);
     expect(M.twistAt(j, 4)).toBeCloseTo(j.twist, 9);
     expect(M.cycleAt(def.duration - 0.01)).toEqual({ speed: 0, torque: 0 });
-    // The pose: the pump lags by the drawn twist, the spider by half; at t = 0 nothing is turned and the guard is back.
+    // The pose: the pump lags by the drawn twist, the spider by half; at t = 0 nothing is turned.
     const rigs = new Map([['pump', { rotation: { x: 0 } }], ['spider', { rotation: { x: 0 } }]]);
-    const guard = { visible: true };
     const rig = (id: string) => rigs.get(id) as never;
-    def.pose(4, rig, (id) => (id === 'guard' ? (guard as never) : undefined));
+    def.pose(4, rig, () => undefined);
     expect(rigs.get('pump')!.rotation.x).toBeCloseTo(-M.EXAGGERATION * j.twist, 9);
     expect(rigs.get('spider')!.rotation.x).toBeCloseTo((-M.EXAGGERATION * j.twist) / 2, 9);
-    expect(guard.visible).toBe(false);
-    def.pose(0, rig, (id) => (id === 'guard' ? (guard as never) : undefined));
+    def.pose(0, rig, () => undefined);
     expect(rigs.get('pump')!.rotation.x).toBeCloseTo(0, 12);
-    expect(guard.visible).toBe(true);
     expect(def.captionAt!(6.6).en).toContain('shock');
   });
 

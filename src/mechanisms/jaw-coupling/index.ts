@@ -90,7 +90,6 @@ export function mechanismFor(j: CouplingJoint): Mechanism {
     overload: createOverload(j),
     fatigue: createFatigue(j),
     motions: [createMotion(j)],
-    toggles: [{ id: 'guard', label: L('Предпазител', 'Guard'), parts: ['guard'] }],
   };
 }
 

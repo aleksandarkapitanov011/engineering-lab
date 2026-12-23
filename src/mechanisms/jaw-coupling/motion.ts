@@ -2,7 +2,7 @@
  * The working cycle of the jaw coupling, as a motion of the Model tab: a direct start (the motor pulls about 2.3 times
  * its nominal torque while the pump comes up to speed), running, a shock (a stone in the impeller doubles the
  * torque for a moment), running again and a stop. The spider is a torsional spring: the pump hub lags the motor hub by
- * φ = T / C_T, the spider by half of it – drawn three times larger, with the guard taken off.
+ * φ = T / C_T, the spider by half of it – drawn three times larger.
  */
 import type { LText, MotionDef } from '../../core/types';
 import { spiderPressure } from '../../core/engineering';
@@ -67,15 +67,12 @@ export function createMotion(j: CouplingJoint): MotionDef {
       const s = cycleAt(t).speed;
       return { motor: s, spider: s, pump: s };
     },
-    pose(t, rig, part) {
+    pose(t, rig) {
       const phi = twistAt(j, t) * EXAGGERATION;
       const p = rig('pump');
       if (p) p.rotation.x = -phi;
       const s = rig('spider');
       if (s) s.rotation.x = -phi / 2;
-      // The guard is off while the motion plays; the rest pose puts it back.
-      const g = part('guard');
-      if (g) g.visible = t === 0;
     },
     captionAt(t) {
       const s = state(t);

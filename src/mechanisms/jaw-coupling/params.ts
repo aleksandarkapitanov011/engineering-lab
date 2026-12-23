@@ -38,7 +38,7 @@ export const RPM = 1450;
 export const START_RATIO = 2.3;
 /** Operating factor of an electric motor on a centrifugal pump: smooth running, light starts. */
 export const KA_PUMP = 1.25;
-/** Temperature round the coupling under its guard, °C. */
+/** Temperature round the coupling, beside the warm motor, °C. */
 export const TEMP_C = 40;
 
 /** Shaft axis height above the top of the base plate (IEC frame 132). */
@@ -171,9 +171,8 @@ export const PUMP = {
   dischargeR: 32,
 };
 
-/** The base plate under both machines, and the guard over the coupling (EN ISO 14120). */
+/** The base plate under both machines. */
 export const BASE = { x0: -500, x1: 380, w: 300, t: 20 };
-export const GUARD = { x0: -80, x1: 80, R: 72, t: 1.5 };
 
 // ── The configurable drive (parameter lab and the analysis tools of the Model tab) ─────────────────────────
 

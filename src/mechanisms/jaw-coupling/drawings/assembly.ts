@@ -2,13 +2,13 @@
  * Assembly drawing of the jaw coupling (scale 1:1): a lengthwise section through the axis and the keys. The plane
  * cuts a jaw of hub A at the top and a jaw of hub B at the bottom, so the two jaws are seen reaching past each
  * other; the hubs and the ring of the spider are cut and hatched, the shafts, the keys and the set screws are in
- * view (ISO 128-50). The ends of the motor and the pump and the guard are thin phantom outlines. With the parts
+ * view (ISO 128-50). The ends of the motor and the pump are thin phantom outlines. With the parts
  * list and the alignment requirements.
  */
 import type { DrawingNote } from '../../../core/types';
 import { line, note, path, polyline, sheetEnd, sheetStart, text, titleBlock } from '../../../ui/svgdraw';
 import { balloon, bomTable, hd, LT, moreHatches, N, notesBlock, pd, T, vd } from '../../common/drafting';
-import { ALLOW, BORE, COUPLING, GUARD, KEY_MOTOR, KEY_PUMP, SET_SCREW, SPIDER, X } from '../params';
+import { ALLOW, BORE, COUPLING, KEY_MOTOR, KEY_PUMP, SET_SCREW, SPIDER, X } from '../params';
 
 export const assemblyNotes: Record<string, DrawingNote> = {
   view: N(
@@ -46,7 +46,6 @@ export const assemblyNotes: Record<string, DrawingNote> = {
     LT('Спират 2 mm преди челото на главината – така гърбиците и звездата имат място и валовете не се допират.', 'They stop 2 mm short of the hub face – so the jaws and the spider have room and the shafts do not touch.'),
   ),
   machines: N(LT('Двигател и помпа – тънка линия', 'Motor and pump – thin lines'), LT('Съседните части се чертаят с тънка линия: те не са част от сглобката, само показват къде стои тя.', 'Adjacent parts are drawn with thin lines: they are not part of the assembly, they only show where it sits.')),
-  guard: N(LT('Предпазител', 'Guard'), LT('Показан с прекъсната линия: покрива съединителя с 22 mm от всяка страна.', 'Shown dashed: it covers the coupling with 22 mm on each side.')),
   bom: N(LT('Спецификация', 'Parts list'), LT('Главините, звездата, шпонките и винтовете. Главините и звездата се поръчват по размер на съединителя и отвор.', 'The hubs, the spider, the keys and the screws. The hubs and the spider are ordered by coupling size and bore.')),
   pos1: N(LT('Поз. 1 – главина A', 'Item 1 – hub A'), LT(`Отвор ø${BORE.motor} H7 с канал за шпонка ${KEY_MOTOR.b}, три гърбици (лист 2).`, `Bore ø${BORE.motor} H7 with a keyway for a ${KEY_MOTOR.b} key, three jaws (sheet 2).`)),
   pos2: N(LT('Поз. 2 – главина B', 'Item 2 – hub B'), LT(`Отвор ø${BORE.pump} H7, иначе като главина A.`, `Bore ø${BORE.pump} H7, otherwise like hub A.`)),
@@ -110,13 +109,12 @@ export function assemblySvg(): string {
   s += note('ends', sh, { x: Xd(-30), y: Y(ra), w: 60, h: 2 * ra });
   s += line(Xd(-125), Ya, Xd(115), Ya, 'center');
 
-  // The motor and the pump faces, and the guard: thin and dashed outlines.
+  // The motor and the pump faces: thin outlines.
   let mc = polyline(P([[X.motorShoulder, 46], [X.motorShoulder - 10, 46], [X.motorShoulder - 12, 60], [-125, 70]]), 'thin');
   mc += polyline(P([[X.motorShoulder, -46], [X.motorShoulder - 10, -46], [X.motorShoulder - 12, -60], [-125, -70]]), 'thin');
   mc += polyline(P([[X.pumpStep, 30], [85, 30], [85, 55], [115, 55]]), 'thin') + polyline(P([[X.pumpStep, -30], [85, -30], [85, -55], [115, -55]]), 'thin');
   mc += text(Xd(-112), Y(78), T('двигател', 'motor'), { size: 3 }) + text(Xd(100), Y(63), T('помпа', 'pump'), { size: 3 });
   s += note('machines', mc, { x: Xd(-125), y: Y(80), w: 30, h: 160 });
-  s += note('guard', polyline(P([[GUARD.x0, -GUARD.R - 4], [GUARD.x0, GUARD.R], [GUARD.x1, GUARD.R], [GUARD.x1, -GUARD.R - 4]]), 'hidden-line'), { x: Xd(GUARD.x0), y: Y(GUARD.R) - 2, w: GUARD.x1 - GUARD.x0, h: 6 });
 
   // Dimensions.
   s += hd(Xd(X.hubA1), Y(R), Xd(X.hubB0), Y(R), Y(R) - 10, String(COUPLING.E), { note: 'gapE' });

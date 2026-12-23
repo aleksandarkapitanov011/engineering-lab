@@ -1,7 +1,7 @@
 /**
  * Assembly of the jaw coupling. The motor, the pump and their shaft ends stand on the base plate already lined up.
  * Each shaft gets its key and its hub (warmed, never hammered – the blows would go into the bearings of the motor
- * and the pump); the spider goes into the jaws of hub A before hub B closes over it, and the guard goes on last.
+ * and the pump); the spider goes into the jaws of hub A before hub B closes over it.
  * The spider can be forgotten: the jaws of the two hubs then drive metal on metal – the coupling is fail-safe, but
  * it knocks at every start and wears its jaws.
  */
@@ -54,11 +54,6 @@ const HUB_B_MOUNT: ToolChoice[] = [
   ),
 ];
 
-const GUARD_MOUNT: ToolChoice[] = [
-  ok(L('Болтове към основата, само при спрян и заключен двигател', 'Bolts to the base, only with the motor stopped and locked out'), L('Правилно. Предпазителят се сваля само с инструмент – така никой не бърка в съединителя в движение.', 'Right. The guard comes off only with a tool – so nobody reaches into the turning coupling.')),
-  bad(L('Без предпазител, „само за проба“', 'No guard, “just for a test”'), L('Гърбиците и винтовете захващат ръкав или пръсти за части от секундата – забранено (EN ISO 14120).', 'The jaws and the screws catch a sleeve or fingers in a split second – forbidden (EN ISO 14120).')),
-];
-
 export const assembly: AssemblyDef = {
   parTimeSec: 70,
   steps: [
@@ -102,14 +97,7 @@ export const assembly: AssemblyDef = {
       partId: 'hubB',
       requires: ['keyB', 'hubA'],
       hint: L('Главина B се надява върху шпонката си и влиза в звездата – първо поставете шпонката и главина A.', 'Hub B goes on over its key and into the spider – fit the key and hub A first.'),
-      removeHint: L('Предпазителят е отгоре – първо го свалете.', 'The guard is on top – take it off first.'),
       mount: HUB_B_MOUNT,
-    },
-    {
-      partId: 'guard',
-      requires: ['hubA', 'hubB'],
-      hint: L('Предпазителят се слага, когато съединителят е сглобен.', 'The guard goes on once the coupling is put together.'),
-      mount: GUARD_MOUNT,
     },
   ],
 };

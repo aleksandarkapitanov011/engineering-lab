@@ -53,8 +53,8 @@ export function checksOf(j: CouplingJoint): LabWarning[] {
     w.push({
       level: 'warn',
       text: L(
-        `При ${j.cfg.tempC} °C полиуретанът е ${j.cfg.tempC >= 80 ? 'на' : 'близо до'} горната си граница от 80 °C (St = ${nb(j.St, 2)}). Звездата старее бързо – проверете вентилацията под предпазителя.`,
-        `At ${j.cfg.tempC} °C the polyurethane is ${j.cfg.tempC >= 80 ? 'at' : 'close to'} its upper limit of 80 °C (St = ${ne(j.St, 2)}). The spider ages fast – check the ventilation under the guard.`,
+        `При ${j.cfg.tempC} °C полиуретанът е ${j.cfg.tempC >= 80 ? 'на' : 'близо до'} горната си граница от 80 °C (St = ${nb(j.St, 2)}). Звездата старее бързо – проверете вентилацията около съединителя.`,
+        `At ${j.cfg.tempC} °C the polyurethane is ${j.cfg.tempC >= 80 ? 'at' : 'close to'} its upper limit of 80 °C (St = ${ne(j.St, 2)}). The spider ages fast – check the ventilation round the coupling.`,
       ),
     });
   // Misalignment against what the spider takes at this speed.
@@ -123,8 +123,8 @@ export function createLab(build: (j: CouplingJoint) => Mechanism): LabDef {
   return {
     title: L('Лаборатория: съединителят', 'Lab: the coupling'),
     intro: L(
-      'Задай двигателя, каква машина върти, колко е топло под предпазителя, колко са разминати осите и колко твърда е звездата. Задвижването се построява наново, а проверките отдолу показват дали размерът стига, какво става при пускане и какво стига до лагерите.',
-      'Set the motor, the machine it drives, how warm it is under the guard, how far the axes are apart and how hard the spider is. The drive is built again, and the checks below show whether the size is enough, what happens at start and what reaches the bearings.',
+      'Задай двигателя, каква машина върти, колко е топло около съединителя, колко са разминати осите и колко твърда е звездата. Задвижването се построява наново, а проверките отдолу показват дали размерът стига, какво става при пускане и какво стига до лагерите.',
+      'Set the motor, the machine it drives, how warm it is round the coupling, how far the axes are apart and how hard the spider is. The drive is built again, and the checks below show whether the size is enough, what happens at start and what reaches the bearings.',
     ),
     params: [
       { id: 'power', label: L('Мощност P', 'Power P'), kind: 'range', min: 1.5, max: 22, step: 0.5, default: D0.power, format: (x) => `${nb(x, 1)} kW` },
