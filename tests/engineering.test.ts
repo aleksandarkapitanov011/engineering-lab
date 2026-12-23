@@ -246,6 +246,29 @@ describe('springs', () => {
     expect(E.springForce(s, 10)).toBeCloseTo(39.79, 2);
     expect(() => E.springForce(s, 40)).toThrow(/solid length/); // 60 − 40 < 24
   });
+  it('solid length, gaps, buckling and surge (EN 13906-1)', () => {
+    const v = { d: 4, D: 25, nActive: 7, nTotal: 9, L0: 70, G: 81500 };
+    expect(E.springSolidLength(v)).toBe(36);
+    expect(E.springMinGaps(v)).toBeCloseTo((0.0015 * 625 / 4 + 0.4) * 7, 12); // 4.44 mm
+    expect(E.springStaticAllowable(1740)).toBe(870);
+    // Both ends square (ν = 0.5): π·25/35 = 2.244, 2.244²·0.6044/0.8956 = 3.40 > 1 – it cannot buckle.
+    expect(E.springBucklingDeflection(v, 206000, 0.5)).toBe(Infinity);
+    // Both ends on balls (ν = 1): 70·0.5/0.6044·(1 − √(1 − 0.6749·1.122²)) = 35.5 mm.
+    expect(E.springBucklingDeflection(v, 206000, 1)).toBeCloseTo(35.46, 1);
+    // 0.004/(2π·7·0.025²) = 0.1455 1/m · √(81.5e9/15 700) = 2278 m/s → 331.5 Hz.
+    expect(E.springSurgeFrequency(v)).toBeCloseTo(331.5, 0);
+    expect(() => E.springBucklingDeflection(v, 206000, 0)).toThrow();
+  });
+});
+
+describe('poppet valve', () => {
+  it('flow through the gap and the lift it needs', () => {
+    // 0.7·π·8·0.25·sin45°·1e-6 m² · √(2·1e7/870) m/s = 3.110e-6 · 151.6 = 4.716e-4 m³/s = 28.3 L/min
+    expect(E.poppetFlow(8, 0.25, 45, 10)).toBeCloseTo(28.29, 1);
+    expect(E.poppetLift(8, E.poppetFlow(8, 0.3, 45, 9), 45, 9)).toBeCloseTo(0.3, 12);
+    expect(E.poppetFlow(8, 0, 45, 10)).toBe(0);
+    expect(() => E.poppetLift(8, 10, 45, 0)).toThrow();
+  });
 });
 
 describe('fasteners', () => {

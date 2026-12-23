@@ -53,3 +53,24 @@ export function hydraulicPowerKw(p: number, flowLpm: number): number {
   assertNonNegative('flowLpm', flowLpm);
   return (p * flowLpm) / 60;
 }
+
+/**
+ * Flow through the gap of a cone poppet lifted off a sharp seat, L/min: Q = Cd · π·d·h·sin α · √(2Δp/ρ)
+ * (d seat diameter and h lift in mm, α half angle of the cone, Δp in MPa, ρ in kg/m³). An orifice law: the
+ * flow grows with the lift and the root of the pressure drop.
+ */
+export function poppetFlow(dSeat: number, lift: number, halfAngleDeg: number, dp: number, cd = 0.7, rho = 870): number {
+  assertPositive('dSeat', dSeat);
+  assertNonNegative('lift', lift);
+  assertPositive('halfAngleDeg', halfAngleDeg);
+  assertNonNegative('dp', dp);
+  const area = Math.PI * dSeat * lift * Math.sin((halfAngleDeg * Math.PI) / 180) * 1e-6; // m²
+  return cd * area * Math.sqrt((2 * dp * 1e6) / rho) * 60000;
+}
+
+/** Lift a cone poppet needs to pass a flow Q at a pressure drop Δp, mm – the inverse of poppetFlow. */
+export function poppetLift(dSeat: number, flowLpm: number, halfAngleDeg: number, dp: number, cd = 0.7, rho = 870): number {
+  assertNonNegative('flowLpm', flowLpm);
+  assertPositive('dp', dp);
+  return (flowLpm / poppetFlow(dSeat, 1, halfAngleDeg, dp, cd, rho));
+}
