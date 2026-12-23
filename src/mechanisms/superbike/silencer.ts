@@ -19,20 +19,20 @@ import { S } from './params';
 import { place } from './fasteners';
 
 /** Each silencer's axis: front (inlet) and rear (outlet) at the middle of the outlet's slant, on z = ±SIDE. */
-const FRONT = new THREE.Vector3(175, 770, 0);
+export const FRONT = new THREE.Vector3(175, 770, 0);
 const REAR = new THREE.Vector3(-115, 836, 0);
-const SIDE = 56;
-const DIR = REAR.clone().sub(FRONT).normalize();
-const LEN = REAR.distanceTo(FRONT);
+export const SIDE = 56;
+export const DIR = REAR.clone().sub(FRONT).normalize();
+export const LEN = REAR.distanceTo(FRONT);
 /** Up across the axis (in the bike's middle plane). */
 const UP = new THREE.Vector3(-DIR.y, DIR.x, 0).multiplyScalar(-1);
 /** Half the sleeve's width across its flats, and the rounding of its corners. */
-const FLAT = 45;
+export const FLAT = 45;
 const ROUND = 8;
 /** The end cap's slant: the top reaches this much further back than the middle, the bottom as much less. */
 const SLANT = 24;
-const PIPE = 21; // the rear headers' radius on their way to the silencers
-const RISER = 19; // the riser's radius
+export const PIPE = 21; // the rear headers' radius on their way to the silencers
+export const RISER = 19; // the riser's radius
 
 /**
  * The rear headers on from where the model's are cut (x 580 mm, behind the rear heads – see dropRearHeaders):
@@ -130,11 +130,11 @@ export const COLLECTOR_ON = [
   new THREE.Vector3(393, 598, 36),
 ];
 /** The front headers' radius, the one pipe's after the collector, and the collector's half-spread at its mouth. */
-const FRONT_PIPE = 23.6;
+export const FRONT_PIPE = 23.6;
 const ONE_PIPE = 23.6;
 const SPREAD = 22;
 /** How long the collector closes from the oval mouth to round (mm), and the reducer down to the riser. */
-const COLLECTOR_LEN = 60;
+export const COLLECTOR_LEN = 60;
 const REDUCER_LEN = 30;
 
 /**
@@ -195,7 +195,7 @@ function along(curve: THREE.Curve<THREE.Vector3>, axis: 'x' | 'y', value: number
 }
 
 /** A rear header from the cut into the silencer on side `side` (−1 left, 1 right), ending along its axis. */
-function header(side: -1 | 1): THREE.CatmullRomCurve3 {
+export function header(side: -1 | 1): THREE.CatmullRomCurve3 {
   const front = FRONT.clone().setZ(side * SIDE);
   const pts = [...HEADER_ON[side], front.clone().addScaledVector(DIR, -42), front.clone().addScaledVector(DIR, 8)];
   return new THREE.CatmullRomCurve3(pts, false, 'centripetal');

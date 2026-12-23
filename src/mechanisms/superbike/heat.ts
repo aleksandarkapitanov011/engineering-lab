@@ -2,10 +2,11 @@
 import type { HeatDef } from '../../core/types';
 import { discCase } from './heatDiscCase';
 import { pistonCase } from './heatPistonCase';
+import { radiatorCase } from './heatRadiatorCase';
 
 export function createHeat(): HeatDef {
   return {
     title: { bg: 'Топлина', en: 'Heat' },
-    cases: [discCase(), pistonCase()],
+    cases: [discCase(), pistonCase(), radiatorCase()],
   };
 }

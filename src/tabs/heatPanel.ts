@@ -108,7 +108,7 @@ export function createHeatPanel(def: HeatDef, on: { angles(): Record<string, num
     });
     on.map(w, rowsN, colours);
     slider.value = String(time);
-    clock.textContent = `${fmt(time, 1)} s`;
+    clock.textContent = run.duration > 180 ? `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')} min` : `${fmt(time, 1)} s`;
     if (!all) return;
     nowEl.replaceChildren(...rows(run.now(time)));
     drawPlot();
@@ -127,7 +127,7 @@ export function createHeatPanel(def: HeatDef, on: { angles(): Record<string, num
     run = c.run({ ...settings.get(c)! }, on.angles());
     const r = run;
     time = running && was ? Math.min(time, r.duration) : r.start;
-    pace = [1, 2, 5, 10, 20, 50].find((k) => r.duration / k <= SHOW_IN) ?? 50;
+    pace = [1, 2, 5, 10, 20, 50, 100].find((k) => r.duration / k <= SHOW_IN) ?? 100;
     slider.max = String(r.duration);
     paceEl.textContent = pace > 1 ? `×${pace}` : '';
     labels.replaceChildren(...[0, 0.5, 1].map((x) => h('span', null, `${fmt(r.range[0] + x * (r.range[1] - r.range[0]))} °C`)));

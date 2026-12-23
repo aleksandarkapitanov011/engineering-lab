@@ -26,7 +26,7 @@ const VALVE_A = 150;
 /** Valve layout: face off the bore axis, stem tilt, stem length, cam base radius and lift. */
 const VALVE_B = 18;
 const VALVE_TILT = 12 * deg;
-const VALVE_L = 68;
+export const VALVE_L = 68;
 const CAM_RB = 14;
 const CAM_LIFT = 10;
 /** Half the opening of a cam lobe, in cam degrees (260° of crank). */
@@ -61,11 +61,11 @@ const inward = (b: Bank): THREE.Vector3 => {
   const a = BANK_ANGLE[b] + (b === 'F' ? 90 : -90) * deg;
   return V(Math.cos(a), Math.sin(a), 0);
 };
-type Kind = 'I' | 'E';
+export type Kind = 'I' | 'E';
 /** Valve axis (from the face out to the tappet) and the middle of its face. */
-const valveAxis = (b: Bank, k: Kind): THREE.Vector3 =>
+export const valveAxis = (b: Bank, k: Kind): THREE.Vector3 =>
   boreAxis(b).multiplyScalar(Math.cos(VALVE_TILT)).addScaledVector(inward(b), (k === 'I' ? 1 : -1) * Math.sin(VALVE_TILT));
-const valveFace = (b: Bank, k: Kind): THREE.Vector3 => boreAxis(b).multiplyScalar(VALVE_A).addScaledVector(inward(b), k === 'I' ? VALVE_B : -VALVE_B);
+export const valveFace = (b: Bank, k: Kind): THREE.Vector3 => boreAxis(b).multiplyScalar(VALVE_A).addScaledVector(inward(b), k === 'I' ? VALVE_B : -VALVE_B);
 const camCentre = (b: Bank, k: Kind): THREE.Vector3 => valveFace(b, k).addScaledVector(valveAxis(b, k), VALVE_L + 4 + CAM_RB);
 /** Crank angle of full lift: exhaust 110° before the overlap TDC, intake 110° after it. */
 const peak = (c: Cyl, k: Kind): number => c.fire + (k === 'E' ? 250 : 470) * deg;
@@ -308,7 +308,7 @@ export function drivePistons(obj: THREE.Object3D, theta: number): void {
  * The liners end above the big ends of the rods as they swing, also of the rod beside on the same pin, half in
  * under the liner (the pistons' skirts leave them at the bottom of the stroke).
  */
-const LINER_END = 64;
+export const LINER_END = 64;
 
 export function cylinders(k: MaterialKit): THREE.Group {
   const liner = k.paint('#a9afb6', 0.9, 0.22); // Nikasil-coated bore: a thin skin, the block round it
@@ -346,7 +346,7 @@ const CAMS: { bank: Bank; kind: Kind }[] = [
   { bank: 'R', kind: 'I' },
   { bank: 'R', kind: 'E' },
 ];
-const VALVE_DZ = 17;
+export const VALVE_DZ = 17;
 
 /** Cam lobe pointing along local +x. */
 function lobe(z0: number, z1: number): THREE.BufferGeometry {
