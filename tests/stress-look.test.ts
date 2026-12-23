@@ -58,6 +58,30 @@ describe('the stress view', () => {
     expect(scene.fieldSphere(new Map([['pinion', () => 0]]))).toBeNull();
   });
 
+  it('the heat view: each point keeps its place on the map, the stress view after it starts clean, and closing puts all back', async () => {
+    const before = looks();
+    const values = (): Set<string> => {
+      const c = scene.parts.get('pinion')!.meshes[0].geometry.getAttribute('color');
+      return new Set(Array.from({ length: c.count }, (_, i) => [c.getX(i), c.getY(i), c.getZ(i), c.getW(i)].map((x) => x.toFixed(2)).join()));
+    };
+    await scene.paintStress(only('pinion', () => [1, 0, 0]));
+    expect(await scene.paintHeat(new Map([['pinion', (p) => (p[2] > 0 ? [0.25, 0.5] : null)]]))).toBe(true);
+    expect(values()).toEqual(new Set(['0.25,0.50,1.00,1.00', '0.00,0.00,0.00,0.16']));
+    const heated = scene.parts.get('pinion')!.meshes[0].material;
+    scene.setHeatMap(2, 1, new Uint8Array([0, 0, 255, 255, 255, 0, 0, 255]));
+    expect(scene.parts.get('pinion')!.meshes[0].material).toBe(heated);
+    void scene.paintStress(only('pinion', () => [0, 1, 0])).then(() => undefined);
+    // Before the first new colour is written nothing of the map's places is left.
+    expect(values().has('0.25,0.50,1.00,1.00')).toBe(false);
+    expect(await scene.paintStress(only('pinion', () => [0, 1, 0]))).toBe(true);
+    expect(colour('pinion')).toEqual([0, 1, 0]);
+    await scene.paintHeat(null);
+    looks().forEach((now, i) => {
+      expect(now.material).toBe(before[i].material);
+      expect(now.geometry).toBe(before[i].geometry);
+    });
+  });
+
   it('is cut by the section plane when that is switched on meanwhile', async () => {
     await scene.paintStress(only('pinion', () => [1, 0, 0]));
     const planes = () => all().map((m) => (m.material as THREE.Material).clippingPlanes?.length ?? 0);

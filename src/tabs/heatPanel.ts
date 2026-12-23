@@ -1,0 +1,216 @@
+/**
+ * The heat section's panel: the time (running or set by hand), the numbers at that moment, the colour scale, the
+ * parameters, plots that follow the time, and the checks. The colours on the model come from a small map of
+ * temperatures, worked out anew for each moment shown.
+ */
+import type { HeatDef, HeatField, HeatRun, LabValue } from '../core/types';
+import { fmt, lt, t, tr } from '../i18n';
+import { inSlices } from '../three/slices';
+import { cssColour, legendGradient, rainbow } from '../three/colormap';
+import { fromHTML, h } from '../ui/dom';
+import { icons } from '../ui/icons';
+import { checkRow, paramControls, translateCtx, warningList } from './panelParts';
+
+export interface HeatPanel {
+  el: HTMLElement;
+  /** Works out the case (the first time) and shows it on the model. */
+  open(): void;
+  stop(): void;
+  /** Moves the time on; true while it runs. */
+  tick(dt: number): boolean;
+  /** The parts shown, once there is a case. */
+  fields(): HeatField[] | null;
+}
+
+const PLOT_H = 260;
+/** A whole case runs in about this many seconds. */
+const SHOW_IN = 14;
+
+export function createHeatPanel(def: HeatDef, on: { parts(): void; map(w: number, h: number, colours: Uint8Array): void }): HeatPanel {
+  const values: Record<string, number> = {};
+  for (const p of def.params) values[p.id] = p.default;
+  let run: HeatRun | null = null;
+  let painted: HeatField[] | null = null;
+  let time = 0;
+  let running = false;
+  let pace = 1;
+  let plotIndex = 0;
+  let sinceText = 0;
+  let sincePlot = 0;
+  let timer = 0;
+  let later = 0;
+  let ready = !def.prepare;
+  let preparing: Promise<void> | null = null;
+  /** The part of the work that is done once, in short pieces: the page stays alive meanwhile. */
+  const prepared = (): Promise<void> =>
+    (preparing ??= inSlices(def.prepare?.() ?? [], () => undefined, undefined, 8).then(() => {
+      ready = true;
+    }));
+
+  const playBtn = h('button', { class: 'icon-btn lab-step', onclick: () => setRunning(!running) });
+  const slider = h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: 0, 'aria-label': t('heatTime') }) as HTMLInputElement;
+  const clock = h('output', { class: 'lab-out' });
+  const paceEl = h('span', { class: 'heat-pace' });
+  const nowEl = h('dl', { class: 'lab-values heat-now' });
+  const labels = h('div', { class: 'fem-legend-labels' });
+  const warningsEl = h('ul', { class: 'lab-warnings', 'aria-live': 'polite' });
+  const checksEl = h('ul', { class: 'chk-list' });
+  const valuesEl = h('dl', { class: 'lab-values' });
+  const canvas = h('canvas', { class: 'fem-canvas', role: 'img' }) as HTMLCanvasElement;
+  const plotChips = h('div', { class: 'lab-choice', role: 'group' });
+  const colour = (x: number): string => cssColour(rainbow(Math.min(1, Math.max(0, x))));
+  const rows = (list: LabValue[]): HTMLElement[] => list.flatMap((v) => [h('dt', null, lt(v.label)), h('dd', null, tr(v.value))]);
+
+  const setRunning = (yes: boolean): void => {
+    if (yes && run && time >= run.duration - 1e-6) time = 0;
+    running = yes && !!run;
+    playBtn.replaceChildren(fromHTML(running ? icons.pause : icons.play));
+    playBtn.setAttribute('aria-label', t(running ? 'heatPause' : 'heatPlay'));
+    show(true);
+  };
+
+  const drawPlot = (): void => {
+    if (!run) return;
+    const w = canvas.clientWidth;
+    if (!w) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const [pw, ph] = [Math.round(w * dpr), Math.round(PLOT_H * dpr)];
+    if (canvas.width !== pw || canvas.height !== ph) [canvas.width, canvas.height] = [pw, ph];
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const plot = run.plots[plotIndex];
+    if (!plot.moving && !ready) {
+      ctx.clearRect(0, 0, w, PLOT_H);
+      void prepared().then(drawPlot);
+      return;
+    }
+    canvas.setAttribute('aria-label', lt(plot.label));
+    plot.draw(translateCtx(ctx), w, PLOT_H, colour, time);
+  };
+
+  let temperatures = new Float32Array(0);
+  let colours = new Uint8Array(0);
+  /** The moment on the model; with `all` the numbers and the plot too. */
+  const show = (all: boolean): void => {
+    if (!run) return;
+    const { w, h: rowsN } = run.map;
+    if (temperatures.length !== w * rowsN) [temperatures, colours] = [new Float32Array(w * rowsN), new Uint8Array(4 * w * rowsN)];
+    run.temperatures(time, temperatures);
+    const [lo, hi] = run.range;
+    temperatures.forEach((T, i) => {
+      const c = rainbow(Math.min(1, Math.max(0, (T - lo) / (hi - lo))));
+      for (let k = 0; k < 3; k++) colours[4 * i + k] = Math.round(c[k] * 255);
+      colours[4 * i + 3] = 255;
+    });
+    on.map(w, rowsN, colours);
+    slider.value = String(time);
+    clock.textContent = `${fmt(time, 1)} s`;
+    if (!all) return;
+    nowEl.replaceChildren(...rows(run.now(time)));
+    drawPlot();
+  };
+
+  const choosePlot = (i: number): void => {
+    plotIndex = i;
+    plotChips.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+    // (The chip lights up first: a plot may have to work something out.)
+    requestAnimationFrame(() => window.setTimeout(drawPlot));
+  };
+
+  const calculate = (): void => {
+    const was = run;
+    run = def.run({ ...values });
+    const r = run;
+    time = running && was ? Math.min(time, r.duration) : r.start;
+    pace = [1, 2, 5, 10, 20, 50].find((k) => r.duration / k <= SHOW_IN) ?? 50;
+    slider.max = String(r.duration);
+    paceEl.textContent = pace > 1 ? `×${pace}` : '';
+    labels.replaceChildren(...[0, 0.5, 1].map((x) => h('span', null, `${fmt(r.range[0] + x * (r.range[1] - r.range[0]))} °C`)));
+    warningsEl.replaceChildren(...warningList(r.warnings));
+    valuesEl.replaceChildren(...rows(r.values));
+    if (plotChips.childElementCount !== r.plots.length)
+      plotChips.replaceChildren(...r.plots.map((p, i) => h('button', { class: 'chip', 'aria-pressed': String(i === plotIndex), onclick: () => choosePlot(i) }, lt(p.label))));
+    if (painted !== r.fields) {
+      painted = r.fields;
+      on.parts();
+    }
+    show(true);
+    // The checks take longer: after the rest is on the screen.
+    window.clearTimeout(later);
+    later = window.setTimeout(async () => {
+      await prepared();
+      if (run === r) checksEl.replaceChildren(...r.checks().map(checkRow));
+    }, 120);
+  };
+
+  const controls = paramControls(def.params, values, () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(calculate, 60);
+  });
+  slider.addEventListener('input', () => {
+    time = Number(slider.value);
+    if (running) setRunning(false);
+    else show(true);
+  });
+  setRunning(false);
+
+  const el = h(
+    'div',
+    { class: 'lab' },
+    h('p', { class: 'lab-intro' }, lt(def.intro)),
+    h(
+      'div',
+      { class: 'lab-param' },
+      h('div', { class: 'lab-param-head' }, h('span', null, t('heatTime'), ' ', paceEl), clock),
+      h('div', { class: 'lab-range heat-time' }, playBtn, slider),
+    ),
+    h('div', { class: 'info-label' }, t('heatNow')),
+    nowEl,
+    h('div', { class: 'fem-legend flow-legend' }, h('p', { class: 'lab-hint' }, t('heatScale')), h('div', { class: 'fem-legend-bar', style: `background:${legendGradient()}` }), labels),
+    warningsEl,
+    ...controls.els,
+    h('div', { class: 'info-label', style: 'margin-top:12px' }, t('heatPlots')),
+    plotChips,
+    canvas,
+    h('div', { class: 'info-label', style: 'margin-top:12px' }, t('heatChecks')),
+    checksEl,
+    h('div', { class: 'info-label', style: 'margin-top:12px' }, t('heatValues')),
+    valuesEl,
+    h('p', { class: 'lab-hint' }, lt(def.note)),
+  );
+
+  return {
+    el,
+    open() {
+      if (!run) return calculate();
+      painted = run.fields;
+      on.parts();
+      show(true);
+    },
+    stop() {
+      if (running) setRunning(false);
+    },
+    tick(dt) {
+      if (!running || !run) return false;
+      time = Math.min(run.duration, time + Math.min(dt, 0.1) * pace);
+      sinceText += dt;
+      sincePlot += dt;
+      if (time >= run.duration) {
+        setRunning(false);
+        return false;
+      }
+      show(false);
+      if (sinceText > 0.15) {
+        sinceText = 0;
+        nowEl.replaceChildren(...rows(run.now(time)));
+      }
+      if (sincePlot > 0.07 && run.plots[plotIndex].moving) {
+        sincePlot = 0;
+        drawPlot();
+      }
+      return true;
+    },
+    fields: () => run?.fields ?? null,
+  };
+}

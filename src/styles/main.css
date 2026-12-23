@@ -2368,6 +2368,12 @@ input[type='range'] {
 }
 
 
+/* ---------- Heat panel ---------- */
+.heat-pace {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
 /* ---------- Stress (FEM) panel ---------- */
 
 .fem-legend {

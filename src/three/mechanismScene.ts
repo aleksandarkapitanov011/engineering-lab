@@ -65,6 +65,9 @@ const CAP_COLOR = '#b4553f';
 const BLACK = new THREE.Color(0, 0, 0);
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
+/** How solid the places without a temperature are drawn (the grain of stressLook.ts). */
+const SEE_THROUGH = 0.16;
+
 /** The colour (sRGB) of a part at a point of its body, and how solid it is there (1 if left out). */
 export type StressColour = (p: [number, number, number]) => [number, number, number, number?];
 
@@ -493,7 +496,7 @@ export class MechanismScene {
   /** The painted pieces: the built shape (shared by every scene of the model) with colours of its own. */
   private readonly painted = new Map<THREE.Mesh, THREE.BufferGeometry>();
   /** The parts painted now, with their built shapes. */
-  private stressed: { ids: Set<string>; built: Map<THREE.Mesh, THREE.BufferGeometry> } | null = null;
+  private stressed: { look: 'stress' | 'heat'; ids: Set<string>; built: Map<THREE.Mesh, THREE.BufferGeometry> } | null = null;
   /** Counts the paintings: a newer one stops the one under way. */
   private paintings = 0;
 
@@ -503,14 +506,40 @@ export class MechanismScene {
    * together when the promise is kept (false: a newer call has taken over). Until then the parts are plain grey, or
    * keep the colours they had.
    */
-  async paintStress(fields: Map<string, StressColour> | null): Promise<boolean> {
+  paintStress(fields: Map<string, StressColour> | null): Promise<boolean> {
+    // Fields return sRGB; WebGL vertex colours are linear.
+    return this.paint('stress', fields, (c, out, at) => {
+      out[at] = srgbToLinear(c[0]);
+      out[at + 1] = srgbToLinear(c[1]);
+      out[at + 2] = srgbToLinear(c[2]);
+      out[at + 3] = c[3] ?? 1;
+    });
+  }
+
+  /**
+   * The same for temperatures: every point keeps its place on a small map (0…1, 0…1; null: see-through), and the map
+   * alone is exchanged as the parts warm up (`setHeatMap`) – that is quick enough for every frame.
+   */
+  paintHeat(places: Map<string, (p: [number, number, number]) => [number, number] | null> | null): Promise<boolean> {
+    return this.paint('heat', places, (c, out, at) => {
+      if (c) out.set([c[0], c[1], 1, 1], at);
+      else out.set([0, 0, 0, SEE_THROUGH], at);
+    });
+  }
+
+  /** The map's colours: w × h pixels, sRGB with alpha, 0…255. */
+  setHeatMap(w: number, h: number, colours: Uint8Array): void {
+    (this.stressLook ??= new StressLook()).setHeatMap(w, h, colours);
+  }
+
+  private async paint<T>(look: 'stress' | 'heat', fields: Map<string, (p: [number, number, number]) => T> | null, write: (value: T, out: Float32Array, at: number) => void): Promise<boolean> {
     const run = ++this.paintings;
     if (!fields) {
       this.dressStress(null);
       return true;
     }
     const pieces: { mesh: THREE.Mesh; colors: Float32Array }[] = [];
-    const jobs: { field: StressColour; toFrame: THREE.Matrix4; pos: THREE.BufferAttribute; colors: Float32Array; from: number }[] = [];
+    const jobs: { field: (p: [number, number, number]) => T; toFrame: THREE.Matrix4; pos: THREE.BufferAttribute; colors: Float32Array; from: number }[] = [];
     this.root.updateMatrixWorld(true);
     for (const [id, field] of fields) {
       const p = this.parts.get(id);
@@ -524,19 +553,14 @@ export class MechanismScene {
         pieces.push({ mesh, colors });
       }
     }
-    if (!this.stressed || [...fields.keys()].some((id) => !this.stressed!.ids.has(id))) this.dressStress(new Set(fields.keys()));
+    if (this.stressed?.look !== look || [...fields.keys()].some((id) => !this.stressed!.ids.has(id))) this.dressStress(new Set(fields.keys()), look);
     const v = new THREE.Vector3();
     await inSlices(
       jobs,
       ({ field, toFrame, pos, colors, from }) => {
         for (let i = from; i < Math.min(pos.count, from + 2000); i++) {
           v.fromBufferAttribute(pos, i).applyMatrix4(toFrame);
-          // Fields return sRGB; WebGL vertex colours are linear.
-          const c = field([v.x, v.y, v.z]);
-          colors[4 * i] = srgbToLinear(c[0]);
-          colors[4 * i + 1] = srgbToLinear(c[1]);
-          colors[4 * i + 2] = srgbToLinear(c[2]);
-          colors[4 * i + 3] = c[3] ?? 1;
+          write(field([v.x, v.y, v.z]), colors, 4 * i);
         }
       },
       () => run === this.paintings,
@@ -551,7 +575,7 @@ export class MechanismScene {
   }
 
   /** The look of the stress view: these parts ready for their colours, the others faded; null: as before. */
-  private dressStress(ids: Set<string> | null): void {
+  private dressStress(ids: Set<string> | null, kind: 'stress' | 'heat' = 'stress'): void {
     if (this.stressed) {
       this.wear(null);
       for (const [m, built] of this.stressed.built) m.geometry = built;
@@ -560,7 +584,7 @@ export class MechanismScene {
     if (!ids) return;
     const look = (this.stressLook ??= new StressLook());
     const fieldOf = new Set([...ids].flatMap((id) => this.parts.get(id)?.meshes ?? []));
-    this.wear((own, mesh) => (mesh && fieldOf.has(mesh) ? look.paint(own) : look.fade(own, !mesh)), [], fieldOf);
+    this.wear((own, mesh) => (mesh && fieldOf.has(mesh) ? (kind === 'heat' ? look.heat(own) : look.paint(own)) : look.fade(own, !mesh)), [], fieldOf);
     const built = new Map<THREE.Mesh, THREE.BufferGeometry>();
     for (const mesh of fieldOf) {
       let painted = this.painted.get(mesh);
@@ -571,10 +595,17 @@ export class MechanismScene {
         painted.userData = { ...mesh.geometry.userData };
         this.painted.set(mesh, painted);
       }
+      if ((painted.userData.look ?? 'stress') !== kind) {
+        // (What the other look wrote there means nothing in this one: plain until the new values come.)
+        const own = painted.getAttribute('color') as THREE.BufferAttribute;
+        for (let i = 0; i < own.count; i++) kind === 'heat' ? own.setXYZW(i, 0, 0, 0, SEE_THROUGH) : own.setXYZW(i, 0.4, 0.4, 0.4, 1);
+        own.needsUpdate = true;
+        painted.userData.look = kind;
+      }
       built.set(mesh, mesh.geometry);
       mesh.geometry = painted;
     }
-    this.stressed = { ids, built };
+    this.stressed = { look: kind, ids, built };
   }
 
   /** What each mesh and part looked like before `wear`. */

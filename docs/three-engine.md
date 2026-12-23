@@ -24,7 +24,7 @@
 | `decals.ts` | Nameplates, cast lettering, stickers (canvas texture on a thin plane, polygon offset). |
 | `forceArrows.ts` | Force vectors with labels. |
 | `colormap.ts` | Turbo colour scale for stresses (over 100 % → magenta). |
-| `stressLook.ts` | The few shared materials of the stress view (`MechanismScene.paintStress`): painted parts, everything else faded and still in batches. The parts' own materials are not touched, so nothing compiles again; the colours are worked out in slices. |
+| `stressLook.ts` | The few shared materials of the stress view (`MechanismScene.paintStress`): painted parts, everything else faded and still in batches. The parts' own materials are not touched, so nothing compiles again; the colours are worked out in slices. The heat view (`paintHeat`) writes each vertex's place on a small temperature map instead of a colour; `setHeatMap` exchanges only the map, for every frame |
 | `flowPack.ts`, `flowOverlay.ts` | The air round a model: the compact file, and its picture (pressure on the surface from a 3D texture, a slice, streamlines, the wake). `MechanismScene.wear` draws every part with one material. |
 | `inkView.ts`, `orthoView.ts`, `orthoAxes.ts` | The superbike drawings: the real 3D model drawn in ink in true-scale orthographic views. |
 | `thumbnails.ts`, `thumbs.ts` | Part thumbnails for the game tray; catalogue and cover pictures. |

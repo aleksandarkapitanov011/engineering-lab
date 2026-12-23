@@ -26,6 +26,7 @@ import { GEARS } from './gearbox';
 import { DISC_Z } from './glb';
 import { CS, F_TYRE, RW, S, Z_F, Z_R } from './params';
 import { SPROCKET_R, windowAngle } from './sprocketData';
+import { sectorSteps } from './heatRing';
 import { MORE_STEPS, brakeRing, caliper, crank, handlebar, rearAxle, topClampPart } from './stressMore';
 import { AL7075, PART_STEPS, S_REQ, check, conRod, forkLeg, kN, material, nb, shockRocker, size, swingarm, type StressCase } from './stressParts';
 
@@ -219,10 +220,10 @@ const carrierSteps = carrierModel(CARRIER_H[SHOWN.carrier]);
 const sprocketSteps = sprocketModel(SPROCKET_M[SHOWN.sprocket]);
 /**
  * Works the models out while the page has nothing better to do, a little at a time, so that the panel opens with the
- * results: the two plates first, then the other parts. A timer that comes late means a busy page (the model is loading): it goes first, for a few seconds at most.
+ * results: the two plates first, then the other parts, last the disc's holes for the heat section. A timer that comes late means a busy page (the model is loading): it goes first, for a few seconds at most.
  */
 function prepareStress(): void {
-  const queue = [carrierSteps, sprocketSteps, ...PART_STEPS, ...MORE_STEPS];
+  const queue = [carrierSteps, sprocketSteps, ...PART_STEPS, ...MORE_STEPS, sectorSteps];
   let patience = 200;
   let due = 0;
   const wait = (ms: number): void => {

@@ -4,7 +4,7 @@
  * film of the crank bearings. Sizes come from the model; what the model does not have (masses, oil, friction) is a
  * usual value for such a bike, named here once.
  */
-import { DISC_HALF, R_OUT } from './brakes';
+import { DISC_HALF, ROTOR, R_OUT } from './brakes';
 import { CRANK_R, ROD } from './engine';
 import { GEARS } from './gearbox';
 import { F_TYRE } from './params';
@@ -32,8 +32,8 @@ export function brakeChain(a: number): { torque: number; pad: number; p: number;
   return { torque, pad, p, finger: (p * A_MASTER) / BRAKE.lever };
 }
 
-/** One disc's steel ring (kg): its volume less about 15 % of holes. */
-export const M_DISC = 0.85 * Math.PI * ((R_OUT / 1000) ** 2 - (BRAKE.rotorIn / 1000) ** 2) * ((2 * DISC_HALF) / 1000) * BRAKE.rho;
+/** One disc's steel ring (kg): its volume less the drilled holes. */
+export const M_DISC = Math.PI * (R_OUT ** 2 - BRAKE.rotorIn ** 2 - ROTOR.holes.length * ROTOR.hole ** 2) * 2 * DISC_HALF * 1e-9 * BRAKE.rho;
 /** Energy of the bike at v km/h (J), and how much one stop from there at 1 g heats the front discs (K). */
 export const kinetic = (v: number): number => (MASS * (v / 3.6) ** 2) / 2;
 export const discHeat = (v: number): number => (kinetic(v) * frontShare(1)) / (2 * M_DISC * BRAKE.cp);

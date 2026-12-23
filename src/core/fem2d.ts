@@ -230,6 +230,45 @@ export function stresses(mesh: Mesh2D, mat: Material2D, u: Float64Array): Omit<F
   return { sx, sy, txy, vm, nodalVm };
 }
 
+/**
+ * Stresses of a plate whose places want to grow by different amounts (e.g. it is warmer here than there): `free` is
+ * the strain each node would have on its own (α·ΔT). Held as in `held`; the held displacements should only keep it from
+ * drifting if it is free. `loads`: forces on its nodes besides.
+ */
+export function solveSwollen(held: HeldPlate, mesh: Mesh2D, mat: Material2D, free: ArrayLike<number>, loads: { node: number; fx: number; fy: number }[] = []): FemResult {
+  const f = new Float64Array(mesh.x.length * 2);
+  for (const l of loads) {
+    f[2 * l.node] += l.fx;
+    f[2 * l.node + 1] += l.fy;
+  }
+  const nEl = mesh.tri.length / 3;
+  const push = new Float64Array(nEl);
+  for (let e = 0; e < nEl; e++) {
+    const { b, c, n } = elementGeometry(mesh, e);
+    // The stress that would keep the element from growing.
+    push[e] = (mat.E / (1 - mat.nu)) * ((free[n[0]] + free[n[1]] + free[n[2]]) / 3);
+    const t = mesh.depth ? mesh.depth[e] : mat.t;
+    for (let i = 0; i < 3; i++) {
+      f[2 * n[i]] += (push[e] * t * b[i]) / 2;
+      f[2 * n[i] + 1] += (push[e] * t * c[i]) / 2;
+    }
+  }
+  const r = held.solve(f);
+  const weight = new Float64Array(mesh.x.length);
+  r.nodalVm.fill(0);
+  for (let e = 0; e < nEl; e++) {
+    const { a, n } = elementGeometry(mesh, e);
+    const [x, y, xy] = [(r.sx[e] -= push[e]), (r.sy[e] -= push[e]), r.txy[e]];
+    r.vm[e] = Math.sqrt(x * x - x * y + y * y + 3 * xy * xy);
+    for (const i of n) {
+      r.nodalVm[i] += r.vm[e] * a;
+      weight[i] += a;
+    }
+  }
+  for (let i = 0; i < weight.length; i++) if (weight[i] > 0) r.nodalVm[i] /= weight[i];
+  return r;
+}
+
 /** Order of the nodes that keeps neighbours close to each other (reverse Cuthill–McKee): a slim matrix. */
 function slimOrder(mesh: Mesh2D): Int32Array {
   const n = mesh.x.length;

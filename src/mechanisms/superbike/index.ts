@@ -15,12 +15,14 @@ import { CREDIT, FACTORY_RED, PAINT, loadBike } from './glb';
 import { createForces } from './forces';
 import { createStress } from './stress';
 import { createFlow } from './flow';
+import { createHeat } from './heat';
 import { motions } from './motion';
 import type { FlowDef, ForcesDef, StressDef } from '../../core/types';
 
 let forcesDef: ForcesDef | undefined;
 let stressDef: StressDef | undefined;
 let flowDef: FlowDef | undefined;
+let heatDef: ReturnType<typeof createHeat> | undefined;
 import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
 import { theory } from './theory';
@@ -141,6 +143,9 @@ export const superbike: Mechanism = {
   },
   get flow() {
     return (flowDef ??= createFlow());
+  },
+  get heat() {
+    return (heatDef ??= createHeat());
   },
   get stress() {
     return (stressDef ??= createStress());

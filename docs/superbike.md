@@ -92,6 +92,11 @@ chainFin, fork, wheelF, brakeF, fender, bars, rearsets, tank, seat, tail, nose, 
     (known ≈ 1.05). The bike: c·A = 0.36 m², A = 0.53 m²; the rest of the app uses the usual 0.32 m² (`physics.ts`).
   - Simplified: solid radiator, mannequin rider, details below 16 mm lost, no side wind. No lift is shown: it was not
     checked against anything known.
+- Heat panel (`heat.ts`): a front brake disc through one stop or up to ten. `heatDisc.ts` works out a section of the ring
+  (49 × 5 cells over half the thickness, implicit steps, about 10 ms a stop) and the exact stresses of a plain ring;
+  `heatRing.ts` the stresses at the drilled holes by finite elements, on a sector with one hole of each row. The peak is
+  read at least 3 mm from the cuts of the sector, where the mesh has slivers. Assumed: steel and pad properties
+  (constant), 650 °C for the pads, Limpert's cooling formula; the heat into the carrier is left out.
 - Drawings (`drawing.ts`, `drawings/`): kinematic diagram, general view 1:10, assembly drawings of the engine, the
   gearbox with the clutch, the rear suspension with the chain, and the front end – drawn in ink from the 3D model.
 - Theory (`theory.ts`, `theoryMore.ts`, `theoryRide.ts`, figures in `theoryFigs.ts` and `theoryFigs2.ts` – `theoryFigs4.ts`, numbers in

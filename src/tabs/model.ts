@@ -6,7 +6,7 @@
  */
 import type * as THREE from 'three';
 import type { AppContext, TabSpec, TabView } from '../app/context';
-import type { CloseUpDef, CloseUpOverlay, FlowDef, FlowOverlay3D, FlowState, ForceGroup, ForcesDef, LabDef, LabParam, LabResult, LabValue, MeasureOverlay, Mechanism, PaintDef, MountingDef, MountingOverlay, MountingResult, PartDef, StrengthCheck, StressDef, StressPlot, StressResult } from '../core/types';
+import type { CloseUpDef, CloseUpOverlay, FlowDef, FlowOverlay3D, FlowState, ForceGroup, ForcesDef, LabDef, LabResult, LabValue, MeasureOverlay, Mechanism, PaintDef, MountingDef, MountingOverlay, MountingResult, PartDef, StressDef, StressPlot, StressResult } from '../core/types';
 import { solveSpeeds } from '../core/kinematics';
 import { fmt, lt, t, tr } from '../i18n';
 import { Viewer, webglAvailable } from '../three/viewer';
@@ -18,20 +18,10 @@ import { icons } from '../ui/icons';
 import { createSheet } from '../ui/sheet';
 import { createCallouts } from '../ui/callouts';
 import { enterLandscape, exitLandscape, isLandscapeMode, onLandscapeMode } from '../ui/landscape';
+import { createHeatPanel } from './heatPanel';
 import { createMeasurePanel } from './measurePanel';
+import { checkRow, paramControls, translateCtx, warningList } from './panelParts';
 import { SLOWED_DEFAULT, playback } from '../three/playback';
-
-/** Canvas plots of the mechanisms write Bulgarian text: translate it on the way to the canvas. */
-function translateCtx(ctx: CanvasRenderingContext2D): CanvasRenderingContext2D {
-  const c = ctx as CanvasRenderingContext2D & { __tr?: boolean };
-  if (c.__tr) return c;
-  const fill = c.fillText.bind(c);
-  const stroke = c.strokeText.bind(c);
-  c.fillText = (text: string, x: number, y: number, maxWidth?: number) => fill(tr(text), x, y, maxWidth);
-  c.strokeText = (text: string, x: number, y: number, maxWidth?: number) => stroke(tr(text), x, y, maxWidth);
-  c.__tr = true;
-  return c;
-}
 
 /** Extra slow motion in the close-up so the contact can be followed by eye. */
 const CLOSEUP_SLOWDOWN = 10;
@@ -51,88 +41,6 @@ export function partInfo(def: PartDef): HTMLElement {
     h('div', { class: 'info-label' }, t('keyDims')),
     dl,
   );
-}
-
-const WARN_ICON: Record<string, string> = {
-  ok: icons.check,
-  info: icons.model,
-  warn: icons.alert,
-  error: icons.alert,
-};
-
-function warningList(items: { level: string; text: { bg: string; en?: string } }[]): HTMLElement[] {
-  return items.map((w) =>
-    h('li', { class: `lab-warn ${w.level}` }, h('span', { class: 'lab-warn-icon', html: WARN_ICON[w.level] }), h('span', null, lt(w.text))),
-  );
-}
-
-/** Sliders / choice chips for a list of parameters. `onChange(immediate)` fires on every edit. */
-function paramControls(
-  params: LabParam[],
-  values: Record<string, number>,
-  onChange: (immediate: boolean) => void,
-): { els: HTMLElement[]; sync(): void } {
-  const outputs = new Map<string, HTMLOutputElement>();
-  const inputs = new Map<string, HTMLInputElement>();
-  const choiceRows = new Map<string, HTMLElement>();
-
-  const sync = (): void => {
-    for (const p of params) {
-      const v = values[p.id];
-      outputs.get(p.id)!.textContent = tr(p.format ? p.format(v) : String(v));
-      const input = inputs.get(p.id);
-      if (input) input.value = String(v);
-      choiceRows.get(p.id)?.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
-        b.setAttribute('aria-pressed', String(Number(b.dataset.v) === v));
-      });
-    }
-  };
-  const set = (id: string, v: number, immediate: boolean): void => {
-    values[id] = v;
-    sync();
-    onChange(immediate);
-  };
-
-  const els = params.map((p) => {
-    const out = h('output', { class: 'lab-out' }) as HTMLOutputElement;
-    outputs.set(p.id, out);
-    let control: HTMLElement;
-    if (p.kind === 'choice') {
-      control = h(
-        'div',
-        { class: 'lab-choice', role: 'group', 'aria-label': lt(p.label) },
-        ...(p.options ?? []).map((o) =>
-          h('button', { class: 'chip', 'data-v': o, onclick: () => set(p.id, o, true) }, tr((p.format ? p.format(o) : String(o)).replace(' mm', ''))),
-        ),
-      );
-      choiceRows.set(p.id, control);
-    } else {
-      const input = h('input', { type: 'range', min: p.min, max: p.max, step: p.step, value: p.default, 'aria-label': lt(p.label) }) as HTMLInputElement;
-      input.addEventListener('input', () => set(p.id, Number(input.value), false));
-      inputs.set(p.id, input);
-      const stepBy = (k: number): void => {
-        const step = p.step ?? 1;
-        const v = Math.min(p.max ?? Infinity, Math.max(p.min ?? -Infinity, Math.round((values[p.id] + k * step) / step) * step));
-        set(p.id, Math.round(v * 1000) / 1000, true);
-      };
-      control = h(
-        'div',
-        { class: 'lab-range' },
-        h('button', { class: 'icon-btn lab-step', 'aria-label': '−', onclick: () => stepBy(-1) }, '−'),
-        input,
-        h('button', { class: 'icon-btn lab-step', 'aria-label': '+', onclick: () => stepBy(1) }, '+'),
-      );
-    }
-    return h(
-      'div',
-      { class: 'lab-param' },
-      h('div', { class: 'lab-param-head' }, h('span', null, lt(p.label)), out),
-      control,
-      p.hint ? h('div', { class: 'lab-hint' }, lt(p.hint)) : null,
-    );
-  });
-  sync();
-  return { els, sync };
 }
 
 /** Parameter lab panel. Calls `onResult` (debounced while sliding) whenever a value changes. */
@@ -191,31 +99,6 @@ function createLabPanel(lab: LabDef, onResult: (r: LabResult, changed: boolean) 
     h('div', { class: 'info-label' }, t('labValues')),
     valuesEl,
     h('button', { class: 'btn', style: 'margin-top:14px;width:100%', onclick: reset }, fromHTML(icons.reset), t('labReset')),
-  );
-}
-
-function checkRow(c: StrengthCheck): HTMLElement {
-  const ok = c.safety >= c.required;
-  // Bar: the required value sits at 40 % of the track; the bar is capped at 100 %.
-  const pct = Math.min(100, (c.safety / c.required) * 40);
-  const f = (v: number, d: number): string => fmt(v, d);
-  return h(
-    'li',
-    { class: `chk ${ok ? 'ok' : 'bad'}` },
-    h('div', { class: 'chk-head' }, h('span', { class: 'chk-label' }, lt(c.label)), h('span', { class: 'chk-s' }, `S = ${f(c.safety, 2)}`)),
-    h('div', { class: 'chk-formula' }, tr(c.formula)),
-    h(
-      'div',
-      { class: 'chk-bar', role: 'img', 'aria-label': `S = ${f(c.safety, 2)}, ${t('required')} ${f(c.required, 1)}` },
-      h('div', { class: 'chk-fill', style: `width:${pct}%` }),
-      h('div', { class: 'chk-req', style: 'left:40%' }),
-    ),
-    h(
-      'div',
-      { class: 'chk-nums' },
-      `${f(c.stress, 0)} ${c.unit} / ${t('limit')} ${f(c.limit, 0)} ${c.unit} · ${t('required')} S ≥ ${f(c.required, 1)}`,
-    ),
-    c.note ? h('div', { class: 'lab-hint' }, lt(c.note)) : null,
   );
 }
 
@@ -805,10 +688,10 @@ function createMountPanel(
   return { el, refresh };
 }
 
-type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure' | 'flow' | 'color';
+type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure' | 'flow' | 'heat' | 'color';
 
 /** Panels that show a static state: the animation is paused while they are open. */
-const isStatic = (p: Panel): boolean => p === 'stress' || p === 'measure' || p === 'flow';
+const isStatic = (p: Panel): boolean => p === 'stress' || p === 'measure' || p === 'flow' || p === 'heat';
 /** Panels that zoom in on the working zone. */
 const isZoomed = (p: Panel): boolean => p === 'closeup' || p === 'mount' || p === 'measure';
 
@@ -887,6 +770,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const closeUpBtn = base.closeUp ? toolBtn(icons.mesh, t('closeUp')) : null;
   const stressBtn = base.stress ? toolBtn(icons.stress, t('stress')) : null;
   const flowBtn = base.flow ? toolBtn(icons.flow, t('flow')) : null;
+  const heatBtn = base.heat ? toolBtn(icons.heat, t('heat')) : null;
   const mountBtn = base.mounting ? toolBtn(icons.mount, t('mount')) : null;
   const measureBtn = base.measure ? toolBtn(icons.caliper, t('measure')) : null;
   const colorBtn = base.paint ? toolBtn(icons.palette, t('color')) : null;
@@ -933,7 +817,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     }
   };
   // Two groups: what you see (parts, exploded, labels, section) and the analyses.
-  const analysis = [labBtn, forcesBtn, closeUpBtn, stressBtn, flowBtn, mountBtn, measureBtn, colorBtn].filter((b): b is HTMLButtonElement => !!b);
+  const analysis = [labBtn, forcesBtn, closeUpBtn, stressBtn, flowBtn, heatBtn, mountBtn, measureBtn, colorBtn].filter((b): b is HTMLButtonElement => !!b);
   const toolList = h(
     'div',
     { class: 'tool-rail' },
@@ -1266,6 +1150,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     closeUpBtn?.setAttribute('aria-pressed', String(p === 'closeup'));
     stressBtn?.setAttribute('aria-pressed', String(p === 'stress'));
     flowBtn?.setAttribute('aria-pressed', String(p === 'flow'));
+    heatBtn?.setAttribute('aria-pressed', String(p === 'heat'));
     mountBtn?.setAttribute('aria-pressed', String(p === 'mount'));
     measureBtn?.setAttribute('aria-pressed', String(p === 'measure'));
     // Static views: rotating would move the loaded tooth away from its colours / the part from the gauge.
@@ -1273,6 +1158,10 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     playBtn.title = isStatic(p) ? t('stressPaused') : '';
     if (was === 'stress' && p !== 'stress') void scene?.paintStress(null);
     if (was === 'flow' && p !== 'flow') syncFlow();
+    if (was === 'heat' && p !== 'heat') {
+      heatPanel?.stop();
+      void scene?.paintHeat(null);
+    }
     if (isStatic(was) && !isStatic(p)) {
       playing = playingBeforeStress;
       viewer?.requestRender();
@@ -1338,6 +1227,31 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
         },
       )
     : null;
+
+  const heatPanel = base.heat
+    ? createHeatPanel(base.heat, {
+        parts: () => paintHeat(),
+        map: (w, h, colours) => {
+          scene?.setHeatMap(w, h, colours);
+          viewer?.requestRender();
+        },
+      })
+    : null;
+  /** The parts of the heat section in their colours, and the camera on them. */
+  const paintHeat = (): void => {
+    const fields = heatPanel?.fields();
+    if (panel !== 'heat' || !scene || !fields) return;
+    void scene.paintHeat(new Map(fields.map((f) => [f.partId, f.place]))).then((done) => done && viewer?.requestRender());
+    void viewer?.warmUp();
+  };
+  const showHeatView = (): void => {
+    const fields = heatPanel?.fields();
+    if (!viewer || !scene || panel !== 'heat' || !fields) return;
+    updateInsets();
+    const s = scene.fieldSphere(new Map(fields.map((f) => [f.partId, (p) => (f.place(p) ? 1 : 0)])));
+    if (s) viewer.viewFrom(base.heat!.dir, [s.center.x, s.center.y, s.center.z], s.radius * 1.15, true);
+    markView(null);
+  };
 
   const flowPanel = base.flow
     ? createFlowPanel(base.flow, (state, moved) => {
@@ -1507,6 +1421,18 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     window.setTimeout(showFlowView, 300);
   };
 
+  const openHeat = (): void => {
+    if (!base.heat || !heatPanel) return;
+    clearSelection();
+    if (!isStatic(panel)) playingBeforeStress = playing;
+    playing = false; // the wheel stands still; the time of the section runs
+    setPanel('heat');
+    sheet.open(lt(base.heat.title), heatPanel.el, { kicker: lt(base.title) });
+    // The panel is on its way before the calculation starts.
+    requestAnimationFrame(() => window.setTimeout(() => panel === 'heat' && heatPanel.open()));
+    window.setTimeout(showHeatView, 300);
+  };
+
   const openColor = (): void => {
     clearSelection();
     setPanel('color');
@@ -1517,6 +1443,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   labBtn?.addEventListener('click', () => (panel === 'lab' ? sheet.close() : openLab()));
   stressBtn?.addEventListener('click', () => (panel === 'stress' ? sheet.close() : openStress()));
   flowBtn?.addEventListener('click', () => (panel === 'flow' ? sheet.close() : openFlow()));
+  heatBtn?.addEventListener('click', () => (panel === 'heat' ? sheet.close() : openHeat()));
   closeUpBtn?.addEventListener('click', () => (panel === 'closeup' ? sheet.close() : openCloseUp()));
   mountBtn?.addEventListener('click', () => (panel === 'mount' ? sheet.close() : openMount()));
   measureBtn?.addEventListener('click', () => (panel === 'measure' ? sheet.close() : openMeasure()));
@@ -1529,7 +1456,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     clearSelection();
     viewer?.requestRender();
     if (isZoomed(was)) updateInsets(true, mech.camera.views.iso);
-    else updateInsets(was === 'lab' || was === 'forces' || was === 'stress' || was === 'flow', was === 'flow' ? mech.camera.views.iso : undefined);
+    else updateInsets(was === 'lab' || was === 'forces' || was === 'stress' || was === 'flow' || was === 'heat', was === 'flow' || was === 'heat' ? mech.camera.views.iso : undefined);
   });
 
   playBtn.addEventListener('click', () => {
@@ -1643,6 +1570,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     if (panel === 'forces') forcesPanel?.refresh();
     if (panel === 'stress') stressPanel?.refresh();
     if (panel === 'flow') syncFlow();
+    if (panel === 'heat') heatPanel?.open();
     if (panel === 'measure') {
       scene.focus(mech.measure?.focusParts ?? null);
       measureOverlay?.dispose();
@@ -1718,8 +1646,9 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           mountOverlay?.update(s.inputAngle);
           flowOverlay?.place(s.root.position);
           const blowing = flowOverlay?.update(dt) ?? false;
+          const warming = panel === 'heat' && !!heatPanel?.tick(dt);
           updateCallouts();
-          return anim || blowing || (playing && rpm > 0);
+          return anim || blowing || warming || (playing && rpm > 0);
         }),
         (() => {
           // Turning the model by hand leaves the named view.
