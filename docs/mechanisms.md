@@ -356,10 +356,13 @@ pillow block (scaled from the V-belt one), the drum, the pedestals, the frame an
 The motor, gear unit, rails, frame, pedestals, pillow blocks, drum shaft and drum are fixed; keys, sprockets and
 washers turn with their bodies, linked as `internal-gear` with z₁ → z₂ (same direction, exact ratio). The assembly
 order: key, sprocket, end washer on each shaft, then the chain (closed end of the clip leading, sag set with the
-push screws). 5 theory pages (form fit, the polygon effect, choosing the pitch from the rating curves, links, centre
-distance and sag, wear and lubrication), a lesson at three levels, 3 drawings (the drive along the shafts at 1:5
-with a, the slope, β₁, the sag and the parts list; the small sprocket at 1:1 with its section and a seat with the
-roller at 3:1; the design sheet with the rating curves of the A series and the working point).
+push screws). 9 theory pages (form fit, the polygon effect, choosing the pitch from the rating curves, links, centre
+distance and sag, wear and lubrication; then, drawn from the Model-tab tools, the teeth sharing the pull, the
+sprockets in one plane, what gives way first and the two lives of a chain), a lesson at three levels (with the tooth
+share, the overload order, plate fatigue against wear, measuring between the rollers and the alignment), 3 drawings
+(the drive along the shafts at 1:5 with a, the slope, β₁, the sag and the parts list; the small sprocket at 1:1 with
+its section and a seat with the roller at 3:1; the design sheet with the rating curves of the A series and the
+working point).
 
 `loads.ts` (`chainState`) is the running drive shared by the Model-tab tools. A chain is not pretensioned: the slack
 side hangs by its own weight, H = q·g·L_h²/(8·f) along its slope plus F_c (122 N at 2 % sag, 1158 N pulled tight to
