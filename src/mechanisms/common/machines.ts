@@ -22,6 +22,8 @@ export const lathe = (profile: Pt[], x0: number, segments = 72): THREE.BufferGeo
  * shoulder to the first feet (C); the lengths of the drive-end shield, the finned frame and the fan cowl (estimated).
  */
 export const IEC132 = { axisH: 132, shieldL: 40, bodyL: 260, fanL: 75, footA: 216, footB: 178, footC: 89, footH: 18 };
+/** The B5 flange of frame 132 (FF265): outside diameter, bolt circle, spigot, thickness, four bolts M12. */
+export const FLANGE_FF265 = { D: 300, pcd: 265, spigot: 230, t: 16, bolt: 12 };
 /** Overall length of the motor from the drive-end face to the grille of the fan cowl. */
 export const MOTOR_LENGTH = IEC132.shieldL + IEC132.bodyL + IEC132.fanL;
 
@@ -32,6 +34,8 @@ export interface MotorOptions {
   colorLight?: string;
   /** Points of the supply cable from the gland of the terminal box (given) to where it leaves the scene. */
   cable?: (gland: THREE.Vector3) => THREE.Vector3[];
+  /** Flange mounted (B5, FF265) instead of standing on its feet (B3): no feet, a flange at the drive-end face. */
+  flange?: boolean;
 }
 
 /** A short cylinder along world X from x0 to x1 (radius r), centred at (y, z). */
@@ -123,7 +127,7 @@ export function buildMotor(materials: MaterialKit, o: MotorOptions): THREE.Group
   // The non-drive end shield under the cowl.
   body.push(lathe([[0, x2 - 14], [86, x2 - 14], [FRAME.r + 2, x2 - 4], [0, x2 - 4]], 0, 64));
   // Four cast feet: a lug on each side with a flat top for the bolt, and the web up into the frame.
-  for (const xf of [x0 - MOTOR.footC, x0 - MOTOR.footC - MOTOR.footB])
+  for (const xf of o.flange ? [] : [x0 - MOTOR.footC, x0 - MOTOR.footC - MOTOR.footB])
     for (const s of [-1, 1]) {
       const lug: Pt[] = [
         [36, -96], [84, yFloor + MOTOR.footH], [MOTOR.footA / 2 + 22, yFloor + MOTOR.footH], [MOTOR.footA / 2 + 22, yFloor], [62, yFloor], [30, -112],
@@ -138,8 +142,17 @@ export function buildMotor(materials: MaterialKit, o: MotorOptions): THREE.Group
   g.add(new THREE.Mesh(merge(body), paint));
   // Steel: bolts of the feet, bearing cap and lid, the cable gland, the lifting eye, the grille.
   const st: THREE.BufferGeometry[] = [];
-  for (const xf of [x0 - MOTOR.footC, x0 - MOTOR.footC - MOTOR.footB])
+  for (const xf of o.flange ? [] : [x0 - MOTOR.footC, x0 - MOTOR.footC - MOTOR.footB])
     for (const s of [-1, 1]) st.push(boltAt(16, [xf, yFloor + MOTOR.footH, (s * MOTOR.footA) / 2], 'y+'));
+  if (o.flange) {
+    // The B5 flange cast on the drive-end shield, with its four bolts into whatever the motor is flanged to.
+    const F = FLANGE_FF265;
+    g.add(new THREE.Mesh(lathe([[60, x0 - F.t], [F.D / 2 - 2, x0 - F.t], [F.D / 2, x0 - F.t + 2], [F.D / 2, x0], [60, x0], [60, x0 - F.t]], 0, 96), paint));
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      st.push(boltAt(F.bolt, [x0 - F.t, (F.pcd / 2) * Math.sin(a), (F.pcd / 2) * Math.cos(a)], 'x-'));
+    }
+  }
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
     st.push(boltAt(8, [x0, 36 * Math.sin(a), 36 * Math.cos(a)], 'x+'));
