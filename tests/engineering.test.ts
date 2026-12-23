@@ -271,6 +271,34 @@ describe('transmission', () => {
     // 2·500/15.875 + 30 + (30/2π)²·15.875/500 = 63.0 + 30 + 0.72 = 93.7 → 94
     expect(E.chainLinks(15.875, 15, 45, 500)).toBe(94);
   });
+  it('roller chain: centre distance, rating, polygon effect, forces and wear', () => {
+    // 88 links of 16A on 19 and 38 teeth: 6.35·(59.5 + √(59.5² − 8·3.024²)) = 751.7 mm.
+    const a = E.chainCentreDistance(25.4, 19, 38, 88);
+    expect(a).toBeCloseTo(751.73, 1);
+    // chainLinks rounds up to an even number: at a it is exactly 88.
+    expect(E.chainLinks(25.4, 19, 38, a - 0.01)).toBe(88);
+    expect(E.chainLinks(15.875, 15, 45, E.chainCentreDistance(15.875, 15, 45, 94))).toBe(94);
+    expect(() => E.chainCentreDistance(25.4, 19, 38, 28)).toThrow(RangeError);
+    // ACA: No. 80 on 19 teeth at 207.1 min⁻¹ – link plates 11.69 hp = 8.72 kW; the rollers are far from their limit.
+    const r = E.chainRating(25.4, 19, 207.14);
+    expect(r.linkPlate).toBeCloseTo(8.716, 3);
+    expect(r.rollerBush).toBeGreaterThan(100);
+    expect(r.rated).toBe(r.linkPlate);
+    // No. 40 on 17 teeth at 1000 min⁻¹: 0.004·17^1.08·1000^0.9·0.5^2.965 = 5.48 hp.
+    expect(E.chainRating(12.7, 17, 1000).linkPlate / 0.7457).toBeCloseTo(5.48, 1);
+    // At high speed the rollers and bushes govern.
+    const fast = E.chainRating(25.4, 19, 3000);
+    expect(fast.rated).toBe(fast.rollerBush);
+    expect(E.polygonVariation(19)).toBeCloseTo(0.01364, 5);
+    expect(E.polygonVariation(11)).toBeCloseTo(0.0405, 4);
+    expect(E.chordalRise(25.4, 19)).toBeCloseTo(1.052, 3);
+    const f = E.chainForces(7.2, 1.666, 2.6);
+    expect(f.F).toBeCloseTo(4321.7, 1);
+    expect(f.Fc).toBeCloseTo(7.22, 2);
+    expect(f.shaft).toBeCloseTo(1.15 * f.F, 9);
+    expect(E.chainWearLimit(38)).toBe(0.03);
+    expect(E.chainWearLimit(100)).toBeCloseTo(0.02, 12);
+  });
   it('V-belt drive: length, centre distance and arc of contact', () => {
     expect(E.beltDatumLength(140, 200, 450)).toBeCloseTo(1436.07, 1);
     const a = E.beltCentreDistance(1400, 140, 200);
