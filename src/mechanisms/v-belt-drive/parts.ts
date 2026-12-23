@@ -507,7 +507,7 @@ function fillet(c: Pt, rad: number, a0: number, a1: number, n = 5): Pt[] {
   });
 }
 
-const PULLEY_HUB_R = 40;
+export const PULLEY_HUB_R = 40;
 const WEB_T = 12;
 
 /**

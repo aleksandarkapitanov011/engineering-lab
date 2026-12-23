@@ -16,6 +16,9 @@ import { vBeltDrive } from '../src/mechanisms/v-belt-drive';
 import * as P from '../src/mechanisms/v-belt-drive/params';
 import * as LD from '../src/mechanisms/v-belt-drive/loads';
 import { pointAt, tensionLoop } from '../src/mechanisms/v-belt-drive/closeup';
+import { stressModel, IRON_ALLOW } from '../src/mechanisms/v-belt-drive/stress';
+
+type P3 = [number, number, number];
 
 describe('V-belt drive', () => {
   it('is registered in the belt and chain drives folder', () => {
@@ -205,6 +208,27 @@ describe('V-belt drive', () => {
     expect(Math.min(...counts)).toBeLessThan(s.F2 + 5);
     c.dispose();
     expect(JSON.stringify(vBeltDrive.closeUp!.facts(P.RPM))).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('the stress view: the belts work, the shafts rest, the bush screws load the hub', () => {
+    const m = stressModel(P.D0, P.POWER_KW, 1, P.BUSH.screwTorque);
+    // The belt is most stressed where the tight strand bends round the small pulley.
+    expect(m.beltPeak).toBeCloseTo(m.s.F1 / LD.BELT_AREA + m.s.bend1, 6);
+    // The shafts are used little; the moment at the front fan bearing is the pull times the overhang.
+    expect(m.motorShaft.peak).toBeLessThan(40);
+    expect(m.fanShaft.peak).toBeLessThan(40);
+    const at = m.fanShaft.momentAt(P.PILLOW_Z[0] + 1e-6);
+    expect(Math.hypot(at[0], at[1])).toBeCloseTo(m.s.shaftLoad * (P.BELT_Z - P.PILLOW_Z[0]), 0);
+    // The loads balance: 1 mm in front of the impeller’s centre only its weight bends the shaft, over 1 mm.
+    const end = m.fanShaft.momentAt(LD.IMPELLER.z + 1);
+    expect(Math.hypot(end[0], end[1])).toBeCloseTo(LD.IMPELLER.mass * 9.81, 3);
+    // The bush holds several times the torque; 30 N·m on its screws cracks the cast-iron hub.
+    expect(m.bush1.T).toBeGreaterThan(4 * m.s.T1);
+    expect(m.hub).toBeLessThan(IRON_ALLOW);
+    expect(stressModel(P.D0, P.POWER_KW, 1, 30).hub).toBeGreaterThan(IRON_ALLOW);
+    const r = vBeltDrive.stress!.evaluate({ power: P.POWER_KW, k: 1, screw: 20 }, P.RPM, { motor: 0.3, fan: 0.2 });
+    expect(r.warnings[0].level).toBe('ok');
+    for (const f of r.fields) for (const p of [[60, 10, 40], [0, -30, 57], [-30, 20, -100]] as P3[]) expect(Number.isFinite(f.stress(p))).toBe(true);
   });
 
   it('draws every sheet', () => {

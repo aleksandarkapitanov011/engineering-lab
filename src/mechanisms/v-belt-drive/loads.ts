@@ -14,7 +14,7 @@
  * World frame as in params.ts: z along the shafts, the motor shaft on x = y = 0, the fan shaft at (FAN.x, FAN.y).
  */
 import { bearingL10h, eulerLimit } from '../../core/engineering';
-import { BELT_Z, FAN, MU_EFF, PILLOW_Z, R1, R2, SPA, type Drive } from './params';
+import { BELT_Z, BUSH, FAN, MU_EFF, PILLOW_Z, R1, R2, SPA, type Drive } from './params';
 
 export type V2 = [number, number];
 
@@ -146,3 +146,26 @@ export type BeltState = ReturnType<typeof beltState>;
 export const BELT_AREA = ((SPA.top + (SPA.top - 2 * SPA.height * Math.tan((20 * Math.PI) / 180))) / 2) * SPA.height;
 /** Bending modulus of the belt for σ_b = E·h/d, MPa (rubber over polyester cords, estimated). */
 export const BELT_E = 60;
+
+/**
+ * The taper bush: its two screws (3/8″, 9.5 mm) pull it into the taper of the pulley hub; the taper (half-angle 4°,
+ * friction 0.15) turns the axial pull into a large radial force that closes the split bush on the shaft and presses
+ * the hub outwards. Preload of a screw F = M / (0.2·d). Rough, for the order of the numbers.
+ */
+export const BUSH_MODEL = { screws: 2, mu: 0.15, k: 0.2 };
+
+/** What a bush tightened with `torque` N·m per screw does on a shaft of diameter `bore`. */
+export function bushGrip(torque: number, bore: number) {
+  const a = (BUSH.halfAngleDeg * Math.PI) / 180;
+  const Fax = (BUSH_MODEL.screws * torque * 1000) / (BUSH_MODEL.k * BUSH.screwD);
+  const N = Fax / (Math.sin(a) + BUSH_MODEL.mu * Math.cos(a));
+  /** Mean pressure on the taper and on the bore, MPa. */
+  const pTaper = N / (Math.PI * (BUSH.D - BUSH.L * Math.tan(a)) * BUSH.L);
+  const pBore = N / (Math.PI * bore * BUSH.L);
+  /** Torque the bush passes by friction before it turns on the shaft, N·m. */
+  const T = (BUSH_MODEL.mu * N * bore) / 2000;
+  return { Fax, N, pTaper, pBore, T };
+}
+
+/** Hoop stress at the bore of a thick ring (inner radius ri, outer ro) under the pressure p (Lamé), MPa. */
+export const hoopStress = (p: number, ri: number, ro: number, r = ri): number => (p * ri * ri * (1 + (ro * ro) / (r * r))) / (ro * ro - ri * ri);

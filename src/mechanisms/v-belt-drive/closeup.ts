@@ -33,6 +33,8 @@ export interface LoopPoint {
   T: number;
   /** 'idle' / 'active' on a pulley, 'tight' / 'slack' on a strand. */
   zone: 'idle' | 'active' | 'tight' | 'slack';
+  /** Where the point is: on the motor pulley, on the fan pulley or on a strand. */
+  on: 'motor' | 'fan' | 'strand';
 }
 
 /**
@@ -46,7 +48,8 @@ export function tensionLoop(s: BeltState, step = 3): LoopPoint[] {
   let last: [number, number] | null = null;
   const push = (p: [number, number], n: [number, number], T: number, zone: LoopPoint['zone']): void => {
     if (last) len += Math.hypot(p[0] - last[0], p[1] - last[1]);
-    out.push({ p, n, s: len, T, zone });
+    const on = zone === 'tight' || zone === 'slack' ? 'strand' : Math.hypot(p[0], p[1]) < R1 + 1 ? 'motor' : 'fan';
+    out.push({ p, n, s: len, T, zone, on });
     last = p;
   };
   const aIn1 = Math.atan2(tight.n[1], tight.n[0]);
@@ -98,7 +101,7 @@ export function pointAt(loop: LoopPoint[], s: number): LoopPoint {
   const a = loop[lo];
   const b = loop[hi];
   const u = (t - a.s) / Math.max(b.s - a.s, 1e-9);
-  return { p: [a.p[0] + (b.p[0] - a.p[0]) * u, a.p[1] + (b.p[1] - a.p[1]) * u], n: a.n, s: t, T: a.T + (b.T - a.T) * u, zone: a.zone };
+  return { p: [a.p[0] + (b.p[0] - a.p[0]) * u, a.p[1] + (b.p[1] - a.p[1]) * u], n: a.n, s: t, T: a.T + (b.T - a.T) * u, zone: a.zone, on: a.on };
 }
 
 function overlay(s: BeltState): CloseUpOverlay {
