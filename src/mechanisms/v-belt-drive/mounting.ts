@@ -273,7 +273,7 @@ export function createMounting(d: Drive): MountingDef {
         });
       const values = [
         { label: L('Разминаване общо (отместване + ъгъл)', 'Misalignment in all (offset + angle)'), value: `${nb(m.offsetDeg, 2)}° + ${nb(m.angularDeg, 2)}° = ${nb(m.totalDeg, 2)}°` },
-        { label: L('Използвано от допустимото', 'Share of the allowed'), value: `${nb(100 * m.use, 0)} % от ${nb(ALLOWED_DEG, 1)}°` },
+        { label: L('Използвано от допустимото', 'Share of the allowed'), value: lt(L(`${nb(100 * m.use, 0)} % от ${nb(ALLOWED_DEG, 1)}°`, `${ne(100 * m.use, 0)} % of ${ne(ALLOWED_DEG, 1)}°`)) },
         { label: L('Ремъкът влиза встрани с', 'The belt enters off-centre by'), value: `${nb(m.sideways, 1)} mm` },
         { label: L('Опъване: нов / стар ремък', 'Tension: new / old belt'), value: `${nb(m.tNew, 0)} / ${nb(m.tOld, 0)} N` },
         { label: L('Дял на новия ремък от силата', 'Share of the pull on the new belt'), value: `${nb(100 * m.shareNew, 0)} %` },

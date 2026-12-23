@@ -292,6 +292,40 @@ shafts at 1:5 with a, the slope, β₁, the strands and the parts list; the smal
 groove at 4:1 and the belt in it; the design sheet with the power bars and the strand forces against the slip
 limit).
 
+The Model tab has the analysis panel. The running drive is one shared model in `loads.ts` (`beltState(drive, P, k)`):
+the belts fitted at k·T₀ run at T_m = k·T₀ / 0.9 with F₁,₂ = T_m ± F_u/2; the grip F_u,max = 2(T_m − F_c)(e − 1)/(e + 1)
+over e = e^(μ′β₁) gives the reserve against slip (1.20 = Ks at T₀ and 7.5 kW, 59 N·m) and the active arc
+ln((F₁ − F_c)/(F₂ − F_c))/μ′; the vector sum of the strands pulls the shafts together (1306 N), and the fan shaft
+with the impeller (14 kg overhung behind the rear bearing) gives the bearing loads (1612 / 334 N) and the L10h of
+the insert bearings 208 (97 600 h at the front). `bushGrip` turns the screw torque of a taper bush into its pull,
+the pressure on the taper and the torque it holds by friction (273 N·m at 20 N·m on ø38). The tools:
+
+- `lab.ts` – Parameters: power, speed (960 / 1450 / 2900), Ks and the tension k rebuild the drive (`createLab`
+  with `mechanismFor`); checks of the belt count, slip, over-tension, the front bearing life, the radial load on
+  the motor shaft end against its allowed value at the lever, the belt speed and the fan law when the speed changes.
+- `forces.ts` – Forces: the strands (offset outwards so that they are not hidden in the belts), the pull on both
+  shafts, and the pillow block reactions with the impeller weight.
+- `closeup.ts` – Arc: the tension of the belt as a band round the loop – F₁ kept over the idle arc and changed after
+  Euler–Eytelwein over the active arc at the exit of each pulley; a marked piece runs round with the motor and
+  shows its tension (`tensionLoop`, `pointAt`).
+- `stress.ts` – FEM: the belts (F/A plus the bending E·h/d, most on the small pulley), both shafts (the pull and the
+  torque, the keyway notch), the cast-iron hubs (Lamé hoop stress from the bush: 30 N·m on the screws cracks them)
+  and the bushes; plots of the utilisation of every link and of the stress in a belt round the loop.
+- `mounting.ts` – Mounting: an axial offset of the pulleys and an angle of the fan shaft add up against 0.5°; a mixed
+  set (one run-in belt 0.5 % longer), belts levered over the rim, rail bolts left loose. The fan body is posed moved
+  and turned (×3), a straight edge lies on the motor pulley, and a top view shows both pulleys.
+- `measure.ts` – Measuring: the fan shaft under the insert bearings, ø40 h7, with a micrometer between the pillow
+  blocks – unlike a pressed-on seat, the nominal size is good here.
+- `overload.ts` – Overload: the belts slip at 59 N·m (×1.2), the motor stalls at its breakdown torque (×2.9), then
+  the fan bush (i times the torque) and the motor bush slip, the keys take the torque only after that, and the
+  shafts twist at about 2000 N·m – the drive is its own slipping clutch.
+- `fatigue.ts` – Fatigue: belt life from the peak force F₁ + bending to the 11th power, calibrated to 25 000 h at
+  the model, halved for every 10 °C above 30 °C and collapsing when the belts slip; a plot of the belt and bearing
+  lives against the tension. The fan shaft at the front bearing in rotating bending (C45+QT, DIN 743) stays about
+  9 times below its endurance limit.
+- `motion.ts` – Working: a direct start (the motor runs ahead while the belts slip), running, a stop; the bodies
+  change speed through `rates`.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
