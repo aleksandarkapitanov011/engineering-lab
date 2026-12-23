@@ -564,6 +564,12 @@ export class Viewer {
     // A big frame (e.g. an exploded model on a narrow phone) may need the camera further out than the
     // default limit: let the zoom-out reach a bit beyond it.
     this.controls.maxDistance = Math.max(1200, dist * 1.5);
+    // Keep the whole frame inside the far plane even at the furthest zoom (deep models seen end-on).
+    const far = Math.max(5000, this.controls.maxDistance + 2 * radius);
+    if (far !== this.camera.far) {
+      this.camera.far = far;
+      this.camera.updateProjectionMatrix();
+    }
     if (!animate) {
       this.camera.position.copy(pos);
       this.controls.target.copy(tgt);
