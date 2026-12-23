@@ -3,7 +3,8 @@
  * toothed belts, how the wedge of the groove grips, the tight and the slack strand, the ratio and the slip, how a
  * drive is designed by the catalogue method (design power, section, pulleys, length, centre distance, arc of contact,
  * number of belts), the tension and the load on the shafts, Euler–Eytelwein, and the fan law that makes a changed
- * pulley dangerous. Every worked problem is recomputed with src/core/engineering by the tests.
+ * pulley dangerous, creep and the active arc, the alignment of the pulleys, what gives way first under overload and how
+ * long a belt lives. Every worked problem is recomputed with src/core/engineering by the tests.
  */
 import type { LessonDef, Level, Paragraph } from '../../core/education';
 import type { LText } from '../../core/types';
@@ -62,6 +63,11 @@ export const lesson: LessonDef = {
         'How hard the tight strand may pull is set by Euler–Eytelwein: (F₁ − F_c)/(F₂ − F_c) ≤ e^(μ′β). Past this limit the belt slips round the whole pulley. So the small pulley, with the smaller arc β, decides.',
         'engineer',
       ),
+      p(
+        'Ремъкът е еластичен: от опънатия клон до отпуснатия той се скъсява и пълзи назад по шайбата. Пълзи само в **работната дъга** при изхода от шайбата – в модела около 135° от 172°. Затова вентилаторът изостава с около 1 %. С товара работната дъга расте; когато запълни цялата дъга, пълзенето става приплъзване.',
+        'A belt is elastic: from the tight strand to the slack one it shortens and creeps back over the pulley. It creeps only over the **active arc** at the exit of the pulley – in the model about 135° of 172°. That is why the fan lags by about 1 %. The active arc grows with the load; once it fills the whole arc, creep becomes slip.',
+        'intermediate',
+      ),
     ],
     sequence: [
       p('Шпонки, шайби и втулки на двата вала; двигателят по-близо до вентилатора; ремъците с ръка в каналите; опъване с винтовете на шините до силата на проверката; линия по челата на шайбите; болтовете на краката; предпазител.', 'Keys, pulleys and bushes on both shafts; the motor closer to the fan; the belts into the grooves by hand; tensioning with the rail screws to the test force; a straightedge across the pulley faces; the foot bolts; the guard.'),
@@ -95,11 +101,31 @@ export const lesson: LessonDef = {
         'Pulleys out of line wear the belts on one side and turn them over in the grooves. A fan sped up 10 % by a pulley change needs 33 % more power – the motor overheats.',
         'engineer',
       ),
+      p(
+        'При претоварване първи поддават ремъците: в модела приплъзват при 59 N·m – само 1,2 пъти номиналния момент. Двигателят не дава повече от 2,9 пъти номиналния, конусните втулки държат до 202 и 273 N·m, а шпонката във втулката е само резерв, ако тя се превърти. Валовете се усукват чак около 2000 N·m. Предавката е сама на себе си предпазител – докато ремъците не са пренапънати.',
+        'Under overload the belts give way first: in the model they slip at 59 N·m – only 1.2 times the nominal torque. The motor gives no more than 2.9 times its nominal torque, the taper bushes grip up to 202 and 273 N·m, and the key in a bush is only a reserve if the bush slips. The shafts twist only at about 2000 N·m. The drive is its own fuse – as long as the belts are not over-tensioned.',
+        'intermediate',
+      ),
+      p(
+        'Ремъкът се уморява от огъването: два пъти на обиколка, най-тежко там, където опънатият клон завива по малката шайба. Животът пада стръмно с тази сила – в модела при T₀ ремъците живеят около 25 000 h, при 1,5·T₀ само 3600 h. Всеки 10 °C над 30 °C разполовяват живота. Отпуснат ремък приплъзва и изгаря за стотици часове.',
+        'A belt tires from the bending: twice a round, hardest where the tight strand turns over the small pulley. The life falls steeply with that force – in the model the belts live about 25 000 h at T₀ and only 3600 h at 1.5·T₀. Every 10 °C above 30 °C halves the life. A slack belt slips and burns out within hundreds of hours.',
+        'engineer',
+      ),
     ],
     diagnostics: [
       p('Свирене при пускане – опъването е слабо. Черен прах под предавката – ремъкът приплъзва или се трие отстрани. Ремък, който стига дъното на канала – каналът е износен.', 'Squealing at start – the tension is low. Black dust under the drive – a belt slips or rubs on its side. A belt that reaches the groove bottom – the groove is worn.'),
     ],
     maintenance: [
+      p(
+        'Шайбите се подравняват с линия по челата: тя трябва да допре и двете шайби в по две точки. Отместването и ъгълът на вала се събират и заедно трябва да са под 0,5°. Отместването се поправя, като шайбата се мести по вала (конусната втулка позволява), а ъгълът – като двигателят се завърти на шейните си.',
+        'The pulleys are aligned with a straight edge on their faces: it must touch both pulleys at two points each. The offset and the angle of the shaft add up and together must stay under 0.5°. The offset is corrected by moving the pulley along its shaft (the taper bush allows it), the angle by turning the motor on its rails.',
+        'intermediate',
+      ),
+      p(
+        'Валът на вентилатора е ø40 h7 (39,975–40,000) под лагерите с втулка: те се плъзгат по него с ръка и се държат с два винта. Твърде тънък вал люлее пръстена, докато лагерът се превърти и изяде вала.',
+        'The fan shaft is ø40 h7 (39.975–40.000) under the insert bearings: they slide along it by hand and are held by two screws. A shaft that is too thin rocks the ring until the bearing turns and eats the shaft.',
+        'engineer',
+      ),
       p('Проверка на опъването след първия ден и после на няколко месеца, смяна на целия комплект, проверка на каналите с шаблон.', 'Check the tension after the first day and then every few months, change the whole set, check the grooves with a gauge.', 'intermediate'),
     ],
   },
@@ -174,6 +200,29 @@ export const lesson: LessonDef = {
         { symbol: 'F_a', meaning: L('сила, която дърпа двата вала един към друг', 'force pulling the two shafts together'), unit: 'N' },
       ],
       level: 'engineer',
+    },
+    {
+      id: 'grip',
+      name: L('Момент до приплъзване', 'Torque before slip'),
+      expression: 'F_u,max = 2 · (T_m − F_c) · (e^(μ′β) − 1) / (e^(μ′β) + 1);  T_grip = z · F_u,max · d₁ / 2',
+      symbols: [
+        { symbol: 'T_m', meaning: L('средно опъване в работа, T₀ / 0,9', 'mean tension when running, T₀ / 0.9'), unit: 'N' },
+        { symbol: 'F_u,max', meaning: L('най-голямата обиколна сила на ремък', 'largest effective pull of a belt'), unit: 'N' },
+        { symbol: 'T_grip', meaning: L('момент на двигателя, при който ремъците приплъзват', 'motor torque at which the belts slip'), unit: 'N·m' },
+      ],
+      level: 'engineer',
+    },
+    {
+      id: 'align',
+      name: L('Несъосност на шайбите', 'Misalignment of the pulleys'),
+      expression: 'atan(Δ / a) + α ≤ α_max',
+      symbols: [
+        { symbol: 'Δ', meaning: L('отместване на челата', 'offset of the faces'), unit: 'mm' },
+        { symbol: 'a', meaning: L('междуосие', 'centre distance'), unit: 'mm' },
+        { symbol: 'α', meaning: L('ъгъл между валовете', 'angle between the shafts'), unit: '°' },
+        { symbol: 'α_max', meaning: L('около 0,5° за клинов ремък', 'about 0.5° for a V-belt'), unit: '°' },
+      ],
+      level: 'intermediate',
     },
   ],
   examples: [
@@ -312,6 +361,29 @@ export const lesson: LessonDef = {
       answer: { symbol: 'e^(μ′β)', value: 4.656, unit: '–' },
       compute: (g) => eulerLimit(g['μ′'], g['β₁']),
     },
+    {
+      id: 'grip-model',
+      title: L('Колко момент издържат ремъците', 'How much torque the belts take'),
+      level: 'engineer',
+      given: [
+        { symbol: 'T₀', value: 307.6, unit: 'N' },
+        { symbol: 'F_c', value: 14.69, unit: 'N' },
+        { symbol: 'e^(μ′β)', value: 4.656, unit: '–' },
+        { symbol: 'z', value: 2, unit: '–' },
+        { symbol: 'd₁', value: 140, unit: 'mm' },
+      ],
+      steps: [
+        L('В работа средното опъване е T_m = 307,6 / 0,9 = 341,8 N.', 'When running the mean tension is T_m = 307.6 / 0.9 = 341.8 N.'),
+        L('F_u,max = 2 · (341,8 − 14,7) · 3,656 / 5,656 = 423 N на ремък.', 'F_u,max = 2 · (341.8 − 14.7) · 3.656 / 5.656 = 423 N a belt.'),
+        L('T_grip = 2 · 423 · 0,070 = 59,2 N·m – само 1,2 пъти номиналните 49,4 N·m. При пускане двигателят дава 2,3 пъти: ремъците за миг приплъзват.', 'T_grip = 2 · 423 · 0.070 = 59.2 N·m – only 1.2 times the nominal 49.4 N·m. At a start the motor gives 2.3 times: the belts slip for a moment.'),
+      ],
+      answer: { symbol: 'T_grip', value: 59.2, unit: 'N·m' },
+      compute: (g) => {
+        const e = g['e^(μ′β)'];
+        const fuMax = 2 * (g['T₀'] / 0.9 - g.F_c) * ((e - 1) / (e + 1));
+        return (g.z * fuMax * g['d₁']) / 2000;
+      },
+    },
   ],
   exercises: [
     {
@@ -400,6 +472,42 @@ export const lesson: LessonDef = {
       hint: L('z = P_d / (P_N · c₁ · c₃), закръглено нагоре', 'z = P_d / (P_N · c₁ · c₃), rounded up'),
       explain: L('18 / (7,36 · 0,97 · 0,93) = 18 / 6,64 = 2,71 → 3 ремъка.', '18 / (7.36 · 0.97 · 0.93) = 18 / 6.64 = 2.71 → 3 belts.'),
       solve: (g) => beltsNeeded(g.P_d, g.P_N, g['c₁'], g['c₃']),
+    },
+    {
+      id: 'align-mixed',
+      level: 'intermediate',
+      prompt: L(
+        'Междуосието е 432 mm. Челото на голямата шайба е отместено с 2,5 mm, а валът на вентилатора е завъртян с 0,2°. Колко е общата несъосност? Минава ли под 0,5°?',
+        'The centre distance is 432 mm. The face of the large pulley is offset by 2.5 mm and the fan shaft is turned by 0.2°. What is the total misalignment? Is it under 0.5°?',
+      ),
+      given: [
+        { symbol: 'Δ', value: 2.5, unit: 'mm' },
+        { symbol: 'a', value: 432, unit: 'mm' },
+        { symbol: 'α', value: 0.2, unit: '°' },
+      ],
+      answer: { symbol: 'α_Σ', unit: '°' },
+      hint: L('Отместването става ъгъл atan(Δ/a); после двата ъгъла се събират.', 'The offset becomes an angle atan(Δ/a); then the two angles add up.'),
+      explain: L(
+        'atan(2,5 / 432) = 0,33°; 0,33 + 0,2 = 0,53° – над 0,5°. Поотделно и двете минават, заедно – не. Шайбата се мести по вала, докато линията по челата допре и двете.',
+        'atan(2.5 / 432) = 0.33°; 0.33 + 0.2 = 0.53° – over 0.5°. Each passes alone, together they do not. The pulley is moved along its shaft until the straight edge touches both.',
+      ),
+      solve: (g) => (Math.atan(g['Δ'] / g.a) * 180) / Math.PI + g['α'],
+    },
+    {
+      id: 'belt-heat',
+      level: 'intermediate',
+      prompt: L(
+        'Ремъците живеят 25 000 h при 30 °C, а всеки 10 °C отгоре разполовяват живота. Предпазителят е затворен и вътре стават 60 °C. Колко живеят сега?',
+        'The belts live 25 000 h at 30 °C, and every 10 °C above that halves the life. The guard is closed and it gets to 60 °C inside. How long do they live now?',
+      ),
+      given: [
+        { symbol: 'H₀', value: 25000, unit: 'h' },
+        { symbol: 'ϑ', value: 60, unit: '°C' },
+      ],
+      answer: { symbol: 'H', unit: 'h' },
+      hint: L('H = H₀ · 2^(−(ϑ − 30) / 10)', 'H = H₀ · 2^(−(ϑ − 30) / 10)'),
+      explain: L('25 000 · 2⁻³ = 3125 h – около четири месеца непрекъсната работа вместо три години.', '25 000 · 2⁻³ = 3125 h – about four months of non-stop running instead of three years.'),
+      solve: (g) => g['H₀'] * 2 ** (-(g['ϑ'] - 30) / 10),
     },
   ],
   quiz: [
@@ -494,6 +602,48 @@ export const lesson: LessonDef = {
       options: [L('Около 33 %', 'About 33 %'), L('10 %', '10 %'), L('21 %', '21 %')],
       correct: 0,
       explain: L('P ~ n³: 1,1³ = 1,33. Двигателят и ремъците трябва да се проверят отново.', 'P ~ n³: 1.1³ = 1.33. The motor and the belts must be checked again.'),
+    },
+    {
+      level: 'beginner',
+      q: L('Вентилаторът се задръства и спира. Какво поддава първо?', 'The fan jams and stops. What gives way first?'),
+      options: [L('Ремъците приплъзват', 'The belts slip'), L('Шпонката се срязва', 'The key shears'), L('Валът на двигателя се усуква', 'The motor shaft twists')],
+      correct: 0,
+      explain: L('Ремъците държат само около 1,2 пъти номиналния момент. Стоманените части издържат многократно повече – предавката е сама на себе си предпазител.', 'The belts hold only about 1.2 times the nominal torque. The steel parts take many times more – the drive is its own fuse.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Къде по малката шайба ремъкът пълзи?', 'Where on the small pulley does the belt creep?'),
+      options: [L('Само в работната дъга при изхода', 'Only over the active arc at the exit'), L('По цялата дъга еднакво', 'Evenly over the whole arc'), L('Никъде – клинът го държи', 'Nowhere – the wedge holds it')],
+      correct: 0,
+      explain: L('В покойната дъга опъването не се мени и ремъкът седи. Където се мени – при изхода – той се скъсява и пълзи. Когато работната дъга стигне цялата, ремъкът приплъзва.', 'Over the idle arc the tension does not change and the belt sits still. Where it changes – at the exit – it shortens and creeps. When the active arc reaches the whole arc, the belt slips.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Отместване 2 mm и ъгъл на вала 0,3° поотделно са в допуска. А заедно?', 'An offset of 2 mm and a shaft angle of 0.3° are each within the limit. And together?'),
+      options: [L('Не – двете се събират и минават 0,5°', 'No – they add up and pass 0.5°'), L('Да – всяко е в допуска', 'Yes – each is within the limit'), L('Компенсират се', 'They cancel out')],
+      correct: 0,
+      explain: L('2 mm на 432 mm са 0,27°; с 0,3° стават 0,57° – 113 % от допустимото. Ремъкът трие едната си страна.', '2 mm over 432 mm is 0.27°; with 0.3° that makes 0.57° – 113 % of the allowed. The belt rubs one of its flanks.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('За какво служи шпонката в конусната втулка?', 'What is the key in a taper bush for?'),
+      options: [L('Резерв – носи момента само ако втулката се превърти', 'A reserve – it carries the torque only if the bush slips'), L('Тя предава целия момент', 'It passes all the torque'), L('Центрира шайбата', 'It centres the pulley')],
+      correct: 0,
+      explain: L('Конусът стиска вала и държи момента с триене (тук до 202–273 N·m). Шпонката влиза в работа едва когато триенето се изчерпи.', 'The taper squeezes the shaft and holds the torque by friction (here up to 202–273 N·m). The key comes into play only once the friction runs out.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Новият комплект е опънат с 1,5·T₀ и така е забравен след разработването. Какво става?', 'A new set was tensioned at 1.5·T₀ and left so after the run-in. What happens?'),
+      options: [L('Ремъците живеят около 7 пъти по-малко, лагерите са натоварени повече', 'The belts live about 7 times shorter and the bearings are loaded more'), L('Ремъците живеят по-дълго – не приплъзват', 'The belts live longer – they do not slip'), L('Нищо – опъването пада само', 'Nothing – the tension falls by itself')],
+      correct: 0,
+      explain: L('Животът пада стръмно с най-голямата сила в ремъка: от 25 000 на около 3600 h. Затова опъването се проверява отново след първия ден.', 'The life falls steeply with the largest force in the belt: from 25 000 to about 3600 h. So the tension is checked again after the first day.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Валът на вентилатора под лагера с втулка е измерен 39,96 mm (ø40 h7). Какво се прави?', 'The fan shaft under the insert bearing measures 39.96 mm (ø40 h7). What is done?'),
+      options: [L('Валът се сменя – тънък е', 'The shaft is replaced – it is too thin'), L('Нищо – лагерът се плъзга леко', 'Nothing – the bearing slides easily'), L('Винтовете се затягат по-силно', 'The screws are tightened harder')],
+      correct: 0,
+      explain: L('h7 е 39,975–40,000. С 39,96 хлабината е около 50 µm: пръстенът се люлее под силата от ремъците, изяжда вала и накрая се превърта.', 'h7 is 39.975–40.000. At 39.96 the play is about 50 µm: the ring rocks under the pull of the belts, eats the shaft and at last turns on it.'),
     },
   ],
 };
