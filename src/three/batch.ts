@@ -42,7 +42,7 @@ const WHITE = new THREE.Color(1, 1, 1);
 
 /** Roughness and metalness travel in the fourth number of the piece's colour. */
 const pack = (roughness: number, metalness: number): number => Math.round(roughness * 1000) + 0.25 + metalness * 0.5;
-function readPacked(shader: { fragmentShader: string }): void {
+export function readPacked(shader: { fragmentShader: string }): void {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb;')
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= floor( vColor.a ) / 1000.0;')
@@ -259,10 +259,10 @@ export class PartBatch {
     };
   }
 
-  /** Draws all the batches with this material (null: their own again) and says which pieces they draw. */
-  wear(material: THREE.Material | null): Set<THREE.Mesh> {
-    for (const b of this.batches) b.mesh.material = material ?? b.own;
-    return new Set(this.batches.flatMap((b) => b.pieces.map((p) => p.mesh)));
+  /** Draws all the batches with this material (null: their own again) and says which pieces they draw: those that look as built. */
+  wear(material: THREE.Material | ((own: THREE.MeshStandardMaterial) => THREE.Material) | null): Set<THREE.Mesh> {
+    for (const b of this.batches) b.mesh.material = typeof material === 'function' ? material(b.own) : (material ?? b.own);
+    return new Set(this.batches.flatMap((b) => b.pieces.filter((p) => this.state(p) === 0).map((p) => p.mesh)));
   }
 
   /** Whether a batch has something to draw now; undefined for every other object. */

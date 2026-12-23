@@ -13,7 +13,7 @@ src/
     kinematics.ts    signed speed of every body (gear meshes, couplings)
     assembly.ts      assembly order engine, validation, stars
     involute.ts      involute gear math (outline, dimensions, span W_k, contact ratio)
-    fem2d.ts         2D FEM: plane stress, CST triangles, CSR matrix, Jacobi-preconditioned CG
+    fem2d.ts         2D FEM: plane stress, CST triangles; Jacobi-preconditioned CG, or K = L·D·Lᵀ for many loads on one part
     entitlements.ts  isPro() seam for paid features (always false for now)
     storage.ts       localStorage wrapper
   three/           3D engine shared by all mechanisms (see three-engine.md)

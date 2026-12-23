@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { carrierSolution, solveCarrier, sprocketSolution, tightSeat } from '../src/mechanisms/superbike/stress';
+import { CONVERGENCE, carrierSolution, solveCarrier, solveStudy, sprocketSolution, tightSeat } from '../src/mechanisms/superbike/stress';
 import { plateMesh, slot } from '../src/mechanisms/superbike/fea';
 import { CARRIER } from '../src/mechanisms/superbike/brakes';
 import { REAR_SEATS } from '../src/mechanisms/superbike/chain';
@@ -72,6 +72,14 @@ describe('track bike FEA – loads and results', () => {
   it('the carrier peak converges: the shown mesh is within 5 % of a finer one', () => {
     const fine = solveCarrier(2.2);
     expect(Math.abs(carrierSolution().peak - fine.peak) / fine.peak).toBeLessThan(0.05);
+  });
+
+  it('the convergence plot shows what the eight models give', () => {
+    const now = solveStudy();
+    for (const part of ['carrier', 'sprocket'] as const) {
+      expect(CONVERGENCE[part].elements).toEqual(now[part].elements);
+      CONVERGENCE[part].peak.forEach((p, i) => expect(p / now[part].peak[i]).toBeCloseTo(1, 6));
+    }
   });
 
   it('the carrier peaks at a spoke, between the bolt circle and the bobbins', () => {

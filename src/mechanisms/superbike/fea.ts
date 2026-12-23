@@ -11,7 +11,7 @@
  * Units: mm, N, MPa.
  */
 import type { LText } from '../../core/types';
-import { solvePlaneStress, type FemResult, type Material2D, type Mesh2D } from '../../core/fem2d';
+import { holdPlateInSteps, type FemResult, type HeldPlate, type Material2D, type Mesh2D } from '../../core/fem2d';
 import { fmt, lt } from '../../i18n';
 
 export type Pt = [number, number];
@@ -54,24 +54,29 @@ function insidePoly(x: number, y: number, poly: Pt[]): boolean {
 
 /** Nearest point of a closed polygon to (x, y), and its distance. */
 function nearestOnPoly(x: number, y: number, poly: Pt[]): { p: Pt; d: number } {
-  let best: Pt = poly[0];
+  let px = poly[0][0];
+  let py = poly[0][1];
   let bd = Infinity;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [ax, ay] = poly[j];
-    const [bx, by] = poly[i];
+  let [ax, ay] = poly[poly.length - 1];
+  for (let i = 0; i < poly.length; i++) {
+    const bx = poly[i][0];
+    const by = poly[i][1];
     const ex = bx - ax;
     const ey = by - ay;
     const l2 = ex * ex + ey * ey || 1e-12;
     const t = Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / l2));
-    const px = ax + t * ex;
-    const py = ay + t * ey;
-    const d = Math.hypot(x - px, y - py);
+    const dx = ax + t * ex - x;
+    const dy = ay + t * ey - y;
+    const d = dx * dx + dy * dy;
     if (d < bd) {
       bd = d;
-      best = [px, py];
+      px = x + dx;
+      py = y + dy;
     }
+    ax = bx;
+    ay = by;
   }
-  return { p: best, d: bd };
+  return { p: [px, py], d: Math.sqrt(bd) };
 }
 
 /** Radius of a star-shaped outline (seen from the centre) at the angle a, from its points sorted by angle. */
@@ -318,14 +323,30 @@ export interface PlateSolution {
   peakAt: Pt;
 }
 
-export function solvePlate(mesh: PlateMesh, mat: Material2D, fixed: number[], loads: NodeLoad[], exclude: number): PlateSolution {
+/** A part meshed and held, ready for any load. */
+export interface PlateModel {
+  mesh: PlateMesh;
+  held: HeldPlate;
+  fixed: number[];
+}
+/** In steps, so that the page can work it out ahead without a stop; `all` takes them at once. */
+export function* plateModel(mesh: PlateMesh, mat: Material2D, fixed: number[]): Generator<void, PlateModel> {
+  return { mesh, held: yield* holdPlateInSteps(mesh, mat, fixed.flatMap((n) => [2 * n, 2 * n + 1])), fixed };
+}
+export function all<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+  }
+}
+
+export function loadPlate({ mesh, held, fixed }: PlateModel, loads: NodeLoad[], exclude: number): PlateSolution {
   const f = new Float64Array(mesh.x.length * 2);
   for (const l of loads) {
     f[2 * l.node] += l.fx;
     f[2 * l.node + 1] += l.fy;
   }
-  const dofs = fixed.flatMap((n) => [2 * n, 2 * n + 1]);
-  const fem = solvePlaneStress(mesh, mat, dofs, f);
+  const fem = held.solve(f);
   // The same zone round the loads on every mesh (Saint-Venant), so the peaks of the meshes compare.
   const at = loads.map((l) => [mesh.x[l.node], mesh.y[l.node]]);
   const far = new Uint8Array(mesh.tri.length / 3);
@@ -335,7 +356,7 @@ export function solvePlate(mesh: PlateMesh, mat: Material2D, fixed: number[], lo
     const [a, b, c] = [mesh.tri[3 * e], mesh.tri[3 * e + 1], mesh.tri[3 * e + 2]];
     const cx = (mesh.x[a] + mesh.x[b] + mesh.x[c]) / 3;
     const cy = (mesh.y[a] + mesh.y[b] + mesh.y[c]) / 3;
-    far[e] = at.every(([x, y]) => Math.hypot(cx - x, cy - y) > exclude) ? 1 : 0;
+    far[e] = at.every(([x, y]) => (cx - x) ** 2 + (cy - y) ** 2 > exclude * exclude) ? 1 : 0;
     if (far[e] && fem.vm[e] > peak) {
       peak = fem.vm[e];
       peakAt = [cx, cy];
@@ -344,8 +365,28 @@ export function solvePlate(mesh: PlateMesh, mat: Material2D, fixed: number[], lo
   return { mesh, fem, fixed, loads, far, peak, peakAt };
 }
 
+type Locator = (x: number, y: number, nodal: Float64Array) => number | null;
+const locators = new WeakMap<PlateMesh, Locator>();
+
 /** Finds the result at a point of the part: in the triangle it falls in, else at the nearest node close by. */
-export function locator(mesh: PlateMesh): (x: number, y: number, nodal: Float64Array) => number | null {
+export function locator(mesh: PlateMesh): Locator {
+  let find = locators.get(mesh);
+  if (!find) locators.set(mesh, (find = makeLocator(mesh)));
+  return find;
+}
+
+/** Lists of things by the square of a grid they lie in, one after the other in `items` from `start[square]` on. */
+function sorted(squares: number, each: (put: (square: number, item: number) => void) => void): { start: Int32Array; items: Int32Array } {
+  const start = new Int32Array(squares + 1);
+  each((square) => void start[square + 1]++);
+  for (let i = 0; i < squares; i++) start[i + 1] += start[i];
+  const next = start.slice();
+  const items = new Int32Array(start[squares]);
+  each((square, item) => void (items[next[square]++] = item));
+  return { start, items };
+}
+
+function makeLocator(mesh: PlateMesh): Locator {
   const { x, y, tri } = mesh;
   let x0 = Infinity;
   let y0 = Infinity;
@@ -360,40 +401,50 @@ export function locator(mesh: PlateMesh): (x: number, y: number, nodal: Float64A
   const cs = 2 * mesh.h;
   const nx = Math.ceil((x1 - x0) / cs) + 1;
   const ny = Math.ceil((y1 - y0) / cs) + 1;
-  const bins: number[][] = Array.from({ length: nx * ny }, () => []);
-  for (let e = 0; e < tri.length / 3; e++) {
-    const ns = [tri[3 * e], tri[3 * e + 1], tri[3 * e + 2]];
-    const bx0 = Math.floor((Math.min(...ns.map((n) => x[n])) - x0) / cs);
-    const bx1 = Math.floor((Math.max(...ns.map((n) => x[n])) - x0) / cs);
-    const by0 = Math.floor((Math.min(...ns.map((n) => y[n])) - y0) / cs);
-    const by1 = Math.floor((Math.max(...ns.map((n) => y[n])) - y0) / cs);
-    for (let i = bx0; i <= bx1; i++) for (let j = by0; j <= by1; j++) bins[j * nx + i].push(e);
-  }
+  const col = (px: number): number => Math.floor((px - x0) / cs);
+  const row = (py: number): number => Math.floor((py - y0) / cs);
+  const elements = sorted(nx * ny, (put) => {
+    for (let e = 0; e < tri.length / 3; e++) {
+      const [a, b, c] = [tri[3 * e], tri[3 * e + 1], tri[3 * e + 2]];
+      const i1 = col(Math.max(x[a], x[b], x[c]));
+      const j1 = row(Math.max(y[a], y[b], y[c]));
+      for (let j = row(Math.min(y[a], y[b], y[c])); j <= j1; j++) for (let i = col(Math.min(x[a], x[b], x[c])); i <= i1; i++) put(j * nx + i, e);
+    }
+  });
+  const nodes = sorted(nx * ny, (put) => {
+    for (let n = 0; n < x.length; n++) put(row(y[n]) * nx + col(x[n]), n);
+  });
+  // Points just off the mesh (bevels, the cut edges' chords): the nearest node within a few mm.
+  const reach = Math.max(1.5 * mesh.h, 4);
+  const span = Math.ceil(reach / cs);
   return (px, py, nodal) => {
-    const bi = Math.floor((px - x0) / cs);
-    const bj = Math.floor((py - y0) / cs);
+    const bi = col(px);
+    const bj = row(py);
+    if (bi >= 0 && bj >= 0 && bi < nx && bj < ny) {
+      const q = bj * nx + bi;
+      for (let k = elements.start[q]; k < elements.start[q + 1]; k++) {
+        const e = 3 * elements.items[k];
+        const a = tri[e];
+        const b = tri[e + 1];
+        const c = tri[e + 2];
+        const d = (y[b] - y[c]) * (x[a] - x[c]) + (x[c] - x[b]) * (y[a] - y[c]);
+        const l1 = ((y[b] - y[c]) * (px - x[c]) + (x[c] - x[b]) * (py - y[c])) / d;
+        const l2 = ((y[c] - y[a]) * (px - x[c]) + (x[a] - x[c]) * (py - y[c])) / d;
+        const l3 = 1 - l1 - l2;
+        if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) return l1 * nodal[a] + l2 * nodal[b] + l3 * nodal[c];
+      }
+    }
     let near = -1;
-    // Points just off the mesh (bevels, the cut edges' chords): the nearest node within a few mm.
-    let nd = Math.max(1.5 * mesh.h, 4);
-    const span = Math.ceil(nd / cs);
-    for (let j = bj - span; j <= bj + span; j++)
-      for (let i = bi - span; i <= bi + span; i++) {
-        if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
-        for (const e of bins[j * nx + i]) {
-          const [a, b, c] = [tri[3 * e], tri[3 * e + 1], tri[3 * e + 2]];
-          if (i === bi && j === bj) {
-            const d = (y[b] - y[c]) * (x[a] - x[c]) + (x[c] - x[b]) * (y[a] - y[c]);
-            const l1 = ((y[b] - y[c]) * (px - x[c]) + (x[c] - x[b]) * (py - y[c])) / d;
-            const l2 = ((y[c] - y[a]) * (px - x[c]) + (x[a] - x[c]) * (py - y[c])) / d;
-            const l3 = 1 - l1 - l2;
-            if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) return l1 * nodal[a] + l2 * nodal[b] + l3 * nodal[c];
-          }
-          for (const n of [a, b, c]) {
-            const dd = Math.hypot(px - x[n], py - y[n]);
-            if (dd < nd) {
-              nd = dd;
-              near = n;
-            }
+    let nd = reach * reach;
+    for (let j = Math.max(0, bj - span); j <= Math.min(ny - 1, bj + span); j++)
+      for (let i = Math.max(0, bi - span); i <= Math.min(nx - 1, bi + span); i++) {
+        const q = j * nx + i;
+        for (let k = nodes.start[q]; k < nodes.start[q + 1]; k++) {
+          const n = nodes.items[k];
+          const dd = (px - x[n]) ** 2 + (py - y[n]) ** 2;
+          if (dd < nd) {
+            nd = dd;
+            near = n;
           }
         }
       }
@@ -469,35 +520,38 @@ function boundary(ctx: CanvasRenderingContext2D, mesh: PlateMesh, P: (n: number)
   ctx.stroke();
 }
 
-/** Fills the elements in bands of `value` (per node, averaged per element) over 0…top. */
+/** Fills the elements in bands of `value` (per node, averaged per element) over 0…top: every band in one go. */
 function bands(ctx: CanvasRenderingContext2D, mesh: PlateMesh, P: (n: number) => Pt, value: (n: number) => number, top: number, colour: (t: number) => string, lines: boolean): void {
   const { tri } = mesh;
-  for (let e = 0; e < tri.length / 3; e++) {
-    const [a, b, c] = [tri[3 * e], tri[3 * e + 1], tri[3 * e + 2]];
-    const v = (value(a) + value(b) + value(c)) / 3;
-    const band = Math.min(BANDS - 1, Math.max(0, Math.floor((v / top) * BANDS)));
+  const at = Array.from(mesh.x, (_, n) => P(n));
+  const v = Float64Array.from(mesh.x, (_, n) => value(n));
+  const byBand: number[][] = Array.from({ length: BANDS }, () => []);
+  for (let e = 0; e < tri.length; e += 3) {
+    const mean = (v[tri[e]] + v[tri[e + 1]] + v[tri[e + 2]]) / 3;
+    byBand[Math.min(BANDS - 1, Math.max(0, Math.floor((mean / top) * BANDS)))].push(e);
+  }
+  const outline = (e: number): void => {
+    const [a, b, c] = [at[tri[e]], at[tri[e + 1]], at[tri[e + 2]]];
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.lineTo(c[0], c[1]);
+    ctx.lineTo(a[0], a[1]);
+  };
+  byBand.forEach((list, band) => {
+    if (!list.length) return;
     ctx.fillStyle = colour((band + 0.5) / BANDS);
     ctx.strokeStyle = ctx.fillStyle;
     ctx.lineWidth = 0.6;
     ctx.beginPath();
-    ctx.moveTo(...P(a));
-    ctx.lineTo(...P(b));
-    ctx.lineTo(...P(c));
-    ctx.closePath();
+    list.forEach(outline);
     ctx.fill();
     ctx.stroke();
-  }
+  });
   if (!lines) return;
   ctx.strokeStyle = 'rgba(0,0,0,0.18)';
   ctx.lineWidth = 0.4;
   ctx.beginPath();
-  for (let e = 0; e < tri.length / 3; e++) {
-    const [a, b, c] = [tri[3 * e], tri[3 * e + 1], tri[3 * e + 2]];
-    ctx.moveTo(...P(a));
-    ctx.lineTo(...P(b));
-    ctx.lineTo(...P(c));
-    ctx.closePath();
-  }
+  for (let e = 0; e < tri.length; e += 3) outline(e);
   ctx.stroke();
 }
 

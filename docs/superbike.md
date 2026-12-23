@@ -54,8 +54,10 @@ chainFin, fork, wheelF, brakeF, fender, bars, rearsets, tank, seat, tail, nose, 
 - FEA panel (`stress.ts`, meshing and plots in `fea.ts`, solver `src/core/fem2d.ts`): plane-stress models of the
   front disc carrier (braking torque in at the ten bobbins, held at the six hub bolts) and the rear sprocket with its
   real teeth (chain pull spread over five seats from the tight run back along the wrap, held at the six studs).
-  Both are 7075-T6, solved once per unit load and scaled by the Forces view's loads. The sprocket mesh is graded
-  (fine round the loaded teeth) and follows the wheel's turn (cached per tight seat). Plots: von Mises contour in
+  Both are 7075-T6, solved for a unit load and scaled by the Forces view's loads. Each stiffness matrix is worked out
+  once (K = L·D·Lᵀ), in small steps while the page is idle after the bike opens (`prepareStress`), so the panel opens
+  with the results; another turn of the wheel (another tight seat) only needs a new load. The results of the
+  convergence study are constants (`CONVERGENCE`) that a test works out again. Plots: von Mises contour in
   bands with an MPa scale, the deformed shape magnified, a teeth close-up and a four-mesh convergence study
   (Δ = the shown mesh against the finest). Peaks are read more than 4.5 / 3 mm from the loaded nodes (Saint-Venant).
   The geometry is shared with the 3D parts: `CARRIER` (brakes.ts), `rearSprocketOutline` / `REAR_SEATS` (chain.ts).

@@ -351,6 +351,7 @@ function createStressPanel(
   let plotIndex = 0;
   let last: { r: StressResult; max: number } | null = null;
   let timer = 0;
+  let pictures = 0;
 
   const warningsEl = h('ul', { class: 'lab-warnings', 'aria-live': 'polite' });
   const checksEl = h('ul', { class: 'chk-list' });
@@ -402,8 +403,13 @@ function createStressPanel(
         ? [h('span', null, '0'), h('span', null, '50 %'), h('span', null, t('stressAllow100'))]
         : [h('span', null, '0'), h('span', null, `${fmt(last.max / 2)}`), h('span', null, `${fmt(last.max)} MPa`)]),
     );
-    drawPlot();
-    onResult(last.r, mode, last.max);
+    // The numbers are there at once; the colours on the model and the plot (thousands of elements) take their time,
+    // each in a turn of its own.
+    window.clearTimeout(pictures);
+    pictures = window.setTimeout(() => {
+      if (last) onResult(last.r, mode, last.max);
+      pictures = window.setTimeout(() => requestAnimationFrame(drawPlot), 30);
+    });
   };
 
   const refresh = (): void => {
@@ -1258,7 +1264,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     // Static views: rotating would move the loaded tooth away from its colours / the part from the gauge.
     playBtn.disabled = isStatic(p);
     playBtn.title = isStatic(p) ? t('stressPaused') : '';
-    if (was === 'stress' && p !== 'stress') scene?.paintStress(null);
+    if (was === 'stress' && p !== 'stress') void scene?.paintStress(null);
     if (was === 'flow' && p !== 'flow') syncFlow();
     if (isStatic(was) && !isStatic(p)) {
       playing = playingBeforeStress;
@@ -1307,8 +1313,9 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           if (panel !== 'stress' || !scene) return;
           const fields = new Map<string, (p: [number, number, number]) => [number, number, number]>();
           for (const f of r.fields) fields.set(f.partId, (p) => rainbow(scaleValue(mode, f.stress(p), f.allowable, max)));
-          scene.paintStress(fields);
-          viewer?.requestRender();
+          const painted = scene.paintStress(fields);
+          void viewer?.warmUp(); // (the first time: the few shaders of this look, in the background)
+          void painted.then((done) => done && viewer?.requestRender());
         },
       )
     : null;
@@ -1455,7 +1462,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     playing = false; // static analysis
     setPanel('stress');
     sheet.open(lt(base.stress.title), stressPanel.el, { kicker: lt(base.title) });
-    stressPanel.refresh();
+    // The panel is on its way before the calculation starts.
+    requestAnimationFrame(() => window.setTimeout(() => panel === 'stress' && stressPanel.refresh()));
     window.setTimeout(() => updateInsets(true, mech.camera.views.iso), 300);
   };
 

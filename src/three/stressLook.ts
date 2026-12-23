@@ -1,0 +1,58 @@
+/**
+ * The materials of the stress view: the parts with a stress field in the colours of their vertices, everything else
+ * faded. They are made once and shared, so the whole view needs only a few shaders, and the materials of the parts
+ * stay as they are: opening and closing it compiles nothing again.
+ */
+import * as THREE from 'three';
+import { readPacked } from './batch';
+
+type Mat = THREE.MeshStandardMaterial;
+
+export class StressLook {
+  private readonly faded = new Map<string, Mat>();
+  private readonly painted = new Map<string, Mat>();
+
+  /** Hardly there, in its own colour. `batched`: for a batch, whose pieces bring their colours along. */
+  fade(own: Mat, batched: boolean): Mat {
+    const key = `${own.uuid}|${batched}`;
+    let m = this.faded.get(key);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, map: own.map, side: own.side, envMapIntensity: own.envMapIntensity ?? 1, vertexColors: own.vertexColors });
+      if (batched) {
+        m.onBeforeCompile = readPacked;
+        m.customProgramCacheKey = () => 'faded batch';
+      }
+      this.faded.set(key, m);
+    }
+    m.color.copy(own.color);
+    // (A plain material has none of these.)
+    m.roughness = own.roughness ?? 1;
+    m.metalness = own.metalness ?? 0;
+    m.opacity = Math.min(own.opacity, 0.12);
+    return cut(m, own);
+  }
+
+  /** Matte and slightly dimmed, so lit faces don't clip to white and the colours stay saturated. */
+  paint(own: Mat): Mat {
+    // (A picture on the part, e.g. the tread of a tyre, still shows through the colours.)
+    const key = [own.map?.uuid, own.side].join('|');
+    let m = this.painted.get(key);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ vertexColors: true, toneMapped: false, roughness: 0.88, metalness: 0, envMapIntensity: 0.22, map: own.map, side: own.side });
+      m.color.setRGB(0.8, 0.8, 0.8);
+      this.painted.set(key, m);
+    }
+    return cut(m, own);
+  }
+
+  dispose(): void {
+    for (const m of [...this.faded.values(), ...this.painted.values()]) m.dispose();
+  }
+}
+
+/** Cut by the section plane like the part itself. */
+function cut(m: Mat, own: Mat): Mat {
+  m.clippingPlanes = own.clippingPlanes;
+  m.clipShadows = own.clipShadows;
+  return m;
+}

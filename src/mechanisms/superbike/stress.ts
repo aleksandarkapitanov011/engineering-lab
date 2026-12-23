@@ -10,14 +10,15 @@
  *    drive hold it. The pull is that of the Forces view: full throttle at the engine speed of the model, in
  *    the chosen gear. Which teeth are loaded follows the wheel's turn.
  *
- * Each model is solved once for a unit load (the response is linear) and scaled. Peak stresses are read away
+ * Each model is worked out once (K = L·D·Lᵀ) and solved for a unit load, which is then scaled (the response is linear);
+ * a new position of the wheel only needs the last, quick part. Peak stresses are read away
  * from the nodes the loads go in at, where a point load gives a stress of the contact, not of the part.
  * A mesh convergence study refines each mesh four times. Units: mm, N, MPa.
  */
 import type { LabWarning, LText, StrengthCheck, StressDef, StressField, StressPlot, StressResult, Vec3 } from '../../core/types';
 import { CARRIER } from './brakes';
 import { CHAIN_Z, PITCH, REAR_SEATS, rearSprocketOutline } from './chain';
-import { contourPlot, convergencePlot, deformedPlot, gridMesh, locator, plateMesh, slot, solvePlate, type Convergence, type NodeLoad, type PlateMesh, type PlateSolution, type PlotView, type Pt, type Region } from './fea';
+import { all, contourPlot, convergencePlot, deformedPlot, gridMesh, loadPlate, locator, plateMesh, plateModel, slot, type Convergence, type NodeLoad, type PlateMesh, type PlateModel, type PlateSolution, type PlotView, type Pt, type Region } from './fea';
 import { bikeForces } from './forces';
 import { GEARS } from './gearbox';
 import { DISC_Z } from './glb';
@@ -71,8 +72,8 @@ function nodesAround(mesh: PlateMesh, c: Pt, r: number, keep: (n: number) => boo
   let nd = Infinity;
   for (let n = 0; n < mesh.x.length; n++) {
     if (!mesh.boundary[n]) continue;
-    const d = Math.hypot(mesh.x[n] - c[0], mesh.y[n] - c[1]);
-    if (d <= r && keep(n)) out.push(n);
+    const d = (mesh.x[n] - c[0]) ** 2 + (mesh.y[n] - c[1]) ** 2;
+    if (d <= r * r && keep(n)) out.push(n);
     if (d < nd) {
       nd = d;
       near = n;
@@ -81,14 +82,19 @@ function nodesAround(mesh: PlateMesh, c: Pt, r: number, keep: (n: number) => boo
   return out.length ? out : [near];
 }
 
-/** The carrier under a unit torque load: 1 N in all, round the axle, split between the ten bobbins. */
-function solveCarrier(h: number): PlateSolution {
+function* carrierModel(h: number): Generator<void, PlateModel> {
   const mesh = plateMesh(carrierRegion(), h);
   const bolts: Pt[] = Array.from({ length: CARRIER.bolts }, (_, i) => {
     const a = (i / CARRIER.bolts) * TAU;
     return [CARRIER.boltR * Math.cos(a), CARRIER.boltR * Math.sin(a)];
   });
-  const fixed = clamped(mesh, bolts, CLAMP.carrier);
+  yield;
+  return yield* plateModel(mesh, { E: AL7075.E, nu: AL7075.nu, t: CARRIER.t }, clamped(mesh, bolts, CLAMP.carrier));
+}
+
+/** The carrier under a unit torque load: 1 N in all, round the axle, split between the ten bobbins. */
+function loadCarrier(model: PlateModel): PlateSolution {
+  const { mesh } = model;
   const loads: NodeLoad[] = [];
   for (let k = 0; k < CARRIER.bobbins; k++) {
     const a = (k / CARRIER.bobbins) * TAU;
@@ -101,8 +107,9 @@ function solveCarrier(h: number): PlateSolution {
       loads.push({ node: n, fx: -f * Math.sin(an), fy: f * Math.cos(an) });
     }
   }
-  return solvePlate(mesh, { E: AL7075.E, nu: AL7075.nu, t: CARRIER.t }, fixed, loads, EXCLUDE.carrier);
+  return loadPlate(model, loads, EXCLUDE.carrier);
 }
+const solveCarrier = (h: number): PlateSolution => loadCarrier(all(carrierModel(h)));
 
 // ------------------------------------------------------------------ the rear sprocket
 
@@ -134,20 +141,13 @@ const sprocketRegion = (): Region => {
 const TOOTH = TAU / Z_R;
 
 /**
- * Graded mesh of the sprocket: m cells per tooth pitch over the loaded teeth (two ahead of seat k0, six back
- * along the wrap) and six elsewhere (enough to keep the teeth); square cells about the teeth, coarser towards the bore.
- * The grid lines run down the middle of the teeth and of the seats, so every tooth meshes the same.
+ * Mesh of the sprocket: m cells per tooth pitch all round, so that one mesh serves every position of the wheel; square
+ * cells about the teeth, coarser towards the bore. The grid lines run down the middle of the teeth and of the seats, so
+ * every tooth meshes the same.
  */
-function sprocketMesh(m: number, k0: number): PlateMesh {
+function sprocketMesh(m: number): PlateMesh {
   const reg = sprocketRegion();
-  const coarse = Math.min(m, 6);
-  const angles: number[] = [];
-  for (let p = 0; p < Z_R; p++) {
-    const d = (((p - k0) % Z_R) + Z_R) % Z_R;
-    const n = d <= 6 || d >= Z_R - 2 ? m : coarse;
-    const a0 = REAR_SEATS.phase + (p - 0.5) * TOOTH;
-    for (let q = 0; q < n; q++) angles.push(a0 + (TOOTH * q) / n);
-  }
+  const angles = Array.from({ length: Z_R * m }, (_, i) => REAR_SEATS.phase + (i / m - 0.5) * TOOTH);
   const drF = (REAR_SEATS.r * TOOTH) / m;
   const rB = REAR_SEATS.r - REAR_SEATS.seat - 4;
   const drC = Math.max(drF, 24 / m);
@@ -175,15 +175,20 @@ export function tightSeat(angle: number): number {
   return ((k % Z_R) + Z_R) % Z_R;
 }
 
-/** The sprocket under a unit chain pull (1 N in all), on the teeth from seat k0 back along the wrap. */
-function solveSprocket(m: number, k0: number): PlateSolution {
-  const mesh = sprocketMesh(m, k0);
-  const h = mesh.h;
+function* sprocketModel(m: number): Generator<void, PlateModel> {
+  const mesh = sprocketMesh(m);
   const studs: Pt[] = Array.from({ length: SPROCKET_R.bolts }, (_, i) => {
     const a = windowAngle(i) - Math.PI / SPROCKET_R.windows;
     return [(SPROCKET_R.pcd / 2) * Math.cos(a), (SPROCKET_R.pcd / 2) * Math.sin(a)];
   });
-  const fixed = clamped(mesh, studs, CLAMP.sprocket);
+  yield;
+  return yield* plateModel(mesh, { E: AL7075.E, nu: AL7075.nu, t: SPROCKET_R.b }, clamped(mesh, studs, CLAMP.sprocket));
+}
+
+/** The sprocket under a unit chain pull (1 N in all), on the teeth from seat k0 back along the wrap. */
+function loadSprocket(model: PlateModel, k0: number): PlateSolution {
+  const { mesh } = model;
+  const h = mesh.h;
   const loads: NodeLoad[] = [];
   TOOTH_SHARE.forEach((share, i) => {
     const a = REAR_SEATS.phase + (k0 + i) * TOOTH;
@@ -201,45 +206,97 @@ function solveSprocket(m: number, k0: number): PlateSolution {
       loads.push({ node: n, fx: w * dir[0], fy: w * dir[1] });
     }
   });
-  return solvePlate(mesh, { E: AL7075.E, nu: AL7075.nu, t: SPROCKET_R.b }, fixed, loads, EXCLUDE.sprocket);
+  return loadPlate(model, loads, EXCLUDE.sprocket);
 }
+const solveSprocket = (m: number, k0: number): PlateSolution => loadSprocket(all(sprocketModel(m)), k0);
 
 // ------------------------------------------------------------------ cached solutions
 
 let carrierShown: PlateSolution | null = null;
 const sprocketShown = new Map<number, PlateSolution>();
-let study: { carrier: Convergence; sprocket: Convergence } | null = null;
 
-const carrierSolution = (): PlateSolution => (carrierShown ??= solveCarrier(CARRIER_H[SHOWN.carrier]));
+/** The two models as shown, worked out in small steps: ahead of time (`prepareStress`), the rest when they are asked for. */
+const carrierSteps = carrierModel(CARRIER_H[SHOWN.carrier]);
+const sprocketSteps = sprocketModel(SPROCKET_M[SHOWN.sprocket]);
+const ready = new Map<Generator<void, PlateModel>, PlateModel>();
+/** One step (a few milliseconds of work); false when there is nothing left. */
+function step(steps: Generator<void, PlateModel>): boolean {
+  if (ready.has(steps)) return false;
+  const { done, value } = steps.next();
+  if (done) ready.set(steps, value);
+  return true;
+}
+const model = (steps: Generator<void, PlateModel>): PlateModel => {
+  while (step(steps));
+  return ready.get(steps)!;
+};
+
+/**
+ * Works the models out while the page has nothing better to do, a little at a time, so that the panel opens with the
+ * results. A timer that comes late means a busy page (the model is loading): it goes first, for a few seconds at most.
+ */
+function prepareStress(): void {
+  let patience = 200;
+  let due = 0;
+  const wait = (ms: number): void => {
+    due = performance.now() + ms;
+    setTimeout(turn, ms);
+  };
+  const turn = (): void => {
+    const from = performance.now();
+    if (from - due > 10 && patience-- > 0) return wait(40);
+    while (performance.now() - from < 6) if (!step(carrierSteps) && !step(sprocketSteps)) return void carrierSolution();
+    wait(12);
+  };
+  wait(300);
+}
+
+const carrierSolution = (): PlateSolution => (carrierShown ??= loadCarrier(model(carrierSteps)));
 const sprocketSolution = (k0: number): PlateSolution => {
   let s = sprocketShown.get(k0);
   if (!s) {
     // Keep the last few positions of the wheel.
     if (sprocketShown.size >= 8) sprocketShown.delete(sprocketShown.keys().next().value!);
-    sprocketShown.set(k0, (s = solveSprocket(SPROCKET_M[SHOWN.sprocket], k0)));
+    sprocketShown.set(k0, (s = loadSprocket(model(sprocketSteps), k0)));
   }
   return s;
 };
 
 /** Peak stresses per unit load on each mesh (the sprocket at its reference position, seat 0 at the tight run). */
-export function convergenceStudy(): { carrier: Convergence; sprocket: Convergence } {
-  if (study) return study;
-  const k0 = tightSeat(0);
+function solveStudy(): { carrier: Convergence; sprocket: Convergence } {
   const c = CARRIER_H.map((h, i) => (i === SHOWN.carrier ? carrierSolution() : solveCarrier(h)));
+  const k0 = tightSeat(0);
   const s = SPROCKET_M.map((m, i) => (i === SHOWN.sprocket ? sprocketSolution(k0) : solveSprocket(m, k0)));
-  study = {
-    carrier: { title: L('Носач на диска', 'Disc carrier'), elements: c.map((r) => r.mesh.tri.length / 3), peak: c.map((r) => r.peak), shown: SHOWN.carrier },
-    sprocket: { title: L('Задно зъбно колело', 'Rear sprocket'), elements: s.map((r) => r.mesh.tri.length / 3), peak: s.map((r) => r.peak), shown: SHOWN.sprocket },
+  const of = (r: PlateSolution[]): Pick<Convergence, 'elements' | 'peak'> => ({ elements: r.map((x) => x.mesh.tri.length / 3), peak: r.map((x) => x.peak) });
+  return {
+    carrier: { ...CONVERGENCE.carrier, ...of(c) },
+    sprocket: { ...CONVERGENCE.sprocket, ...of(s) },
   };
-  return study;
 }
 
+/** What `solveStudy` gives (a test works it out again): eight models would take a phone several seconds. */
+const CONVERGENCE: { carrier: Convergence; sprocket: Convergence } = {
+  carrier: {
+    title: L('Носач на диска', 'Disc carrier'),
+    elements: [2040, 3048, 6192, 10488],
+    peak: [0.0125585065, 0.0140673586, 0.0166898321, 0.0170196233],
+    shown: SHOWN.carrier,
+  },
+  sprocket: {
+    title: L('Задно зъбно колело', 'Rear sprocket'),
+    elements: [2896, 6336, 17288, 33384],
+    peak: [0.0232443256, 0.0241674838, 0.028431126, 0.0273758164],
+    shown: SHOWN.sprocket,
+  },
+};
+
 // Exposed for the tests.
-export { carrierSolution, sprocketSolution, solveCarrier, solveSprocket, ALLOWABLE, AL7075 };
+export { CONVERGENCE, solveStudy, carrierSolution, sprocketSolution, solveCarrier, solveSprocket, ALLOWABLE, AL7075 };
 
 // ------------------------------------------------------------------ the analysis
 
 export function createStress(): StressDef {
+  if (typeof document !== 'undefined') prepareStress();
   return {
     title: L('Якост – FEA', 'Strength – FEA'),
     intro: L(
@@ -335,7 +392,7 @@ export function createStress(): StressDef {
         contourPlot(L('Зъби отблизо', 'Teeth close up'), () => worldView(spr, chainPull, angR, L('Натоварените зъби: σ по фон Мизес', 'The loaded teeth: von Mises σ'), zoom)),
         deformedPlot(L('Зъбно колело – деформация', 'Sprocket – deformation'), () => worldView(spr, chainPull, angR, L('Задно зъбно колело: деформирана форма', 'Rear sprocket: deformed shape'))),
         convergencePlot(L('Сходимост на мрежата', 'Mesh convergence'), () => {
-          const s = convergenceStudy();
+          const s = CONVERGENCE;
           return [
             { ...s.carrier, peak: s.carrier.peak.map((p) => p * bobbinTotal) },
             { ...s.sprocket, peak: s.sprocket.peak.map((p) => p * chainPull) },
