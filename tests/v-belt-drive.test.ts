@@ -19,6 +19,7 @@ import { pointAt, tensionLoop } from '../src/mechanisms/v-belt-drive/closeup';
 import { stressModel, IRON_ALLOW } from '../src/mechanisms/v-belt-drive/stress';
 import { ALLOWED_DEG, mountedOf } from '../src/mechanisms/v-belt-drive/mounting';
 import { failureTorques } from '../src/mechanisms/v-belt-drive/overload';
+import { BELT_LIFE, fatigueOf } from '../src/mechanisms/v-belt-drive/fatigue';
 
 type P3 = [number, number, number];
 
@@ -296,6 +297,26 @@ describe('V-belt drive', () => {
     const r = study.evaluate({ load: f.belts * 1.01 }, P.RPM);
     expect(JSON.stringify(r.warnings)).toMatch(/slip/);
     expect(r.marks?.some((m) => m.partId === 'belts')).toBe(true);
+  });
+
+  it('fatigue: the belt life peaks at the right tension, the shaft hardly tires', () => {
+    const at = (k: number, t = 30) => fatigueOf(P.D0, P.POWER_KW, k, t).belt.hours;
+    // Calibrated at the model; slack belts slip and burn, tight ones tire, heat halves the life every 10 °C.
+    expect(at(1)).toBeCloseTo(BELT_LIFE.hours, 6);
+    expect(at(0.7)).toBeLessThan(at(1) / 20);
+    expect(at(1.5)).toBeLessThan(at(1) / 4);
+    expect(at(1, 40)).toBeCloseTo(at(1) / 2, 6);
+    const f = fatigueOf(P.D0, P.POWER_KW, 1, 30);
+    expect(f.belt.peak[0]).toBeGreaterThan(f.belt.peak[1]);
+    expect(f.shaft.S).toBeGreaterThan(5);
+    expect(f.shaft.N).toBe(Infinity);
+    const st = vBeltDrive.fatigue!;
+    expect(st.evaluate(st.presets![0].values, P.RPM).warnings.map((w) => w.level)).toEqual(['ok']);
+    for (const pr of st.presets!.slice(1)) {
+      const r = st.evaluate(pr.values, P.RPM);
+      expect(r.warnings.some((w) => w.level === 'error')).toBe(true);
+      expect(JSON.stringify(r.values)).not.toMatch(/NaN|Infinity/);
+    }
   });
 
   it('draws every sheet', () => {
