@@ -552,6 +552,38 @@ export class MechanismScene {
     }
   }
 
+  /** What each mesh and part looked like before `wear`. */
+  private undressed: { mats: Map<THREE.Mesh, THREE.Material>; hidden: THREE.Object3D[] } | null = null;
+
+  /**
+   * Draws every part with one material (e.g. coloured by the pressure of the air on it), without the parts in `hidden`.
+   * Null: the parts' own materials again. Set the normal look first (no highlight, no stress field).
+   */
+  wear(material: THREE.Material | null, hidden: string[] = []): void {
+    const was = this.undressed;
+    if (was) {
+      for (const [m, mat] of was.mats) m.material = mat;
+      for (const o of was.hidden) o.visible = true;
+      this.batch?.wear(null);
+      this.undressed = null;
+    }
+    if (!material) return;
+    const drawn = this.batch?.wear(material);
+    const now: NonNullable<MechanismScene['undressed']> = { mats: new Map(), hidden: [] };
+    for (const [id, p] of this.parts) {
+      if (hidden.includes(id) && p.wrapper.visible) {
+        p.wrapper.visible = false;
+        now.hidden.push(p.wrapper);
+      }
+      for (const m of p.meshes) {
+        if (drawn?.has(m)) continue;
+        now.mats.set(m, m.material as THREE.Material);
+        m.material = material;
+      }
+    }
+    this.undressed = now;
+  }
+
   /** The solid pieces of a part cast shadows, as built (its glass and decals never do). */
   private castShadows(p: PartInstance, on: boolean): void {
     p.meshes.forEach((m, i) => (m.castShadow = on && p.def.castShadow !== false && !p.mats[i].transparent));
@@ -866,6 +898,7 @@ export class MechanismScene {
   }
 
   dispose(): void {
+    this.wear(null);
     this.batch?.dispose();
     this.batch = null;
     this.showGhost(null);

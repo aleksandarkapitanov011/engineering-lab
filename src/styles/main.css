@@ -4326,3 +4326,13 @@ input[type='range'] {
     opacity: 0.25;
   }
 }
+
+/* ---------- Flow (CFD) panel ---------- */
+.flow-legend .fem-legend-bar,
+.flow-legend .fem-legend-labels {
+  margin-right: 0;
+}
+
+.flow-legend .lab-hint {
+  margin: 0 0 4px;
+}

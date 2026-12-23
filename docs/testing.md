@@ -16,6 +16,7 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 | `part-copies.test.ts` | copies of a built part share geometry and textures and own the rest; each part is built once |
 | `parts-pack.test.ts` | the finished-model file gives back what was written; the shipped one, its part pictures and drawing views are made from the current code (else run `node scripts/bake-model.mjs superbike`, about 40 s) |
 | `forces`, `stress`, `mounting`, `measure`, `closeup`, `slip` | gear panels against hand calculations |
+| `superbike-flow.test.ts` | the shipped flow file: complete, plausible (stagnation, wake, moving road, c·A), force ∝ V², power ∝ V³ |
 | `gearbox-mesh.test.ts` | the teeth of both gearbox stages never overlap in 3D while turning |
 | `helical-bevel`, `bevel-gear`, `drawings`, `gearbox-drawings` | models and drawings |
 | `i18n.test.ts` | no Cyrillic in English mode |

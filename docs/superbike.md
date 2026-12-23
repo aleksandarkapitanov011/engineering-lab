@@ -59,6 +59,18 @@ chainFin, fork, wheelF, brakeF, fender, bars, rearsets, tank, seat, tail, nose, 
   bands with an MPa scale, the deformed shape magnified, a teeth close-up and a four-mesh convergence study
   (Δ = the shown mesh against the finest). Peaks are read more than 4.5 / 3 mm from the loaded nodes (Saint-Venant).
   The geometry is shared with the 3D parts: `CARRIER` (brakes.ts), `rearSprocketOutline` / `REAR_SEATS` (chain.ts).
+- CFD panel (`flow.ts`, drawn by `src/three/flowOverlay.ts`): the air round the bike with a tucked rider, 50–300 km/h.
+  The flow is calculated offline (`node scripts/bake-flow.mjs`, 5–10 min on a graphics card with WebGPU; sources in
+  `scripts/cfd/`) and shipped as `public/models/superbike.flow` (0.7 MB, loaded when the panel is first opened). It holds
+  ratios (u/V, c_p), which hardly change with the speed, so the app scales them by ½ρV². Run the script again after a
+  change to the outside of the bike or to the rider (`scripts/cfd/rider.ts`); `--pack` only packs the last result again.
+  - Method: lattice Boltzmann D3Q19, regularised, Smagorinsky; 448 × 150 × 169 cells of 16 mm; moving road, turning
+    wheels; walls slip with a little friction (the real boundary layer is thinner than a cell) and stick at sharp edges.
+  - Drag: from the balance of momentum on a box round the bike (`balance.ts`), not from the forces on the wall cells,
+    which this wall model does not give reliably (they add up to about twice as much). A cube gives c = 1.02 that way
+    (known ≈ 1.05). The bike: c·A = 0.36 m², A = 0.53 m²; the rest of the app uses the usual 0.32 m² (`physics.ts`).
+  - Simplified: solid radiator, mannequin rider, details below 16 mm lost, no side wind. No lift is shown: it was not
+    checked against anything known.
 - Drawings (`drawing.ts`, `drawings/`): kinematic diagram, general view 1:10, assembly drawings of the engine, the
   gearbox with the clutch, the rear suspension with the chain, and the front end – drawn in ink from the 3D model.
 - Theory (`theory.ts`, `theoryMore.ts`, `theoryRide.ts`, figures in `theoryFigs.ts` and `theoryFigs2.ts` – `theoryFigs4.ts`, numbers in

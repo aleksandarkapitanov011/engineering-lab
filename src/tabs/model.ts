@@ -6,7 +6,7 @@
  */
 import type * as THREE from 'three';
 import type { AppContext, TabSpec, TabView } from '../app/context';
-import type { CloseUpDef, CloseUpOverlay, ForceGroup, ForcesDef, LabDef, LabParam, LabResult, MeasureOverlay, Mechanism, PaintDef, MountingDef, MountingOverlay, MountingResult, PartDef, StrengthCheck, StressDef, StressResult } from '../core/types';
+import type { CloseUpDef, CloseUpOverlay, FlowDef, FlowOverlay3D, FlowState, ForceGroup, ForcesDef, LabDef, LabParam, LabResult, LabValue, MeasureOverlay, Mechanism, PaintDef, MountingDef, MountingOverlay, MountingResult, PartDef, StrengthCheck, StressDef, StressPlot, StressResult } from '../core/types';
 import { solveSpeeds } from '../core/kinematics';
 import { fmt, lt, t, tr } from '../i18n';
 import { Viewer, webglAvailable } from '../three/viewer';
@@ -449,6 +449,130 @@ function createStressPanel(
   return { el, refresh };
 }
 
+/** Flow panel (CFD): the speed, what is shown, the colour scales, numbers and plots. */
+function createFlowPanel(def: FlowDef, onChange: (s: FlowState, moved: boolean) => void): { el: HTMLElement; open(): Promise<boolean>; state: FlowState } {
+  const values: Record<string, number> = { [def.speed.id]: def.speed.default };
+  const state: FlowState = { speed: def.speed.default, view: def.views[0].id, fixed: true, lines: def.lines(def.views[0].id) };
+  let plotIndex = 0;
+  let ready = false;
+  const chips = (list: [string, string][], pick: (id: string) => void): HTMLElement =>
+    h('div', { class: 'lab-choice', role: 'group' }, ...list.map(([id, label]) => h('button', { class: 'chip', 'data-id': id, onclick: () => pick(id) }, label)));
+  const press = (group: HTMLElement, id: string): void => group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+
+  const status = h('p', { class: 'lab-hint', 'aria-live': 'polite' }, t('flowLoading'));
+  const hintEl = h('p', { class: 'lab-hint' });
+  const slowEl = h('p', { class: 'lab-hint' }, t('flowSlow').replace('{n}', String(def.slowed)));
+  const legendsEl = h('div');
+  const warningsEl = h('ul', { class: 'lab-warnings', 'aria-live': 'polite' });
+  const valuesEl = h('dl', { class: 'lab-values' });
+  const noteEl = h('p', { class: 'lab-hint' });
+  /** The two main numbers, right under the speed. */
+  const mainEl = h('dl', { class: 'lab-values' });
+  const canvas = h('canvas', { class: 'fem-canvas', role: 'img' }) as HTMLCanvasElement;
+  const viewChips = chips(def.views.map((v) => [v.id, lt(v.label)]), (id) => {
+    state.view = id;
+    state.lines = def.lines(id);
+    refresh(true);
+  });
+  const linesChip = h('button', { class: 'chip', onclick: () => ((state.lines = !state.lines), refresh()) }, t('flowLines'));
+  viewChips.append(linesChip);
+  const scaleChips = chips([['fixed', t('flowFixed')], ['follow', t('flowFollow')]], (id) => {
+    state.fixed = id === 'fixed';
+    refresh();
+  });
+  const plotChips = h('div', { class: 'lab-choice', role: 'group' });
+  let plots: StressPlot[] = [];
+  const drawPlot = (): void => {
+    const w = canvas.clientWidth;
+    if (!plots.length || !canvas.isConnected) return;
+    if (w === 0) return void requestAnimationFrame(drawPlot);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(260 * dpr);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    plots[plotIndex].draw(ctx, w, 260, (v) => cssColour(rainbow(v)));
+  };
+  const refresh = (moved = false): void => {
+    press(viewChips, state.view);
+    linesChip.setAttribute('aria-pressed', String(state.lines));
+    press(scaleChips, state.fixed ? 'fixed' : 'follow');
+    slowEl.hidden = !state.lines;
+    const view = def.views.find((v) => v.id === state.view)!;
+    hintEl.textContent = view.hint ? lt(view.hint) : '';
+    if (!ready) return;
+    const r = def.evaluate(state);
+    legendsEl.replaceChildren(
+      ...r.legends.map((l) =>
+        h(
+          'div',
+          { class: 'fem-legend flow-legend' },
+          h('div', { class: 'lab-hint' }, lt(l.title)),
+          h('div', { class: 'fem-legend-bar', style: `background:${legendGradient()}` }),
+          h('div', { class: 'fem-legend-labels' }, ...l.labels.map((s) => h('span', null, s))),
+        ),
+      ),
+    );
+    warningsEl.replaceChildren(...warningList(r.warnings));
+    // (These texts come in the current language already.)
+    const rows = (list: LabValue[]): HTMLElement[] => list.flatMap((v) => [h('dt', null, lt(v.label)), h('dd', null, v.value)]);
+    mainEl.replaceChildren(...rows(r.values.slice(0, 2)));
+    valuesEl.replaceChildren(...rows(r.values.slice(2)));
+    plots = r.plots;
+    plotChips.replaceChildren(
+      ...plots.map((p, i) =>
+        h('button', { class: 'chip', 'data-id': String(i), 'aria-pressed': String(i === plotIndex), onclick: () => ((plotIndex = i), press(plotChips, String(i)), drawPlot()) }, lt(p.label)),
+      ),
+    );
+    drawPlot();
+    onChange(state, moved);
+  };
+  const controls = paramControls([def.speed], values, () => {
+    state.speed = values[def.speed.id];
+    refresh();
+  });
+  const results = h(
+    'div',
+    { hidden: true },
+    legendsEl,
+    h('div', { class: 'info-label', style: 'margin-top:10px' }, t('flowScale')),
+    scaleChips,
+    warningsEl,
+    h('div', { class: 'info-label', style: 'margin-top:12px' }, t('flowValues')),
+    valuesEl,
+    h('div', { class: 'info-label', style: 'margin-top:12px' }, t('flowPlots')),
+    plotChips,
+    canvas,
+    noteEl,
+  );
+  const el = h('div', { class: 'lab' }, ...controls.els, mainEl, viewChips, hintEl, slowEl, status, results, h('p', { class: 'lab-intro' }, lt(def.intro)));
+  return {
+    el,
+    state,
+    async open() {
+      refresh();
+      if (!ready) {
+        status.hidden = false;
+        status.textContent = t('flowLoading');
+        try {
+          await def.load();
+        } catch (e) {
+          console.warn(e);
+          status.textContent = t('flowError');
+          return false;
+        }
+        ready = true;
+        results.hidden = false;
+        noteEl.textContent = lt(def.note());
+      }
+      status.hidden = true;
+      refresh(true);
+      return true;
+    },
+  };
+}
+
 type PaintFinish = 'gloss' | 'metallic' | 'matte';
 /** How each finish sets the paint (gloss: the model's own clear-coated paint). */
 const FINISH: Record<Exclude<PaintFinish, 'gloss'>, { metalness: number; roughness: number; clearcoat: number; clearcoatRoughness: number }> = {
@@ -670,10 +794,10 @@ function createMountPanel(
   return { el, refresh };
 }
 
-type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure' | 'color';
+type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure' | 'flow' | 'color';
 
 /** Panels that show a static state: the animation is paused while they are open. */
-const isStatic = (p: Panel): boolean => p === 'stress' || p === 'measure';
+const isStatic = (p: Panel): boolean => p === 'stress' || p === 'measure' || p === 'flow';
 /** Panels that zoom in on the working zone. */
 const isZoomed = (p: Panel): boolean => p === 'closeup' || p === 'mount' || p === 'measure';
 
@@ -749,6 +873,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const forcesBtn = base.forces ? toolBtn(icons.forces, t('forces')) : null;
   const closeUpBtn = base.closeUp ? toolBtn(icons.mesh, t('closeUp')) : null;
   const stressBtn = base.stress ? toolBtn(icons.stress, t('stress')) : null;
+  const flowBtn = base.flow ? toolBtn(icons.flow, t('flow')) : null;
   const mountBtn = base.mounting ? toolBtn(icons.mount, t('mount')) : null;
   const measureBtn = base.measure ? toolBtn(icons.caliper, t('measure')) : null;
   const colorBtn = base.paint ? toolBtn(icons.palette, t('color')) : null;
@@ -795,7 +920,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     }
   };
   // Two groups: what you see (parts, exploded, labels, section) and the analyses.
-  const analysis = [labBtn, forcesBtn, closeUpBtn, stressBtn, mountBtn, measureBtn, colorBtn].filter((b): b is HTMLButtonElement => !!b);
+  const analysis = [labBtn, forcesBtn, closeUpBtn, stressBtn, flowBtn, mountBtn, measureBtn, colorBtn].filter((b): b is HTMLButtonElement => !!b);
   const toolList = h(
     'div',
     { class: 'tool-rail' },
@@ -845,6 +970,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   let playingBeforeStress = true;
   let overlay: CloseUpOverlay | null = null;
   let mountOverlay: MountingOverlay | null = null;
+  let flowOverlay: FlowOverlay3D | null = null;
   let mountResult: MountingResult | null = null;
 
   const playBtn = h('button', { class: 'play-btn', 'aria-label': t('pause') });
@@ -1076,6 +1202,28 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     viewer.requestRender();
   };
 
+  /** Shows (or takes away) the air round the model, on the scene as it is now. */
+  const syncFlow = (): void => {
+    if (flowOverlay) scene?.wear(null);
+    flowOverlay?.dispose();
+    flowOverlay = null;
+    if (panel !== 'flow' || !viewer || !scene || !flowReady) return;
+    flowOverlay = mech.flow!.createOverlay();
+    flowOverlay.set(flowPanel!.state);
+    viewer.scene.add(flowOverlay.object);
+    scene.wear(flowOverlay.skin, flowOverlay.hidden);
+    flowOverlay.place(scene.root.position);
+    viewer.requestRender();
+  };
+  let flowReady = false;
+  const showFlowView = (): void => {
+    const cam = base.flow?.views.find((v) => v.id === flowPanel?.state.view)?.camera;
+    if (!viewer || panel !== 'flow' || !cam) return;
+    updateInsets();
+    viewer.viewFrom(cam.dir, cam.target, cam.radius, true);
+    markView(null);
+  };
+
   /** Creates / removes the measuring instrument and keeps it in step with the panel. */
   const syncMeasure = (): void => {
     const want = panel === 'measure' && !!viewer && !!mech.measure;
@@ -1104,12 +1252,14 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     forcesBtn?.setAttribute('aria-pressed', String(p === 'forces'));
     closeUpBtn?.setAttribute('aria-pressed', String(p === 'closeup'));
     stressBtn?.setAttribute('aria-pressed', String(p === 'stress'));
+    flowBtn?.setAttribute('aria-pressed', String(p === 'flow'));
     mountBtn?.setAttribute('aria-pressed', String(p === 'mount'));
     measureBtn?.setAttribute('aria-pressed', String(p === 'measure'));
     // Static views: rotating would move the loaded tooth away from its colours / the part from the gauge.
     playBtn.disabled = isStatic(p);
     playBtn.title = isStatic(p) ? t('stressPaused') : '';
     if (was === 'stress' && p !== 'stress') scene?.paintStress(null);
+    if (was === 'flow' && p !== 'flow') syncFlow();
     if (isStatic(was) && !isStatic(p)) {
       playing = playingBeforeStress;
       viewer?.requestRender();
@@ -1161,6 +1311,15 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           viewer?.requestRender();
         },
       )
+    : null;
+
+  const flowPanel = base.flow
+    ? createFlowPanel(base.flow, (state, moved) => {
+        if (panel !== 'flow') return;
+        flowOverlay?.set(state);
+        viewer?.requestRender();
+        if (moved) window.setTimeout(showFlowView, 60);
+      })
     : null;
 
   const mountPanel = base.mounting
@@ -1300,6 +1459,26 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     window.setTimeout(() => updateInsets(true, mech.camera.views.iso), 300);
   };
 
+  const openFlow = (): void => {
+    if (!base.flow || !flowPanel) return;
+    clearSelection();
+    if (!isStatic(panel)) playingBeforeStress = playing;
+    playing = false; // the calculation is for the bike as it stands
+    if (exploded) explodeBtn.click();
+    if (section) sectionBtn.click();
+    if (motionId) {
+      motionId = null;
+      applyMotion();
+    }
+    setPanel('flow');
+    sheet.open(lt(base.flow.title), flowPanel.el, { kicker: lt(base.title) });
+    void flowPanel.open().then((ok) => {
+      flowReady ||= ok;
+      if (ok && panel === 'flow') syncFlow();
+    });
+    window.setTimeout(showFlowView, 300);
+  };
+
   const openColor = (): void => {
     clearSelection();
     setPanel('color');
@@ -1309,6 +1488,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
 
   labBtn?.addEventListener('click', () => (panel === 'lab' ? sheet.close() : openLab()));
   stressBtn?.addEventListener('click', () => (panel === 'stress' ? sheet.close() : openStress()));
+  flowBtn?.addEventListener('click', () => (panel === 'flow' ? sheet.close() : openFlow()));
   closeUpBtn?.addEventListener('click', () => (panel === 'closeup' ? sheet.close() : openCloseUp()));
   mountBtn?.addEventListener('click', () => (panel === 'mount' ? sheet.close() : openMount()));
   measureBtn?.addEventListener('click', () => (panel === 'measure' ? sheet.close() : openMeasure()));
@@ -1321,7 +1501,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     clearSelection();
     viewer?.requestRender();
     if (isZoomed(was)) updateInsets(true, mech.camera.views.iso);
-    else updateInsets(was === 'lab' || was === 'forces' || was === 'stress');
+    else updateInsets(was === 'lab' || was === 'forces' || was === 'stress' || was === 'flow', was === 'flow' ? mech.camera.views.iso : undefined);
   });
 
   playBtn.addEventListener('click', () => {
@@ -1434,6 +1614,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     else selected = null;
     if (panel === 'forces') forcesPanel?.refresh();
     if (panel === 'stress') stressPanel?.refresh();
+    if (panel === 'flow') syncFlow();
     if (panel === 'measure') {
       scene.focus(mech.measure?.focusParts ?? null);
       measureOverlay?.dispose();
@@ -1507,8 +1688,10 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           if (arrows) arrows.group.position.copy(s.root.position);
           if (overlay) closeUpPanel?.setContacts(overlay.update(s.inputAngle).contacts);
           mountOverlay?.update(s.inputAngle);
+          flowOverlay?.place(s.root.position);
+          const blowing = flowOverlay?.update(dt) ?? false;
           updateCallouts();
-          return anim || (playing && rpm > 0);
+          return anim || blowing || (playing && rpm > 0);
         }),
         (() => {
           // Turning the model by hand leaves the named view.
@@ -1564,6 +1747,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     mountOverlay = null;
     measureOverlay?.dispose();
     measureOverlay = null;
+    flowOverlay?.dispose();
+    flowOverlay = null;
     viewer?.dispose();
     scene = null;
     arrows = null;
