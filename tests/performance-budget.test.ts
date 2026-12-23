@@ -23,6 +23,7 @@ const BUDGET: Record<string, { triangles: number; meshes: number }> = {
   'bearing-unit': { triangles: 84000, meshes: 40 },
   'jaw-coupling': { triangles: 90000, meshes: 30 },
   'v-belt-drive': { triangles: 145000, meshes: 50 },
+  'chain-drive': { triangles: 155000, meshes: 55 },
 };
 /** Ceiling for any procedural model on a mid-range phone. */
 const MAX = { triangles: 300000, meshes: 150 };

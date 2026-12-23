@@ -26,7 +26,7 @@ describe('catalogue folders', () => {
     expect(entriesIn('shafts').map((e) => e.id)).toEqual(['gear-shaft']);
     expect(entriesIn('bearings').map((e) => e.id)).toEqual(['bearing-unit']);
     expect(entriesIn('couplings').map((e) => e.id)).toEqual(['jaw-coupling']);
-    expect(entriesIn('belt-chain').map((e) => e.id)).toEqual(['v-belt-drive']);
+    expect(entriesIn('belt-chain').map((e) => e.id)).toEqual(['v-belt-drive', 'chain-drive']);
     expect(sectionOf('gears')).toBe('basics');
   });
 

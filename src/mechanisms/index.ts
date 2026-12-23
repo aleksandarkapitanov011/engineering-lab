@@ -22,6 +22,7 @@ import { jawCoupling } from './jaw-coupling';
 import { couplingsPreview } from './jaw-coupling/preview';
 import { vBeltDrive } from './v-belt-drive';
 import { beltChainPreview } from './v-belt-drive/preview';
+import { chainDrive } from './chain-drive';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -151,8 +152,8 @@ registerCategory({
   id: 'belt-chain',
   title: { bg: 'Ремъчни и верижни предавки', en: 'Belt and chain drives' },
   subtitle: {
-    bg: 'Клинови ремъци от двигател към вентилатор: предавателно отношение, брой ремъци, опъване',
-    en: 'V-belts from a motor to a fan: ratio, number of belts, tension',
+    bg: 'Клинови ремъци към вентилатор и ролкова верига към транспортьор: отношение, брой ремъци, опъване, стъпка, провисване',
+    en: 'V-belts to a fan and a roller chain to a conveyor: ratio, number of belts, tension, pitch, sag',
   },
   thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
     <circle ${line} cx="34" cy="40" r="22"/><circle ${line} cx="92" cy="40" r="14"/>
@@ -174,4 +175,5 @@ registerEntry(gearShaft);
 registerEntry(bearingUnit);
 registerEntry(jawCoupling);
 registerEntry(vBeltDrive);
+registerEntry(chainDrive);
 registerEntry(superbike);
