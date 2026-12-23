@@ -16,6 +16,7 @@ import { chainDrive } from '../src/mechanisms/chain-drive';
 import * as P from '../src/mechanisms/chain-drive/params';
 import { driveChain, SEAT_R } from '../src/mechanisms/chain-drive/parts';
 import * as LD from '../src/mechanisms/chain-drive/loads';
+import { tensionAt, teethCarrying } from '../src/mechanisms/chain-drive/closeup';
 
 describe('Roller chain drive', () => {
   it('is registered in the belt and chain drives folder', () => {
@@ -202,5 +203,27 @@ describe('Roller chain drive', () => {
     expect(rest.warnings.some((w) => w.level === 'warn')).toBe(true);
     expect(rest.arrows.find((a) => a.group === 'shafts')!.magnitude).toBeGreaterThan(1500);
     for (const a of r.arrows) expect(a.magnitude).toBeGreaterThan(0);
+  });
+
+  it('the close-up: the tension falls tooth by tooth on the small sprocket, rises on the large one', () => {
+    const s = LD.chainState(P.D0, P.POWER_KW);
+    const L = P.LOOP;
+    // F₁ along the tight side, F₂ along the slack side.
+    expect(tensionAt(s, L.total - L.lU / 2)).toBe(s.F1);
+    expect(tensionAt(s, L.lA1 + L.lS / 2)).toBe(s.F2);
+    // Round the small sprocket it only falls, round the large one it only rises.
+    const small = Array.from({ length: Math.floor(L.lA1) }, (_, k) => tensionAt(s, k + 0.5));
+    const large = Array.from({ length: Math.floor(L.lA2) }, (_, k) => tensionAt(s, L.lA1 + L.lS + k + 0.5));
+    for (let k = 1; k < small.length; k++) expect(small[k]).toBeLessThan(small[k - 1]);
+    for (let k = 1; k < large.length; k++) expect(large[k]).toBeGreaterThanOrEqual(large[k - 1]);
+    expect(small[0]).toBeCloseTo(s.F2 + (s.F1 - s.F2) * LD.toothShare(P.Z1), 6);
+    // Most of the pull is taken by the first teeth: fewer than in the wrap.
+    expect(teethCarrying(P.Z1)).toBeLessThan(L.lA1);
+    const c = chainDrive.closeUp!.createOverlay();
+    const counts = Array.from({ length: 60 }, (_, i) => c.update(i * 0.37).contacts);
+    expect(Math.max(...counts)).toBe(Math.round(s.F1));
+    expect(Math.min(...counts)).toBe(Math.round(s.F2));
+    c.dispose();
+    expect(JSON.stringify(chainDrive.closeUp!.facts(P.D0.n1))).not.toMatch(/NaN|Infinity/);
   });
 });
