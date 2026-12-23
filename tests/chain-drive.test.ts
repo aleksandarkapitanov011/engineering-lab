@@ -21,6 +21,7 @@ import { KEY_ALLOW, STEEL_ALLOW, chainAllow, stressModel } from '../src/mechanis
 import { LIMIT, NOMINAL, ORDER_AT, elongationOf, rollersAt } from '../src/mechanisms/chain-drive/measure';
 import { ANGLE_ALLOWED, mountedOf } from '../src/mechanisms/chain-drive/mounting';
 import { failureTorques } from '../src/mechanisms/chain-drive/overload';
+import { CHAIN_REQUIRED, fatigueOf } from '../src/mechanisms/chain-drive/fatigue';
 
 type P3 = [number, number, number];
 
@@ -319,5 +320,23 @@ describe('Roller chain drive', () => {
     expect(r.warnings.length).toBeGreaterThan(0);
     const past = ov.evaluate({ load: f.chainBreak + 1 }, P.D0.n1);
     expect(JSON.stringify(past.values)).not.toMatch(/NaN/);
+  });
+
+  it('fatigue: oiled, the chain wears out before its plates tire; dry, within weeks', () => {
+    const f = fatigueOf(P.D0, P.POWER_KW, 1);
+    expect(f.chain.wears).toBe(true);
+    expect(f.chain.hours).toBeGreaterThan(CHAIN_REQUIRED);
+    // The plates last the rated 15 000 h where their stress reaches that of the rated pull, longer below it.
+    expect(f.chain.plateHours).toBeCloseTo(15000 * (f.chain.sigmaR / f.chain.sigma) ** 6, 6);
+    expect(f.chain.plateHours).toBeGreaterThan(15000);
+    expect(fatigueOf(P.D0, P.POWER_KW, 3).chain.hours).toBeLessThan(0.1 * f.chain.hours);
+    expect(fatigueOf(P.D0, 11, 1).chain.wears).toBe(false);
+    // The drum shaft is far below its endurance limit.
+    expect(Number.isFinite(f.shaft.N)).toBe(false);
+    expect(f.shaft.S).toBeGreaterThan(1.5);
+    const fat = chainDrive.fatigue!;
+    expect(fat.evaluate(fat.presets![0].values, P.D0.n1).warnings[0].level).toBe('ok');
+    expect(fat.evaluate(fat.presets![2].values, P.D0.n1).warnings[0].level).toBe('error');
+    for (const pr of fat.presets!) expect(JSON.stringify(fat.evaluate(pr.values, P.D0.n1).values)).not.toMatch(/NaN|Infinity/);
   });
 });
