@@ -13,6 +13,7 @@ import { drawings } from './drawings';
 import { coverSketch } from './coverSketch';
 import { vBeltPreview } from './preview';
 import { BELT_Z, D0, D1, D2, FAN, type Drive } from './params';
+import { createLab } from './lab';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -75,4 +76,7 @@ export function mechanismFor(d: Drive): Mechanism {
   };
 }
 
-export const vBeltDrive: Mechanism = mechanismFor(D0);
+export const vBeltDrive: Mechanism = {
+  ...mechanismFor(D0),
+  lab: createLab(mechanismFor),
+};

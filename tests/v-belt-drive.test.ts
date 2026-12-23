@@ -14,6 +14,7 @@ import { GDT_NOTES } from '../src/ui/gdt';
 import { createMaterialKit } from '../src/three/materials';
 import { vBeltDrive } from '../src/mechanisms/v-belt-drive';
 import * as P from '../src/mechanisms/v-belt-drive/params';
+import * as LD from '../src/mechanisms/v-belt-drive/loads';
 
 describe('V-belt drive', () => {
   it('is registered in the belt and chain drives folder', () => {
@@ -128,6 +129,43 @@ describe('V-belt drive', () => {
     // A small turn moves the mark by the same arc as the pulley’s datum circle.
     const small = 0.05;
     expect(at(small).distanceTo(p0)).toBeCloseTo((small * P.D1) / 2, 0);
+  });
+
+  it('runs the belts: the grip is the service factor at T₀, the pull goes to the front bearing', () => {
+    const s = LD.beltState(P.D0, P.POWER_KW, 1);
+    // At T₀ the belts grip exactly the design power, so the reserve at the rated power is Ks.
+    expect(s.slipSafety).toBeCloseTo(P.KS, 2);
+    expect(LD.beltState(P.D0, P.D0.Pd, 1).slipSafety).toBeCloseTo(1, 2);
+    // The strands split the mean tension T₀/0.9 by the effective pull.
+    expect(s.F1 - s.F2).toBeCloseTo(s.Fu, 6);
+    expect((s.F1 + s.F2) / 2).toBeCloseTo(P.D0.forces.T0 / 0.9, 6);
+    // The tight strand is the lower one, and both pull the motor pulley towards the fan (up and to the left).
+    expect(LD.STRANDS.tight.atMotor[1]).toBeLessThan(LD.STRANDS.slack.atMotor[1]);
+    expect(s.onMotor[0]).toBeLessThan(0);
+    // The front bearing carries more than the whole pull (the pulley hangs out), the rear one little.
+    expect(s.front).toBeGreaterThan(s.shaftLoad);
+    expect(s.rear).toBeLessThan(0.3 * s.front);
+    expect(s.lifeFront).toBeGreaterThan(LD.L10H_REQUIRED);
+    // A new set left at 1.5·T₀ wears the front bearing out before a fan’s five years.
+    expect(LD.beltState(P.D0, P.POWER_KW, 1.5).lifeFront).toBeLessThan(LD.L10H_REQUIRED);
+  });
+
+  it('the lab rebuilds the drive and finds what limits it', () => {
+    const lab = vBeltDrive.lab!;
+    const at = (i: number) => lab.evaluate(lab.presets[i].values);
+    const by = (i: number, level: string) => at(i).warnings.filter((w) => w.level === level).map((w) => w.text.en ?? '');
+    expect(at(0).warnings[0].level).toBe('ok');
+    // A new set at 1.5·T₀ wears the front bearing, slack belts slip, 2·T₀ is over the limit.
+    expect(by(1, 'warn').some((t) => t.startsWith('The front bearing'))).toBe(true);
+    expect(by(2, 'error').some((t) => t.startsWith('At 0.70·T₀'))).toBe(true);
+    expect(by(3, 'warn').some((t) => t.startsWith('2.00·T₀'))).toBe(true);
+    // 11 kW needs a third belt; the two-pole motor needs only one but spins the fan twice as fast.
+    expect(by(4, 'error').some((t) => t.includes('→ 3 belts'))).toBe(true);
+    expect(by(5, 'info').some((t) => t.startsWith('1 belt is enough'))).toBe(true);
+    expect(by(5, 'warn').some((t) => t.includes('8.00 times'))).toBe(true);
+    // The rebuilt model follows the configuration.
+    expect(at(5).mechanism.maxInputRpm).toBe(2900);
+    for (let i = 0; i < lab.presets.length; i++) expect(JSON.stringify(at(i).values)).not.toMatch(/NaN|Infinity/);
   });
 
   it('draws every sheet', () => {
