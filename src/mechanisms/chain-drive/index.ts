@@ -18,6 +18,7 @@ import { createForces } from './forces';
 import { createCloseUp } from './closeup';
 import { createStress } from './stress';
 import { createMeasure } from './measure';
+import { createMounting } from './mounting';
 import { CHAIN, CHAIN_Z, D0, DRUM, Z1, Z2, type Drive } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -82,6 +83,7 @@ export function mechanismFor(d: Drive): Mechanism {
     forces: createForces(d),
     closeUp: createCloseUp(d),
     stress: createStress(d),
+    mounting: createMounting(d),
     measure: createMeasure(),
   };
 }

@@ -19,6 +19,7 @@ import * as LD from '../src/mechanisms/chain-drive/loads';
 import { tensionAt, teethCarrying } from '../src/mechanisms/chain-drive/closeup';
 import { KEY_ALLOW, STEEL_ALLOW, chainAllow, stressModel } from '../src/mechanisms/chain-drive/stress';
 import { LIMIT, NOMINAL, ORDER_AT, elongationOf, rollersAt } from '../src/mechanisms/chain-drive/measure';
+import { ANGLE_ALLOWED, mountedOf } from '../src/mechanisms/chain-drive/mounting';
 
 type P3 = [number, number, number];
 
@@ -276,5 +277,28 @@ describe('Roller chain drive', () => {
     // The micrometer sits on the tight side: the nine rollers there are 8 pitches apart.
     for (const a of [0, 0.4, 2.1]) expect(rollersAt(a).len).toBeCloseTo(8 * P.CHAIN.p, 6);
     expect(NOMINAL).toBe(187.32);
+  });
+  it('the mounting view adds the offset and the angle and finds the wrong fitting', () => {
+    const mt = chainDrive.mounting!;
+    const levels = (v: Record<string, number>) => mt.evaluate(v, P.D0.n1).warnings.map((w) => w.level);
+    for (const pr of mt.presets) {
+      const r = mt.evaluate(pr.values, P.D0.n1);
+      expect(r.warnings.length).toBeGreaterThan(0);
+      expect(JSON.stringify(r.values)).not.toMatch(/NaN|Infinity/);
+    }
+    // The right fitting is the only one without a warning; every mistake is found.
+    expect(levels(mt.presets[0].values)).toEqual(['ok']);
+    for (const pr of mt.presets.slice(1)) expect(levels(pr.values).some((l) => l === 'error' || l === 'warn')).toBe(true);
+    // 0.75 mm and 0.1° are each within the limit, together over it.
+    expect(mountedOf(P.D0, 0.75, 0, 2, 1, 1).use).toBeLessThan(1);
+    expect(mountedOf(P.D0, 0, 0.1, 2, 1, 1).use).toBeLessThan(1);
+    expect(mountedOf(P.D0, 0.75, 0.1, 2, 1, 1).use).toBeGreaterThan(1);
+    expect(ANGLE_ALLOWED).toBeCloseTo((Math.atan(1 / 300) * 180) / Math.PI, 9);
+    // Pulled tight, the slack side pulls ten times harder.
+    expect(mountedOf(P.D0, 0, 0, 0.2, 1, 1).s.F2).toBeGreaterThan(9 * mountedOf(P.D0, 0, 0, 2, 1, 1).s.F2);
+    // The drum stays where it is when nothing is wrong.
+    const pose = mt.evaluate(mt.presets[0].values, P.D0.n1).poses.drum;
+    expect(pose.origin).toEqual([P.DRUM.x, P.DRUM.y, 0]);
+    expect(pose.axis).toEqual([0, 0, 1]);
   });
 });
