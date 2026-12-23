@@ -10,7 +10,7 @@ Use this checklist within the [complete model workflow](model-workflow.md).
    (forgettable key). Add a test calling `validateSteps()`.
 6. `drawings/`: `{ id, title, render(), notes }` with the kit in `src/ui/svgdraw.ts` and `src/ui/gdt.ts`.
 7. `theory.ts` (pages with notebook markup and `illustration(host)`) and `quiz.ts`.
-8. Optional: `lab`, `forces`, `closeUp`, `stress` (FEM with `src/core/fem2d.ts`), `mounting`, `measure`,
+8. Optional: `lab`, `forces`, `closeUp`, `stress` (FEM with `src/core/fem2d.ts`), `flow` (CFD), `mounting`, `measure`,
    `motions`, `toggles`, `paint`, `preload`, `coverSketch`, `preview`, `cover`.
 9. `index.ts` exports the `Mechanism` with `category`, `camera`, `section`, `maxInputRpm`, `thumbnail`.
 10. Register it in `src/mechanisms/index.ts` with `registerEntry(...)` and remove its teaser.

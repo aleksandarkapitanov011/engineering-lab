@@ -18,6 +18,7 @@
 | `forces` | Forces and strength: values, checks, 3D force arrows |
 | `closeUp` | Camera flies into the working zone; a live overlay |
 | `stress` | Colours parts by stress (FEM / beam theory / Hertz); optional `note` explains its plots (default: the gear tooth models) |
+| `flow` | CFD: the calculated air round the mechanism at a chosen speed; `load` fetches its file, `createOverlay` draws it and gives the material the parts wear meanwhile |
 | `mounting` | Mounting errors: body poses, a plot, live markers |
 | `measure` | Measuring exercise with a micrometer |
 | `motions` | Motions the Model tab can play ([superbike-motions.md](superbike-motions.md)) |

@@ -112,6 +112,7 @@ interface Piece {
 
 interface Batch {
   mesh: THREE.BatchedMesh;
+  own: Mat;
   pieces: Piece[];
   /** The state (see PartBatch.state) it is drawn in. */
   look: number;
@@ -162,7 +163,7 @@ export class PartBatch {
         batch.setVisibleAt(id, true);
         return { mesh, mat, geometry: mesh.geometry, id, glow: mat.emissive.clone(), env: mat.envMapIntensity, map: mat.map, clear: mat.transparent, opacity: mat.opacity, depthWrite: mat.depthWrite, castShadow: mesh.castShadow, shown: true, inView: true, state: 0, place: new Float32Array(16).fill(NaN), color: new THREE.Vector4(NaN) };
       });
-      this.batches.push({ mesh: batch, pieces, look: 0 });
+      this.batches.push({ mesh: batch, own: material, pieces, look: 0 });
       scene.add(batch);
     }
     this.after();
@@ -191,7 +192,7 @@ export class PartBatch {
     for (const [state, n] of votes) if (n > most) [look, most] = [state, n];
     if (look === b.look) return;
     const [first] = b.pieces;
-    const mat = b.mesh.material as Mat;
+    const mat = b.own;
     b.look = look;
     mat.opacity = look || first.opacity;
     mat.depthWrite = look ? false : first.depthWrite;
@@ -258,6 +259,12 @@ export class PartBatch {
     };
   }
 
+  /** Draws all the batches with this material (null: their own again) and says which pieces they draw. */
+  wear(material: THREE.Material | null): Set<THREE.Mesh> {
+    for (const b of this.batches) b.mesh.material = material ?? b.own;
+    return new Set(this.batches.flatMap((b) => b.pieces.map((p) => p.mesh)));
+  }
+
   /** Whether a batch has something to draw now; undefined for every other object. */
   shows(o: THREE.Object3D): boolean | undefined {
     return this.batches.find((b) => b.mesh === o)?.pieces.some((p) => p.shown);
@@ -267,10 +274,10 @@ export class PartBatch {
     this.after();
     batches.delete(this.scene);
     this.scene.onBeforeRender = this.scene.onAfterRender = () => undefined;
-    for (const { mesh } of this.batches) {
+    for (const { mesh, own } of this.batches) {
       mesh.removeFromParent();
       mesh.dispose();
-      (mesh.material as THREE.Material).dispose();
+      own.dispose();
     }
   }
 }

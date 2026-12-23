@@ -1,5 +1,5 @@
 /**
- * Keeping a big model on the device: its finished parts and the model views of its drawings are downloaded ahead, so it
+ * Keeping a big model on the device: its finished parts, the air round it (CFD) and the model views of its drawings are downloaded ahead, so it
  * opens without waiting and without a network. They go into the cache the service worker (vite.config.ts) serves them
  * from; the app itself, the theory and the small pictures are cached when the app is installed.
  */
@@ -13,7 +13,7 @@ export const KEEP_CACHE = 'el-models';
 /** Everything of a mechanism that is not cached with the app; empty for the small ones. */
 export function bigFiles(mech: Mechanism): string[] {
   const pack = packUrl(mech);
-  return pack ? [pack, ...viewPictures(mech.id)] : [];
+  return pack ? [pack, ...(mech.flow ? [mech.flow.file] : []), ...viewPictures(mech.id)] : [];
 }
 
 /** Their size in bytes. */

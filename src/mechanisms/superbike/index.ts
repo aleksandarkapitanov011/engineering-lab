@@ -14,11 +14,13 @@ import type { MaterialKit } from '../../three/materials';
 import { CREDIT, FACTORY_RED, PAINT, loadBike } from './glb';
 import { createForces } from './forces';
 import { createStress } from './stress';
+import { createFlow } from './flow';
 import { motions } from './motion';
-import type { ForcesDef, StressDef } from '../../core/types';
+import type { FlowDef, ForcesDef, StressDef } from '../../core/types';
 
 let forcesDef: ForcesDef | undefined;
 let stressDef: StressDef | undefined;
+let flowDef: FlowDef | undefined;
 import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
 import { theory } from './theory';
@@ -77,8 +79,8 @@ export const superbike: Mechanism = {
   preview: picture,
   cover: picture,
   credit: {
-    text: L(`3D модел: ${CREDIT.author} (Sketchfab), ${CREDIT.license}, с промени`, `3D model: ${CREDIT.author} (Sketchfab), ${CREDIT.license}, modified`),
-    href: CREDIT.authorUrl,
+    text: L(`3D модел от ${CREDIT.author}, ${CREDIT.license}, с промени`, `3D model by ${CREDIT.author}, ${CREDIT.license}, modified`),
+    href: CREDIT.source,
   },
   kinematics: {
     input: 'crank',
@@ -136,6 +138,9 @@ export const superbike: Mechanism = {
   // Made on first use: its data imports the gearbox, which must not load before this module is done.
   get forces() {
     return (forcesDef ??= createForces());
+  },
+  get flow() {
+    return (flowDef ??= createFlow());
   },
   get stress() {
     return (stressDef ??= createStress());

@@ -96,7 +96,7 @@ export const FRONT_B = [
   new THREE.Vector3(1007.4, 366, -13),
 ];
 /** The collector's mouth (between the two pipes' ends), and from there the one pipe on to the lower header. */
-const COLLECTOR_ON = [
+export const COLLECTOR_ON = [
   new THREE.Vector3(1008, 372, 9),
   new THREE.Vector3(1004.4, 342.3, 9.5),
   new THREE.Vector3(999, 312, 8),

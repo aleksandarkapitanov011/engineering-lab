@@ -1,8 +1,8 @@
 /**
  * Theory notebook of the superbike (Bulgarian and English): the drive from the crank to the wheel, the V4
  * engine, the gearbox and tractive force, the steering geometry, braking, air drag, and then the parts: the
- * clutch, the valve train, the chain, the suspension and leaning into a turn. The numbers come from the model
- * (params.ts) and from physics.ts.
+ * clutch, the valve train, the chain, the suspension and leaning into a turn; theoryMore.ts and theoryRide.ts go on from there.
+ * The numbers come from the model (params.ts) and from physics.ts.
  */
 import type { LText, TheoryPage } from '../../core/types';
 import { GEARS, Z_IDLER } from './gearbox';
@@ -51,6 +51,8 @@ import {
 } from './physics';
 import { aeroFig, brakingFig, driveFig, engineFig, steeringFig, tractionFig } from './theoryFigs';
 import { chainFig, clutchFig, leanFig, suspensionFig, valveFig } from './theoryFigs2';
+import { theoryMore } from './theoryMore';
+import { theoryRide } from './theoryRide';
 
 /** Bulgarian text uses a decimal comma: numbers formatted with a point are converted here. */
 const L = (bg: string, en: string): LText => ({ bg: bg.replace(/(\d)\.(\d)/g, '$1,$2'), en });
@@ -417,4 +419,6 @@ export const theory: TheoryPage[] = [
     formula: 'tan φ₀ = v² / (g · R)',
     illustration: leanFig,
   },
+  ...theoryMore,
+  ...theoryRide,
 ];

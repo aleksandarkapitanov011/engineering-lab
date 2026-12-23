@@ -234,14 +234,14 @@ function appVersion(): string {
   return `${hash} · ${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
 }
 
-/** Bytes a phone downloads to keep a finished model: its pack and the model views of its drawings. */
+/** Bytes a phone downloads to keep a finished model: its pack, its flow file and the model views of its drawings. */
 function modelSizes(): Record<string, number> {
   const files = publicFiles();
   const packs = files.filter((f) => /^models\/.+\.pack$/.test(f));
   return Object.fromEntries(
     packs.map((p) => {
       const id = p.slice('models/'.length, -'.pack'.length);
-      const all = [p, ...files.filter((f) => f.startsWith(`pictures/view-${id}-`))];
+      const all = files.filter((f) => f === p || f === `models/${id}.flow` || f.startsWith(`pictures/view-${id}-`));
       return [id, all.reduce((n, f) => n + statSync(join('public', f)).size, 0)];
     }),
   );

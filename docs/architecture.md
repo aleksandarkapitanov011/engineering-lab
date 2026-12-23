@@ -25,7 +25,8 @@ src/
   styles/          main.css, notebook.css
 tests/             Vitest
 android/           Capacitor Android project
-scripts/           compress-model.mjs (superbike GLB), bake-model.mjs (finished superbike.pack), icons.mjs
+scripts/           compress-model.mjs (superbike GLB), bake-model.mjs (finished superbike.pack), icons.mjs,
+                   bake-flow.mjs + cfd/ (the air round the superbike: superbike.flow)
 public/            manifest, icons, models/superbike.pack (finished parts) and .glb (original), pictures/ (shipped catalogue pictures)
 ```
 

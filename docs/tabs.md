@@ -6,9 +6,9 @@
 - View bar: Isometric / Front / Top / Side. Tools: exploded view, section, labels, full screen.
 - Tap a part → bottom sheet with its `meta`.
 - Optional panels, shown when the mechanism defines them: Parameters (`lab`), Forces (`forces`), Mesh close-up
-  (`closeUp`), FEM (`stress`), Mounting (`mounting`), Measuring (`measure`; panel `measurePanel.ts`, scale `ui/micrometer.ts`).
+  (`closeUp`), FEM (`stress`), CFD (`flow`: speed slider, four views, streamlines), Mounting (`mounting`), Measuring (`measure`; panel `measurePanel.ts`, scale `ui/micrometer.ts`).
 - Motions (`motions`) as buttons in the VIEW panel, with a caption under the model while they play.
-- Toggles (fairings, covers), Colour (`paint`, remembered), CINEMATIC, the model credit line.
+- Toggles (fairings, covers), Colour (`paint`, remembered), CINEMATIC.
 
 ## 02 Assemble – `assemble.ts`
 
@@ -30,7 +30,7 @@ Pinch-zoom and pan; an element wrapped with a `note` key opens its explanation.
 
 Spiral notebook: cover (3D photo or `coverSketch`), contents, pages with notebook markup and annotations, quiz.
 Pages turn by finger, buttons or arrow keys. Figures are SVG (`ui/illus.ts`) or 3D (`ui/illus3d.ts`:
-`figure3d`, `sheet3d`); the superbike's are drawn on the real bike (`superbike/theoryFigs.ts`, `theoryFigs2.ts`).
+`figure3d`, `sheet3d`); the superbike's are drawn on the real bike (`superbike/theoryFigs.ts`, `theoryFigs2.ts` – `theoryFigs4.ts`).
 A 3D figure is prepared in short steps once its page is open; what all of them share is made ahead (`warmFigures`),
 when the last page of the notebook is set.
 

@@ -25,7 +25,7 @@ import { topEndRooms } from './engine';
 
 export const CREDIT = {
   author: 'ROY',
-  authorUrl: 'https://sketchfab.com/roy.gearloft.in',
+  source: 'https://sketchfab.com/3d-models/ducati-panigale-v4-47f87e3d70f644289e34cbff91255d0c',
   license: 'CC BY 4.0',
   licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
 };
