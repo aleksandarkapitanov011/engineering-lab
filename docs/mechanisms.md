@@ -329,6 +329,39 @@ the pressure on the taper and the torque it holds by friction (273 N·m at 20 N�
 - `motion.ts` – Working: a direct start (the motor runs ahead while the belts slip), running, a stop; the bodies
   change speed through `rates`.
 
+## Roller chain drive – `chain-drive/` (Learn basics → Belt and chain drives)
+
+The second model of the folder. The same 7.5 kW IEC 132 motor, here flange-mounted (B5, FF265 – the `flange`
+option of `buildMotor`) on a helical gear unit with i = 7, drives the head drum of a belt conveyor through roller
+chain ISO 606 16A-1 (p = 25.4 mm, 88 links with a master link and spring clip) on sprockets z₁ = 19 and z₂ = 38, both
+keyed and held by end washers. The gearmotor stands on two slide rails with push screws and a scale; the drum shaft
+runs in two pillow blocks (insert bearing 211) on pedestals. The line of centres rises at 15°, the tight side is on
+top and the slack side sags by 2 % of its span. No guard is drawn; the drawing says one is required.
+
+The geometry is exact: `params.ts` builds the chain loop (`loopFor`: arc on the small sprocket, the slack run with a
+sin² sag parametrised by arc length, arc on the large one, the straight tight run) and bisects the centre distance
+so the loop is exactly 88 pitches long with the sag (a = 751.4 mm against 751.7 taut). Every link spans one pitch
+and every roller on an arc sits in a seat; the sprocket outlines follow ISO 606 (seat radius 0.505·d₁ + 0.069·∛d₁,
+seating angle 140° − 90°/z, tip d·(0.6 + cot(180°/z))·p). The chain is five `InstancedMesh`es (inner and outer
+plates, rollers, master link, clip) moved by `PartDef.drive` along the loop by the motor angle × z₁/2π pitches.
+
+The design follows the ACA rating equations behind ISO 10823 (`core/engineering/transmission.ts`:
+`sprocketPitchDiameter`, `chainSpeed`, `chainLinks`, `chainCentreDistance`, `chainRating`, `polygonVariation`,
+`chordalRise`, `chainForces`, `chainWearLimit`): n₁ = 207.1 min⁻¹, P₁ = 7.2 kW, Ks = 1.0 (an even conveyor); 16A-1
+on 19 teeth carries 8.72 kW (link plates govern) – a reserve of 1.21, while 12A would carry 3.7 kW; v = 1.67 m/s,
+F = 4321 N, F_c = 7.2 N, the shaft load 4970 N (1.15·F); static safety 12.8 (5.6 at a 2.3× start), joint pressure
+24.1 MPa, polygon effect 1.36 %, the wear limit 3 % (+67 mm). Estimated, not from a catalogue: the gear unit, the
+pillow block (scaled from the V-belt one), the drum, the pedestals, the frame and the rails.
+
+The motor, gear unit, rails, frame, pedestals, pillow blocks, drum shaft and drum are fixed; keys, sprockets and
+washers turn with their bodies, linked as `internal-gear` with z₁ → z₂ (same direction, exact ratio). The assembly
+order: key, sprocket, end washer on each shaft, then the chain (closed end of the clip leading, sag set with the
+push screws). 5 theory pages (form fit, the polygon effect, choosing the pitch from the rating curves, links, centre
+distance and sag, wear and lubrication), a lesson at three levels, 3 drawings (the drive along the shafts at 1:5
+with a, the slope, β₁, the sag and the parts list; the small sprocket at 1:1 with its section and a seat with the
+roller at 3:1; the design sheet with the rating curves of the A series and the working point). The Model-tab tools
+come later.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
@@ -338,7 +371,7 @@ The featured model and current focus: [superbike.md](superbike.md).
 `discMicrometer.ts` (3D disc micrometer), `sketch.ts` (hand-drawn sketch pen), `tools.ts` (standard ways to mount
 and remove parts), `drafting.ts` (shared drawing helpers: bilingual notes, balloons, parts list, data tables, extra
 hatch patterns), `plot.ts` (axes and curves for the notebook graphs), `pedestal.ts` (a bearing pedestal, whole or split into a
-lower half and a cap, for the shaft models), `machines.ts` (the detailed IEC 132 motor and the plate, rod and bolt
+lower half and a cap, for the shaft models), `machines.ts` (the detailed IEC 132 motor, on feet or with the FF265 flange, and the plate, rod and bolt
 helpers the drives share).
 
 ## Teasers
