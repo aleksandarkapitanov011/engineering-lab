@@ -51,8 +51,8 @@ chainFin, fork, wheelF, brakeF, fender, bars, rearsets, tank, seat, tail, nose, 
   + `rearMaster`; `brakeR` = `rearCaliper` + `rearLineArm`; `rearsets` → `splitPedal` + `splitGearLever`.
 - Toggles: fairings (`FAIRINGS`), chain covers (`CHAIN_COVERS`). Paint: the bodywork materials (`PAINT`), white by default, remembered.
 - Forces panel (`forces.ts`, physics in `physics.ts`): accelerating in a gear, braking, cornering – arrows on the model.
-- FEA panel (`stress.ts`, meshing and plots in `fea.ts`, solver `src/core/fem2d.ts`): plane-stress models of the
-  front disc carrier (braking torque in at the ten bobbins, held at the six hub bolts) and the rear sprocket with its
+- FEA panel (`stress.ts`, meshing and plots in `fea.ts`, solver `src/core/fem2d.ts`): plane-stress models of six
+  parts, one shown at a time (parameter `part`); choosing another moves the camera to it. Two are plates held by their bolts: the front disc carrier (braking torque in at the ten bobbins, held at the six hub bolts) and the rear sprocket with its
   real teeth (chain pull spread over five seats from the tight run back along the wrap, held at the six studs).
   Both are 7075-T6, solved for a unit load and scaled by the Forces view's loads. Each stiffness matrix is worked out
   once (K = L·D·Lᵀ), in small steps while the page is idle after the bike opens (`prepareStress`), so the panel opens
@@ -61,6 +61,15 @@ chainFin, fork, wheelF, brakeF, fender, bars, rearsets, tank, seat, tail, nose, 
   bands with an MPa scale, the deformed shape magnified, a teeth close-up and a four-mesh convergence study
   (Δ = the shown mesh against the finest). Peaks are read more than 4.5 / 3 mm from the loaded nodes (Saint-Venant).
   The geometry is shared with the 3D parts: `CARRIER` (brakes.ts), `rearSprocketOutline` / `REAR_SEATS` (chain.ts).
+  - The other four (`stressParts.ts`) are free bodies (`feaBodies.ts`): every force on the part is there, those of its
+    supports too, in balance; three displacements at two nodes only keep it from drifting and carry nothing.
+  - Con rod (`ROD_SHAPE`, Ti-6Al-4V): the piston's inertia at the top dead centre pulls, the gas pushes (100 bar at the
+    peak torque, assumed, elsewhere in proportion to the torque). The corners at the eyes are rounded in the mesh, sharp in 3D.
+  - Shock rocker (`ROCKER`, 2 × 5 mm 7075-T6): shock, tie rod and the pin on the swingarm. It is the weak part: in
+    first gear it yields when the rear wheel load is about 1.9 times the steady one (parameter `bump`).
+  - Swingarm (6082-T6) and fork tubes (outer 7075-T6, inner steel) are strips in the side view whose elements are as
+    thick as the material across the bike in the hollow section, so they bend like the real box or tube; a plot sets them
+    against σ = M·y / I. The walls are assumed (`WALL`), as are the places of the fork's bushes (`BUSH`); twist is left out.
 - CFD panel (`flow.ts`, drawn by `src/three/flowOverlay.ts`): the air round the bike with a tucked rider, 50–300 km/h.
   The flow is calculated offline (`node scripts/bake-flow.mjs`, 5–10 min on a graphics card with WebGPU; sources in
   `scripts/cfd/`) and shipped as `public/models/superbike.flow` (0.7 MB, loaded when the panel is first opened). It holds

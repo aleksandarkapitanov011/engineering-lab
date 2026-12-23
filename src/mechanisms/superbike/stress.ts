@@ -1,6 +1,7 @@
 /**
- * Stress analysis of the track bike: finite element models (FEA) of two flat parts that carry the bike's
- * biggest loads, built and plotted by fea.ts (linear elastic, plane stress, constant-strain triangles):
+ * Stress analysis of the track bike: finite element models (FEA) of six parts that carry its biggest loads, one shown
+ * at a time, built and plotted by fea.ts (linear elastic, plane stress, constant-strain triangles). Here the two round
+ * plates, held by their bolts; the con rod, the shock's rocker, the swingarm and the fork's tubes are in stressParts.ts.
  *
  *  - the carrier of a front brake disc (7075-T6, 5 mm): the ten bobbins bring in the braking torque from the
  *    steel ring, the six bolts on the hub's flange hold it. The torque comes from the braking force of the
@@ -15,23 +16,20 @@
  * from the nodes the loads go in at, where a point load gives a stress of the contact, not of the part.
  * A mesh convergence study refines each mesh four times. Units: mm, N, MPa.
  */
-import type { LabWarning, LText, StrengthCheck, StressDef, StressField, StressPlot, StressResult, Vec3 } from '../../core/types';
+import type { LabWarning, LText, StressDef, StressPlot, StressResult, Vec3 } from '../../core/types';
+import { lt } from '../../i18n';
 import { CARRIER } from './brakes';
 import { CHAIN_Z, PITCH, REAR_SEATS, rearSprocketOutline } from './chain';
-import { all, contourPlot, convergencePlot, deformedPlot, gridMesh, loadPlate, locator, plateMesh, plateModel, slot, type Convergence, type NodeLoad, type PlateMesh, type PlateModel, type PlateSolution, type PlotView, type Pt, type Region } from './fea';
+import { all, contourPlot, convergencePlot, deformedPlot, gridMesh, loadPlate, locator, modelOf, plateMesh, plateModel, slot, stepOf, type Convergence, type NodeLoad, type PlateMesh, type PlateModel, type PlateSolution, type PlotView, type Pt, type Region } from './fea';
 import { bikeForces } from './forces';
 import { GEARS } from './gearbox';
 import { DISC_Z } from './glb';
 import { CS, F_TYRE, RW, S, Z_F, Z_R } from './params';
 import { SPROCKET_R, windowAngle } from './sprocketData';
+import { AL7075, PART_STEPS, S_REQ, check, conRod, forkLeg, kN, material, nb, shockRocker, size, swingarm, type StressCase } from './stressParts';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
-const nb = (v: number, d = 0): string => v.toFixed(d).replace('.', ',');
 
-/** 7075-T6 (Ergal): the carrier and the sprocket. Rp0.2 per EN 485-2, sheet and plate up to 12.5 mm. */
-const AL7075 = { E: 71700, nu: 0.33, Rp: 460 };
-/** Static safety against yield the parts are checked for (shocks of the road and the gear changes on top). */
-const S_REQ = 1.5;
 const ALLOWABLE = AL7075.Rp / S_REQ;
 
 /** Element sizes of the convergence study (mm), coarse to fine, and the mesh the view shows. */
@@ -218,24 +216,12 @@ const sprocketShown = new Map<number, PlateSolution>();
 /** The two models as shown, worked out in small steps: ahead of time (`prepareStress`), the rest when they are asked for. */
 const carrierSteps = carrierModel(CARRIER_H[SHOWN.carrier]);
 const sprocketSteps = sprocketModel(SPROCKET_M[SHOWN.sprocket]);
-const ready = new Map<Generator<void, PlateModel>, PlateModel>();
-/** One step (a few milliseconds of work); false when there is nothing left. */
-function step(steps: Generator<void, PlateModel>): boolean {
-  if (ready.has(steps)) return false;
-  const { done, value } = steps.next();
-  if (done) ready.set(steps, value);
-  return true;
-}
-const model = (steps: Generator<void, PlateModel>): PlateModel => {
-  while (step(steps));
-  return ready.get(steps)!;
-};
-
 /**
  * Works the models out while the page has nothing better to do, a little at a time, so that the panel opens with the
- * results. A timer that comes late means a busy page (the model is loading): it goes first, for a few seconds at most.
+ * results: the two plates first, then the other parts. A timer that comes late means a busy page (the model is loading): it goes first, for a few seconds at most.
  */
 function prepareStress(): void {
+  const queue = [carrierSteps, sprocketSteps, ...PART_STEPS];
   let patience = 200;
   let due = 0;
   const wait = (ms: number): void => {
@@ -245,19 +231,19 @@ function prepareStress(): void {
   const turn = (): void => {
     const from = performance.now();
     if (from - due > 10 && patience-- > 0) return wait(40);
-    while (performance.now() - from < 6) if (!step(carrierSteps) && !step(sprocketSteps)) return void carrierSolution();
+    while (performance.now() - from < 6) if (!queue.some(stepOf)) return void carrierSolution();
     wait(12);
   };
   wait(300);
 }
 
-const carrierSolution = (): PlateSolution => (carrierShown ??= loadCarrier(model(carrierSteps)));
+const carrierSolution = (): PlateSolution => (carrierShown ??= loadCarrier(modelOf(carrierSteps)));
 const sprocketSolution = (k0: number): PlateSolution => {
   let s = sprocketShown.get(k0);
   if (!s) {
     // Keep the last few positions of the wheel.
     if (sprocketShown.size >= 8) sprocketShown.delete(sprocketShown.keys().next().value!);
-    sprocketShown.set(k0, (s = loadSprocket(model(sprocketSteps), k0)));
+    sprocketShown.set(k0, (s = loadSprocket(modelOf(sprocketSteps), k0)));
   }
   return s;
 };
@@ -295,20 +281,118 @@ export { CONVERGENCE, solveStudy, carrierSolution, sprocketSolution, solveCarrie
 
 // ------------------------------------------------------------------ the analysis
 
+const convergence = (c: Convergence, scale: number): StressPlot => convergencePlot(L('Сходимост на мрежата', 'Mesh convergence'), () => [{ ...c, peak: c.peak.map((p) => p * scale) }]);
+
+function discCarrier({ forces, angles }: StressCase): StressResult {
+  // Braking torque on each front disc: the road's braking force on the front tyre at its rolling radius.
+  const Tdisc = (forces.brake.Bf * F_TYRE) / 1000 / 2;
+  const total = (Tdisc * 1000) / CARRIER.bobbinR;
+  const sol = carrierSolution();
+  const at = locator(sol.mesh);
+  const zCarrier = DISC_Z - 3.5;
+  const view = (title: LText): PlotView => ({ sol, scale: total, rot: angles.wheelF ?? 0, title });
+  return {
+    fields: [
+      {
+        partId: 'wheelF',
+        allowable: ALLOWABLE,
+        stress: (p: Vec3) => {
+          const x = p[0] / S;
+          const y = p[1] / S;
+          const r = Math.hypot(x, y);
+          if (Math.abs(Math.abs(p[2] / S) - zCarrier) > CARRIER.t / 2 + 0.8 || r > CARRIER.rOut + 1 || r < CARRIER.bore - 1) return 0;
+          return (at(x, y, sol.fem.nodalVm) ?? 0) * total;
+        },
+      },
+    ],
+    checks: [check(AL7075, L('Носач на предния диск', 'Front disc carrier'), sol.peak * total, L('Най-голямото напрежение е в корена на спиците, до болтовете.', 'The highest stress is at the root of the spokes, by the bolts.'))],
+    plots: [
+      contourPlot(L('Напрежение', 'Stress'), () => view(L('Носач на предния диск: σ по фон Мизес', 'Front disc carrier: von Mises σ'))),
+      deformedPlot(L('Деформация', 'Deformation'), () => view(L('Носач на предния диск: деформирана форма', 'Front disc carrier: deformed shape'))),
+      convergence(CONVERGENCE.carrier, total),
+    ],
+    values: [
+      { label: L('Спирачна сила на предната гума', 'Braking force at the front tyre'), value: kN(forces.brake.Bf) },
+      { label: L('Спирачен момент на един диск', 'Braking torque per disc'), value: `${Math.round(Tdisc)} N·m` },
+      { label: L('Сила на една втулка', 'Force per bobbin'), value: kN(total / CARRIER.bobbins) },
+      size(L('Елементи / възли', 'Elements / nodes'), sol),
+      material(AL7075),
+    ],
+    warnings: [HELD],
+  };
+}
+
+function rearSprocket({ forces, angles }: StressCase): StressResult {
+  const pull = forces.accel.chain;
+  const rot = angles.wheelR ?? 0;
+  const k0 = tightSeat(rot);
+  const sol = sprocketSolution(k0);
+  const at = locator(sol.mesh);
+  const view = (title: LText, zoom?: { c: Pt; half: number }): PlotView => ({ sol, scale: pull, rot, title, zoom });
+  // The loaded teeth, close up: the tight seat with the tooth it pulls on ahead and the wrap behind.
+  const aZoom = REAR_SEATS.phase + (k0 + 0.4) * TOOTH;
+  const zoom = { c: [(REAR_SEATS.r - 8) * Math.cos(aZoom), (REAR_SEATS.r - 8) * Math.sin(aZoom)] as Pt, half: 34 };
+  return {
+    fields: [
+      {
+        partId: 'sprocketR',
+        allowable: ALLOWABLE,
+        stress: (p: Vec3) => (Math.abs(p[2] / S - CHAIN_Z) > SPROCKET_R.b / 2 + 0.8 ? 0 : (at(p[0] / S, p[1] / S, sol.fem.nodalVm) ?? 0) * pull),
+      },
+    ],
+    checks: [check(AL7075, L('Задно зъбно колело', 'Rear sprocket'), sol.peak * pull, L('Най-голямото напрежение е в основата на най-натоварения зъб.', 'The highest stress is at the root of the most loaded tooth.'))],
+    plots: [
+      contourPlot(L('Напрежение', 'Stress'), () => view(L('Задно зъбно колело: σ по фон Мизес', 'Rear sprocket: von Mises σ'))),
+      contourPlot(L('Зъби отблизо', 'Teeth close up'), () => view(L('Натоварените зъби: σ по фон Мизес', 'The loaded teeth: von Mises σ'), zoom)),
+      deformedPlot(L('Деформация', 'Deformation'), () => view(L('Задно зъбно колело: деформирана форма', 'Rear sprocket: deformed shape'))),
+      convergence(CONVERGENCE.sprocket, pull),
+    ],
+    values: [
+      { label: L('Опън на веригата', 'Chain pull'), value: kN(pull) },
+      { label: L('Дял на зъбите по обхвата', 'Share of the teeth along the wrap'), value: TOOTH_SHARE.map((s) => `${Math.round(s * 100)} %`).join(' · ') },
+      size(L('Елементи / възли', 'Elements / nodes'), sol),
+      material(AL7075),
+    ],
+    warnings: [
+      HELD,
+      ...(pull > 0 ? [] : [{ level: 'info' as const, text: L('Двигателят не тегли: задното зъбно колело е ненатоварено. Завъртете плъзгача на оборотите.', 'The engine is not pulling: the rear sprocket carries no load. Move the engine speed slider.') }]),
+    ],
+  };
+}
+
+const HELD: LabWarning = {
+  level: 'info',
+  text: L(
+    'Сивите точки са закрепените възли под болтовете. Пиковете се отчитат извън възлите, в които влизат силите – там точковата сила дава контактно напрежение, а не напрежение в детайла.',
+    'Grey dots are the nodes held under the bolts. The peaks are read away from the nodes the forces go in at – there a point force gives a contact stress, not a stress of the part.',
+  ),
+};
+
+/** The parts to choose from (`part` counts from 1). */
+const PARTS: { name: LText; of: (c: StressCase) => StressResult; braked?: boolean }[] = [
+  { name: L('Носач на диска', 'Disc carrier'), of: discCarrier, braked: true },
+  { name: L('Задно зъбно колело', 'Rear sprocket'), of: rearSprocket },
+  { name: L('Мотовилка', 'Con rod'), of: conRod },
+  { name: L('Коромисло', 'Shock rocker'), of: shockRocker },
+  { name: L('Махало', 'Swingarm'), of: swingarm },
+  { name: L('Вилка', 'Fork'), of: forkLeg, braked: true },
+];
+
 export function createStress(): StressDef {
   if (typeof document !== 'undefined') prepareStress();
   return {
     title: L('Якост – FEA', 'Strength – FEA'),
     intro: L(
-      'Анализ с крайни елементи (FEA) на два плоски детайла по пътя на най-големите сили: носача на предния спирачен диск при спиране и задното зъбно колело при пълна газ. Равнинно напрегнато състояние, линейно-еластичен материал (алуминий 7075-T6), триъгълни елементи. Цветовете върху модела са еквивалентното напрежение по фон Мизес; в графиките са контурът на напрежението, деформираната форма (увеличена) и сходимостта на мрежата. Оборотите идват от плъзгача на модела.',
-      'Finite element analysis (FEA) of two flat parts on the path of the biggest forces: the carrier of the front brake disc under braking and the rear sprocket at full throttle. Plane stress, linear elastic material (7075-T6 aluminium), triangular elements. The colours on the model are the von Mises equivalent stress; the plots show the stress contour, the deformed shape (magnified) and the mesh convergence. The engine speed comes from the model slider.',
+      'Шест детайла, през които минават най-големите сили – изберете един. Цветовете върху модела са напрежението по фон Мизес, сметнато с крайни елементи (FEA). Оборотите идват от плъзгача на модела.',
+      'Six parts that carry the biggest forces – choose one. The colours on the model are the von Mises stress, worked out with finite elements (FEA). The engine speed comes from the model slider.',
     ),
     note: L(
-      'Плоските модели са разделени на триъгълни елементи; цветовете са на ивици, всяка с една дванадесета от скалата вдясно. Сивите точки са закрепените възли (болтовете към главината и шпилките на зъбното колело), белите стрелки са силите (от втулките на диска и от ролките на веригата), кръгчето е най-голямото напрежение извън зоната, в която влизат силите. Деформацията е увеличена, за да се види; пунктирът е формата без натоварване. Изгледите са завъртени като колелата на модела.',
-      'The flat models are divided into triangular elements; the colours come in bands, each a twelfth of the scale on the right. Grey dots are the fixed nodes (the bolts to the hub and the sprocket studs), white arrows are the forces (from the disc bobbins and the chain rollers), the circle is the highest stress outside the zone where the forces go in. The deformation is magnified to be seen; the dashed line is the shape without load. The views are turned as the wheels of the model are.',
+      'Равнинно напрегнато състояние, линейно-еластичен материал. Моделите са разделени на триъгълни елементи; цветовете са на ивици, всяка с една дванадесета от скалата вдясно. Белите стрелки са силите, сивите точки – закрепените възли (само при носача и зъбното колело), кръгчето е най-голямото напрежение. Деформацията е увеличена, за да се види; пунктирът е формата без натоварване. „Сходимост на мрежата“: същият модел с четири все по-фини мрежи; синята точка е мрежата в изгледите, а Δ е разликата на нейния пик от този на най-фината. „Сравнение с греда“: същото напрежение, сметнато по формулата за огъване σ = M·y / I.',
+      'Plane stress, linear elastic material. The models are divided into triangular elements; the colours come in bands, each a twelfth of the scale on the right. White arrows are the forces, grey dots the fixed nodes (only on the carrier and the sprocket), the circle is the highest stress. The deformation is magnified to be seen; the dashed line is the shape without load. “Mesh convergence”: the same model on four ever finer meshes; the blue point is the mesh of the views, Δ how far its peak is from that of the finest. “Against a beam”: the same stress worked out with the bending formula σ = M·y / I.',
     ),
     params: [
-      { id: 'k', label: L('Предавка', 'Gear'), kind: 'choice', options: GEARS.map((_, i) => i + 1), default: 1, format: (v) => `${v}` },
+      { id: 'part', label: L('Детайл', 'Part'), kind: 'choice', options: PARTS.map((_, i) => i + 1), default: 1, format: (v) => lt(PARTS[v - 1].name) },
+      { id: 'k', label: L('Предавка', 'Gear'), kind: 'choice', options: GEARS.map((_, i) => i + 1), default: 1, format: (v) => `${v}`, hint: L('За зъбното колело, коромислото и махалото.', 'For the sprocket, the rocker and the swingarm.') },
       {
         id: 'brake',
         label: L('Спиране – закъснение', 'Braking – deceleration'),
@@ -318,6 +402,18 @@ export function createStress(): StressDef {
         step: 0.05,
         default: 1.1,
         format: (v) => `${nb(v, 2)} g`,
+        hint: L('За носача на диска и вилката.', 'For the disc carrier and the fork.'),
+      },
+      {
+        id: 'bump',
+        label: L('Неравност – товар на задното колело', 'Bump – load on the rear wheel'),
+        kind: 'range',
+        min: 1,
+        max: 3,
+        step: 0.1,
+        default: 1.4,
+        format: (v) => `× ${nb(v, 1)}`,
+        hint: L('За коромислото и махалото. 1 е гладък път.', 'For the rocker and the swingarm. 1 is a smooth road.'),
       },
     ],
     evaluate(values, rpm, angles): StressResult {
@@ -325,119 +421,15 @@ export function createStress(): StressDef {
       const k = Math.max(0, Math.min(GEARS.length - 1, Math.round(val('k', 1)) - 1));
       const brakeG = Math.max(0.05, val('brake', 1.1));
       rpm = Number.isFinite(rpm) ? Math.max(0, rpm) : 0;
-      const F = bikeForces(rpm, k, brakeG, 80, 60);
-      // Braking torque on each front disc: the road's braking force on the front tyre at its rolling radius.
-      const Tdisc = (F.brake.Bf * F_TYRE) / 1000 / 2;
-      const bobbinTotal = (Tdisc * 1000) / CARRIER.bobbinR;
-      const chainPull = F.accel.chain;
-
-      const car = carrierSolution();
-      const angF = angles.wheelF ?? 0;
-      const angR = angles.wheelR ?? 0;
-      const k0 = tightSeat(angR);
-      const spr = sprocketSolution(k0);
-      const sCar = car.peak * bobbinTotal;
-      const sSpr = spr.peak * chainPull;
-
-      const carVal = locator(car.mesh);
-      const sprVal = locator(spr.mesh);
-      const carNodal = car.fem.nodalVm;
-      const sprNodal = spr.fem.nodalVm;
-      const zCarrier = DISC_Z - 3.5;
-      const fields: StressField[] = [
-        {
-          partId: 'wheelF',
-          allowable: ALLOWABLE,
-          stress: (p: Vec3) => {
-            const x = p[0] / S;
-            const y = p[1] / S;
-            const r = Math.hypot(x, y);
-            if (Math.abs(Math.abs(p[2] / S) - zCarrier) > CARRIER.t / 2 + 0.8 || r > CARRIER.rOut + 1 || r < CARRIER.bore - 1) return 0;
-            return (carVal(x, y, carNodal) ?? 0) * bobbinTotal;
-          },
-        },
-        {
-          partId: 'sprocketR',
-          allowable: ALLOWABLE,
-          stress: (p: Vec3) => {
-            if (Math.abs(p[2] / S - CHAIN_Z) > SPROCKET_R.b / 2 + 0.8) return 0;
-            return (sprVal(p[0] / S, p[1] / S, sprNodal) ?? 0) * chainPull;
-          },
-        },
-      ];
-
-      const check = (label: LText, stress: number, note: LText): StrengthCheck => ({
-        label,
-        formula: 'σ_vM,max ≤ Rp0,2 / S',
-        stress,
-        limit: AL7075.Rp,
-        unit: 'MPa',
-        safety: AL7075.Rp / Math.max(stress, 1e-9),
-        required: S_REQ,
-        note,
-      });
-      const checks: StrengthCheck[] = [
-        check(L('Носач на предния диск', 'Front disc carrier'), sCar, L('Най-голямото напрежение е в корена на спиците, до болтовете.', 'The highest stress is at the root of the spokes, by the bolts.')),
-        check(L('Задно зъбно колело', 'Rear sprocket'), sSpr, L('Най-голямото напрежение е в основата на най-натоварения зъб.', 'The highest stress is at the root of the most loaded tooth.')),
-      ];
-
-      const worldView = (sol: PlateSolution, scale: number, rot: number, title: LText, zoom?: { c: Pt; half: number }): PlotView => ({ sol, scale, rot, title, zoom });
-      // The loaded teeth, close up: the tight seat with the tooth it pulls on ahead and the wrap behind.
-      const aZoom = REAR_SEATS.phase + (k0 + 0.4) * TOOTH;
-      const zoom = { c: [(REAR_SEATS.r - 8) * Math.cos(aZoom), (REAR_SEATS.r - 8) * Math.sin(aZoom)] as Pt, half: 34 };
-      const plots: StressPlot[] = [
-        contourPlot(L('Носач – напрежение', 'Carrier – stress'), () => worldView(car, bobbinTotal, angF, L('Носач на предния диск: σ по фон Мизес', 'Front disc carrier: von Mises σ'))),
-        deformedPlot(L('Носач – деформация', 'Carrier – deformation'), () => worldView(car, bobbinTotal, angF, L('Носач на предния диск: деформирана форма', 'Front disc carrier: deformed shape'))),
-        contourPlot(L('Зъбно колело – напрежение', 'Sprocket – stress'), () => worldView(spr, chainPull, angR, L('Задно зъбно колело: σ по фон Мизес', 'Rear sprocket: von Mises σ'))),
-        contourPlot(L('Зъби отблизо', 'Teeth close up'), () => worldView(spr, chainPull, angR, L('Натоварените зъби: σ по фон Мизес', 'The loaded teeth: von Mises σ'), zoom)),
-        deformedPlot(L('Зъбно колело – деформация', 'Sprocket – deformation'), () => worldView(spr, chainPull, angR, L('Задно зъбно колело: деформирана форма', 'Rear sprocket: deformed shape'))),
-        convergencePlot(L('Сходимост на мрежата', 'Mesh convergence'), () => {
-          const s = CONVERGENCE;
-          return [
-            { ...s.carrier, peak: s.carrier.peak.map((p) => p * bobbinTotal) },
-            { ...s.sprocket, peak: s.sprocket.peak.map((p) => p * chainPull) },
-          ];
-        }),
-      ];
-
-      const kN = (f: number): string => (f >= 1000 ? `${nb(f / 1000, 2)} kN` : `${Math.round(f)} N`);
-      const elements = (m: PlateMesh): string => `${m.tri.length / 3} / ${m.x.length}`;
-      const vals = [
-        { label: L('Спирачна сила на предната гума', 'Braking force at the front tyre'), value: kN(F.brake.Bf) },
-        { label: L('Спирачен момент на един диск', 'Braking torque per disc'), value: `${Math.round(Tdisc)} N·m` },
-        { label: L('Сила на една втулка', 'Force per bobbin'), value: kN(bobbinTotal / CARRIER.bobbins) },
-        { label: L('Опън на веригата', 'Chain pull'), value: kN(chainPull) },
-        { label: L('Дял на зъбите по обхвата', 'Share of the teeth along the wrap'), value: TOOTH_SHARE.map((s) => `${Math.round(s * 100)} %`).join(' · ') },
-        { label: L('Носач: елементи / възли', 'Carrier: elements / nodes'), value: elements(car.mesh) },
-        { label: L('Зъбно колело: елементи / възли', 'Sprocket: elements / nodes'), value: elements(spr.mesh) },
-        { label: L('Материал', 'Material'), value: `7075-T6: E = ${nb(AL7075.E / 1000, 1)} GPa, ν = ${nb(AL7075.nu, 2)}, Rp0,2 = ${AL7075.Rp} MPa` },
-      ];
-
-      const warnings: LabWarning[] = [
-        {
-          level: 'info',
-          text: L(
-            'Линеен модел: напреженията растат правопропорционално на силите. Пиковете се отчитат извън възлите, в които влизат силите – там точковата сила дава контактно напрежение, а не напрежение в детайла.',
-            'A linear model: the stresses grow in proportion to the forces. The peaks are read away from the nodes the forces go in at – there a point force gives a contact stress, not a stress of the part.',
-          ),
-        },
-      ];
-      warnings.push({
-        level: 'info',
-        text: L(
-          'Сходимост на мрежата: всеки модел е решен с четири все по-фини мрежи. Синята точка е мрежата в изгледите; Δ е разликата на нейния пик от този на най-фината мрежа.',
-          'Mesh convergence: each model is solved on four ever finer meshes. The blue point is the mesh of the views; Δ is how far its peak is from that of the finest mesh.',
-        ),
-      });
-      if (chainPull <= 0)
-        warnings.push({ level: 'info', text: L('Двигателят не тегли: задното зъбно колело е ненатоварено. Завъртете плъзгача на оборотите.', 'The engine is not pulling: the rear sprocket carries no load. Move the engine speed slider.') });
-      if (F.brake.stoppie)
-        warnings.push({ level: 'info', text: L('При това закъснение задното колело се вдига: предната спирачка поема цялото спиране.', 'At this deceleration the rear wheel lifts: the front brake does all the braking.') });
-      for (const c of checks)
+      const part = PARTS[Math.round(val('part', 1)) - 1] ?? PARTS[0];
+      const forces = bikeForces(rpm, k, brakeG, 80, 60);
+      const r = part.of({ forces, rpm, angles, bump: Math.max(0, val('bump', 1.4)) });
+      if (part.braked && forces.brake.stoppie)
+        r.warnings.push({ level: 'info', text: L('При това закъснение задното колело се вдига: предната спирачка поема цялото спиране.', 'At this deceleration the rear wheel lifts: the front brake does all the braking.') });
+      for (const c of r.checks)
         if (c.safety < c.required)
-          warnings.push({ level: c.safety < 1 ? 'error' : 'warn', text: { bg: `${c.label.bg}: сигурността ${nb(c.safety, 2)} е под ${nb(c.required, 1)}.`, en: `${c.label.en}: the safety ${c.safety.toFixed(2)} is below ${c.required.toFixed(1)}.` } });
-
-      return { fields, checks, plots, values: vals, warnings };
+          r.warnings.push({ level: c.safety < 1 ? 'error' : 'warn', text: { bg: `${c.label.bg}: сигурността ${nb(c.safety, 2)} е под ${nb(c.required, 1)}.`, en: `${c.label.en}: the safety ${c.safety.toFixed(2)} is below ${c.required.toFixed(1)}.` } });
+      return r;
     },
   };
 }

@@ -14,6 +14,8 @@ export interface Mesh2D {
   y: Float64Array;
   /** Node indices, 3 per triangle. */
   tri: Int32Array;
+  /** Thickness of each triangle (mm), where the part is not equally thick all over; none: the material's `t`. */
+  depth?: Float64Array;
 }
 
 export interface Material2D {
@@ -93,7 +95,7 @@ function assemble(mesh: Mesh2D, mat: Material2D): Csr {
       for (let j = 0; j < 6; j++) {
         let kij = 0;
         for (let k = 0; k < 3; k++) kij += B[k * 6 + i] * DB[k * 6 + j];
-        kij *= mat.t * a;
+        kij *= (mesh.depth?.[e] ?? mat.t) * a;
         row.set(dofs[j], (row.get(dofs[j]) ?? 0) + kij);
       }
     }
@@ -318,7 +320,7 @@ export function* holdPlateInSteps(mesh: Mesh2D, mat: Material2D, fixedDofs: Iter
   for (let e = 0; e < nEl; e++) {
     const { a, b, c, n } = elementGeometry(mesh, e);
     if (a <= 1e-12) continue;
-    const s = mat.t / (4 * a);
+    const s = (mesh.depth?.[e] ?? mat.t) / (4 * a);
     for (let k = 0; k < 3; k++) {
       g[2 * k] = b[k];
       g[2 * k + 1] = c[k];

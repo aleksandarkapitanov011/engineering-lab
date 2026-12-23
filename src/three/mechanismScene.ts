@@ -195,11 +195,11 @@ export class MechanismScene {
     this.batch = this.shared && meshes.length >= 150 ? new PartBatch(scene, meshes) : null;
   }
 
-  /** Bounding sphere of the assembled mechanism (for camera fitting). */
-  boundingSphere(): THREE.Sphere {
+  /** Bounding sphere of the assembled mechanism, or of some of its parts where they stand (for camera fitting). */
+  boundingSphere(only?: string[]): THREE.Sphere {
     this.root.updateMatrixWorld(true);
     const box = new THREE.Box3();
-    for (const p of this.parts.values()) for (const m of p.meshes) box.expandByObject(m);
+    for (const p of this.parts.values()) if (!only || only.includes(p.def.id)) for (const m of p.meshes) box.expandByObject(m);
     return box.getBoundingSphere(new THREE.Sphere());
   }
 

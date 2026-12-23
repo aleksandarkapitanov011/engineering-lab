@@ -110,26 +110,26 @@ describe('track bike FEA – the view', () => {
   const stress = superbike.stress!;
 
   it('the carrier stress grows in proportion to the front braking force (more than the deceleration: load transfer)', () => {
-    const a = stress.evaluate({ k: 1, brake: 0.5 }, 9500, {});
-    const b = stress.evaluate({ k: 1, brake: 1 }, 9500, {});
+    const a = stress.evaluate({ part: 1, k: 1, brake: 0.5 }, 9500, {});
+    const b = stress.evaluate({ part: 1, k: 1, brake: 1 }, 9500, {});
     const ratio = b.checks[0].stress / a.checks[0].stress;
     expect(ratio).toBeCloseTo(bikeForces(9500, 0, 1, 80, 60).brake.Bf / bikeForces(9500, 0, 0.5, 80, 60).brake.Bf, 6);
     expect(ratio).toBeGreaterThan(2);
   });
 
   it('no throttle, no sprocket stress; full throttle loads it', () => {
-    expect(stress.evaluate({ k: 1, brake: 1 }, 0, {}).checks[1].stress).toBeLessThan(1);
-    expect(stress.evaluate({ k: 1, brake: 1 }, 9500, {}).checks[1].stress).toBeGreaterThan(50);
+    expect(stress.evaluate({ part: 2, k: 1, brake: 1 }, 0, {}).checks[0].stress).toBeLessThan(1);
+    expect(stress.evaluate({ part: 2, k: 1, brake: 1 }, 9500, {}).checks[0].stress).toBeGreaterThan(50);
   });
 
   it('the 3D colours: the carrier is stressed, the tyre is not', () => {
-    const r = stress.evaluate({ k: 1, brake: 1 }, 9500, {});
+    const r = stress.evaluate({ part: 1, k: 1, brake: 1 }, 9500, {});
     const wheel = r.fields.find((f) => f.partId === 'wheelF')!;
     const z = (DISC_Z - 3.5) * S;
     const spoke = (CARRIER.winIn + CARRIER.winOut) / 2;
     expect(wheel.stress([spoke * S, 0, z])).toBeGreaterThan(1);
     expect(wheel.stress([300 * S, 0, 0])).toBe(0);
-    const sprocket = r.fields.find((f) => f.partId === 'sprocketR')!;
+    const sprocket = stress.evaluate({ part: 2, k: 1, brake: 1 }, 9500, {}).fields.find((f) => f.partId === 'sprocketR')!;
     expect(sprocket.allowable).toBeGreaterThan(0);
   });
 });

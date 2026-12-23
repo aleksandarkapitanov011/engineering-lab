@@ -9,6 +9,7 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 | `kinematics.test.ts` | n₂ = n₁·z₁/z₂, directions, idler and internal meshes, inconsistent loops, involute gears mesh without overlap |
 | `assembly.test.ts` | order rules, completion, scoring, step validation |
 | `fem2d.test.ts` | patch test and a cantilever against theory |
+| `superbike-fea.test.ts`, `superbike-fea-parts.test.ts` | the bike's FEA: meshes, balance of the forces, F / A and beam theory, convergence, the colours on the part |
 | `weld.test.ts` | storing each vertex once changes no triangle; the brake hoses still give with the fork |
 | `bundle.test.ts` | joining a part's still pieces keeps every triangle, tells different looks apart and leaves alone what moves; the shock and its linkage pose as before |
 | `batch.test.ts` | like pieces are drawn together, only while they look like the rest; nothing of it is left between renders |

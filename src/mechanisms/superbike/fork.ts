@@ -24,12 +24,12 @@ export const LEG_Z = 112;
 export const LEG_X = 5;
 const OFFSET = FORK_OFFSET;
 export const R_OUTER = 27.5;
-const R_INNER = 21.5;
+export const R_INNER = 21.5;
 /** Along the leg from the axle (mm): top of the foot, bottom of the outer tube, lower clamp, top. */
-const FOOT_TOP = 62;
-const OUTER_BOTTOM = 178;
-const CLAMP = [350, 406];
-const TOP = 662; // just under the top face of the top clamp: the cap sits in its hole
+export const FOOT_TOP = 62;
+export const OUTER_BOTTOM = 178;
+export const CLAMP = [350, 406];
+export const TOP = 662; // just under the top face of the top clamp: the cap sits in its hole
 
 const rake = THREE.MathUtils.degToRad(RAKE_DEG);
 const AXIS = new THREE.Vector3(-Math.sin(rake), Math.cos(rake), 0);

@@ -25,13 +25,15 @@ const E0 = new THREE.Vector2(SHOCK_BOTTOM.x, SHOCK_BOTTOM.y);
 const D0 = new THREE.Vector2(445, 444);
 /** The tie rod's anchor on the crankcase. */
 const F = new THREE.Vector2(623, 363);
+/** The rocker as its stress analysis takes it (stressParts.ts): its three pins [x, y, radius of the metal round it, of the pin], the tie rod's far end. */
+export const ROCKER = { pivot: [R0.x, R0.y, 14, 7], shock: [E0.x, E0.y, 13, 6], rod: [D0.x, D0.y, 12, 6], anchor: [F.x, F.y] } as const;
 /** The linkage's middle plane across the bike (the shock's bottom eye). */
 const Z = SHOCK_BOTTOM.z;
 /** Inside the left swingarm arm, where the rocker's boss is welded. */
 const ARM_INNER = -92;
 /** The shock's eyes are 26 mm (bottom) and 24 mm (top) wide; the cheeks sit just outside them. */
-const ROCKER_GAP = 14.4;
-const PLATE = 5;
+export const ROCKER_GAP = 14.4;
+export const PLATE = 5;
 const TOP_GAP = 13.4;
 /** The tie rod's plates, just outside the rocker's; the lug on the crankcase fills the gap between them. */
 const ROD_GAP = ROCKER_GAP + PLATE + 0.6;
@@ -50,8 +52,8 @@ const LUG_R = 10;
 
 const AXIS = new THREE.Vector2(SHOCK_TOP.x - SHOCK_BOTTOM.x, SHOCK_TOP.y - SHOCK_BOTTOM.y).normalize();
 
-/** A plate round the circles [x, y, r] (their convex hull), extruded across the bike from z0 to z1. */
-function plate(circles: [number, number, number][], z0: number, z1: number): THREE.BufferGeometry {
+/** The outline round the circles [x, y, r]: their convex hull, anticlockwise. */
+export function hullOf(circles: readonly (readonly [number, number, number])[]): THREE.Vector2[] {
   const pts: THREE.Vector2[] = [];
   for (const [x, y, r] of circles)
     for (let i = 0; i < 40; i++) {
@@ -70,7 +72,12 @@ function plate(circles: [number, number, number][], z0: number, z1: number): THR
     while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
     upper.push(p);
   }
-  const hull = [...lower.slice(0, -1), ...upper.slice(0, -1)];
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}
+
+/** A plate round the circles [x, y, r], extruded across the bike from z0 to z1. */
+function plate(circles: [number, number, number][], z0: number, z1: number): THREE.BufferGeometry {
+  const hull = hullOf(circles);
   const bevel = 0.9;
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(hull), {
     depth: z1 - z0 - 2 * bevel,
@@ -144,9 +151,9 @@ export function shockLinkage(k: MaterialKit): THREE.Group {
   const rocker = new THREE.Group();
   rocker.name = 'shock-rocker';
   const rockerCircles: [number, number, number][] = [
-    [R0.x, R0.y, 14],
-    [E0.x, E0.y, 13],
-    [D0.x, D0.y, 12],
+    [R0.x, R0.y, ROCKER.pivot[2]],
+    [E0.x, E0.y, ROCKER.shock[2]],
+    [D0.x, D0.y, ROCKER.rod[2]],
   ];
   add(
     rocker,
