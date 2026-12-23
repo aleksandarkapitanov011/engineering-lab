@@ -359,8 +359,46 @@ order: key, sprocket, end washer on each shaft, then the chain (closed end of th
 push screws). 5 theory pages (form fit, the polygon effect, choosing the pitch from the rating curves, links, centre
 distance and sag, wear and lubrication), a lesson at three levels, 3 drawings (the drive along the shafts at 1:5
 with a, the slope, β₁, the sag and the parts list; the small sprocket at 1:1 with its section and a seat with the
-roller at 3:1; the design sheet with the rating curves of the A series and the working point). The Model-tab tools
-come later.
+roller at 3:1; the design sheet with the rating curves of the A series and the working point).
+
+`loads.ts` (`chainState`) is the running drive shared by the Model-tab tools. A chain is not pretensioned: the slack
+side hangs by its own weight, H = q·g·L_h²/(8·f) along its slope plus F_c (122 N at 2 % sag, 1158 N pulled tight to
+0.2 %), and F₁ = F + F₂. Both sides pull the small sprocket towards the drum (4549 N, a little over F and under the
+1.15·F of the method); the conveyor belt on the drum (a gravity take-up, μ = 0.35 over 180°) pulls the other way
+twice as hard, so the drum bearings carry 2236 / 5213 N (L10h of the insert bearings 211 above 90 000 h). The output
+shaft of the gear unit is checked against an estimated allowed radial load corrected for the lever. `toothShare`
+gives the share q = sin α / sin(α + 360°/z) of the pull a seated roller hands on (0.71 on 19 teeth), and
+`jointAllowed` the joint pressure for a long life by the speed. The tools:
+
+- `lab.ts` – Parameters: power, the gear unit ratio (5 / 7 / 10 / 14), Ks and the sag rebuild the drive at the
+  model's centre distance (`createLab` with `mechanismFor`); checks of the chain rating (plates or rollers), the
+  static safety running and at a start, the joint pressure, the lubrication the speed needs, the gear unit shaft,
+  the drum bearings, the grip of the belt on the drum and the sag.
+- `forces.ts` – Forces: the two sides at both sprockets (offset outwards), their sum on each shaft, and the drum shaft
+  with the chain, the belt, the drum weight and the two bearing reactions; pulled tight, the chain loads the shafts
+  at rest too.
+- `closeup.ts` – Mesh: the tension of the chain as a band round the loop – F₁ on the tight side, falling tooth by
+  tooth by q round the small sprocket, rising round the large one; a marked link runs with the chain
+  (`tensionAt`, `teethCarrying`: 7 of the 9 teeth in the wrap carry 90 %).
+- `stress.ts` – FEM: both shafts (the pull and the torque, the keyway notch; the drum on its two end discs), the keys
+  (120 MPa for the even load of a conveyor), the sprocket teeth by their share of the pull and the chain link in its
+  own frame (the plates round their holes with K_t = 2.5, allowed from the plate rating so that their use is the use
+  of the rating; the joints; the rollers); plots of the utilisation of every link and of the tension round the loop.
+- `mounting.ts` – Mounting: an axial offset and an angle of the drum shaft add up against 1 mm and 1/300; the sag
+  pulled tight or hanging at 6 %, the clip with its open end leading, a new chain on hooked sprockets. The drum body
+  is posed moved and turned (×5), a straight edge lies on the small sprocket and a line shows the sag set.
+- `measure.ts` – Measuring: the chain elongation over 8 pitches of the tight side with a jaw-type inside micrometer
+  between the 1st and the 9th roller (187.32 mm new): up to 1.5 % it runs on, up to 3 % a new chain is ordered,
+  above it the chain (and hooked sprockets) are replaced at once.
+- `overload.ts` – Overload: nothing slips; the gearmotor stalls at ×2.9, then the hub keyways (the large sprocket at
+  ×3.1), the keys and the shaft keyways, the chain stretches for good at ×6.4 and breaks at ×12.9, the shafts twist
+  – the note recommends a shear pin or a friction torque limiter.
+- `fatigue.ts` – Fatigue and wear: the plates from the peak stress at the hole to the 6th power (15 000 h at the
+  rating), the wear to 3 % by the joint pressure and the lubrication (drip, by brush ×0.3, dry and dusty ×0.06);
+  oiled, the chain wears out (about 20 500 h) before its plates tire; the drum bearings and the drum shaft at the
+  front bearing (C45+N, DIN 743, about 3.4 times below its endurance limit).
+- `motion.ts` – Working: a direct start (both sprockets together, the whole 2.3·T through the chain), running with
+  the polygon effect, a stop (the backstop of an inclined conveyor) and the chain only hanging at rest.
 
 ## Superbike – `superbike/`
 
