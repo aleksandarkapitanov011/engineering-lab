@@ -2,13 +2,21 @@
  * Notebook pages of the roller chain drive: how the rollers in the seats carry the drive without slip, the polygon
  * effect that makes the chain speed pulse with every tooth, choosing the chain from its rating curves, the number of
  * links with the centre distance and the sag, and how the joints wear until the chain rides up the teeth. Every
- * number comes from params.ts and the engineering library.
+ * number comes from params.ts and the engineering library; the pages on the teeth sharing the pull, the alignment,
+ * overload and the two lives of a chain take theirs from the Model-tab tools (loads.ts, closeup.ts, mounting.ts,
+ * overload.ts, fatigue.ts).
  */
 import type { LText, TheoryPage } from '../../core/types';
 import { animated, arrowDefs, label, makeRoot, svg } from '../../ui/illus';
 import { fmt, lt } from '../../i18n';
 import { chainLinks, chainRating, polygonVariation } from '../../core/engineering';
-import { BETA1_DEG, CHAIN, D0, KS, LINKS, SAG, SAG_RATIO, Z1, Z2 } from './params';
+import { ladderIllustration } from '../common/studyPages';
+import { teethCarrying } from './closeup';
+import { CHAIN_REQUIRED, LUBES, PLATE_K, RATED_HOURS, fatigueOf } from './fatigue';
+import { chainState, toothShare } from './loads';
+import { ANGLE_ALLOWED, OFFSET_ALLOWED, mountedOf } from './mounting';
+import { BREAKDOWN, CHAIN_YIELD, failureTorques } from './overload';
+import { BETA1_DEG, CHAIN, D0, KS, LINKS, POWER_KW, SAG, SAG_RATIO, Z1, Z2 } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const INK = 'var(--text)';
@@ -311,6 +319,236 @@ function wearPage(host: HTMLElement) {
   });
 }
 
+// ------------------------------------------------------------------ 6. The teeth share the pull
+
+const RUN = chainState(D0, POWER_KW);
+const Q1 = toothShare(Z1);
+const CARRY1 = teethCarrying(Z1);
+/** Teeth in the wrap of the small sprocket. */
+const WRAP_TEETH = (D0.beta1 * Z1) / (2 * Math.PI);
+
+/** The small sprocket with the seated rollers: the pull falls tooth by tooth; the bars give each tooth's share. */
+function teethPage(host: HTMLElement) {
+  const root = makeRoot(host, 400, 300);
+  const c = { x: 132, y: 176 };
+  const beta = D0.beta1;
+  const a0 = Math.PI + beta / 2; // where the tight side comes on (screen angles, y down: up and a little left)
+  const aEnd = Math.PI - beta / 2; // where the wrap ends
+  const gear = svg('path', { d: '', fill: STEEL, stroke: INK, 'stroke-width': 1.2 }, root);
+  svg('circle', { cx: c.x, cy: c.y, r: 9, fill: 'var(--paper, #fff)', stroke: INK, 'stroke-width': 1.2 }, root);
+  const tight = svg('line', { stroke: RED, 'stroke-linecap': 'round' }, root);
+  const slack = svg('line', { stroke: BLUE, 'stroke-width': 2, 'stroke-linecap': 'round' }, root);
+  const links = Array.from({ length: 16 }, () => svg('line', { stroke: RED, 'stroke-linecap': 'round' }, root));
+  const rollers = Array.from({ length: 16 }, () => svg('circle', { r: 4.5, fill: '#e3e8ee', stroke: INK, 'stroke-width': 1 }, root));
+  const f1 = label(root, 236, 0, 'F₁', { size: 14, color: RED, weight: 700, anchor: 'end' });
+  const f2 = label(root, 236, 0, 'F₂', { size: 14, color: BLUE, weight: 700, anchor: 'end' });
+  // The share of every tooth in the wrap, tooth 1 where the tight side comes on.
+  const box = { l: 266, r: 392, t: 78, b: 238 };
+  svg('line', { x1: box.l, y1: box.b, x2: box.r, y2: box.b, stroke: INK, 'stroke-width': 1.2 }, root);
+  label(root, box.l, box.t - 12, lt(L('дял на зъба', 'share of a tooth')), { size: 11.5, anchor: 'start', weight: 600 });
+  label(root, box.r, box.b + 16, lt(L('зъб 1, 2, 3…', 'tooth 1, 2, 3…')), { size: 11, anchor: 'end', color: DIM });
+  const bars = Array.from({ length: 14 }, () => svg('rect', { y: box.b, width: 0, height: 0, rx: 1.5 }, root));
+  const head = label(root, 14, 26, '', { size: 13, anchor: 'start', weight: 700, color: ACC });
+  const sub = label(root, 14, 46, '', { size: 12, anchor: 'start', color: DIM });
+  const Z = [11, 15, 19, 23, 27, 23, 19, 15];
+  return animated(root, (t) => {
+    const z = Z[Math.floor(t / 2.4) % Z.length];
+    const q = toothShare(z);
+    const r = (64 * Math.sin(Math.PI / Z1)) / Math.sin(Math.PI / z);
+    const seat = 0.32 * 2 * r * Math.sin(Math.PI / z); // as on the first page: a roller fills its seat
+    gear.setAttribute('d', sprocketPath(c.x, c.y, r, z, a0, seat));
+    const P = (a: number): [number, number] => [c.x + r * Math.cos(a), c.y + r * Math.sin(a)];
+    // Rollers in the seats from a0 round the wrap.
+    const n = Math.floor((a0 - aEnd) / ((2 * Math.PI) / z) + 1e-9) + 1;
+    const pts = Array.from({ length: n }, (_, k) => P(a0 - (k * 2 * Math.PI) / z));
+    const tension = (k: number): number => RUN.F2 + (RUN.F1 - RUN.F2) * q ** k;
+    const w = (F: number): number => 1.5 + 6 * (F / RUN.F1);
+    tight.setAttribute('x1', String(pts[0][0]));
+    tight.setAttribute('y1', String(pts[0][1]));
+    tight.setAttribute('x2', '240');
+    tight.setAttribute('y2', String(pts[0][1]));
+    tight.setAttribute('stroke-width', String(w(RUN.F1)));
+    f1.setAttribute('y', String(pts[0][1] - 10));
+    // The slack side leaves from the last seated roller, about where the wrap ends.
+    const [ex, ey] = pts[n - 1];
+    slack.setAttribute('x1', String(ex));
+    slack.setAttribute('y1', String(ey));
+    slack.setAttribute('x2', '240');
+    slack.setAttribute('y2', String(ey));
+    f2.setAttribute('y', String(ey + 20));
+    links.forEach((ln, k) => {
+      const on = k + 1 < n;
+      ln.setAttribute('opacity', on ? '1' : '0');
+      if (!on) return;
+      ln.setAttribute('x1', String(pts[k][0]));
+      ln.setAttribute('y1', String(pts[k][1]));
+      ln.setAttribute('x2', String(pts[k + 1][0]));
+      ln.setAttribute('y2', String(pts[k + 1][1]));
+      ln.setAttribute('stroke-width', String(w(tension(k + 1))));
+    });
+    rollers.forEach((ro, k) => {
+      ro.setAttribute('opacity', k < n ? '1' : '0');
+      if (k >= n) return;
+      ro.setAttribute('cx', String(pts[k][0]));
+      ro.setAttribute('cy', String(pts[k][1]));
+      ro.setAttribute('r', String(0.95 * seat));
+    });
+    const carry = teethCarrying(z);
+    const bw = (box.r - box.l) / bars.length;
+    bars.forEach((b, k) => {
+      const on = k < n;
+      const share = on ? q ** k * (1 - q) : 0;
+      const hgt = share * (box.b - box.t) * 2.6;
+      b.setAttribute('x', String(box.l + k * bw + 1));
+      b.setAttribute('width', String(Math.max(0, bw - 2)));
+      b.setAttribute('y', String(box.b - hgt));
+      b.setAttribute('height', String(hgt));
+      b.setAttribute('fill', k < carry ? ACC : DIM);
+      b.setAttribute('opacity', on ? '1' : '0');
+    });
+    head.textContent = lt(L(`z = ${z}: q = ${fmt(q, 2)}`, `z = ${z}: q = ${fmt(q, 2)}`));
+    sub.textContent = lt(
+      L(`първите ${carry} от ${n} зъба в обхвата носят 90 %`, `the first ${carry} of the ${n} teeth in the wrap carry 90 %`),
+    );
+  });
+}
+
+// ------------------------------------------------------------------ 7. The sprockets in one plane
+
+const MIXED = mountedOf(D0, 0.75, 0.1, 2, 1, 1);
+const TIGHT = mountedOf(D0, 0, 0, 0.2, 1, 1);
+
+/** Top view of the two sprockets: an offset grows, then an angle; the bar adds their shares of the allowed. */
+function alignPage(host: HTMLElement) {
+  const root = makeRoot(host, 400, 300);
+  const y0 = 112;
+  const x1 = 80;
+  const x2 = 300;
+  const W = 22; // a sprocket's width on the page
+  const ex = 14; // the offset (mm) and the angle drawn this many times larger
+  svg('rect', { x: x1 - 40, y: y0 - W / 2, width: 80, height: W, fill: STEEL, stroke: INK, 'stroke-width': 1.2 }, root);
+  const big = svg('rect', { x: x2 - 76, y: y0 - W / 2, width: 152, height: W, fill: STEEL, stroke: INK, 'stroke-width': 1.2 }, root);
+  const chain = svg('line', { x1, y1: y0, x2, y2: y0, stroke: PLATE, 'stroke-width': 6 }, root);
+  svg('line', { x1: 16, y1: y0 - W / 2, x2: 388, y2: y0 - W / 2, stroke: '#d9a400', 'stroke-width': 2 }, root);
+  label(root, 18, y0 - W / 2 - 8, lt(L('линия по челото', 'straight edge')), { size: 11, color: '#b08600', anchor: 'start' });
+  label(root, x1, y0 + 46, `z₁ = ${Z1}`, { size: 12, color: DIM });
+  label(root, x2, y0 + 46, `z₂ = ${Z2}`, { size: 12, color: DIM });
+  // The bar of the allowed: the offset's share, then the angle's.
+  const bar = { x: 40, y: 214, w: 320, h: 18 };
+  const scale = 1.4;
+  svg('rect', { x: bar.x, y: bar.y, width: bar.w, height: bar.h, fill: 'var(--line)' }, root);
+  const offBar = svg('rect', { x: bar.x, y: bar.y, width: 0, height: bar.h, fill: GREEN }, root);
+  const angBar = svg('rect', { x: bar.x, y: bar.y, width: 0, height: bar.h, fill: '#7fd8a6' }, root);
+  const limX = bar.x + bar.w / scale;
+  svg('line', { x1: limX, y1: bar.y - 6, x2: limX, y2: bar.y + bar.h + 6, stroke: RED, 'stroke-width': 2, 'stroke-dasharray': '4 3' }, root);
+  label(root, limX, bar.y + bar.h + 20, '100 %', { size: 12, color: RED, weight: 700 });
+  label(root, bar.x, bar.y - 8, lt(L(`Δ / ${fmt(OFFSET_ALLOWED, 0)} mm + α / ${fmt(ANGLE_ALLOWED, 2)}°`, `Δ / ${fmt(OFFSET_ALLOWED, 0)} mm + α / ${fmt(ANGLE_ALLOWED, 2)}°`)), { size: 11.5, anchor: 'start', color: DIM });
+  const head = label(root, 16, 26, '', { size: 13, anchor: 'start', weight: 700, color: ACC });
+  return animated(root, (t) => {
+    const u = (t % 8) / 8;
+    const off = 0.75 * Math.min(1, u / 0.4);
+    const ang = 0.1 * Math.min(1, Math.max(0, (u - 0.45) / 0.35));
+    const m = mountedOf(D0, off, ang, 2, 1, 1);
+    const dy = off * ex;
+    big.setAttribute('transform', `translate(0 ${dy.toFixed(1)}) rotate(${(-ang * ex).toFixed(2)} ${x2} ${y0})`);
+    chain.setAttribute('y2', String(y0 + dy));
+    const wOff = (off / OFFSET_ALLOWED / scale) * bar.w;
+    offBar.setAttribute('width', String(wOff));
+    angBar.setAttribute('x', String(bar.x + wOff));
+    angBar.setAttribute('width', String((ang / ANGLE_ALLOWED / scale) * bar.w));
+    const bad = m.use > 1;
+    offBar.setAttribute('fill', bad ? RED : GREEN);
+    angBar.setAttribute('fill', bad ? '#ff8a6a' : '#7fd8a6');
+    head.textContent = lt(
+      L(
+        `Δ = ${fmt(off, 2)} mm + α = ${fmt(ang, 2)}° → ${fmt(100 * m.use, 0)} % от допустимото`,
+        `Δ = ${fmt(off, 2)} mm + α = ${fmt(ang, 2)}° → ${fmt(100 * m.use, 0)} % of the allowed`,
+      ),
+    );
+    head.setAttribute('fill', bad ? RED : ACC);
+  });
+}
+
+// ------------------------------------------------------------------ 8. Overload
+
+const FT = failureTorques(D0);
+const overloadPage = ladderIllustration({
+  rungs: [
+    { label: L('Мотор-редукторът спира', 'The gearmotor stalls'), at: FT.motor, kind: 'function' },
+    { label: L('Каналите в главините', 'The keyways in the hubs'), at: Math.min(FT.hub1, FT.hub2), kind: 'yield' },
+    { label: L('Шпонките', 'The keys'), at: Math.min(FT.key1, FT.key2), kind: 'yield' },
+    { label: L('Каналите във валовете', 'The keyways in the shafts'), at: Math.min(FT.drumKeyway, FT.outKeyway), kind: 'yield' },
+    { label: L('Веригата се удължава трайно', 'The chain stretches for good'), at: FT.chainYield, kind: 'yield' },
+    { label: L('Валовете се усукват', 'The shafts twist'), at: Math.min(FT.drumShaft, FT.outShaft), kind: 'yield' },
+    { label: L('Веригата се къса', 'The chain breaks'), at: FT.chainBreak, kind: 'fracture' },
+  ],
+  nominal: D0.T1,
+  max: Math.ceil((1.08 * FT.chainBreak) / 500) * 500,
+  unit: 'N·m',
+  caption: L('моментът на малкото колело расте – лентите светват една след друга', 'the torque at the small sprocket grows – the bars light up one by one'),
+});
+
+// ------------------------------------------------------------------ 9. The two lives of a chain
+
+const LIFE = fatigueOf(D0, POWER_KW, 1);
+const round100 = (x: number): number => Math.round(x / 100) * 100;
+
+/** Plate life and wear life against the power (log hours), the wear for the three ways of lubricating. */
+function livesPage(host: HTMLElement) {
+  const root = makeRoot(host, 400, 300);
+  const box = { l: 56, r: 380, t: 56, b: 236 };
+  const p0 = 2;
+  const p1 = 14;
+  const X = (p: number): number => box.l + ((p - p0) / (p1 - p0)) * (box.r - box.l);
+  const Y = (H: number): number => box.b - ((Math.log10(Math.min(1e6, Math.max(100, H))) - 2) / 4) * (box.b - box.t);
+  for (let e = 2; e <= 6; e++) {
+    svg('line', { x1: box.l, y1: Y(10 ** e), x2: box.r, y2: Y(10 ** e), stroke: 'var(--line)', 'stroke-width': 1 }, root);
+    label(root, box.l - 6, Y(10 ** e) + 4, `10${'⁰¹²³⁴⁵⁶'[e]}`, { size: 11, anchor: 'end', color: DIM });
+  }
+  for (let p = 2; p <= 14; p += 4) {
+    svg('line', { x1: X(p), y1: box.t, x2: X(p), y2: box.b, stroke: 'var(--line)', 'stroke-width': 1 }, root);
+    label(root, X(p), box.b + 16, fmt(p, 0), { size: 11, color: DIM });
+  }
+  label(root, box.r, box.b + 32, 'P, kW', { size: 12, anchor: 'end', weight: 600 });
+  label(root, box.l, box.t - 8, lt(L('живот на веригата, h', 'life of the chain, h')), { size: 12, anchor: 'start', weight: 600 });
+  svg('line', { x1: box.l, y1: Y(CHAIN_REQUIRED), x2: box.r, y2: Y(CHAIN_REQUIRED), stroke: RED, 'stroke-width': 1.2, 'stroke-dasharray': '5 4' }, root);
+  label(root, box.r - 2, Y(CHAIN_REQUIRED) + 14, `${fmt(CHAIN_REQUIRED, 0)} h`, { size: 11, anchor: 'end', color: RED });
+  const curve = (life: (p: number) => number): string => {
+    let d = '';
+    for (let i = 0; i <= 96; i++) {
+      const p = p0 + ((p1 - p0) * i) / 96;
+      d += `${i ? 'L' : 'M'}${X(p).toFixed(1)} ${Y(life(p)).toFixed(1)} `;
+    }
+    return d;
+  };
+  svg('path', { d: curve((p) => fatigueOf(D0, p, 1).chain.plateHours), fill: 'none', stroke: RED, 'stroke-width': 2.2 }, root);
+  label(root, X(6.6), Y(fatigueOf(D0, 6.6, 1).chain.plateHours) - 4, lt(L('пластини', 'plates')), { size: 11, anchor: 'start', color: RED, weight: 700 });
+  const wearColors = [ACC, '#b08600', DIM];
+  const wearNames = [L('капково', 'drip'), L('с четка', 'by brush'), L('сухо', 'dry')];
+  LUBES.forEach((lub, i) => {
+    svg('path', { d: curve((p) => fatigueOf(D0, p, lub.id).chain.wearHours), fill: 'none', stroke: wearColors[i], 'stroke-width': i ? 1.4 : 2.4, 'stroke-dasharray': i ? '5 4' : '' }, root);
+    label(root, X(2.2), Y(fatigueOf(D0, 2.2, lub.id).chain.wearHours) - (i ? 5 : 12), lt(wearNames[i]), { size: 10.5, anchor: 'start', color: wearColors[i], weight: i ? 400 : 700 });
+  });
+  svg('line', { x1: X(POWER_KW), y1: box.t, x2: X(POWER_KW), y2: box.b, stroke: DIM, 'stroke-width': 1, 'stroke-dasharray': '3 3' }, root);
+  const dot = svg('circle', { cx: 0, cy: 0, r: 5.5, fill: GREEN }, root);
+  const head = label(root, 14, 24, '', { size: 13, anchor: 'start', weight: 700, color: ACC });
+  return animated(root, (t) => {
+    const u = 0.5 - 0.5 * Math.cos((t / 6) * Math.PI);
+    const p = 3 + 9 * u;
+    const f = fatigueOf(D0, p, 1).chain;
+    dot.setAttribute('cx', String(X(p)));
+    dot.setAttribute('cy', String(Y(f.hours)));
+    const bad = f.hours < CHAIN_REQUIRED;
+    dot.setAttribute('fill', bad ? RED : GREEN);
+    head.textContent = lt(
+      f.wears
+        ? L(`${fmt(p, 1)} kW: износва се за ${fmt(f.hours, 0)} h`, `${fmt(p, 1)} kW: it wears out in ${fmt(f.hours, 0)} h`)
+        : L(`${fmt(p, 1)} kW: пластините се уморяват за ${fmt(f.hours, 0)} h`, `${fmt(p, 1)} kW: the plates tire in ${fmt(f.hours, 0)} h`),
+    );
+    head.setAttribute('fill', bad ? RED : ACC);
+  });
+}
+
 const rated = D0.rating;
 /** The wanted centre distance of the design and the exact number of links it gives before rounding. */
 const A_WANTED = 750;
@@ -401,5 +639,73 @@ export const theory: TheoryPage[] = [
     },
     formula: 'Δp / p ≤ min(3 %, 200 / z<sub>2</sub> %)',
     illustration: wearPage,
+  },
+  {
+    id: 'teeth',
+    title: L('Зъбите си делят силата', 'The teeth share the pull'),
+    sentences: [
+      L(`Опънатият клон идва на малкото колело с F₁ = ${fmt(RUN.F1, 0)} N, отпуснатият го напуска с F₂ = ${fmt(RUN.F2, 0)} N. Разликата ==предават зъбите в обхвата==.`, `The tight side comes onto the small sprocket with F₁ = ${fmt(RUN.F1, 0)} N and the slack side leaves it with F₂ = ${fmt(RUN.F2, 0)} N. The difference ==is passed on by the teeth in the wrap==.`),
+      L(`Не поравно: всяка ролка, седнала в гнездото си, подава на следващото звено само дял q от силата си – при ${Z1} зъба **q = ${fmt(Q1, 2)}**.`, `Not evenly: each roller seated in its seat hands on to the next link only a share q of its pull – with ${Z1} teeth **q = ${fmt(Q1, 2)}**.`),
+      L(`Затова първите **${CARRY1} от ${fmt(WRAP_TEETH, 0)}** зъба в обхвата носят 90 % от товара, а първият – ${fmt(100 * (1 - Q1), 0)} %. Обхват над 120° почти не помага.`, `So the first **${CARRY1} of the ${fmt(WRAP_TEETH, 0)}** teeth in the wrap carry 90 % of the load, and the first one ${fmt(100 * (1 - Q1), 0)} %. A wrap beyond 120° hardly helps.`),
+      L('Повече зъби – по-голям q: товарът се разпределя по __повече зъби__ и всеки от тях се износва по-бавно.', 'More teeth – a larger q: the load spreads over __more teeth__ and each of them wears more slowly.'),
+    ],
+    annotations: {
+      caption: L('фиг. 6 – силата пада зъб по зъб; лентите са дяловете на зъбите', 'fig. 6 – the pull falls tooth by tooth; the bars are the shares of the teeth'),
+      formulaNote: L('α – ъгъл на гнездото (тук 35°), k – номер на зъба от опънатия клон', 'α – seat angle (here 35°), k – number of the tooth from the tight side'),
+      sticky: L('Инструментът **Зацепване** в Модел показва силата във всяко звено по целия контур.', 'The **Mesh** tool in Model shows the pull in every link round the whole loop.'),
+    },
+    formula: 'F<sub>k</sub> = (F<sub>1</sub> − F<sub>2</sub>) · q<sup>k−1</sup> · (1 − q),  q = sin α / sin(α + 360°/z)',
+    illustration: teethPage,
+  },
+  {
+    id: 'align',
+    title: L('Колелата в една равнина', 'The sprockets in one plane'),
+    sentences: [
+      L('Линия, опряна на челото на малкото колело, трябва да допре ==челото на голямото в две точки==.', 'A straight edge laid on the face of the small sprocket must touch ==the face of the large one at two points==.'),
+      L(`Веригата е корава встрани: допуска се до **${fmt(OFFSET_ALLOWED, 0)} mm** отместване при междуосие до 1 m и валове, успоредни до **1/300** (${fmt(ANGLE_ALLOWED, 2)}°) – много по-строго от ремък.`, `A chain is stiff sideways: up to **${fmt(OFFSET_ALLOWED, 0)} mm** of offset at a centre distance up to 1 m and shafts parallel to **1/300** (${fmt(ANGLE_ALLOWED, 2)}°) are allowed – much stricter than for a belt.`),
+      L(`Двете грешки ==се събират==: 0,75 mm и 0,1° поотделно минават, заедно са **${fmt(100 * MIXED.use, 0)} %** – веригата стъпва ${fmt(MIXED.sideways, 1)} mm встрани.`, `The two errors ==add up==: 0.75 mm and 0.1° each pass alone, together they are **${fmt(100 * MIXED.use, 0)} %** – the chain comes on ${fmt(MIXED.sideways, 1)} mm to one side.`),
+      L(`Вътрешните пластини трият зъбите отстрани и ги изострят. А опъната като струна (0,2 %) веригата дърпа валовете с ${fmt(TIGHT.s.shaftLoad, 0)} N вместо ${fmt(TIGHT.usual.shaftLoad, 0)} N – __провисването се нагласява__, не се маха.`, `The inner plates rub the teeth sideways and sharpen them. And pulled tight as a string (0.2 %) the chain pulls the shafts with ${fmt(TIGHT.s.shaftLoad, 0)} N instead of ${fmt(TIGHT.usual.shaftLoad, 0)} N – __the sag is set__, not taken out.`),
+    ],
+    annotations: {
+      caption: L('фиг. 7 – колелата отгоре; отместването и ъгълът са преувеличени', 'fig. 7 – the sprockets from above; the offset and the angle exaggerated'),
+      formulaNote: L('Δ – отместване на челата, α – ъгъл между валовете', 'Δ – offset of the faces, α – angle between the shafts'),
+      warning: L('Клипсът на съединителното звено се слага със **затворения край напред** – иначе го закача и сваля.', 'The spring clip of the connecting link goes on with its **closed end leading** – otherwise something catches it and pulls it off.'),
+    },
+    formula: 'Δ / 1 mm + α / (1/300) ≤ 1',
+    illustration: alignPage,
+  },
+  {
+    id: 'overload',
+    title: L('Кое поддава първо', 'What gives way first'),
+    sentences: [
+      L(`Веригата ==не може да приплъзне==: целият момент минава през нея. Номиналният е ${fmt(D0.T1, 0)} N·m на малкото колело.`, `A chain ==cannot slip==: the whole torque goes through it. The nominal is ${fmt(D0.T1, 0)} N·m at the small sprocket.`),
+      L(`Мотор-редукторът спира при ${fmt(BREAKDOWN, 1)}·T = ${fmt(FT.motor, 0)} N·m. Но при рязко заклинване инерцията на ротора минава през него – и първи се смачкват **каналите в главините** (${fmt(Math.min(FT.hub1, FT.hub2) / D0.T1, 1)}·T), после шпонките.`, `The gearmotor stalls at ${fmt(BREAKDOWN, 1)}·T = ${fmt(FT.motor, 0)} N·m. But in a sudden jam the inertia of the rotor goes through it – and first **the keyways in the hubs** crush (${fmt(Math.min(FT.hub1, FT.hub2) / D0.T1, 1)}·T), then the keys.`),
+      L(`Веригата се удължава трайно при ${fmt(FT.chainYield / D0.T1, 1)}·T (около ${fmt(100 * CHAIN_YIELD, 0)} % от якостта ѝ) и се къса чак при ${fmt(FT.chainBreak / D0.T1, 1)}·T. Удължена, тя се сменя, дори да не е скъсана.`, `The chain stretches for good at ${fmt(FT.chainYield / D0.T1, 1)}·T (about ${fmt(100 * CHAIN_YIELD, 0)} % of its strength) and breaks only at ${fmt(FT.chainBreak / D0.T1, 1)}·T. Once stretched, it is replaced even if it has not broken.`),
+      L('Затова верижната предавка на транспортьор получава __срязващ щифт или фрикционен ограничител__ на момента, настроен на 1,5–2·T.', 'That is why the chain drive of a conveyor gets __a shear pin or a friction torque limiter__ set to 1.5–2·T.'),
+    ],
+    annotations: {
+      caption: L('фиг. 8 – синьо: спира да работи, оранжево: провлачва се, червено: къса се', 'fig. 8 – blue: stops working, orange: yields, red: breaks'),
+      formulaNote: L('всички моменти са на малкото колело; на барабана са 1,96 пъти по-големи', 'all torques at the small sprocket; at the drum they are 1.96 times as large'),
+      warning: L('Ремъкът е сам на себе си предпазител – веригата **не е**.', 'A belt is its own fuse – a chain **is not**.'),
+    },
+    formula: 'T<sub>break</sub> = (F<sub>u</sub> − F<sub>2</sub>) · d<sub>1</sub> / 2',
+    illustration: overloadPage,
+  },
+  {
+    id: 'lives',
+    title: L('Двата живота на веригата', 'The two lives of a chain'),
+    sentences: [
+      L(`Пластините ==се уморяват==: всяко звено се опъва до F₁ и се отпуска ${fmt(LIFE.chain.rounds, 0)} пъти в час. Мощността на веригата е тази, при която издържат ${fmt(RATED_HOURS, 0)} h; под нея животът расте като ${PLATE_K}-та степен.`, `The plates ==tire==: every link is pulled to F₁ and let go ${fmt(LIFE.chain.rounds, 0)} times an hour. The rating of a chain is where they last ${fmt(RATED_HOURS, 0)} h; below it the life grows as the ${PLATE_K}th power.`),
+      L(`Шарнирите ==се износват==: при всяко влизане в колело щифтът се завърта във втулката под товар. Този живот зависи от натиска (${fmt(RUN.jointP, 0)} MPa) и най-вече **от смазването**.`, `The joints ==wear==: each time a link enters a sprocket the pin turns in the bush under load. This life depends on the pressure (${fmt(RUN.jointP, 0)} MPa) and above all **on the lubrication**.`),
+      L(`В модела смазваната верига се износва за около **${fmt(round100(LIFE.chain.wearHours), 0)} h**, преди пластините да се уморят (${fmt(round100(LIFE.chain.plateHours), 0)} h). Суха и прашна – за около ${fmt(round100(fatigueOf(D0, POWER_KW, 3).chain.hours), 0)} h.`, `In the model the oiled chain wears out in about **${fmt(round100(LIFE.chain.wearHours), 0)} h**, before the plates tire (${fmt(round100(LIFE.chain.plateHours), 0)} h). Dry and dusty – in about ${fmt(round100(fatigueOf(D0, POWER_KW, 3).chain.hours), 0)} h.`),
+      L('Претоварена или опъната като струна, веригата сменя причината: тогава __пластините се пукат__ от отворите – а пукнатата пластина къса веригата без предупреждение.', 'Overloaded or pulled tight as a string, the chain changes its cause: then __the plates crack__ from the holes – and a cracked plate breaks the chain without warning.'),
+    ],
+    annotations: {
+      caption: L('фиг. 9 – животът според мощността: пластините и износването при три вида смазване', 'fig. 9 – the life against the power: the plates and the wear with three ways of lubricating'),
+      formulaNote: L('оценка за тенденцията, не каталог; k_l – коефициент на смазването', 'an estimate of the trend, not a catalogue; k_l – lubrication factor'),
+      sticky: L('Веригата е **консуматив**: удължението се мери по план и тя се сменя, преди да прескочи.', 'A chain is a **consumable**: its elongation is measured on schedule and it is replaced before it jumps the teeth.'),
+    },
+    formula: 'H<sub>plates</sub> = 15 000 · (σ<sub>R</sub> / σ)<sup>6</sup>,  H<sub>wear</sub> = 15 000 · (p<sub>a</sub> / p) · k<sub>l</sub>',
+    illustration: livesPage,
   },
 ];
