@@ -14,6 +14,7 @@ import { coverSketch } from './coverSketch';
 import { vBeltPreview } from './preview';
 import { BELT_Z, D0, D1, D2, FAN, type Drive } from './params';
 import { createLab } from './lab';
+import { createForces } from './forces';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -73,6 +74,7 @@ export function mechanismFor(d: Drive): Mechanism {
     maxInputRpm: d.cfg.rpm,
     coverSketch,
     preview: vBeltPreview,
+    forces: createForces(d),
   };
 }
 

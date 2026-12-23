@@ -168,6 +168,21 @@ describe('V-belt drive', () => {
     for (let i = 0; i < lab.presets.length; i++) expect(JSON.stringify(at(i).values)).not.toMatch(/NaN|Infinity/);
   });
 
+  it('the forces pull the shafts together far harder than the belts pull round', () => {
+    const f = vBeltDrive.forces!;
+    const r = f.evaluate({ power: P.POWER_KW, k: 1 }, P.RPM);
+    expect(r.warnings[0].level).toBe('ok');
+    expect(r.checks.every((c) => c.safety >= c.required)).toBe(true);
+    // Four strand arrows, two on the shafts, the fan shaft with its weight and two bearings.
+    const n = (g: string) => r.arrows.filter((a) => a.group === g).length;
+    expect([n('strands'), n('shafts'), n('bearings')]).toEqual([4, 2, 4]);
+    const shaft = r.arrows.find((a) => a.group === 'shafts')!.magnitude;
+    expect(shaft).toBeGreaterThan(1.5 * 2 * LD.beltState(P.D0, P.POWER_KW, 1).Fu);
+    // Slack belts slip and say so; at rest there is still the full pull on the shafts.
+    expect(f.evaluate({ power: P.POWER_KW, k: 0.6 }, P.RPM).warnings[0].level).toBe('error');
+    expect(f.evaluate({ power: 0, k: 1 }, P.RPM).arrows.find((a) => a.group === 'shafts')!.magnitude).toBeGreaterThan(1000);
+  });
+
   it('draws every sheet', () => {
     for (const d of vBeltDrive.drawings) {
       const svg = d.render();
