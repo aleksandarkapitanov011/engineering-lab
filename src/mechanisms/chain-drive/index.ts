@@ -13,6 +13,7 @@ import { lesson } from './lesson';
 import { drawings } from './drawings';
 import { coverSketch } from './coverSketch';
 import { chainPreview } from './preview';
+import { createLab } from './lab';
 import { CHAIN, CHAIN_Z, D0, DRUM, Z1, Z2, type Drive } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -77,4 +78,7 @@ export function mechanismFor(d: Drive): Mechanism {
   };
 }
 
-export const chainDrive: Mechanism = mechanismFor(D0);
+export const chainDrive: Mechanism = {
+  ...mechanismFor(D0),
+  lab: createLab(mechanismFor),
+};

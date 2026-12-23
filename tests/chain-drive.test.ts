@@ -2,7 +2,7 @@
  * Roller chain drive (Learn basics → belt and chain drives): data checks with English inline everywhere, the lesson
  * checks (every worked problem recomputed), the design worked by hand – speeds, rated power, forces, links and centre
  * distance – the loop of the model exactly LINKS links long with the rollers in the seats of both sprockets however
- * far they turn, the kinematics, and every part builds into a model of a sensible size.
+ * far they turn, the kinematics, every part builds into a model of a sensible size, and the tools of the Model tab.
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
@@ -15,6 +15,7 @@ import { createMaterialKit } from '../src/three/materials';
 import { chainDrive } from '../src/mechanisms/chain-drive';
 import * as P from '../src/mechanisms/chain-drive/params';
 import { driveChain, SEAT_R } from '../src/mechanisms/chain-drive/parts';
+import * as LD from '../src/mechanisms/chain-drive/loads';
 
 describe('Roller chain drive', () => {
   it('is registered in the belt and chain drives folder', () => {
@@ -145,5 +146,43 @@ describe('Roller chain drive', () => {
     expect(size.x).toBeCloseTo(P.BASE.x1 - P.BASE.x0, -2);
     expect(size.z).toBeLessThan(1000);
     expect(size.y).toBeLessThan(800);
+  });
+  it('runs the chain: the slack side hangs by its weight, the tight side carries the pull', () => {
+    const s = LD.chainState(P.D0, P.POWER_KW);
+    // The slack side from the catenary is about 120 N at 2 % sag; pulled tight it is ten times more.
+    expect(s.F2).toBeGreaterThan(100);
+    expect(s.F2).toBeLessThan(150);
+    expect(LD.chainState(P.D0, P.POWER_KW, 0.002).F2).toBeGreaterThan(9 * s.F2);
+    expect(s.F1).toBeCloseTo(s.F + s.F2, 9);
+    expect(s.F).toBeCloseTo(P.D0.forces.F, 6);
+    // The pull on the shafts is hardly more than F, and under the 1.15·F of the method.
+    expect(s.shaftLoad).toBeGreaterThan(s.F);
+    expect(s.shaftLoad).toBeLessThan(s.shaftMethod);
+    // The drum shaft is in balance: the bearings take the chain, the belt and the weight of the drum.
+    for (const i of [0, 1]) expect(s.onLarge[i] + s.onDrum[i] + s.W[i] + s.RA[i] + s.RB[i]).toBeCloseTo(0, 6);
+    // The belt grips the drum with the take-up; the gear unit takes the pull at the sprocket.
+    expect(s.belt.grip).toBeGreaterThan(s.belt.Fu);
+    expect(s.shaftLoad).toBeLessThan(s.gearFrAllowed);
+    expect(Math.min(s.lifeFront, s.lifeRear)).toBeGreaterThan(LD.L10H_REQUIRED);
+    // The tooth share: a little over 0.7 on 19 teeth, more on 38.
+    expect(LD.toothShare(P.Z1)).toBeCloseTo(0.709, 2);
+    expect(LD.toothShare(P.Z2)).toBeGreaterThan(LD.toothShare(P.Z1));
+  });
+
+  it('the lab rebuilds the drive and finds what limits it', () => {
+    const lab = chainDrive.lab!;
+    const at = (i: number) => lab.evaluate(lab.presets[i].values);
+    const by = (i: number, level: string) => at(i).warnings.filter((w) => w.level === level).map((w) => w.text.en ?? '');
+    expect(at(0).warnings[0].level).toBe('ok');
+    // 11 kW is over the rating of the chain; i = 14 halves the speed, so the pull doubles and so does the use.
+    expect(by(1, 'error').some((t) => t.startsWith('The chain carries'))).toBe(true);
+    expect(by(2, 'error').some((t) => t.startsWith('The chain carries'))).toBe(true);
+    // A crusher at Ks = 1.8 needs more chain; pulled tight or very slack, the sag is wrong.
+    expect(by(3, 'error').some((t) => t.startsWith('The chain carries'))).toBe(true);
+    expect(by(4, 'warn').some((t) => t.startsWith('The chain is pulled tight'))).toBe(true);
+    expect(by(5, 'warn').some((t) => t.startsWith('A sag of 6.0 %'))).toBe(true);
+    // The rebuilt model follows the configuration.
+    expect(at(2).mechanism.maxInputRpm).toBe(Math.round(P.RPM / 14));
+    for (let i = 0; i < lab.presets.length; i++) expect(JSON.stringify(at(i).values)).not.toMatch(/NaN|Infinity/);
   });
 });
