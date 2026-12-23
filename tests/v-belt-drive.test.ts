@@ -18,6 +18,7 @@ import * as LD from '../src/mechanisms/v-belt-drive/loads';
 import { pointAt, tensionLoop } from '../src/mechanisms/v-belt-drive/closeup';
 import { stressModel, IRON_ALLOW } from '../src/mechanisms/v-belt-drive/stress';
 import { ALLOWED_DEG, mountedOf } from '../src/mechanisms/v-belt-drive/mounting';
+import { failureTorques } from '../src/mechanisms/v-belt-drive/overload';
 
 type P3 = [number, number, number];
 
@@ -278,6 +279,23 @@ describe('V-belt drive', () => {
     }
     // 40.00 itself is good here, unlike a pressed-on bearing seat.
     expect(samples.some((x) => x.actual === 40 && x.verdict === 'ok')).toBe(true);
+  });
+
+  it('overloaded, the belts slip long before any steel part gives way', () => {
+    const f = failureTorques(P.D0);
+    // The belts are the fuse: above the nominal, but below the motor’s breakdown torque.
+    expect(f.belts).toBeGreaterThan(P.D0.T1);
+    expect(f.belts).toBeLessThan(f.motor);
+    const steel = [f.bush2, f.bush1, f.fanKeyway, f.fanKey, f.motorKeyway, f.motorKey, f.fanShaft, f.motorShaft];
+    expect(Math.min(...steel)).toBeGreaterThan(f.motor);
+    // A key in a taper bush works only after its bush has slipped; the shafts are last, tens of times above the grip.
+    expect(f.fanKeyway).toBeGreaterThanOrEqual(f.bush2);
+    expect(f.motorKey).toBeGreaterThanOrEqual(f.bush1);
+    expect(Math.min(f.fanShaft, f.motorShaft) / f.belts).toBeGreaterThan(20);
+    const study = vBeltDrive.overload!;
+    const r = study.evaluate({ load: f.belts * 1.01 }, P.RPM);
+    expect(JSON.stringify(r.warnings)).toMatch(/slip/);
+    expect(r.marks?.some((m) => m.partId === 'belts')).toBe(true);
   });
 
   it('draws every sheet', () => {

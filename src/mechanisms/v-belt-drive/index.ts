@@ -19,6 +19,7 @@ import { createCloseUp } from './closeup';
 import { createStress } from './stress';
 import { createMounting } from './mounting';
 import { createMeasure } from './measure';
+import { createOverload } from './overload';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -83,6 +84,7 @@ export function mechanismFor(d: Drive): Mechanism {
     stress: createStress(d),
     mounting: createMounting(d),
     measure: createMeasure(),
+    overload: createOverload(d),
   };
 }
 
