@@ -31,5 +31,9 @@ Pages turn by finger, buttons or arrow keys. Figures are SVG (`ui/illus.ts`) or 
 The machine element models draw theirs on the model itself with `mechanisms/common/notebook3d.ts`: `modelFigure`
 puts the model's own parts (MechanismScene, light look) in a figure and gives the page the section, a stress field
 painted on the parts, 3D force arrows, oil or air as moving dots (`flowDots`), handwritten pins that follow points
-of the model and small ink plots on a card (`card`, `inkPlot`); first the relief valve (`relief-valve/theoryFigs.ts`).
-The shared figure renderer has local clipping on for the sections.
+of the model and small ink plots on a card (`card`, `inkPlot`), the model's own stress fields (`fields`), the Forces
+tool's arrows (`toolArrows`) and labels on leaders (`leader`). Each model keeps its figures in `theoryFigs.ts`
+(relief valve, bolted joint, keyed joint, gear shaft, bearing arrangement, jaw coupling, V-belt drive, roller
+chain); the overload and fatigue pages share `mechanisms/common/studyFigs.ts` (`ladderFig`: the model painted by the
+overload study as the torque grows beside the ladder; `wohlerFig`: the counted part painted by the stress tool
+beside the S–N curves). The shared figure renderer has local clipping on for the sections.

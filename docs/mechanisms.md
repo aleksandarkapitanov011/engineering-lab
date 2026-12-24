@@ -27,7 +27,10 @@ bevel gears: the heel outline lofted towards the cone apex. 7 drawings, 5 theory
 Two 15 mm steel plates clamped by a bolt ISO 4014 – M10 × 50 – 8.8, two washers and a nut; the nut is the one
 moving body. Its numbers come from `core/engineering/fasteners.ts`: As = 58.0 mm², preload 0.7·Re·As ≈ 26 kN,
 tightening torque by VDI 2230 ≈ 44 N·m (μ = 0.12), load factor Φ ≈ 0.086. 4 theory pages (thread profile, torque
-graph, joint diagram, self-locking), a lesson at three levels (`lesson.ts`: formulas, worked and practice
+graph, joint diagram, self-locking) and the overload and fatigue pages, drawn with the joint itself
+(`theoryFigs.ts`: the cut thread with its flank forces, the bolt stretching as the nut turns beside the torque line,
+the joint diagram with the bolt and the plates painted by the stress tool, the nut working loose on a shaking
+joint), a lesson at three levels (`lesson.ts`: formulas, worked and practice
 problems, the quiz) and 3 drawings (assembly in section with parts list, the bolt, the thread profile 20:1).
 `preview.ts` builds the folder's picture (a set of fasteners).
 
@@ -59,7 +62,9 @@ A ø30 shaft in a bearing pedestal (ball bearing 6206) carries a two-groove SPZ 
 B 8 × 7 × 40, held by the shoulder, an end washer and an M8 bolt; the shaft (with key, pulley, washer, bolt) is the
 moving body, its keyway turned to the top. Numbers from `core/engineering/keys.ts`: 15 kW at 960 min⁻¹ →
 T = 149 N·m, key pressure 82.9 MPa (S = 1.21 for a steel hub), the length a cast iron hub would need (60 mm) and a
-6 × 26 × 30 spline for comparison (42 MPa). 4 theory pages, a lesson at three levels, 3 drawings (assembly with
+6 × 26 × 30 spline for comparison (42 MPa). 4 theory pages drawn with the joint itself (`theoryFigs.ts`: a cut through the key
+with the shaft pushing and the hub holding it, the pressure along the key beside the p–lw line, the kinds of key and
+the spline as pieces of the model), a lesson at three levels, 3 drawings (assembly with
 section A–A, the shaft with its keyway, the key with the ISO/R 773 table and the keyway fits).
 
 The pulley, the end washer and the bolt are a body of their own (`hub`), coupled to the shaft, so that the mounting
@@ -95,7 +100,9 @@ The axial chain is collar → gear → sleeve → bearing B → retaining ring; 
 floating one. Numbers from `core/engineering/shafts.ts` (reactions and moment of a beam on two supports, deflection,
 critical speed, the diameter for bending and torsion together): 7.5 kW at 720 min⁻¹ → T = 99.5 N·m, tooth force
 2.6 kN, RA 1.74 kN, M = 69.7 N·m, σv = 17.6 MPa at ø40 (the strength alone would need ø26.6). The lower pedestal
-halves are fixed, the caps go on last. 4 theory pages, a lesson at three levels, 3 drawings (assembly with
+halves are fixed, the caps go on last. 4 theory pages drawn with the shaft itself (`theoryFigs.ts`: the loads and
+the reactions, the gear sliding along the shaft with the moment diagram under it and the shaft painted by σb, a cut at
+the bearing beside the σv–d plot, the shaft bowing near its critical speed), a lesson at three levels, 3 drawings (assembly with
 section A–A, the shaft with sections C–C and D–D, the design sheet with the Q, M and T diagrams and the results).
 
 The gear is a body of its own (`gear`), coupled to the shaft, so that the mounting view can slide it along its
@@ -143,7 +150,10 @@ the shaft body. The rolling elements spin at the cage speed through `PartDef.spi
 cover B and seal B, the shaft, the NU inner ring (warmed), the 6208 (warmed), the retaining ring, cover A and seal
 A, the keys, the sleeve, the pinion and the end plate. 7 theory pages (overhung loads, equivalent load, life against
 load for both bearings, locating and floating supports with the thermal growth, what gives way first, raceway
-fatigue and reliability, fatigue of the shaft step), a lesson at three levels, 3
+fatigue and reliability, fatigue of the shaft step), drawn with the arrangement itself (`theoryFigs.ts`: the
+Forces tool's reactions on the shaft with the housing ghosted, the locating bearing under a growing axial force, both
+bearings green or red against the target life, the warm-up cycle with the floating ring, the life bars as the
+reliability rises), a lesson at three levels, 3
 drawings (assembly section with the simplified bearings of ISO 8826 and the parts list, the housing with the datum
 axis A–B, coaxiality and cylindricity of the bores, the design sheet with both planes, the moment diagram and the
 bearing table).
@@ -206,7 +216,10 @@ stands on a channel frame with machined pads and anchor bolts. There is no guard
 be seen; the lesson says that in a plant one is required. The assembly order: key A, hub A (warmed, set screw), the
 spider (optional, locked by hub B – the coupling still drives without it, metal on metal), key B, hub B.
 7 theory pages (how the torque gets across, choosing the size, pressure on the legs and twist, the three kinds of
-misalignment, what gives way first, vibration and the spider, the shaft and the offset), a lesson at three levels, 3 drawings (assembly section through a jaw of each hub with the parts list,
+misalignment, what gives way first, vibration and the spider, the shaft and the offset), drawn with the coupling
+itself (`theoryFigs.ts`: the working cycle cut across the spider and painted by the stress tool, the spider warming
+up beside the size bars, one leg between two jaws, the pump half shifted, tilted and pulled out, the vibration
+torque falling as the spider warms), a lesson at three levels, 3 drawings (assembly section through a jaw of each hub with the parts list,
 hub A at 2:1 with the bore as datum A and the runout of the outside and the jaw faces, the selection sheet with the
 torque chain, a leg between two jaws and the spider, key and misalignment tables).
 
@@ -289,7 +302,10 @@ The assembly order: key, pulley, bush on each shaft, then the belts – with the
 deflection test, checked with a straightedge. 9 theory pages (why the wedge grips, tight and slack side, how many
 belts, tension and the test, the pulley and the fan law, creep and the active arc, the pulleys in one plane, what
 gives way first, how long a belt lives – the last four drawn from `loads.ts`, `mounting.ts`, `overload.ts` and
-`fatigue.ts`), a lesson at three levels (with the grip, the misalignment, the overload order and the belt life),
+`fatigue.ts`; all drawn with the drive itself in `theoryFigs.ts`: the cut belts in the grooves, the strands coloured
+by their pull, the slack strand pushed in for the test, the fan wheel turning, the active arc on the motor pulley, the
+Mounting tool's fan shaft from above, the belts painted by the stress tool along the life curve), a lesson at three
+levels (with the grip, the misalignment, the overload order and the belt life),
 3 drawings (the drive along the
 shafts at 1:5 with a, the slope, β₁, the strands and the parts list; the small pulley in half-section with the SPA
 groove at 4:1 and the belt in it; the design sheet with the power bars and the strand forces against the slip
@@ -358,7 +374,9 @@ washers turn with their bodies, linked as `internal-gear` with z₁ → z₂ (sa
 order: key, sprocket, end washer on each shaft, then the chain (closed end of the clip leading, sag set with the
 push screws). 9 theory pages (form fit, the polygon effect, choosing the pitch from the rating curves, links, centre
 distance and sag, wear and lubrication; then, drawn from the Model-tab tools, the teeth sharing the pull, the
-sprockets in one plane, what gives way first and the two lives of a chain), a lesson at three levels (with the tooth
+sprockets in one plane, what gives way first and the two lives of a chain; all drawn with the drive itself in
+`theoryFigs.ts`, the links coloured one by one: seated on the small sprocket, on the polygon of the rollers, by
+their tension, riding up the large sprocket when worn, sagging more and less), a lesson at three levels (with the tooth
 share, the overload order, plate fatigue against wear, measuring between the rollers and the alignment), 3 drawings
 (the drive along the shafts at 1:5 with a, the slope, β₁, the sag and the parts list; the small sprocket at 1:1 with
 its section and a seat with the roller at 3:1; the design sheet with the rating curves of the A series and the
