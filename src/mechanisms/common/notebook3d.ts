@@ -5,7 +5,7 @@
  * and small plots drawn in ink on a card over the picture. Nothing here knows a particular model.
  */
 import * as THREE from 'three';
-import type { IllustrationHandle, LText, Mechanism, StressField } from '../../core/types';
+import type { ForceArrow, IllustrationHandle, LText, Mechanism, StressField } from '../../core/types';
 import { fmt, lt } from '../../i18n';
 import { MechanismScene } from '../../three/mechanismScene';
 import { rainbow, scaleValue } from '../../three/colormap';
@@ -319,6 +319,49 @@ export function frame(f: ModelFig | Fig3DContext, centre: THREE.Vector3Like, dir
   // A close view down a long part (a shaft seen end on) must still reach its far end.
   c.camera.far = Math.max(c.camera.far, c.camera.near + 900);
   c.camera.updateProjectionMatrix();
+}
+
+/**
+ * The arrows of a model's Forces tool, drawn in the figure: `keep` picks the arrows, each is as long as its share of
+ * `ref` (the largest of the first list when not given) and carries the tool's own label at its tail.
+ */
+export function toolArrows(f: ModelFig, keep: (a: ForceArrow) => boolean, o: { maxLen?: number; width?: number; ref?: number; labels?: boolean } = {}): (list: ForceArrow[]) => void {
+  const pool: { arrow: Arrow3D; at: THREE.Vector3; pin: SVGTextElement | null }[] = [];
+  let ref = o.ref ?? 0;
+  const maxLen = o.maxLen ?? 40;
+  return (list) => {
+    const shown = list.filter((a) => a.magnitude > 0 && keep(a));
+    if (!ref) ref = Math.max(1e-9, ...shown.map((a) => a.magnitude));
+    shown.forEach((a, i) => {
+      if (!pool[i]) {
+        const at = new THREE.Vector3();
+        pool[i] = { arrow: f.arrow(a.color, o.width ?? 1.3), at, pin: o.labels === false ? null : f.pin(() => at, '', { size: 12, color: a.color }) };
+      }
+      const p = pool[i];
+      const dir = new THREE.Vector3(...a.dir).normalize();
+      const len = 3 + (maxLen * a.magnitude) / ref;
+      const point = new THREE.Vector3(...a.at);
+      let tail: THREE.Vector3;
+      let head: THREE.Vector3;
+      if (a.mode === 'to') {
+        head = point.clone().addScaledVector(dir, -(a.gap ?? 0));
+        tail = head.clone().addScaledVector(dir, -len);
+      } else {
+        tail = point;
+        head = point.clone().addScaledVector(dir, len);
+      }
+      p.arrow.set(tail, head);
+      p.at.copy(a.mode === 'to' ? tail.clone().addScaledVector(dir, -3) : head.clone().addScaledVector(dir, 4));
+      if (p.pin) {
+        p.pin.textContent = a.label;
+        p.pin.style.display = a.label ? '' : 'none';
+      }
+    });
+    for (let i = shown.length; i < pool.length; i++) {
+      pool[i].arrow.group.visible = false;
+      if (pool[i].pin) pool[i].pin!.style.display = 'none';
+    }
+  };
 }
 
 /** The camera of a model's Model tab (its iso view and whole size), for figures of the whole model. */
