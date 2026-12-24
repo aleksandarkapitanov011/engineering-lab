@@ -19,7 +19,6 @@ import { createSheet } from '../ui/sheet';
 import { createCallouts } from '../ui/callouts';
 import { enterLandscape, exitLandscape, isLandscapeMode, onLandscapeMode } from '../ui/landscape';
 import { createHeatPanel } from './heatPanel';
-import { createLapPanel } from './lapPanel';
 import { createMeasurePanel } from './measurePanel';
 import { checkRow, paramControls, translateCtx, warningList } from './panelParts';
 import { SLOWED_DEFAULT, playback } from '../three/playback';
@@ -689,10 +688,10 @@ function createMountPanel(
   return { el, refresh };
 }
 
-type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure' | 'flow' | 'heat' | 'lap' | 'color';
+type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure' | 'flow' | 'heat' | 'color';
 
 /** Panels that show a static state: the animation is paused while they are open. */
-const isStatic = (p: Panel): boolean => p === 'stress' || p === 'measure' || p === 'flow' || p === 'heat' || p === 'lap';
+const isStatic = (p: Panel): boolean => p === 'stress' || p === 'measure' || p === 'flow' || p === 'heat';
 /** Panels that zoom in on the working zone. */
 const isZoomed = (p: Panel): boolean => p === 'closeup' || p === 'mount' || p === 'measure';
 
@@ -772,7 +771,6 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   const stressBtn = base.stress ? toolBtn(icons.stress, t('stress')) : null;
   const flowBtn = base.flow ? toolBtn(icons.flow, t('flow')) : null;
   const heatBtn = base.heat ? toolBtn(icons.heat, t('heat')) : null;
-  const lapBtn = base.lap ? toolBtn(icons.lap, t('lap')) : null;
   const mountBtn = base.mounting ? toolBtn(icons.mount, t('mount')) : null;
   const measureBtn = base.measure ? toolBtn(icons.caliper, t('measure')) : null;
   const colorBtn = base.paint ? toolBtn(icons.palette, t('color')) : null;
@@ -800,7 +798,6 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     const b = toolBtn((icons as Record<string, string>)[mo.icon ?? 'bump'] ?? icons.bump, lt(mo.label));
     b.dataset.motion = mo.id;
     b.addEventListener('click', () => {
-      if (panel === 'lap') sheet.close();
       motionId = motionId === mo.id ? null : mo.id;
       applyMotion();
     });
@@ -820,7 +817,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     }
   };
   // Two groups: what you see (parts, exploded, labels, section) and the analyses.
-  const analysis = [labBtn, forcesBtn, closeUpBtn, stressBtn, flowBtn, heatBtn, lapBtn, mountBtn, measureBtn, colorBtn].filter((b): b is HTMLButtonElement => !!b);
+  const analysis = [labBtn, forcesBtn, closeUpBtn, stressBtn, flowBtn, heatBtn, mountBtn, measureBtn, colorBtn].filter((b): b is HTMLButtonElement => !!b);
   const toolList = h(
     'div',
     { class: 'tool-rail' },
@@ -1154,7 +1151,6 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     stressBtn?.setAttribute('aria-pressed', String(p === 'stress'));
     flowBtn?.setAttribute('aria-pressed', String(p === 'flow'));
     heatBtn?.setAttribute('aria-pressed', String(p === 'heat'));
-    lapBtn?.setAttribute('aria-pressed', String(p === 'lap'));
     mountBtn?.setAttribute('aria-pressed', String(p === 'mount'));
     measureBtn?.setAttribute('aria-pressed', String(p === 'measure'));
     // Static views: rotating would move the loaded tooth away from its colours / the part from the gauge.
@@ -1165,11 +1161,6 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     if (was === 'heat' && p !== 'heat') {
       heatPanel?.stop();
       void scene?.paintHeat(null);
-    }
-    if (was === 'lap' && p !== 'lap') {
-      lapPanel?.stop();
-      scene?.playMotion(null);
-      playback.slowed = slowedBeforeLap;
     }
     if (isStatic(was) && !isStatic(p)) {
       playing = playingBeforeStress;
@@ -1264,17 +1255,6 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     markView(null);
   };
 
-  /** How much slower than real the drive turns outside the lap section. */
-  let slowedBeforeLap = playback.slowed;
-  const lapPanel = base.lap ? createLapPanel(base.lap, () => viewer?.requestRender()) : null;
-  /** The model rides the lap: it stands (or is put back) where the panel's time says. */
-  const rideLap = (): void => {
-    if (panel !== 'lap' || !base.lap || !scene || !viewer) return;
-    playback.slowed = base.lap.slowed;
-    lapPanel?.open();
-    scene.playMotion(base.lap.motion, true);
-    viewer.requestRender();
-  };
   const flowPanel = base.flow
     ? createFlowPanel(base.flow, (state, moved) => {
         if (panel !== 'flow') return;
@@ -1455,28 +1435,6 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     window.setTimeout(showHeatView, 300);
   };
 
-  const openLap = (): void => {
-    if (!base.lap || !lapPanel) return;
-    clearSelection();
-    if (!isStatic(panel)) playingBeforeStress = playing;
-    playing = false; // the lap turns the wheels
-    if (exploded) explodeBtn.click();
-    if (section) sectionBtn.click();
-    if (motionId) {
-      motionId = null;
-      applyMotion();
-    }
-    slowedBeforeLap = playback.slowed;
-    setPanel('lap');
-    sheet.open(lt(base.lap.title), lapPanel.el, { kicker: lt(base.title) });
-    requestAnimationFrame(() => window.setTimeout(rideLap));
-    window.setTimeout(() => {
-      if (panel !== 'lap') return;
-      updateInsets(true, base.lap!.dir, base.lap!.zoomOut);
-      markView(null);
-    }, 300);
-  };
-
   const openColor = (): void => {
     clearSelection();
     setPanel('color');
@@ -1488,7 +1446,6 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   stressBtn?.addEventListener('click', () => (panel === 'stress' ? sheet.close() : openStress()));
   flowBtn?.addEventListener('click', () => (panel === 'flow' ? sheet.close() : openFlow()));
   heatBtn?.addEventListener('click', () => (panel === 'heat' ? sheet.close() : openHeat()));
-  lapBtn?.addEventListener('click', () => (panel === 'lap' ? sheet.close() : openLap()));
   closeUpBtn?.addEventListener('click', () => (panel === 'closeup' ? sheet.close() : openCloseUp()));
   mountBtn?.addEventListener('click', () => (panel === 'mount' ? sheet.close() : openMount()));
   measureBtn?.addEventListener('click', () => (panel === 'measure' ? sheet.close() : openMeasure()));
@@ -1501,7 +1458,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     clearSelection();
     viewer?.requestRender();
     if (isZoomed(was)) updateInsets(true, mech.camera.views.iso);
-    else updateInsets(was === 'lab' || was === 'forces' || was === 'stress' || was === 'flow' || was === 'heat' || was === 'lap', was === 'flow' || was === 'heat' || was === 'lap' ? mech.camera.views.iso : undefined);
+    else updateInsets(was === 'lab' || was === 'forces' || was === 'stress' || was === 'flow' || was === 'heat', was === 'flow' || was === 'heat' ? mech.camera.views.iso : undefined);
   });
 
   playBtn.addEventListener('click', () => {
@@ -1548,7 +1505,6 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
   cineExplode.addEventListener('click', () => explodeBtn.click());
 
   explodeBtn.addEventListener('click', () => {
-    if (panel === 'lap') sheet.close(); // (taken apart, it does not ride)
     exploded = !exploded;
     explodeBtn.setAttribute('aria-pressed', String(exploded));
     cineExplode.setAttribute('aria-pressed', String(exploded));
@@ -1617,7 +1573,6 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     if (panel === 'stress') stressPanel?.refresh();
     if (panel === 'flow') syncFlow();
     if (panel === 'heat') heatPanel?.open();
-    rideLap();
     if (panel === 'measure') {
       scene.focus(mech.measure?.focusParts ?? null);
       measureOverlay?.dispose();
@@ -1677,10 +1632,6 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           const s = scene;
           if (!s) return false;
           const slow = panel === 'closeup' || panel === 'mount' ? CLOSEUP_SLOWDOWN : 1;
-          // The lap: the time goes on and the drive turns as fast as the engine there (the start line itself is not the rest pose).
-          const lapping = panel === 'lap' && !!lapPanel?.tick(dt);
-          if (panel === 'lap' && lapPanel) s.motionTime(Math.max(1e-3, lapPanel.time()));
-          if (lapping) s.advance(dt, lapPanel!.rpm(), 1 / playback.slowed);
           if (playing && rpm > 0) s.advance(dt, rpm, 1 / playback.slowed / slow);
           const anim = s.update(dt);
           // A motion may change what the readouts show (e.g. another gear): refresh them now and then.
@@ -1699,7 +1650,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           const blowing = flowOverlay?.update(dt) ?? false;
           const warming = panel === 'heat' && !!heatPanel?.tick(dt);
           updateCallouts();
-          return anim || blowing || warming || lapping || (playing && rpm > 0);
+          return anim || blowing || warming || (playing && rpm > 0);
         }),
         (() => {
           // Turning the model by hand leaves the named view.

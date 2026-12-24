@@ -254,13 +254,10 @@ export class MechanismScene {
     return this.explodeTarget > 0;
   }
 
-  private motion: { def: MotionDef; t: number; rigs: Map<string, THREE.Group>; moved: [THREE.Object3D, THREE.Object3D][]; held: boolean; posed: number } | null = null;
+  private motion: { def: MotionDef; t: number; rigs: Map<string, THREE.Group>; moved: [THREE.Object3D, THREE.Object3D][] } | null = null;
 
-  /**
-   * Plays a motion (looping) on the assembled mechanism; null stops it and puts everything back. With `held` its time
-   * does not run by itself: `motionTime` sets it.
-   */
-  playMotion(def: MotionDef | null, held = false): void {
+  /** Plays a motion (looping) on the assembled mechanism; null stops it and puts everything back. */
+  playMotion(def: MotionDef | null): void {
     const m = this.motion;
     if (m) {
       m.def.pose(0, (id) => m.rigs.get(id), (id) => this.parts.get(id)?.content.children[0]);
@@ -290,12 +287,7 @@ export class MechanismScene {
         g.add(o);
       }
     }
-    this.motion = { def, t: 0, rigs, moved, held, posed: NaN };
-  }
-
-  /** The moment (s) of a held motion. */
-  motionTime(t: number): void {
-    if (this.motion?.held) this.motion.t = t;
+    this.motion = { def, t: 0, rigs, moved };
   }
 
   motionPlaying(): string | null {
@@ -330,14 +322,11 @@ export class MechanismScene {
     }
     if (this.motion) {
       const m = this.motion;
-      if (!m.held) m.t = (m.t + dt) % m.def.duration;
-      if (!m.held || m.t !== m.posed) {
-        m.posed = m.t;
-        m.def.pose(m.t, (id) => m.rigs.get(id), (id) => this.parts.get(id)?.content.children[0]);
-        const rates = m.def.rates?.(m.t);
-        if (rates) for (const [id, r] of Object.entries(rates)) this.setRate(id, r);
-        animating = true;
-      }
+      m.t = (m.t + dt) % m.def.duration;
+      m.def.pose(m.t, (id) => m.rigs.get(id), (id) => this.parts.get(id)?.content.children[0]);
+      const rates = m.def.rates?.(m.t);
+      if (rates) for (const [id, r] of Object.entries(rates)) this.setRate(id, r);
+      animating = true;
     }
     if (this.ghost) {
       this.ghost.t += dt;

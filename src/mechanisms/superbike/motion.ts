@@ -235,72 +235,6 @@ const setMatrix = (o: THREE.Object3D, m: THREE.Matrix4): void => {
   m.decompose(o.position, o.quaternion, o.scale);
 };
 
-/** What moves together when the bike dives: the chassis, the swingarm with the rear wheel, the front wheel. */
-export const BRAKE_RIGS: MotionDef['rigs'] = [
-  { id: 'chassis', parts: CHASSIS, bodies: ['crank', 'idler', 'main', 'cs'] },
-  { id: 'arm', parts: ['swingarm', 'brakeR', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
-  { id: 'front', parts: ['brakeF', 'fender'], bodies: ['wheelF'] },
-];
-const _still = new THREE.Matrix4();
-
-/**
- * The bike with `load` of the full dive (1: braking at 1 g; a little below 0: the front comes up) and the pads pressed by
- * `pads` (0 … 1); `base` moves all of it (the lean on a lap).
- */
-export function poseLoad(rig: (id: string) => THREE.Object3D | undefined, part: (id: string) => THREE.Object3D | undefined, load: number, pads: number, base: THREE.Matrix4): void {
-  const d = DIVE * load;
-  const e = LIFT * load;
-  // The chassis pitches nose down about the rear axle and rises there by e: the front drops by d.
-  const theta = -(d + e) / (FW.x - RW.x);
-  const rx = RW.x * S;
-  const ry = RW.y * S;
-  _mc
-    .copy(base)
-    .multiply(new THREE.Matrix4().makeTranslation(rx, ry + e * S, 0))
-    .multiply(new THREE.Matrix4().makeRotationZ(theta))
-    .multiply(new THREE.Matrix4().makeTranslation(-rx, -ry, 0));
-  const chassis = rig('chassis');
-  if (chassis) setMatrix(chassis, _mc.clone());
-  // The swingarm drops by e about its spindle (in the chassis), the shock extends.
-  const arm = rig('arm');
-  if (arm) {
-    const ang = armTurn(-e);
-    const px = PIVOT.x * S;
-    const py = PIVOT.y * S;
-    _ma.makeTranslation(px, py, 0).multiply(new THREE.Matrix4().makeRotationZ(ang)).multiply(new THREE.Matrix4().makeTranslation(-px, -py, 0));
-    setMatrix(arm, _mc.clone().multiply(_ma));
-    const ch = part('chain');
-    if (ch) setChainArm(ch, ang, PIVOT);
-  }
-  const shock = part('shock');
-  if (shock) {
-    setShockTravel(shock, shockTravel(-e));
-    poseLinkage(shock, armAngle(-e), shockTravel(-e));
-  }
-  // The fork is pushed in by d (upright): the wheel, the calipers and the mudguard rise along the legs.
-  const f = forkTravel(d);
-  const front = rig('front');
-  if (front) setMatrix(front, _mc.clone().multiply(new THREE.Matrix4().makeTranslation(STEER_DIR.x * f * S, STEER_DIR.y * f * S, 0)));
-  const fk = part('fork');
-  if (fk) setForkTravel(fk, f);
-  // (The hoses are bent anew point by point: only when the fork has moved.)
-  const hoses = part('brakeF');
-  if (hoses && hoses.userData.bentFor !== f) {
-    setHoseTravel(hoses, f);
-    hoses.userData.bentFor = f;
-  }
-  // The bars ride on the rear wheel's body (for the dash): keep them with the chassis.
-  const bars = part('bars');
-  if (bars && chassis) holdInRoot(bars, chassis);
-  const bf = part('brakeF');
-  const br = part('brakeR');
-  for (const o of [bf, br]) if (o) setPads(o, pads);
-  brakeLight(part('tail'), pads);
-  // The rear pedal is pressed and pushes the rod into the master cylinder.
-  setPedal(part('rearsets'), pads);
-  setMasterRod(part('exhaust'), pads);
-}
-
 /* ------------------------------------------------------------------ gear change */
 
 /** Drum positions in turn (0 = 1st, 1 = N, 2 … 6 = 2nd … 6th): down from 6th to 1st, through N, and back up. */
@@ -361,6 +295,13 @@ export function gearAt(t: number): { gear: string; gearNo: number; rate: number 
   return { gear: inGear ? `${inGear}` : 'N', gearNo: inGear || (k >= 1 ? next : last), rate };
 }
 
+/** The front brake hoses follow the fork (pushed in by f mm). They are bent anew point by point: only when it has moved. */
+function bendHoses(hoses: THREE.Object3D, f: number): void {
+  if (hoses.userData.bentFor === f) return;
+  setHoseTravel(hoses, f);
+  hoses.userData.bentFor = f;
+}
+
 export const motions: MotionDef[] = [
   {
     id: 'bump',
@@ -400,10 +341,7 @@ export const motions: MotionDef[] = [
       const fk = part('fork');
       if (fk) setForkTravel(fk, f);
       const hoses = part('brakeF');
-      if (hoses) {
-        setHoseTravel(hoses, f);
-        hoses.userData.bentFor = f;
-      }
+      if (hoses) bendHoses(hoses, f);
       // The bars ride on the rear wheel's body (for the dash): keep them with the frame.
       const bars = part('bars');
       if (bars && arm?.parent) holdInRoot(bars, arm.parent);
@@ -432,12 +370,62 @@ export const motions: MotionDef[] = [
       `Braking at 1 g: the pads grip the discs; ${F1} % of the weight on the front, ${R1} % on the rear (at rest ${F0} / ${R0})`,
     ),
     duration: BRAKE_T,
-    rigs: BRAKE_RIGS,
+    rigs: [
+      { id: 'chassis', parts: CHASSIS, bodies: ['crank', 'idler', 'main', 'cs'] },
+      { id: 'arm', parts: ['swingarm', 'brakeR', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
+      { id: 'front', parts: ['brakeF', 'fender'], bodies: ['wheelF'] },
+    ],
     pose(t, rig, part) {
       const b = t === 0 ? { pads: 0, load: 0, pace: 1 } : brakeAt(t);
       shift.pace = b.pace;
-      poseLoad(rig, part, b.load, b.pads, _still);
-      for (const id of ['brakeF', 'brakeR']) seeThrough(part(id), t > 0);
+      const d = DIVE * b.load;
+      const e = LIFT * b.load;
+      // The chassis pitches nose down about the rear axle and rises there by e: the front drops by d.
+      const theta = -(d + e) / (FW.x - RW.x);
+      const rx = RW.x * S;
+      const ry = RW.y * S;
+      _mc
+        .makeTranslation(rx, ry + e * S, 0)
+        .multiply(new THREE.Matrix4().makeRotationZ(theta))
+        .multiply(new THREE.Matrix4().makeTranslation(-rx, -ry, 0));
+      const chassis = rig('chassis');
+      if (chassis) setMatrix(chassis, _mc.clone());
+      // The swingarm drops by e about its spindle (in the chassis), the shock extends.
+      const arm = rig('arm');
+      if (arm) {
+        const ang = armTurn(-e);
+        const px = PIVOT.x * S;
+        const py = PIVOT.y * S;
+        _ma.makeTranslation(px, py, 0).multiply(new THREE.Matrix4().makeRotationZ(ang)).multiply(new THREE.Matrix4().makeTranslation(-px, -py, 0));
+        setMatrix(arm, _mc.clone().multiply(_ma));
+        const ch = part('chain');
+        if (ch) setChainArm(ch, ang, PIVOT);
+      }
+      const shock = part('shock');
+      if (shock) {
+        setShockTravel(shock, shockTravel(-e));
+        poseLinkage(shock, armAngle(-e), shockTravel(-e));
+      }
+      // The fork is pushed in by d (upright): the wheel, the calipers and the mudguard rise along the legs.
+      const f = forkTravel(d);
+      const front = rig('front');
+      if (front) setMatrix(front, _mc.clone().multiply(new THREE.Matrix4().makeTranslation(STEER_DIR.x * f * S, STEER_DIR.y * f * S, 0)));
+      const fk = part('fork');
+      if (fk) setForkTravel(fk, f);
+      const hoses = part('brakeF');
+      if (hoses) bendHoses(hoses, f);
+      // The bars ride on the rear wheel's body (for the dash): keep them with the chassis.
+      const bars = part('bars');
+      if (bars && chassis) holdInRoot(bars, chassis);
+      const bf = part('brakeF');
+      const br = part('brakeR');
+      for (const o of [bf, br]) if (o) setPads(o, b.pads);
+      seeThrough(bf, t > 0);
+      seeThrough(br, t > 0);
+      brakeLight(part('tail'), b.pads);
+      // The rear pedal is pressed and pushes the rod into the master cylinder.
+      setPedal(part('rearsets'), b.pads);
+      setMasterRod(part('exhaust'), b.pads);
     },
     rates(t) {
       const r = t === 0 ? 1 : brakeAt(t).pace;

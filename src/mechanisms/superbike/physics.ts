@@ -79,8 +79,6 @@ export function wheelLoads(a: number): { front: number; rear: number; transfer: 
 export const RHO = 1.2;
 export const CDA = 0.32;
 export const C_ROLL = 0.015;
-/** Inertia of both wheels with their tyres and discs (kg·m²), as felt at the rear one (assumed). */
-export const J_WHEEL_BOTH = 1.25;
 
 /** Power (W) needed to hold v km/h on the level: air drag + rolling resistance. */
 export function powerNeeded(v: number): number {
