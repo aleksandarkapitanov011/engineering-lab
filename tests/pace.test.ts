@@ -7,7 +7,7 @@ const run = (pace: Pace, gaps: number[], n: number): void => {
 };
 
 describe('pace', () => {
-  it('the light view runs at 30 frames a second, the studio view at 60 while the phone keeps up', () => {
+  it('what goes on for long runs at 30 frames a second, the studio view and short movements at 60 while the phone keeps up', () => {
     const pace = new Pace();
     expect(pace.gap(false)).toBe(STEADY_GAP);
     pace.restart();

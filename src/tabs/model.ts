@@ -1650,6 +1650,8 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
           const blowing = flowOverlay?.update(dt) ?? false;
           const warming = panel === 'heat' && !!heatPanel?.tick(dt);
           updateCallouts();
+          // (While parts are being mounted the next one pulses all the time.)
+          v.brisk = (anim && panel !== 'mount') || warming;
           return anim || blowing || warming || (playing && rpm > 0);
         }),
         (() => {

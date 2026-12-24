@@ -24,7 +24,8 @@ describe('the stress view', () => {
       for (const m of p.meshes) {
         const mat = m.material as THREE.MeshStandardMaterial;
         if (id === 'pinion') expect(mat.vertexColors && mat.opacity === 1).toBe(true);
-        else expect(mat.transparent && mat.opacity <= 0.12).toBe(true);
+        // (Not both sides at once: three would look its shader up again twice in every frame.)
+        else expect(mat.transparent && mat.opacity <= 0.12 && mat.side !== THREE.DoubleSide).toBe(true);
       }
     await scene.paintStress(null);
     // The same materials, not marked for another compilation.

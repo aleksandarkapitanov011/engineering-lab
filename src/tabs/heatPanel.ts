@@ -42,6 +42,7 @@ export function createHeatPanel(def: HeatDef, on: { angles(): Record<string, num
   let plotIndex = 0;
   let sinceText = 0;
   let sincePlot = 0;
+  let sinceMark = 0;
   let plotTakes = 0;
   let timer = 0;
   let later = 0;
@@ -113,11 +114,16 @@ export function createHeatPanel(def: HeatDef, on: { angles(): Record<string, num
       colours[4 * i + 3] = 255;
     }
     on.map(w, rowsN, colours);
-    slider.value = String(time);
-    clock.textContent = run.duration > 180 ? `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')} min` : `${fmt(time, 1)} s`;
     if (!all) return;
+    mark();
     nowEl.replaceChildren(...rows(run.now(time)));
     drawPlot();
+  };
+  /** The slider and the clock: every change has the page laid out again, so not in every frame. */
+  const mark = (): void => {
+    if (!run) return;
+    slider.value = String(time);
+    clock.textContent = run.duration > 180 ? `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')} min` : `${fmt(time, 1)} s`;
   };
 
   const choosePlot = (i: number): void => {
@@ -234,11 +240,16 @@ export function createHeatPanel(def: HeatDef, on: { angles(): Record<string, num
       time = Math.min(run.duration, time + Math.min(dt, 0.1) * pace);
       sinceText += dt;
       sincePlot += dt;
+      sinceMark += dt;
       if (time >= run.duration) {
         setRunning(false);
         return false;
       }
       show(false);
+      if (sinceMark > 0.07) {
+        sinceMark = 0;
+        mark();
+      }
       if (sinceText > 0.15) {
         sinceText = 0;
         nowEl.replaceChildren(...rows(run.now(time)));
