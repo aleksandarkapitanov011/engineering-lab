@@ -219,6 +219,8 @@ export interface ModelFig {
   pin(at: THREE.Vector3 | (() => THREE.Vector3), t: string, o?: Parameters<Fig3DContext['pin']>[2]): SVGTextElement;
   /** The stage title (top left, red). */
   stage: SVGTextElement;
+  /** A label at (dx, dy) figure units from a 3D point, with a thin line to it. */
+  leader(at: THREE.Vector3 | (() => THREE.Vector3), t: string, dx: number, dy: number, o?: Parameters<Fig3DContext['pin']>[2]): SVGTextElement;
   /** Turns the model's bodies (min⁻¹ of the input) and updates the scene. */
   turn(dt: number, rpm?: number): void;
 }
@@ -233,6 +235,7 @@ export function modelFigure(host: HTMLElement, mech: () => Mechanism, build: (f:
     s.update(0);
     c.scene.add(s.root);
     const all = [...s.parts.keys()];
+    const leaders: { at: THREE.Vector3 | (() => THREE.Vector3); ln: SVGLineElement; dx: number; dy: number }[] = [];
     const f: ModelFig = {
       c,
       s,
@@ -268,13 +271,46 @@ export function modelFigure(host: HTMLElement, mech: () => Mechanism, build: (f:
         return halo(c.pin(at, t, { color: INK, size: 15, ...o }));
       },
       stage: hand(c.overlay, 10, 22, '', { size: 15, anchor: 'start', color: RED }),
+      leader(at, t, dx, dy, o = {}) {
+        const ln = line(c.overlay, 0, 0, 0, 0, { stroke: o.color ?? INK, 'stroke-width': 1 });
+        const el = halo(c.pin(at, t, { color: INK, size: 13, anchor: dx < 0 ? 'end' : 'start', ...o, dx: dx + (dx < 0 ? -3 : 3), dy: dy + 4 }));
+        leaders.push({ at, ln, dx, dy });
+        return el;
+      },
       turn(dt, rpm = 0) {
         if (rpm) s.advance(dt, rpm, 1);
         s.update(dt);
       },
     };
-    return build(f);
+    const update = build(f);
+    return (t, dt) => {
+      update(t, dt);
+      c.camera.updateMatrixWorld();
+      for (const l of leaders) {
+        const [x, y] = c.project(typeof l.at === 'function' ? l.at() : l.at);
+        setLine(l.ln, [x, y], [x + l.dx, y + l.dy]);
+      }
+    };
   });
+}
+
+/**
+ * Looks at `centre` from `dir` with a sphere of `radius` in the figure, the picture moved by (sx, sy) radii
+ * (sx > 0 puts the model to the left, sy > 0 higher up), to make room for a card.
+ */
+export function frame(f: ModelFig | Fig3DContext, centre: THREE.Vector3Like, dir: THREE.Vector3Like, radius: number, sx = 0, sy = 0): void {
+  const c = 'c' in f ? f.c : f;
+  const d = new THREE.Vector3(dir.x, dir.y, dir.z).normalize();
+  const right = new THREE.Vector3().crossVectors(d.clone().negate(), new THREE.Vector3(0, 1, 0)).normalize();
+  const up = new THREE.Vector3().crossVectors(right, d.clone().negate()).normalize();
+  const t = new THREE.Vector3(centre.x, centre.y, centre.z).addScaledVector(right, sx * radius).addScaledVector(up, -sy * radius);
+  c.view(t, d, radius);
+}
+
+/** The camera of a model's Model tab (its iso view and whole size), for figures of the whole model. */
+export function modelView(m: Mechanism, s: MechanismScene): { target: THREE.Vector3; dir: THREE.Vector3; radius: number } {
+  const sphere = s.boundingSphere();
+  return { target: new THREE.Vector3(...m.camera.target), dir: new THREE.Vector3(...m.camera.views.iso).normalize(), radius: sphere.radius };
 }
 
 /** Model millimetres → a scene point (the machine element models are drawn in millimetres). */
