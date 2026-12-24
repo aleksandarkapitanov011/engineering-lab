@@ -427,9 +427,11 @@ The block, the seal, the bonnet, the plate, the screw and the nut are static; th
 body `valve` and move through a working cycle by `drive` hooks (`params.ts`: `cycleAt(u)` – the pressure builds,
 the valve opens to the full lift, passes the flow and shuts; one turn of the input is one cycle, the lift shown ten
 times larger). The assembly order: poppet, spring, plate, sealing ring (optional, locked by the bonnet – the valve
-still works but leaks at the thread), bonnet, screw, lock nut. 6 theory pages (two forces on the poppet, the rate and
-the F–s line to solid, the stress in the wire with the Bergsträsser factor, the setting with the screw, buckling and
-the seating of the ends, the p–Q characteristic), a lesson at three levels, 3 drawings (the assembly section at 1:1
+still works but leaks at the thread), bonnet, screw, lock nut. 6 theory pages drawn with the valve itself
+(`theoryFigs.ts`: the cut valve with the forces p·A and F and the oil running to T as the pressure builds; the spring
+squeezed to solid between its plates beside its F–s line; the coils painted with the shear in the wire; the screw
+turning down with the setting it gives; three springs on guided ends, on balls and with one end free, the last
+buckling; the cut valve passing more and more flow beside the p–Q curve), a lesson at three levels, 3 drawings (the assembly section at 1:1
 with the parts list, the spring at 2:1 with its F–L diagram and data table, the calculation sheet with the setting
 against the turns, the p–Q curve and the valve, spring, stress and stability tables). The extra Model-tab tools
 come later, as with the other models.

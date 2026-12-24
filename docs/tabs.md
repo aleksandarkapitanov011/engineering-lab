@@ -28,3 +28,8 @@ Pinch-zoom and pan; an element wrapped with a `note` key opens its explanation.
 Spiral notebook: cover (3D photo or `coverSketch`), contents, pages with notebook markup and annotations, quiz.
 Pages turn by finger, buttons or arrow keys. Figures are SVG (`ui/illus.ts`) or 3D (`ui/illus3d.ts`:
 `figure3d`, `sheet3d`); the superbike's are drawn on the real bike (`superbike/theoryFigs.ts`, `theoryFigs2.ts`).
+The machine element models draw theirs on the model itself with `mechanisms/common/notebook3d.ts`: `modelFigure`
+puts the model's own parts (MechanismScene, light look) in a figure and gives the page the section, a stress field
+painted on the parts, 3D force arrows, oil or air as moving dots (`flowDots`), handwritten pins that follow points
+of the model and small ink plots on a card (`card`, `inkPlot`); first the relief valve (`relief-valve/theoryFigs.ts`).
+The shared figure renderer has local clipping on for the sections.
