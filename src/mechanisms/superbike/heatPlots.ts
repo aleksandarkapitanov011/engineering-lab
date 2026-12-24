@@ -32,6 +32,8 @@ export function axes(ctx: Ctx, w: number, h: number, title: LText, along: LText,
   const step = niceStep(hi - lo, 5);
   const [v0, v1] = [Math.floor(lo / step + 1e-9) * step, Math.ceil(hi / step - 1e-9) * step];
   const X = (v: number): number => x0 + ((v - a) / (b - a)) * (x1 - x0);
+  // (Steps smaller than one keep their decimals.)
+  const digits = (s: number): number => (s >= 1 ? 0 : s >= 0.095 ? 1 : 2);
   const Y = (v: number): number => y1 - ((v - v0) / (v1 - v0)) * (y1 - y0);
   ctx.lineWidth = 1;
   ctx.font = FONT(10, 500);
@@ -44,12 +46,12 @@ export function axes(ctx: Ctx, w: number, h: number, title: LText, along: LText,
     ctx.lineTo(x1, Y(v));
     ctx.stroke();
     ctx.fillStyle = DIM;
-    ctx.fillText(fmt(Math.abs(v) < 1e-9 ? 0 : v), x0 - 5, Y(v));
+    ctx.fillText(fmt(Math.abs(v) < 1e-9 ? 0 : v, digits(step)), x0 - 5, Y(v));
   }
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'center';
   const xs = niceStep(b - a, 5);
-  for (let v = Math.ceil(a / xs - 1e-9) * xs; v <= b + 1e-9; v += xs) ctx.fillText(fmt(Math.abs(v) < 1e-9 ? 0 : v), X(v), y1 + 14);
+  for (let v = Math.ceil(a / xs - 1e-9) * xs; v <= b + 1e-9; v += xs) ctx.fillText(fmt(Math.abs(v) < 1e-9 ? 0 : v, digits(xs)), X(v), y1 + 14);
   ctx.fillStyle = INK;
   ctx.font = FONT(10, 600);
   ctx.fillText(lt(along), (x0 + x1) / 2, h - 8);

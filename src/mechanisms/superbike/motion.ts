@@ -295,6 +295,13 @@ export function gearAt(t: number): { gear: string; gearNo: number; rate: number 
   return { gear: inGear ? `${inGear}` : 'N', gearNo: inGear || (k >= 1 ? next : last), rate };
 }
 
+/** The front brake hoses follow the fork (pushed in by f mm). They are bent anew point by point: only when it has moved. */
+function bendHoses(hoses: THREE.Object3D, f: number): void {
+  if (hoses.userData.bentFor === f) return;
+  setHoseTravel(hoses, f);
+  hoses.userData.bentFor = f;
+}
+
 export const motions: MotionDef[] = [
   {
     id: 'bump',
@@ -334,7 +341,7 @@ export const motions: MotionDef[] = [
       const fk = part('fork');
       if (fk) setForkTravel(fk, f);
       const hoses = part('brakeF');
-      if (hoses) setHoseTravel(hoses, f);
+      if (hoses) bendHoses(hoses, f);
       // The bars ride on the rear wheel's body (for the dash): keep them with the frame.
       const bars = part('bars');
       if (bars && arm?.parent) holdInRoot(bars, arm.parent);
@@ -406,7 +413,7 @@ export const motions: MotionDef[] = [
       const fk = part('fork');
       if (fk) setForkTravel(fk, f);
       const hoses = part('brakeF');
-      if (hoses) setHoseTravel(hoses, f);
+      if (hoses) bendHoses(hoses, f);
       // The bars ride on the rear wheel's body (for the dash): keep them with the chassis.
       const bars = part('bars');
       if (bars && chassis) holdInRoot(bars, chassis);

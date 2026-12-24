@@ -113,7 +113,11 @@ export class Viewer {
   /** Recent intervals between frames drawn one after another (ms), to judge the frame rate. */
   private frameTimes: number[] = [];
   private lastDraw = 0;
+  /** The studio view and the light one: a phone may keep up with 60 frames a second only in the second. */
   private readonly pace = new Pace();
+  private readonly litePace = new Pace();
+  /** Something that lasts only a moment is moving (a motion, a run of the heat): phones draw it at 60, if they can. */
+  brisk = false;
   /** The last step of the loop left something moving; the view itself moved. */
   private running = false;
   private turned = false;
@@ -442,6 +446,7 @@ export class Viewer {
 
   private judgeFrameRate(ms: number): void {
     if (!this.cinema) {
+      if (this.lively && !this.interacting) this.litePace.drawn(ms);
       this.judgeLite(ms);
       return;
     }
@@ -747,12 +752,16 @@ export class Viewer {
     this.requestRender();
   }
 
+  private get lively(): boolean {
+    return this.cinema || this.brisk || !!this.tween;
+  }
+
   private loop = (now: number): void => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
     // Phones: the view follows the finger (and glides after it) at full rate, and a single change (a tap, a colour)
     // is drawn at once; an animation keeps its pace, and nothing is worked out for the refreshes between.
-    if (this.mobile && this.running && !this.interacting && !this.needsRender && now - this.lastDraw < this.pace.gap(this.cinema)) return;
+    if (this.mobile && this.running && !this.interacting && !this.needsRender && now - this.lastDraw < (this.cinema ? this.pace : this.litePace).gap(this.lively)) return;
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     let active = false;

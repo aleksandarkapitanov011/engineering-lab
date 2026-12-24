@@ -10,6 +10,8 @@ type Mat = THREE.MeshStandardMaterial;
 
 export class StressLook {
   private readonly faded = new Map<string, Mat>();
+  /** The far sides of the faded surfaces with two sides (see backFirst). */
+  private readonly backs = new Map<Mat, Mat>();
   private readonly painted = new Map<string, Mat>();
   private readonly heated = new Map<string, Mat>();
   private readonly heatMap = { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) };
@@ -24,14 +26,19 @@ export class StressLook {
         m.onBeforeCompile = readPacked;
         m.customProgramCacheKey = () => 'faded batch';
       }
+      if (own.side === THREE.DoubleSide) this.backs.set(m, backFirst(m));
       this.faded.set(key, m);
     }
-    m.color.copy(own.color);
-    // (A plain material has none of these.)
-    m.roughness = own.roughness ?? 1;
-    m.metalness = own.metalness ?? 0;
-    m.opacity = Math.min(own.opacity, 0.12);
-    return cut(m, own);
+    for (const q of [m, this.backs.get(m)]) {
+      if (!q) continue;
+      q.color.copy(own.color);
+      // (A plain material has none of these.)
+      q.roughness = own.roughness ?? 1;
+      q.metalness = own.metalness ?? 0;
+      q.opacity = Math.min(own.opacity, 0.12);
+      cut(q, own);
+    }
+    return m;
   }
 
   /**
@@ -83,8 +90,23 @@ export class StressLook {
 
   dispose(): void {
     this.heatMap.value.dispose();
-    for (const m of [...this.faded.values(), ...this.painted.values(), ...this.heated.values()]) m.dispose();
+    for (const m of [...this.faded.values(), ...this.backs.values(), ...this.painted.values(), ...this.heated.values()]) m.dispose();
   }
+}
+
+/**
+ * A see-through surface with two sides is drawn twice, the far side first. Left to three, one material changes sides
+ * for that and its shader is looked up again both times, in every frame. Here the far side has a material of its own.
+ */
+function backFirst(m: Mat): Mat {
+  const back = m.clone();
+  back.onBeforeCompile = m.onBeforeCompile;
+  back.customProgramCacheKey = m.customProgramCacheKey;
+  back.side = THREE.BackSide;
+  m.userData.farSide = back; // (its shader is made ready too)
+  m.side = THREE.FrontSide;
+  m.onBeforeRender = (renderer, scene, camera, geometry, object, group) => renderer.renderBufferDirect(camera, scene as THREE.Scene, geometry, back, object, group as unknown as THREE.GeometryGroup);
+  return back;
 }
 
 /** Cut by the section plane like the part itself. */

@@ -312,8 +312,11 @@ export async function compileScene(
     for (const mat of [m.material ?? []].flat()) {
       // (The shader depends on these too.)
       const key = [mat.id, m.isInstancedMesh, m.isBatchedMesh, !!m.instanceColor, m.receiveShadow, Object.keys(m.geometry?.attributes ?? {})].join('|');
-      if (seen) objects.set(key, m);
-      else hidden.set(key, m);
+      const list = seen ? objects : hidden;
+      list.set(key, m);
+      // (A faded surface draws its far side with a second material: see stressLook.ts.)
+      const back = mat.userData.farSide as THREE.Material | undefined;
+      if (back) list.set(`${key}|back`, Object.create(m, { material: { value: back } }) as THREE.Mesh);
     }
     for (const c of o.children) collect(c, seen);
   };
