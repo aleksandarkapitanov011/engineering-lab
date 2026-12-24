@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { lt, missing, normalise, enNumber, setLang, tr, registerDictionary } from '../src/i18n';
+import { fmt, lt, missing, normalise, enNumber, setLang, tr, registerDictionary } from '../src/i18n';
 import { spurGear } from '../src/mechanisms/spur-gear';
 import { catalogue, categories } from '../src/core/registry';
 import '../src/mechanisms';
@@ -59,6 +59,15 @@ function exercise(m: Mechanism, out: string[]): void {
       for (const p of r.plots) p.draw(textCtx(out), 320, 260, () => '#000');
     }
     for (const p of m.stress.params) if (p.format) out.push(tr(p.format(p.default)));
+  }
+  for (const c of m.heat?.cases ?? []) {
+    const ends = (to: (p: (typeof c.params)[number]) => number): Record<string, number> => Object.fromEntries(c.params.map((p) => [p.id, to(p)]));
+    for (const v of [ends((p) => p.default), ends((p) => p.min ?? p.default), ends((p) => p.max ?? p.default)]) {
+      const r = c.run(v, {});
+      walk({ values: r.values, warnings: r.warnings, now: r.now(r.start), checks: r.checks() }, out);
+      for (const p of r.plots) p.draw(textCtx(out), 320, 260, () => '#000', r.start);
+    }
+    for (const p of c.params) if (p.format) out.push(tr(p.format(p.default)));
   }
   if (m.mounting) {
     const vals = Object.fromEntries(m.mounting.params.map((p) => [p.id, p.default]));
@@ -132,5 +141,13 @@ describe('translation mechanics', () => {
   it('normalises numbers and converts grouping', () => {
     expect(normalise('ø20 k6 и 1,25·m').key).toBe('ø{0} k{1} и {2}·m');
     expect(enNumber('11 900,5')).toBe('11,900.5');
+  });
+
+  it('thousands written in English stay as they are', () => {
+    setLang('en');
+    expect(tr(`${fmt(12000)} min⁻¹`)).toBe('12,000 min⁻¹');
+    expect(tr(`${fmt(-1234.5, 1)} N`)).toBe('-1,234.5 N');
+    expect(tr('1,35')).toBe('1.35');
+    setLang('bg');
   });
 });

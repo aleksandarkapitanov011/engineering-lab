@@ -11,6 +11,8 @@ type Mat = THREE.MeshStandardMaterial;
 export class StressLook {
   private readonly faded = new Map<string, Mat>();
   private readonly painted = new Map<string, Mat>();
+  private readonly heated = new Map<string, Mat>();
+  private readonly heatMap = { value: new THREE.DataTexture(new Uint8Array(4), 1, 1) };
 
   /** Hardly there, in its own colour. `batched`: for a batch, whose pieces bring their colours along. */
   fade(own: Mat, batched: boolean): Mat {
@@ -48,8 +50,40 @@ export class StressLook {
     return cut(m, own);
   }
 
+  /** The same look, but each vertex carries its place on the heat map (x, y), 1 where there is one (z), and how solid it is. */
+  heat(own: Mat): Mat {
+    const key = String(own.side);
+    let m = this.heated.get(key);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ vertexColors: true, alphaHash: true, toneMapped: false, roughness: 0.88, metalness: 0, envMapIntensity: 0.22, side: own.side });
+      m.color.setRGB(0.8, 0.8, 0.8);
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.heatMap = this.heatMap;
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform sampler2D heatMap;')
+          .replace('#include <color_fragment>', 'diffuseColor *= vec4(mix(vec3(0.17, 0.21, 0.3), texture2D(heatMap, vColor.xy).rgb, step(0.5, vColor.z)), vColor.a);');
+      };
+      m.customProgramCacheKey = () => 'heat map';
+      this.heated.set(key, m);
+    }
+    return cut(m, own);
+  }
+
+  setHeatMap(w: number, h: number, colours: Uint8Array): void {
+    let map = this.heatMap.value;
+    if (map.image.width !== w || map.image.height !== h) {
+      map.dispose();
+      map = this.heatMap.value = new THREE.DataTexture(new Uint8Array(4 * w * h), w, h);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.minFilter = map.magFilter = THREE.LinearFilter;
+    }
+    (map.image.data as Uint8Array).set(colours);
+    map.needsUpdate = true;
+  }
+
   dispose(): void {
-    for (const m of [...this.faded.values(), ...this.painted.values()]) m.dispose();
+    this.heatMap.value.dispose();
+    for (const m of [...this.faded.values(), ...this.painted.values(), ...this.heated.values()]) m.dispose();
   }
 }
 

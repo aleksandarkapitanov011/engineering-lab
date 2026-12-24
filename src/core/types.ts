@@ -465,6 +465,62 @@ export interface FlowDef {
   createOverlay(): FlowOverlay3D;
 }
 
+/** A part shown by its temperature: where on the temperature map (0…1, 0…1) a point of its body frame falls; null: not worked out. */
+export interface HeatField {
+  partId: string;
+  place(p: Vec3): [number, number] | null;
+}
+
+/** A plot of the heat section. `moving`: it changes with the time (s) shown, so it is drawn again and again while that runs. */
+export interface HeatPlot {
+  label: LText;
+  moving: boolean;
+  draw(ctx: CanvasRenderingContext2D, w: number, h: number, colour: (t: number) => string, time: number): void;
+}
+
+/** One calculated case: temperatures over time. */
+export interface HeatRun {
+  /** Length, and the moment shown first, s. */
+  duration: number;
+  start: number;
+  /** Temperatures (°C) at the two ends of the colour scale. */
+  range: [number, number];
+  /** The same array as long as the parts stay the same: only the map is exchanged then. */
+  fields: HeatField[];
+  map: { w: number; h: number };
+  /** Fills the map (row by row, °C) for a moment. */
+  temperatures(time: number, out: Float32Array): void;
+  /** Numbers at a moment, and of the whole case. */
+  now(time: number): LabValue[];
+  values: LabValue[];
+  warnings: LabWarning[];
+  plots: HeatPlot[];
+  /** Takes a little longer: asked for after the rest is shown and `prepare` is done. */
+  checks(): StrengthCheck[];
+}
+
+/** Optional heat analysis: how parts warm up and cool down. */
+export interface HeatDef {
+  title: LText;
+  /** One at a time is chosen in the panel; the first is shown at once. */
+  cases: HeatCase[];
+}
+
+export interface HeatCase {
+  id: string;
+  label: LText;
+  intro: LText;
+  /** How it was calculated and what is simplified. */
+  note: LText;
+  params: LabParam[];
+  /** The camera looks at the warm parts from here. */
+  dir: Vec3;
+  /** What the checks and the still plots need once, whatever the parameters: worked out step by step, so the page goes on. */
+  prepare?(): Iterable<void>;
+  /** `bodyAngles`: as the kinematic bodies stand now (rad) – the parts are coloured where they are. */
+  run(values: Record<string, number>, bodyAngles: Record<string, number>): HeatRun;
+}
+
 /** Pose override of a kinematic body (e.g. a mounting error): where its axis is and an extra rotation. */
 export interface BodyPose {
   /** A point on the axis (world, mm). */
@@ -553,6 +609,8 @@ export interface Mechanism {
   stress?: StressDef;
   /** Optional flow analysis (CFD) of the air round it. */
   flow?: FlowDef;
+  /** Optional heat analysis: parts that warm up and cool down. */
+  heat?: HeatDef;
   /** Optional close-up of the working zone with a live overlay. */
   closeUp?: CloseUpDef;
   /** Optional parameter lab for the Model tab. */

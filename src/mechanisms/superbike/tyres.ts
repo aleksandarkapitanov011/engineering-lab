@@ -28,7 +28,7 @@ export const FRONT_TYRE: TyreSpec = { ro: 280, width: 114, bead: 192, rimHalf: 3
 const SEG = 160;
 
 /** The profile from one bead over the crown to the other: [radius, z], and where the tread starts/ends (v). */
-function profile(t: TyreSpec): { pts: THREE.Vector2[]; treadV: [number, number] } {
+export function profile(t: TyreSpec): { pts: THREE.Vector2[]; treadV: [number, number] } {
   const h = t.ro - t.bead;
   const w = t.width / 2;
   // Half profile from the bead to the crown, smoothed by a spline.

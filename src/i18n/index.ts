@@ -99,6 +99,15 @@ const bg = {
   closeUp: 'Зацепване',
   stress: 'FEM',
   flow: 'CFD',
+  heat: 'Топлина',
+  heatPlay: 'Пусни времето',
+  heatPause: 'Спри времето',
+  heatTime: 'Време',
+  heatScale: 'Температура',
+  heatNow: 'В този момент',
+  heatPlots: 'Графики',
+  heatChecks: 'Издържа ли',
+  heatValues: 'За целия случай',
   flowLoading: 'Зареждам изчисления поток…',
   flowError: 'Потокът не се зареди. Проверете връзката и отворете раздела пак.',
   flowView: 'Какво се вижда',
@@ -360,6 +369,15 @@ const en: Record<StringKey, string> = {
   closeUp: 'Mesh',
   stress: 'FEM',
   flow: 'CFD',
+  heat: 'Heat',
+  heatPlay: 'Run the time',
+  heatPause: 'Stop the time',
+  heatTime: 'Time',
+  heatScale: 'Temperature',
+  heatNow: 'At this moment',
+  heatPlots: 'Plots',
+  heatChecks: 'Does it hold',
+  heatValues: 'For the whole case',
   flowLoading: 'Loading the calculated flow…',
   flowError: 'The flow did not load. Check the connection and open the section again.',
   flowView: 'What is shown',
@@ -590,6 +608,8 @@ export function normalise(s: string): { key: string; nums: string[] } {
 
 /** Bulgarian number text → English: decimal comma to point, grouping spaces to commas. */
 export function enNumber(n: string): string {
+  // (Written in English already: 1,200 is not 1.2.)
+  if (grouped.has(n)) return n;
   return n.replace(/[\u00a0\u202f](?=\d{3})/g, '#').replace(/,/g, '.').replace(/#/g, ',');
 }
 
@@ -623,6 +643,10 @@ export function fmt(n: number, digits = 0): string {
   const key = `${current}${digits}`;
   let f = formats.get(key);
   if (!f) formats.set(key, (f = new Intl.NumberFormat(current === 'bg' ? 'bg-BG' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits })));
-  return f.format(n);
+  const s = f.format(n);
+  if (current === 'en' && s.includes(',')) grouped.add(s.replace('-', ''));
+  return s;
 }
 const formats = new Map<string, Intl.NumberFormat>();
+/** English numbers with thousands that `fmt` wrote: a text with them may still go through `tr`. */
+const grouped = new Set<string>();
