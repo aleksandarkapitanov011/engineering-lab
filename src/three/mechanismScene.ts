@@ -54,7 +54,13 @@ interface BodyInstance {
 }
 
 const ACCENT = new THREE.Color('#ff7a1a');
-const CAP_COLOR = '#b4553f';
+/** How much darker than its part a cut face is drawn: the cut shows the part's own material, not a colour of its own. */
+const CAP_SHADE = 0.72;
+/** The cut-face colour of a material: its own colour, a shade darker (a neutral grey when it has none). */
+function capColorOf(mat: THREE.Material): THREE.Color {
+  const c = (mat as THREE.MeshStandardMaterial).color;
+  return c ? c.clone().multiplyScalar(CAP_SHADE) : new THREE.Color(0.55, 0.57, 0.6);
+}
 /** No glow. Parts that glow by themselves (lights, screens) keep `material.userData.glow` through fades and highlights. */
 const BLACK = new THREE.Color(0, 0, 0);
 const smooth = (t: number): number => t * t * (3 - 2 * t);
@@ -135,10 +141,9 @@ export class MechanismScene {
         m.castShadow = def.castShadow !== false && !mat.transparent;
         m.receiveShadow = true;
         // Back faces rendered flat: under a clipping plane they read as a solid cut surface.
-        const cap = new THREE.Mesh(
-          m.geometry,
-          new THREE.MeshBasicMaterial({ color: CAP_COLOR, side: THREE.BackSide, clippingPlanes: [this.plane] }),
-        );
+        const capColor = capColorOf(mat);
+        const cap = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: capColor, side: THREE.BackSide, clippingPlanes: [this.plane] }));
+        cap.userData.capColor = capColor;
         cap.visible = false;
         cap.raycast = () => undefined;
         cap.userData.isCap = true;
@@ -435,12 +440,12 @@ export class MechanismScene {
       for (const m of p.meshes) {
         if (m.geometry.getAttribute('color')) m.geometry.deleteAttribute('color');
       }
-      // Cut faces go back to the plain section colour.
+      // Cut faces go back to their part's own colour.
       for (const c of p.caps) {
         c.visible = this.sectionOn && !c.userData.skip;
         const cm = c.material as THREE.MeshBasicMaterial;
         cm.vertexColors = false;
-        cm.color.set(CAP_COLOR);
+        cm.color.copy(c.userData.capColor as THREE.Color);
         cm.needsUpdate = true;
       }
       for (const s of p.mats) {
