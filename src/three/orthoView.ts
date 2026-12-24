@@ -79,9 +79,11 @@ export function renderOrthoViews(mech: Mechanism, scaleMm: number, jobs: Job[]):
       const eye = new THREE.Vector3(...ax.eye);
       const w = spec.w * S;
       const h = spec.h * S;
-      const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.1, 2000 * S * 3);
+      // Everything within `reach` of the centre is drawn: 3 m, or more for a machine larger than that (a whole jet).
+      const reach = Math.max(3000, 1.2 * Math.max(spec.w, spec.h)) * S;
+      const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.1, 2 * reach);
       cam.up.set(...ax.up);
-      cam.position.copy(c).addScaledVector(eye, 3000 * S);
+      cam.position.copy(c).addScaledVector(eye, reach);
       cam.lookAt(c);
       cam.updateProjectionMatrix();
       // Light from above, in front and to the viewer's left, as on a hand-shaded drawing.

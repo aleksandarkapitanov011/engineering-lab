@@ -736,6 +736,7 @@ function coverSketchCard(mech: Mechanism): HTMLElement {
 
 /** Polaroid photo of the 3D model for the cover (the line drawing until the render is ready). */
 function coverPhoto(mech: Mechanism): HTMLElement {
+  const ratio = transmissionRatio(mech.kinematics);
   const img = h('div', { class: 'nb-photo-img', html: mech.thumbnail });
   thumbnail(
     `cover:${mech.id}`,
@@ -750,7 +751,8 @@ function coverPhoto(mech: Mechanism): HTMLElement {
     'figure',
     { class: 'nb-photo' },
     h('span', { class: 'nb-photo-tape', 'aria-hidden': 'true' }),
-    h('div', { class: 'nb-cover-badge', 'aria-hidden': 'true' }, h('span', null, 'i ='), h('b', null, fmt(transmissionRatio(mech.kinematics), Number.isInteger(transmissionRatio(mech.kinematics)) ? 0 : 1))),
+    // (No badge on a machine that only rolls: it has no transmission to speak of.)
+    ratio === 1 ? null : h('div', { class: 'nb-cover-badge', 'aria-hidden': 'true' }, h('span', null, 'i ='), h('b', null, fmt(ratio, Number.isInteger(ratio) ? 0 : 1))),
     img,
     h('figcaption', null, t('nbPhoto')),
   );

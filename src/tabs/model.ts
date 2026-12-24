@@ -943,7 +943,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
       if (ps.length) out.push({ id: b.id, label: lt(b.label), parts: ps });
     }
     const fixed = mech.parts.filter((p) => !p.body);
-    if (fixed.length) out.push({ id: '_fixed', label: fixed.map((p) => lt(p.meta.label ?? p.meta.name)).join(' + '), parts: fixed.map((p) => p.id) });
+    if (fixed.length) out.push({ id: '_fixed', label: fixed.length > 4 ? t('labelsFixed') : fixed.map((p) => lt(p.meta.label ?? p.meta.name)).join(' + '), parts: fixed.map((p) => p.id) });
     out.push({ id: 'all', label: t('labelsAll'), parts: null });
     return out;
   };
