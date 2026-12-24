@@ -1,198 +1,22 @@
 /**
  * Notebook pages of the shaft on two bearings: the loads (the tooth force, the reactions and the torque), the
- * bending moment diagram as the gear moves along the span, the equivalent stress against the diameter, and the
- * resonance curve round the critical speed. Every number comes from params.ts.
+ * bending moment diagram as the gear moves along the span, the equivalent stress against the diameter, the critical
+ * speed, what gives way first and the fatigue of the gear seat. The figures are drawn with the shaft itself
+ * (theoryFigs.ts, common/studyFigs.ts); every number comes from params.ts.
  */
 import type { LText, TheoryPage } from '../../core/types';
-import { simplySupportedPointLoad } from '../../core/engineering';
-import { animated, arrowDefs, label, makeRoot, svg } from '../../ui/illus';
 import { fmt, lt } from '../../i18n';
-import { plot } from '../common/plot';
-import { A, BEAM, D_MIN, DEFLECTION, DEFLECTION_ADM, DIA, F, GEAR_D, N_CRIT, RPM, SIGMA_ADM, SIGMA_V, SPAN, TOOTH, TORQUE, analyse, DEFAULT_CONFIG, POWER_KW } from './params';
+import { BEAM, D_MIN, DEFLECTION, DEFLECTION_ADM, F, GEAR_D, RPM, SIGMA_ADM, SIGMA_V, TOOTH, TORQUE, analyse, DEFAULT_CONFIG, POWER_KW } from './params';
 import { failureTorques } from './overload';
 import { BETA_KEYWAY, C45, SHAFT_K, SHAFT_ND, seatFatigue } from './fatigue';
-import { ladderIllustration, wohlerIllustration } from '../common/studyPages';
+import { ladderFig, wohlerFig } from '../common/studyFigs';
+import { criticalFig, loadsFig, momentFig, stressFig } from './theoryFigs';
+import { gearShaft } from './index';
 import { cyclesText } from '../common/study';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
-const INK = 'var(--text)';
-const ACC = 'var(--accent)';
 const BLUE = '#3c78c8';
 const GREEN = '#2f9a58';
-const SHAFT = '#c9d3dd';
-const GEAR = '#d8a85c';
-
-const setLine = (el: SVGElement, x1: number, y1: number, x2: number, y2: number): void => {
-  el.setAttribute('x1', x1.toFixed(1));
-  el.setAttribute('y1', y1.toFixed(1));
-  el.setAttribute('x2', x2.toFixed(1));
-  el.setAttribute('y2', y2.toFixed(1));
-};
-
-/** A support triangle under a bearing, its tip on the shaft axis. */
-const support = (root: Element, x: number, y: number): void => {
-  svg('path', { d: `M${x} ${y} L${x - 10} ${y + 16} L${x + 10} ${y + 16} Z`, fill: 'none', stroke: INK, 'stroke-width': 1.5 }, root);
-  for (let i = -10; i < 10; i += 5) svg('line', { x1: x + i, y1: y + 22, x2: x + i + 5, y2: y + 16, stroke: INK, 'stroke-width': 1 }, root);
-};
-
-// ------------------------------------------------------------------ 1. Loads on the shaft
-
-function loadsPage(host: HTMLElement) {
-  const root = makeRoot(host, 400, 300);
-  arrowDefs(root, 'gl', ACC);
-  arrowDefs(root, 'gb', BLUE);
-  const k = 2.2; // px per mm
-  const xA = 68;
-  const xB = xA + SPAN * k;
-  const xG = xA + A * k;
-  const y = 150;
-  svg('rect', { x: 34, y: y - 7, width: xB - 34 + 18, height: 14, rx: 3, fill: SHAFT, stroke: INK, 'stroke-width': 1.4 }, root);
-  svg('rect', { x: xG - 15, y: y - 40, width: 30, height: 80, rx: 2, fill: GEAR, stroke: INK, 'stroke-width': 1.4 }, root);
-  svg('line', { x1: 24, y1: y, x2: xB + 30, y2: y, stroke: INK, 'stroke-width': 0.8, 'stroke-dasharray': '10 3 2 3' }, root);
-  support(root, xA, y + 8);
-  support(root, xB, y + 8);
-  label(root, xA, y + 46, 'A', { size: 14, weight: 700 });
-  label(root, xB, y + 46, 'B', { size: 14, weight: 700 });
-  // Force down on the gear, reactions up in the bearings, lengths in proportion.
-  const fF = svg('line', { stroke: ACC, 'stroke-width': 3.2, 'marker-end': 'url(#ah-gl)' }, root);
-  const fA = svg('line', { stroke: BLUE, 'stroke-width': 3, 'marker-end': 'url(#ah-gb)' }, root);
-  const fB = svg('line', { stroke: BLUE, 'stroke-width': 3, 'marker-end': 'url(#ah-gb)' }, root);
-  label(root, xG + 10, 34, `F = ${fmt(F / 1000, 2)} kN`, { size: 13, color: ACC, anchor: 'start', weight: 700 });
-  label(root, xA - 10, 262, `RA = ${fmt(BEAM.RA / 1000, 2)} kN`, { size: 12, color: BLUE, anchor: 'start' });
-  label(root, xB + 10, 262, `RB = ${fmt(BEAM.RB / 1000, 2)} kN`, { size: 12, color: BLUE, anchor: 'end' });
-  // The torque comes in at the coupling end and goes out at the gear.
-  label(root, 30, y - 30, `T = ${fmt(TORQUE, 0)} N·m`, { size: 12, color: GREEN, anchor: 'start' });
-  const spin = svg('path', { fill: 'none', stroke: GREEN, 'stroke-width': 2 }, root);
-  label(root, xG, y + 70, lt(L(`a = ${A}`, `a = ${A}`)), { size: 11, color: 'var(--text-dim)' });
-  label(root, (xG + xB) / 2, y + 70, lt(L(`b = ${SPAN - A}`, `b = ${SPAN - A}`)), { size: 11, color: 'var(--text-dim)' });
-  return animated(root, (t) => {
-    // Arrow lengths in proportion to the forces: F gets 80 px at full pulse.
-    const s = 0.75 + 0.25 * Math.sin(t * 2.4);
-    const len = (v: number): number => (80 * s * v) / F;
-    setLine(fF, xG, y - 42 - len(F), xG, y - 42);
-    setLine(fA, xA, y + 30 + len(BEAM.RA), xA, y + 30);
-    setLine(fB, xB, y + 30 + len(BEAM.RB), xB, y + 30);
-    const a = (t * 2.2) % (2 * Math.PI);
-    const ry = 13;
-    const pts: string[] = [];
-    for (let i = 0; i <= 12; i++) {
-      const u = a + (i / 12) * 4.4;
-      pts.push(`${i ? 'L' : 'M'}${(44 + 5 * Math.cos(u)).toFixed(1)} ${(y + ry * Math.sin(u)).toFixed(1)}`);
-    }
-    spin.setAttribute('d', pts.join(''));
-  });
-}
-
-// ------------------------------------------------------------------ 2. Bending moment diagram
-
-function momentPage(host: HTMLElement) {
-  const root = makeRoot(host, 400, 300);
-  arrowDefs(root, 'gm', ACC);
-  const k = 2.6;
-  const xA = 44;
-  const xB = xA + SPAN * k;
-  const y = 70;
-  const y0 = 260; // base line of the moment diagram
-  const mScale = 130 / simplySupportedPointLoad(F, SPAN / 2, SPAN).Mmax;
-  svg('rect', { x: xA - 8, y: y - 5, width: xB - xA + 16, height: 10, rx: 3, fill: SHAFT, stroke: INK, 'stroke-width': 1.3 }, root);
-  support(root, xA, y + 6);
-  support(root, xB, y + 6);
-  svg('line', { x1: xA, y1: y0, x2: xB, y2: y0, stroke: INK, 'stroke-width': 1.3 }, root);
-  label(root, xA - 8, y0 - 4, 'M', { size: 13, weight: 700, anchor: 'end' });
-  // The model's diagram stays as a dashed outline.
-  const mm = BEAM.Mmax * mScale;
-  svg('path', { d: `M${xA} ${y0} L${xA + A * k} ${y0 - mm} L${xB} ${y0}`, fill: 'none', stroke: BLUE, 'stroke-width': 1.4, 'stroke-dasharray': '5 4' }, root);
-  label(root, xA + A * k - 6, y0 - mm - 6, lt(L(`модел: ${fmt(BEAM.Mmax, 1)} N·m`, `model: ${fmt(BEAM.Mmax, 1)} N·m`)), { size: 11, color: BLUE, anchor: 'end' });
-  const tri = svg('path', { fill: 'rgba(214, 120, 60, 0.18)', stroke: ACC, 'stroke-width': 2 }, root);
-  const arrow = svg('line', { stroke: ACC, 'stroke-width': 3, 'marker-end': 'url(#ah-gm)' }, root);
-  const val = label(root, 0, 0, '', { size: 12, color: ACC, weight: 700 });
-  return animated(root, (t) => {
-    const a = SPAN / 2 + Math.sin(t * 0.5) * (SPAN / 2 - 12);
-    const x = xA + a * k;
-    const M = simplySupportedPointLoad(F, a, SPAN).Mmax;
-    tri.setAttribute('d', `M${xA} ${y0} L${x.toFixed(1)} ${(y0 - M * mScale).toFixed(1)} L${xB} ${y0} Z`);
-    setLine(arrow, x, y - 52, x, y - 7);
-    val.setAttribute('x', x.toFixed(1));
-    val.setAttribute('y', (y0 - M * mScale - 8).toFixed(1));
-    val.textContent = `${fmt(M, 0)} N·m`;
-  });
-}
-
-// ------------------------------------------------------------------ 3. Stress against diameter
-
-function stressPage(host: HTMLElement) {
-  const root = makeRoot(host, 400, 300);
-  const p = plot(root, { x: 52, y: 26, w: 310, h: 220, x0: 20, x1: 50, y0: 0, y1: 160 }, {
-    xTicks: [20, 30, 40, 50],
-    yTicks: [0, 40, 80, 120, 160],
-    xName: lt(L('d, mm', 'd, mm')),
-    yName: lt(L('σv, MPa', 'σv, MPa')),
-    id: 'gs',
-  });
-  const mv = Math.hypot(BEAM.Mmax * 1000, Math.sqrt(0.75) * TORQUE * 1000);
-  const sv = (d: number): number => (32 * mv) / (Math.PI * d ** 3);
-  const pts: [number, number][] = [];
-  for (let d = 20; d <= 50; d += 0.5) pts.push([d, Math.min(160, sv(d))]);
-  p.line(pts, INK, { width: 2.2 });
-  p.line([[20, SIGMA_ADM], [50, SIGMA_ADM]], ACC, { width: 1.5, dash: '6 4' });
-  p.text(50, SIGMA_ADM, lt(L('допустимо, C45', 'allowed, C45')), { color: ACC, dx: -90, dy: -6, size: 12 });
-  p.dot(D_MIN, SIGMA_ADM, ACC, 4.5);
-  p.text(D_MIN, SIGMA_ADM, `${fmt(D_MIN, 1)} mm`, { color: ACC, dx: 8, dy: -10, size: 12 });
-  p.dot(DIA.seat, SIGMA_V, BLUE, 5);
-  p.text(DIA.seat, SIGMA_V, lt(L(`ø40: ${fmt(SIGMA_V, 1)} MPa`, `ø40: ${fmt(SIGMA_V, 1)} MPa`)), { color: BLUE, dx: -4, dy: -12, size: 12 });
-  // A dot running along the curve: the check of a smaller or a larger shaft.
-  const run = p.dot(20, 0, GREEN, 4);
-  return animated(root, (t) => {
-    const d = 23 + (Math.sin(t * 0.6) * 0.5 + 0.5) * 26;
-    run.setAttribute('cx', p.X(d).toFixed(1));
-    run.setAttribute('cy', p.Y(Math.min(160, sv(d))).toFixed(1));
-  });
-}
-
-// ------------------------------------------------------------------ 4. Critical speed
-
-function criticalPage(host: HTMLElement) {
-  const root = makeRoot(host, 400, 300);
-  const zeta = 0.06;
-  const amp = (r: number): number => 1 / Math.sqrt((1 - r * r) ** 2 + (2 * zeta * r) ** 2);
-  const p = plot(root, { x: 52, y: 96, w: 310, h: 160, x0: 0, x1: 2, y0: 0, y1: 6 }, {
-    xTicks: [0, 0.5, 1, 1.5, 2],
-    yTicks: [0, 2, 4, 6],
-    xName: lt(L('n / n_cr', 'n / n_cr')),
-    yName: lt(L('провисване', 'sag')),
-    id: 'gc',
-  });
-  const pts: [number, number][] = [];
-  for (let r = 0; r <= 2; r += 0.01) pts.push([r, Math.min(6, amp(r))]);
-  p.line(pts, INK, { width: 2.2 });
-  p.line([[0.75, 0], [0.75, 6]], GREEN, { width: 1, dash: '4 4' });
-  p.line([[1.3, 0], [1.3, 6]], GREEN, { width: 1, dash: '4 4' });
-  p.text(1.02, 5.6, lt(L('резонанс', 'resonance')), { color: ACC, size: 12, anchor: 'start' });
-  p.dot(RPM / N_CRIT, 1, BLUE, 5);
-  p.text(RPM / N_CRIT, 1, lt(L('моделът', 'the model')), { color: BLUE, dx: 8, dy: -10, size: 12, anchor: 'start' });
-  // A small shaft whirling above the plot: its bow follows the dot on the curve.
-  const xs = 120;
-  const xe = 300;
-  const yc = 50;
-  svg('circle', { cx: xs, cy: yc, r: 4, fill: INK }, root);
-  svg('circle', { cx: xe, cy: yc, r: 4, fill: INK }, root);
-  const bow = svg('path', { fill: 'none', stroke: INK, 'stroke-width': 3 }, root);
-  const disc = svg('ellipse', { rx: 5, ry: 16, fill: '#6d7a88', stroke: INK }, root);
-  const run = p.dot(0, 1, ACC, 4);
-  const speed = label(root, 60, 54, '', { size: 12, color: ACC, anchor: 'middle', weight: 700 });
-  return animated(root, (t) => {
-    const r = ((t * 0.18) % 1) * 2;
-    const a = Math.min(6, amp(r));
-    run.setAttribute('cx', p.X(r).toFixed(1));
-    run.setAttribute('cy', p.Y(a).toFixed(1));
-    const off = Math.sin(t * 9) * a * 4.5;
-    const xm = (xs + xe) / 2;
-    bow.setAttribute('d', `M${xs} ${yc} Q${xm} ${(yc + 2 * off).toFixed(1)} ${xe} ${yc}`);
-    disc.setAttribute('cx', String(xm));
-    disc.setAttribute('cy', (yc + off).toFixed(1));
-    speed.textContent = `${fmt(r, 1)} n_cr`;
-  });
-}
 
 // ------------------------------------------------------------------ Overload and fatigue
 
@@ -204,7 +28,9 @@ const HARD = seatFatigue(J, 75, 63);
 const HARD_HOURS = HARD.N / RPM / 60;
 const LADDER_MAX = Math.ceil((FT.tooth * 1.15) / 50) * 50;
 
-const overloadPage = ladderIllustration({
+const overloadPage = ladderFig({
+  model: () => gearShaft,
+  name: 'T',
   rungs: [
     { label: L('Шпонките се смачкват', 'The keys crush'), at: FT.keys, kind: 'function' },
     { label: L('Каналите се смачкват', 'The keyways crush'), at: FT.keyways, kind: 'function' },
@@ -219,7 +45,11 @@ const overloadPage = ladderIllustration({
   caption: L('моментът расте – лентите светват една след друга', 'the torque grows – the bars light up one by one'),
 });
 
-const fatiguePage = wohlerIllustration({
+const fatiguePage = wohlerFig({
+  model: () => gearShaft,
+  stress: { power: POWER_KW, KA: 1 },
+  parts: ['shaft'],
+  rpm: 20,
   curves: [
     { label: L('гладък образец', 'smooth specimen'), sigmaD: C45.sigmaBW, ND: SHAFT_ND, k: SHAFT_K, sigmaMax: C45.Re, color: '#8a96a3', dashed: true },
     { label: L('седло, струговано', 'seat, turned'), sigmaD: SEAT.sigmaD, ND: SHAFT_ND, k: SHAFT_K, sigmaMax: C45.Re, color: BLUE },
@@ -248,7 +78,7 @@ export const theory: TheoryPage[] = [
       sticky: L('Ос само се огъва, **валът** се огъва и усуква.', 'An axle only bends, a **shaft** bends and twists.'),
     },
     formula: 'R<sub>A</sub> = F · b / L,  R<sub>B</sub> = F · a / L',
-    illustration: loadsPage,
+    illustration: loadsFig,
   },
   {
     id: 'moment',
@@ -264,7 +94,7 @@ export const theory: TheoryPage[] = [
       formulaNote: L('M в N·mm, когато F е в N, а a, b, L в mm', 'M in N·mm when F is in N and a, b, L in mm'),
     },
     formula: 'M<sub>max</sub> = F · a · b / L',
-    illustration: momentPage,
+    illustration: momentFig,
   },
   {
     id: 'stress',
@@ -280,7 +110,7 @@ export const theory: TheoryPage[] = [
       warning: L('Рамо с остър ъгъл удвоява напрежението – закръгление **r ≥ 1 mm**.', 'A sharp-cornered shoulder doubles the stress – a fillet **r ≥ 1 mm**.'),
     },
     formula: 'd ≥ ∛(32 · √(M² + 0,75·T²) / (π · σ<sub>adm</sub>))',
-    illustration: stressPage,
+    illustration: stressFig,
   },
   {
     id: 'critical',
@@ -297,7 +127,7 @@ export const theory: TheoryPage[] = [
       sticky: L('Работи се **под 0,75** или **над 1,3** от критичните – през резонанса се минава бързо.', 'Run **below 0.75** or **above 1.3** of the critical speed – pass through resonance quickly.'),
     },
     formula: 'n<sub>cr</sub> = (30/π) · √(g / y)',
-    illustration: criticalPage,
+    illustration: criticalFig,
   },
   {
     id: 'overload',
