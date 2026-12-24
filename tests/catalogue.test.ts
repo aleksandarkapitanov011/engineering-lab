@@ -19,7 +19,7 @@ describe('catalogue folders', () => {
     expect(categoriesIn('complex').map((c) => c.id)).toEqual(['vehicles']);
     expect(categoriesIn('basics').map((c) => c.id)).toEqual(['gears']);
     // The track bike is the complex model; every gear drive, the gearbox too, is in the basics.
-    expect(entriesIn('vehicles').map((e) => e.id)).toEqual(['superbike']);
+    expect(entriesIn('vehicles').map((e) => e.id)).toEqual(['superbike', 'fighter-jet']);
     expect(entriesIn('gears').map((e) => e.id)).toEqual(['spur-gear', 'bevel-gear', 'helical-bevel-gearbox']);
     expect(sectionOf('gears')).toBe('basics');
   });

@@ -28,3 +28,6 @@ APK: `android/app/build/outputs/apk/debug/app-debug.apk`. iOS can be added later
 `public/models/superbike.glb` (meshopt, simplified to about a third of the triangles, node names kept because
 the app finds its parts by them). Then `node scripts/bake-model.mjs superbike` builds the parts from it into
 `public/models/superbike.pack`, the file phones download.
+
+The fighter jet goes the same way: `node scripts/compress-jet.mjs` (source `assets-src/fighter_jet.glb`; it also cuts the
+parts, leaves the weapons out and paints the insignia over), then `node scripts/bake-model.mjs fighter-jet`.

@@ -7,9 +7,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 
 /** Models that ship finished: id → the module with the parts, the 3D file it loads, and how
- * finely positions are kept (scene units: 0.02 mm on the bike). */
+ * finely positions are kept (scene units: 0.02 mm on the bike, 0.5 mm on the jet). */
 export const PACKS = {
   superbike: { parts: 'src/mechanisms/superbike/parts.ts', files: ['public/models/superbike.glb'], step: 0.003 },
+  'fighter-jet': { parts: 'src/mechanisms/fighter-jet/parts.ts', files: ['public/models/fighter-jet.glb'], step: 0.009 },
 };
 const TOOLS = ['src/three/partCopies.ts', 'src/three/partsPack.ts', 'scripts/packWriter.ts'];
 

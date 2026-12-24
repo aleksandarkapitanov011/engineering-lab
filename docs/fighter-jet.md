@@ -60,10 +60,11 @@ Stages 1–6 give a complete model with four tabs: the first pull request. Stage
 can be a pull request of its own. Size: S, M, L, XL against one another.
 
 ### 1. The jet in the app – M
-- [ ] Light GLB from a script in the repository, insignia painted out, shading of the fins evened out
-- [ ] `glb.ts`: frame (x forward, y up, z right), scale, cut into parts, left and right apart
-- [ ] Pack, performance budget, credit, preview, cover, card; registered only on the branch until stage 6
-- [ ] Skin off, colours, section, exploded view, labels
+- [x] Light GLB from a script in the repository, insignia painted out, shading of the fins evened out
+- [x] `glb.ts`: frame (x forward, y up, z right), scale, cut into parts, left and right apart
+- [x] Pack, performance budget, credit, preview, cover, card; registered only on the branch until stage 6
+- [x] Skin off, colours, section, exploded view, labels
+- [x] A first general view, theory page, quiz and assembly order, so that all four tabs open
 - [ ] Pictures of the new look approved by the owner
 
 ### 2. The engines – XL
