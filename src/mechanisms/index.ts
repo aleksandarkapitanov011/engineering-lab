@@ -23,6 +23,8 @@ import { couplingsPreview } from './jaw-coupling/preview';
 import { vBeltDrive } from './v-belt-drive';
 import { beltChainPreview } from './v-belt-drive/preview';
 import { chainDrive } from './chain-drive';
+import { reliefValve } from './relief-valve';
+import { springsPreview } from './relief-valve/preview';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -163,6 +165,21 @@ registerCategory({
   preview: beltChainPreview,
 });
 
+registerCategory({
+  id: 'springs',
+  title: { bg: 'Пружини', en: 'Springs' },
+  subtitle: {
+    bg: 'Винтова натискна пружина в предпазен клапан: коравина, предварителна сила, напрежение, блокова дължина, изкълчване',
+    en: 'A helical compression spring in a relief valve: rate, preload, stress, solid length, buckling',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
+    <path ${line} d="M40 70 H80 M40 10 H80"/>
+    <path ${line} d="M44 66 L76 60 M44 56 L76 50 M44 46 L76 40 M44 36 L76 30 M44 26 L76 20 M44 16 L76 12"/>
+    <path ${thin} d="M44 66 L44 56 M76 60 L76 50 M44 56 L44 46 M76 50 L76 40 M44 46 L44 36 M76 40 L76 30 M44 36 L44 26 M76 30 L76 20 M44 26 L44 16"/>
+  </svg>`,
+  preview: springsPreview,
+});
+
 
 // ---------------------------------------------------------------- Models
 
@@ -176,4 +193,5 @@ registerEntry(bearingUnit);
 registerEntry(jawCoupling);
 registerEntry(vBeltDrive);
 registerEntry(chainDrive);
+registerEntry(reliefValve);
 registerEntry(superbike);
