@@ -521,6 +521,40 @@ export interface HeatCase {
   run(values: Record<string, number>, bodyAngles: Record<string, number>): HeatRun;
 }
 
+/** One calculated lap of a track. */
+export interface LapRun {
+  /** Lap time, s. */
+  duration: number;
+  /** Numbers at a moment, and of the whole lap. */
+  now(time: number): LabValue[];
+  values: LabValue[];
+  warnings: LabWarning[];
+  /** The track from above with the machine on it. */
+  map: HeatPlot;
+  plots: HeatPlot[];
+  /** What small changes of the settings are worth, one after another: each takes a moment to work out. */
+  worth(): Iterable<LabValue>;
+  /** Speed of the input body at a moment, min⁻¹. */
+  rpm(time: number): number;
+}
+
+/** Optional lap simulation: the machine rides round a track, as fast as its settings let it. */
+export interface LapDef {
+  title: LText;
+  intro: LText;
+  /** How it was calculated and what is simplified. */
+  note: LText;
+  params: LabParam[];
+  /** The camera follows from here; how much of the model's size it stays away. */
+  dir: Vec3;
+  zoomOut: number;
+  /** The wheels and the road are shown this many times slower. */
+  slowed: number;
+  /** Played while the section is open: `pose(t)` at t seconds of the lap last worked out. */
+  motion: MotionDef;
+  run(values: Record<string, number>): LapRun;
+}
+
 /** Pose override of a kinematic body (e.g. a mounting error): where its axis is and an extra rotation. */
 export interface BodyPose {
   /** A point on the axis (world, mm). */
@@ -611,6 +645,8 @@ export interface Mechanism {
   flow?: FlowDef;
   /** Optional heat analysis: parts that warm up and cool down. */
   heat?: HeatDef;
+  /** Optional lap simulation. */
+  lap?: LapDef;
   /** Optional close-up of the working zone with a live overlay. */
   closeUp?: CloseUpDef;
   /** Optional parameter lab for the Model tab. */

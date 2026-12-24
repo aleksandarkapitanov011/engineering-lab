@@ -2378,6 +2378,17 @@ input[type='range'] {
   font-size: 12px;
 }
 
+/* ---------- Lap panel ---------- */
+.lap-pace {
+  margin-bottom: 8px;
+}
+
+/* The time and the numbers change all the while the bike rides: the rest of the panel need not be laid out again. */
+.lap > .lab-param,
+.lap > .lab-values {
+  contain: layout paint;
+}
+
 /* ---------- Stress (FEM) panel ---------- */
 
 .fem-legend {

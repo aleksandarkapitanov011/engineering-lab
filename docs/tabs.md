@@ -6,7 +6,7 @@
 - View bar: Isometric / Front / Top / Side. Tools: exploded view, section, labels, full screen.
 - Tap a part → bottom sheet with its `meta`.
 - Optional panels, shown when the mechanism defines them: Parameters (`lab`), Forces (`forces`), Mesh close-up
-  (`closeUp`), FEM (`stress`), CFD (`flow`: speed slider, four views, streamlines), Heat (`heat`; panel `heatPanel.ts`: a part is chosen, the time runs or is set by hand), Mounting (`mounting`), Measuring (`measure`; panel `measurePanel.ts`, scale `ui/micrometer.ts`).
+  (`closeUp`), FEM (`stress`), CFD (`flow`: speed slider, four views, streamlines), Heat (`heat`; panel `heatPanel.ts`: a part is chosen, the time runs or is set by hand), Lap (`lap`; panel `lapPanel.ts`: the model rides along, wheels and road slowed by `slowed`), Mounting (`mounting`), Measuring (`measure`; panel `measurePanel.ts`, scale `ui/micrometer.ts`).
 - Motions (`motions`) as buttons in the VIEW panel, with a caption under the model while they play.
 - Toggles (fairings, covers), Colour (`paint`, remembered), CINEMATIC.
 

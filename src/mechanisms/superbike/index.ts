@@ -16,6 +16,7 @@ import { createForces } from './forces';
 import { createStress } from './stress';
 import { createFlow } from './flow';
 import { createHeat } from './heat';
+import { createLap } from './lapSection';
 import { motions } from './motion';
 import type { FlowDef, ForcesDef, StressDef } from '../../core/types';
 
@@ -23,6 +24,7 @@ let forcesDef: ForcesDef | undefined;
 let stressDef: StressDef | undefined;
 let flowDef: FlowDef | undefined;
 let heatDef: ReturnType<typeof createHeat> | undefined;
+let lapDef: ReturnType<typeof createLap> | undefined;
 import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
 import { theory } from './theory';
@@ -146,6 +148,9 @@ export const superbike: Mechanism = {
   },
   get heat() {
     return (heatDef ??= createHeat());
+  },
+  get lap() {
+    return (lapDef ??= createLap());
   },
   get stress() {
     return (stressDef ??= createStress());

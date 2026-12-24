@@ -116,6 +116,15 @@ chainFin, fork, wheelF, brakeF, fender, bars, rearsets, tank, seat, tail, nose, 
   engine and cools along its way in the cores. Assumed: heat into the water = the engine's work + 3 kW, 75 l/min at 10 000 min⁻¹.
 - Heat, tyres: `heatTyre.ts`, a strip from bead to bead averaged over a turn, on a made-up lap of ten corners. Slip, the share
   of the heat that stays in the rubber, pressures and the grip curve are assumed: it is for comparing, not for exact degrees.
+- Lap (`lap.ts` the calculation, `lapSection.ts` settings and plots, `lapMotion.ts` the bike on the road): a made-up track of
+  4 km as corners with radii joined by straights, one point every 4 m. A quasi-steady lap: the highest speed through each
+  bend (grip, or the lean at which the footrests touch), then once forwards with the most it can speed up and once
+  backwards with the most it can slow down. The load goes from wheel to wheel, each tyre holds μ·N in all directions
+  together. Gears are chosen afterwards, with the fewest changes that still give the force. Assumed: μ 1.4 / 1.1 / 0.75
+  (race, road, rain), the rider uses 90 %. `LEAN_MAX` = 63° was measured on the model (footrests, suspension pushed in by
+  30 mm): measure it again when the footrests, the belly or the swingarm change. A lap at full grip keeps 12 mm to the road.
+- The lap shares the dive with the braking motion (`poseLoad` in `motion.ts`), with the lean as its `base`; the height of the
+  axles at each lean comes from the tyres' profiles. The road is one strip of 58 pieces, bent as the track is there.
 - Drawings (`drawing.ts`, `drawings/`): kinematic diagram, general view 1:10, assembly drawings of the engine, the
   gearbox with the clutch, the rear suspension with the chain, and the front end – drawn in ink from the 3D model.
 - Theory (`theory.ts`, `theoryMore.ts`, `theoryRide.ts`, figures in `theoryFigs.ts` and `theoryFigs2.ts` – `theoryFigs4.ts`, numbers in
