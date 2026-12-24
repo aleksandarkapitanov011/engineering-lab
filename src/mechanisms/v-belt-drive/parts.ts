@@ -1,7 +1,7 @@
 /**
  * Parts of the V-belt drive. Fixed: the welded base frame, the two slide rails with their push screws, the motor
- * (common/machines.ts), the fan pedestal, the two pillow blocks and the spiral fan housing. Two turning bodies, both
- * about +z: the motor with its shaft end, key, small pulley and taper bush – and the belts, which run round their
+ * (common/machines.ts), the fan pedestal, the two pillow blocks, the spiral fan housing and the idler arm. Three turning
+ * bodies, all about +z: the idler pulley on its stub; the motor with its shaft end, key, small pulley and taper bush – and the belts, which run round their
  * loop instead of turning; the fan with its shaft, bearing inner rings, key, large pulley, taper bush and impeller.
  *
  * Intended contacts: each bush in its pulley (taper on taper) and on its shaft and key; the belts on the flanks of
@@ -26,6 +26,8 @@ import {
   FAN,
   FAN_WHEEL,
   HOUSING,
+  IDLER,
+  IDLER_C,
   KEY_FAN,
   KEY_MOTOR,
   LD,
@@ -35,6 +37,7 @@ import {
   RAIL,
   RAIL_H,
   SPA,
+  SPAN_NORMALS,
   beltLoop,
   type Drive,
 } from './params';
@@ -651,6 +654,122 @@ function impeller({ materials }: PartBuildContext) {
   return new THREE.Mesh(merge(parts), materials.paint('#b9c1c8', 0.6, 0.4));
 }
 
+// ------------------------------------------------------------------ The idler (tensioner)
+
+/** The slot of the idler arm: the stub can move this far either way along the push. */
+const IDLER_SLOT = 18;
+/** The arm plate in front of the pedestal (z), and the flange bolted to the pedestal's side wall (y). */
+const ARM = { z0: 12, z1: 24, flangeY0: PED.top - 104, flangeY1: PED.top - 14, flangeZ0: -36 };
+
+/** Convex hull of a set of points, counter-clockwise. */
+function hull(pts: Pt[]): Pt[] {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: Pt, a: Pt, b: Pt): number => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: Pt[] = [];
+  for (const q of p) {
+    while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop();
+    lo.push(q);
+  }
+  const up: Pt[] = [];
+  for (const q of p.reverse()) {
+    while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop();
+    up.push(q);
+  }
+  return [...lo.slice(0, -1), ...up.slice(0, -1)];
+}
+
+/** A slot (stadium) of half-width r round the segment from a to b, counter-clockwise. */
+function stadium(a: Pt, b: Pt, r: number, n = 10): Pt[] {
+  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const pts: Pt[] = [];
+  for (let k = 0; k <= n; k++) {
+    const t = ang - Math.PI / 2 + (Math.PI * k) / n;
+    pts.push([b[0] + r * Math.cos(t), b[1] + r * Math.sin(t)]);
+  }
+  for (let k = 0; k <= n; k++) {
+    const t = ang + Math.PI / 2 + (Math.PI * k) / n;
+    pts.push([a[0] + r * Math.cos(t), a[1] + r * Math.sin(t)]);
+  }
+  return pts;
+}
+
+/**
+ * The idler arm: a flange bolted through the pedestal's side wall, welded to a plate in front of the pedestal with a
+ * slot along the push, the stub ø25 clamped in the slot by a nut behind the plate, and the nut and washer in front of
+ * the idler that hold it on the stub. Built in world coordinates.
+ */
+function idlerArm({ materials }: PartBuildContext) {
+  const paint: THREE.BufferGeometry[] = [];
+  const steel: THREE.BufferGeometry[] = [];
+  const dark: THREE.BufferGeometry[] = [];
+  const n = SPAN_NORMALS[0];
+  const c = IDLER_C;
+  const a: Pt = [c[0] - n[0] * IDLER_SLOT, c[1] - n[1] * IDLER_SLOT];
+  const b: Pt = [c[0] + n[0] * IDLER_SLOT, c[1] + n[1] * IDLER_SLOT];
+  const xw = PED.x1 + 12;
+  // The plate: round the slot and down to the flange, clear of the top plate of the pedestal.
+  const outline = hull([...stadium(a, b, 30), [xw, ARM.flangeY0], [xw, ARM.flangeY1], [xw + 26, ARM.flangeY0]]);
+  paint.push(framePlate(outline, [stadium(a, b, IDLER.bore / 2 + 1).reverse()], ARM.z0, ARM.z1));
+  // The flange on the outside face of the side wall, and a gusset between it and the plate.
+  paint.push(plateX([[ARM.flangeZ0, ARM.flangeY0], [ARM.z1, ARM.flangeY0], [ARM.z1, ARM.flangeY1], [ARM.flangeZ0, ARM.flangeY1]], PED.x1, xw));
+  paint.push(plateZ([[xw, ARM.flangeY0 + 8], [xw + 40, ARM.flangeY0 + 8], [xw, ARM.flangeY0 + 48]], ARM.z0 - 30, ARM.z0 - 20));
+  for (const y of [ARM.flangeY0 + 22, ARM.flangeY1 - 22]) for (const z of [ARM.flangeZ0 + 16, ARM.z0 - 4]) dark.push(boltAt(12, [xw, y, z], 'x+'));
+  // The stub: a collar behind the plate, through the slot, the bearing seat and the threaded end.
+  const front = BELT_Z + PULLEY_W / 2;
+  steel.push(rodZ(IDLER.bore / 2 + 9, ARM.z0 - 9, ARM.z0, c[0], c[1], 6));
+  steel.push(rodZ(IDLER.bore / 2 + 7, ARM.z1, BELT_Z - PULLEY_W / 2 - 1, c[0], c[1], 32));
+  steel.push(rodZ(IDLER.bore / 2, ARM.z0 - 9, front + 16, c[0], c[1], 32));
+  // Washer and nut in front of the idler.
+  steel.push(rodZ(IDLER.bore / 2 + 8, front + 1, front + 4, c[0], c[1], 32));
+  dark.push(rodZ(IDLER.bore / 2 + 6, front + 4, front + 15, c[0], c[1], 6));
+  return meshes([
+    [paint, materials.paint(PEDESTAL_COLOR, 0.4, 0.55)],
+    [steel, materials.steel()],
+    [dark, materials.darkSteel()],
+  ]);
+}
+
+/**
+ * The idler pulley: SPA ø112 with two grooves like the drive pulleys, a solid web and a hub with the two sealed ball
+ * bearings in it, centred at z = 0 (the belt plane).
+ */
+function idlerPulley({ materials }: PartBuildContext) {
+  const r = IDLER.d / 2;
+  const half = PULLEY_W / 2;
+  const t = Math.tan((SPA.angle(IDLER.d) / 2) * deg);
+  const ro = r + SPA.b;
+  const rb = r - SPA.h;
+  const groove: Pt[] = [[ro - 1, -half], [ro, -half + 1]];
+  for (const cz of [-SPA.e / 2, SPA.e / 2]) {
+    const top = SPA.bd / 2 + SPA.b * t;
+    const bot = SPA.bd / 2 - SPA.h * t;
+    groove.push([ro, cz - top - 0.8], [ro - 0.6, cz - top], [rb, cz - bot], [rb - 0.4, cz], [rb, cz + bot], [ro - 0.6, cz + top], [ro, cz + top + 0.8]);
+  }
+  groove.push([ro, half - 1], [ro - 1, half]);
+  const rimIn = rb - 6;
+  const hubR = IDLER.bearingD / 2 + 7;
+  const bore = IDLER.bearingD / 2;
+  const w = 7;
+  const cast = [
+    revolve([[rimIn + 1.5, -half], [ro - 1, -half]], 96),
+    revolve([[ro - 1, half], [rimIn + 1.5, half], [rimIn, half - 1.5], [rimIn, w], [hubR, w], [hubR, half - 1], [hubR - 1, half], [bore, half], [bore, -half], [hubR - 1, -half], [hubR, -half + 1], [hubR, -w], [rimIn, -w], [rimIn, -half + 1.5], [rimIn + 1.5, -half]], 96),
+  ];
+  // The two bearings, seen on the hub faces: the outer ring, the rubber seal, the inner ring on the stub.
+  const bright: THREE.BufferGeometry[] = [revolve(groove, 128)];
+  const seal: THREE.BufferGeometry[] = [];
+  const ri = IDLER.bore / 2;
+  const face = (r0: number, r1: number, z: number): THREE.BufferGeometry => revolve(z > 0 ? [[r1, z], [r0, z]] : [[r0, z], [r1, z]], 48);
+  for (const z of [-half + 0.5, half - 0.5]) {
+    bright.push(face(bore - 3, bore, z), face(ri, ri + 4, z));
+    seal.push(face(ri + 4, bore - 3, z + (z > 0 ? -0.6 : 0.6)));
+  }
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(merge(cast), matte(materials.paint('#22262b', 0, 0.5), 0.55)));
+  g.add(new THREE.Mesh(merge(bright), materials.steel()));
+  g.add(new THREE.Mesh(merge(seal), rubber(materials)));
+  return g;
+}
+
 /** The belt profile across its width (w) and depth from the datum line (r, outwards positive). */
 function beltProfile(): Pt[] {
   const t = Math.tan(19 * deg);
@@ -947,6 +1066,47 @@ export function makeParts(d: Drive = D0): PartDef[] {
         dims: [
           { label: L('Изчислителна дължина', 'Datum length'), value: `${d.cfg.Ld} mm` },
           { label: L('Скорост', 'Speed'), value: `${nb(d.v, 1)} m/s` },
+        ],
+      },
+    },
+    {
+      id: 'idlerArm',
+      position: [IDLER_C[0], IDLER_C[1], (ARM.flangeZ0 + ARM.z1) / 2],
+      fixed: true,
+      explode: { offset: [90, 40, 0], order: 1 },
+      build: placed([IDLER_C[0], IDLER_C[1], (ARM.flangeZ0 + ARM.z1) / 2], idlerArm),
+      meta: {
+        name: L('Рамо на обтегача с ос ø25', 'Idler arm with its stub ø25'),
+        label: L('Рамо на обтегача', 'Idler arm'),
+        material: L('Стоманена ламарина S235, заварена; ос C45', 'Steel plate S235, welded; stub C45'),
+        func: L(
+          `Закрепено с четири болта за стойката на вентилатора. Оста на обтегача минава през слот по посоката на натиска (±${IDLER_SLOT} mm) и се затяга с гайката отзад – така ролката се избутва навън, когато ремъците се поразтегнат.`,
+          `Held by four bolts on the fan pedestal. The stub of the idler goes through a slot along the push (±${IDLER_SLOT} mm) and is clamped by the nut behind – so the idler is moved out as the belts stretch.`,
+        ),
+        dims: [
+          { label: L('Слот', 'Slot'), value: `${IDLER.bore + 2} × ${IDLER.bore + 2 + 2 * IDLER_SLOT} mm` },
+          { label: L('Болтове', 'Bolts'), value: '4 × M12' },
+        ],
+      },
+    },
+    {
+      id: 'idler',
+      body: 'idler',
+      position: [0, 0, BELT_Z],
+      explode: { offset: [60, 90, 200], order: 5 },
+      approach: [0, 0, 140],
+      build: idlerPulley,
+      meta: {
+        name: L(`Обтяжна ролка SPA ø${IDLER.d}, 2 канала, лагери ${IDLER.bearing}`, `Idler pulley SPA ø${IDLER.d}, 2 grooves, bearings ${IDLER.bearing}`),
+        label: L('Обтегач', 'Idler'),
+        material: L('Сив чугун EN-GJL-250, два затворени сачмени лагера', 'Grey cast iron EN-GJL-250, two sealed ball bearings'),
+        func: L(
+          `Натиска отпуснатия клон отвътре с ${IDLER.push} mm и прибира удължението на ремъците, докато се разработват. Канален, защото е вътре в контура: ремъците минават по него като по шайба. Отзад би ги огъвал наобратно и би скъсил живота им.`,
+          `It presses the slack strand from inside by ${IDLER.push} mm and takes up the stretch of the belts as they run in. Grooved, because it is inside the loop: the belts run on it as on a pulley. On their backs it would bend them the wrong way and shorten their life.`,
+        ),
+        dims: [
+          { label: L('Изчислителен диаметър', 'Datum diameter'), value: `ø${IDLER.d} mm` },
+          { label: L('Натиск', 'Push'), value: `${IDLER.push} mm` },
         ],
       },
     },

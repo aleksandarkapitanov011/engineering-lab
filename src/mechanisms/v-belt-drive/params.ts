@@ -262,23 +262,66 @@ export const R2 = D2 / 2;
 export const LD_CHECK = beltDatumLength(D1, D2, D0.a);
 
 /**
+ * The idler (tensioner): a grooved SPA pulley ø112 inside the loop, on the slack (upper) strand 60 % of the way from
+ * the motor to the fan, pushed out against the strand by 12 mm. A grooved idler runs inside the loop, on the flanks of
+ * the belts like a pulley – one on their backs would bend them the wrong way and shorten their life – and on the
+ * slack side, where the pull is smallest. It sits as near the large pulley as its rim allows, because an inside idler
+ * takes a little of the arc of contact from both pulleys. It runs on two ball bearings 6205-2RS on a stub ø25 held in
+ * a slotted arm on the fan pedestal: in the slot it moves along the push to take up the stretch of the belts as they
+ * run in, so the motor need not be moved again. The 12 mm make the loop 0.7 mm longer and take about 3° from the
+ * arc on the small pulley; both are left out of the belt calculation, which stays that of the open drive (estimated:
+ * c₁ changes by less than 1 %).
+ */
+export const IDLER = { d: 112, at: 0.6, push: 12, bore: 25, bearing: '6205-2RS', bearingW: 15, bearingD: 52 };
+
+/** The outward normal of the belt from circle (ca, ra) to circle (cb, rb), going counter-clockwise round both. */
+function tangentNormal(ca: [number, number], ra: number, cb: [number, number], rb: number): [number, number] {
+  const dx = cb[0] - ca[0];
+  const dy = cb[1] - ca[1];
+  const l = Math.hypot(dx, dy);
+  const u: [number, number] = [dx / l, dy / l];
+  const sn = (ra - rb) / l;
+  const cs = Math.sqrt(1 - sn * sn);
+  return [cs * u[1] + sn * u[0], -cs * u[0] + sn * u[1]];
+}
+
+/** The centre of the idler: off the open slack strand by its datum radius less the push. */
+export const IDLER_C: [number, number] = (() => {
+  const nb = tangentNormal([0, 0], R1, [FAN.x, FAN.y], R2);
+  const a: [number, number] = [R1 * nb[0], R1 * nb[1]];
+  const b: [number, number] = [FAN.x + R2 * nb[0], FAN.y + R2 * nb[1]];
+  const k = IDLER.d / 2 - IDLER.push;
+  return [a[0] + (b[0] - a[0]) * IDLER.at - nb[0] * k, a[1] + (b[1] - a[1]) * IDLER.at - nb[1] * k];
+})();
+
+/** The pulleys the belt runs round, counter-clockwise from the front: the motor, the idler, the fan. */
+const LOOP_CIRCLES: { c: [number, number]; r: number }[] = [
+  { c: [0, 0], r: R1 },
+  { c: IDLER_C, r: IDLER.d / 2 },
+  { c: [FAN.x, FAN.y], r: R2 },
+];
+
+/** Outward normals of the three free spans: motor → idler, idler → fan, fan → motor (the tight side). */
+export const SPAN_NORMALS = LOOP_CIRCLES.map((q, i) => {
+  const nx = LOOP_CIRCLES[(i + 1) % 3];
+  return tangentNormal(q.c, q.r, nx.c, nx.r);
+});
+
+/** The arcs of contact with the idler in the loop: on the small pulley, on the idler, on the large pulley (rad). */
+export const LOOP_ARCS = LOOP_CIRCLES.map((_, i) => {
+  const nIn = SPAN_NORMALS[(i + 2) % 3];
+  const nOut = SPAN_NORMALS[i];
+  let a = Math.atan2(nOut[1], nOut[0]) - Math.atan2(nIn[1], nIn[0]);
+  while (a < 0) a += 2 * Math.PI;
+  return a;
+});
+
+/**
  * The datum line of the belt as a closed loop, counter-clockwise seen from the front – the way the belt runs: round
- * the motor pulley, up the slack upper strand to the fan pulley, round it and back along the tight lower strand.
- * Returns points with the outward normal (in the xy plane) and the running length s from the start.
+ * the motor pulley, up the slack upper strand over the idler to the fan pulley, round it and back along the tight
+ * lower strand. Returns points with the outward normal (in the xy plane) and the running length s from the start.
  */
 export function beltLoop(step = 4): { p: [number, number]; n: [number, number]; s: number }[] {
-  const ux = FAN.x / D0.a;
-  const uy = FAN.y / D0.a;
-  const px = -uy;
-  const py = ux;
-  const sg = (R2 - R1) / D0.a;
-  const cg = Math.sqrt(1 - sg * sg);
-  // Outward normals of the lower (tight) and the upper (slack) strand.
-  const na: [number, number] = [-sg * ux + cg * px, -sg * uy + cg * py];
-  const nb: [number, number] = [-sg * ux - cg * px, -sg * uy - cg * py];
-  const angA = Math.atan2(na[1], na[0]);
-  let angB = Math.atan2(nb[1], nb[0]);
-  while (angB < angA) angB += 2 * Math.PI;
   const out: { p: [number, number]; n: [number, number]; s: number }[] = [];
   let s = 0;
   let last: [number, number] | null = null;
@@ -287,25 +330,25 @@ export function beltLoop(step = 4): { p: [number, number]; n: [number, number]; 
     out.push({ p, n, s });
     last = p;
   };
-  const arc = (cx: number, cy: number, r: number, a0: number, a1: number): void => {
+  for (let i = 0; i < 3; i++) {
+    const { c, r } = LOOP_CIRCLES[i];
+    const nIn = SPAN_NORMALS[(i + 2) % 3];
+    const nOut = SPAN_NORMALS[i];
+    const a0 = Math.atan2(nIn[1], nIn[0]);
+    const a1 = a0 + LOOP_ARCS[i];
+    // Round the pulley from where the incoming span meets it to where the outgoing one leaves.
     const k = Math.max(2, Math.ceil(((a1 - a0) * r) / step));
     for (let j = 0; j <= k; j++) {
       const t = a0 + ((a1 - a0) * j) / k;
-      push([cx + r * Math.cos(t), cy + r * Math.sin(t)], [Math.cos(t), Math.sin(t)]);
+      push([c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)], [Math.cos(t), Math.sin(t)]);
     }
-  };
-  const straight = (a: [number, number], b: [number, number], n: [number, number]): void => {
-    const k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (step * 6)));
-    for (let j = 1; j < k; j++) push([a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k], n);
-  };
-  // Round the motor pulley from the end of the lower strand to the start of the upper one.
-  arc(0, 0, R1, angA, angB);
-  straight([R1 * nb[0], R1 * nb[1]], [FAN.x + R2 * nb[0], FAN.y + R2 * nb[1]], nb);
-  let a2 = Math.atan2(na[1], na[0]);
-  const b2 = Math.atan2(nb[1], nb[0]);
-  while (a2 < b2) a2 += 2 * Math.PI;
-  arc(FAN.x, FAN.y, R2, b2, a2);
-  straight([FAN.x + R2 * na[0], FAN.y + R2 * na[1]], [R1 * na[0], R1 * na[1]], na);
+    // Along the free span to the next pulley.
+    const nx = LOOP_CIRCLES[(i + 1) % 3];
+    const pa: [number, number] = [c[0] + r * nOut[0], c[1] + r * nOut[1]];
+    const pb: [number, number] = [nx.c[0] + nx.r * nOut[0], nx.c[1] + nx.r * nOut[1]];
+    const m = Math.max(1, Math.ceil(Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) / (step * 6)));
+    for (let j = 1; j < m; j++) push([pa[0] + ((pb[0] - pa[0]) * j) / m, pa[1] + ((pb[1] - pa[1]) * j) / m], nOut);
+  }
   // Close the loop.
   const first = out[0].p;
   s += Math.hypot(first[0] - last![0], first[1] - last![1]);

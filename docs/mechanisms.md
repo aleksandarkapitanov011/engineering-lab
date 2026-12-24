@@ -270,6 +270,15 @@ reserve. The line of centres rises at 30°, so the fan housing fits above the ba
 anticlockwise seen from the pulley side, so the lower strand is the tight one. A guard is left off, and the
 drawing says that in a plant one is required.
 
+An idler (tensioner) runs inside the loop on the slack strand, 60 % of the way to the fan: a grooved SPA pulley ø112
+on two 6205-2RS bearings, on a stub ø25 clamped in the slot of an arm bolted to the pedestal (`params.ts`: `IDLER`,
+`IDLER_C`; the loop goes round three circles by their outer tangents, `SPAN_NORMALS`, `LOOP_ARCS`). It pushes the
+strand out by 12 mm and takes up the run-in stretch, so the motor is not moved again; inside and on the slack side
+because a back-side idler bends the belts the wrong way and the tight side carries the pull. It turns as the body
+`idler` (same direction as the pulleys). Its 0.7 mm of loop length and the ~3° it takes from the small pulley's arc
+are left out of the belt calculation, which stays that of the open drive; the deflection test is on the long tight
+span, since the idler splits the slack one. The assembly drawing does not show it yet.
+
 The 3D parts are detailed like the jaw coupling’s machines: phosphated cast pulleys with machined grooves, cast
 fillets, a solid web on the small one and five spokes on the large one; taper bushes with two socket set screws, the
 empty jacking hole and the size cast in; matte rubber belts with their print; cast pillow blocks with slotted feet,

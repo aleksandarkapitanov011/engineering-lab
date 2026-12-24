@@ -2,7 +2,7 @@
  * Animated figures of the V-belt drive notebook, drawn with the drive itself (the parts of the Model tab): a cut
  * through the belts in the grooves of the motor pulley with the forces on the flanks; the drive turning with the
  * Forces tool's strand pulls and the tight and slack strand coloured; the drive beside the bars that choose the
- * number of belts; the deflection test on the slack strand; the fan law with the belts painted by the stress tool;
+ * number of belts; the deflection test on the long free span (the tight strand: the idler splits the slack one); the fan law with the belts painted by the stress tool;
  * the idle and the active arc on the motor pulley as the power grows; the Mounting tool's misaligned fan shaft seen
  * from above; and the life of the belts against the tension. Every number comes from params.ts.
  */
@@ -19,7 +19,7 @@ import { BELT_LIFE, BELT_REQUIRED, fatigueOf } from './fatigue';
 const drive = () => vBeltDrive;
 const DEG = Math.PI / 180;
 /** The drive without the motor, the fan and the base. */
-const DRIVE = ['pulley1', 'bush1', 'keyMotor', 'motorShaft', 'belts', 'pulley2', 'bush2', 'keyFan', 'fanShaft'];
+const DRIVE = ['pulley1', 'bush1', 'keyMotor', 'motorShaft', 'belts', 'pulley2', 'bush2', 'keyFan', 'fanShaft', 'idler', 'idlerArm'];
 /** Middle of the two pulleys, on the plane of the belts. */
 const MID = V(FAN.x / 2, FAN.y / 2, BELT_Z);
 const UX = FAN.x / D0.a;
@@ -49,6 +49,8 @@ const FLAT: [string, [number, number, number]][] = [
   ['fanShaft', [0.78, 0.8, 0.83]],
   ['keyMotor', [0.45, 0.47, 0.5]],
   ['keyFan', [0.45, 0.47, 0.5]],
+  ['idler', [0.36, 0.38, 0.42]],
+  ['idlerArm', [0.3, 0.32, 0.35]],
 ];
 
 /**
@@ -241,7 +243,7 @@ export function tensionFig(host: HTMLElement): IllustrationHandle {
     f.keep(DRIVE, ['motor']);
     const own = beltsOf(f);
     own.paint(() => DARK);
-    const s = STRANDS.slack;
+    const s = STRANDS.tight;
     const midOf = (): THREE.Vector3 => V(s.atMotor[0] + (s.dir[0] * s.length) / 2, s.atMotor[1] + (s.dir[1] * s.length) / 2, BELT_Z);
     const push = f.arrow(ORANGE, 4);
     const ov = f.c.overlay;

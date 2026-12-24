@@ -12,7 +12,7 @@ import { lesson } from './lesson';
 import { drawings } from './drawings';
 import { coverSketch } from './coverSketch';
 import { vBeltPreview } from './preview';
-import { BELT_Z, D0, D1, D2, FAN, type Drive } from './params';
+import { BELT_Z, D0, D1, D2, FAN, IDLER, IDLER_C, type Drive } from './params';
 import { createLab } from './lab';
 import { createForces } from './forces';
 import { createCloseUp } from './closeup';
@@ -53,9 +53,14 @@ export function mechanismFor(d: Drive): Mechanism {
       bodies: [
         { id: 'motor', label: L('Двигател', 'Motor'), origin: [0, 0, 0], axis: [0, 0, 1], arrow: { z: BELT_Z + 40, radius: 26 } },
         { id: 'fan', label: L('Вентилатор', 'Fan'), origin: [FAN.x, FAN.y, 0], axis: [0, 0, 1], arrow: { z: BELT_Z + 40, radius: 30 } },
+        { id: 'idler', label: L('Обтегач', 'Idler'), origin: [IDLER_C[0], IDLER_C[1], 0], axis: [0, 0, 1] },
       ],
       // A belt turns both pulleys the same way; the speeds go as the datum diameters (the 1 % slip is left out).
-      links: [{ kind: 'internal-gear', from: 'motor', to: 'fan', zFrom: D1, zTo: D2 }],
+      // The idler runs inside the loop on the same face of the belts, so it turns the same way too.
+      links: [
+        { kind: 'internal-gear', from: 'motor', to: 'fan', zFrom: D1, zTo: D2 },
+        { kind: 'internal-gear', from: 'motor', to: 'idler', zFrom: D1, zTo: IDLER.d },
+      ],
     },
     readouts: [
       { label: L('n₁', 'n₁'), value: (s) => fmt(Math.abs(s.get('motor') ?? 0)), sign: (s) => Math.sign(s.get('motor') ?? 0) },

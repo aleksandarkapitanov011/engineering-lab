@@ -5,7 +5,7 @@
  * without force, and are then tensioned with the push screws.
  */
 import type { AssemblyDef, LText, ToolChoice } from '../../core/types';
-import { BUSH, D0 } from './params';
+import { BUSH, D0, IDLER } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const ok = (label: LText, why: LText): ToolChoice => ({ label, ok: true, why });
@@ -62,6 +62,20 @@ const BELT_MOUNT: ToolChoice[] = [
   ),
 ];
 
+const IDLER_MOUNT: ToolChoice[] = [
+  ok(
+    L('Оста – в долния край на слота, ролката на ръка, гайката отпред до опора', 'The stub at the inner end of the slot, the idler on by hand, the front nut down to its seat'),
+    L(
+      `Правилно. Ролката е прибрана навътре, за да влязат ремъците свободно. След опъването с шините тя се избутва навън с ${IDLER.push} mm, докато легне на горния клон, и гайката отзад се затяга.`,
+      `Right. The idler is drawn in so the belts go on freely. After the rails have tensioned them it is pushed out by ${IDLER.push} mm until it rests on the upper strand, and the nut behind is tightened.`,
+    ),
+  ),
+  bad(
+    L('Ролката – на долния, опънатия клон', 'The idler on the lower, tight strand'),
+    L('Там силата е най-голяма: ролката би носила целия опън и би отнела обхват от малката шайба точно там, където ремъкът тегли. Обтегачът стои на отпуснатия клон.', 'The pull is greatest there: the idler would carry the full tension and take arc from the small pulley just where the belt pulls. An idler goes on the slack strand.'),
+  ),
+];
+
 export const assembly: AssemblyDef = {
   parTimeSec: 80,
   steps: [
@@ -108,9 +122,16 @@ export const assembly: AssemblyDef = {
       mount: BUSH_MOUNT,
     },
     {
+      partId: 'idler',
+      requires: ['idlerArm'],
+      hint: L('Обтегачът се надява на оста в слота на рамото и се стяга с гайката отпред.', 'The idler goes onto the stub in the slot of the arm and is held by the nut in front.'),
+      removeHint: L('Ремъците минават по него – първо свалете ремъците.', 'The belts run over it – take the belts off first.'),
+      mount: IDLER_MOUNT,
+    },
+    {
       partId: 'belts',
-      requires: ['bush1', 'bush2'],
-      hint: L('Ремъците обхващат двете шайби – първо стегнете и двете втулки.', 'The belts wrap both pulleys – lock both bushes first.'),
+      requires: ['bush1', 'bush2', 'idler'],
+      hint: L('Ремъците обхващат двете шайби и обтегача – първо стегнете втулките и поставете обтегача.', 'The belts wrap both pulleys and the idler – lock the bushes and fit the idler first.'),
       mount: BELT_MOUNT,
     },
   ],
