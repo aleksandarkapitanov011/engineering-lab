@@ -5,7 +5,7 @@
  * and small plots drawn in ink on a card over the picture. Nothing here knows a particular model.
  */
 import * as THREE from 'three';
-import type { IllustrationHandle, LText, Mechanism } from '../../core/types';
+import type { IllustrationHandle, LText, Mechanism, StressField } from '../../core/types';
 import { fmt, lt } from '../../i18n';
 import { MechanismScene } from '../../three/mechanismScene';
 import { rainbow, scaleValue } from '../../three/colormap';
@@ -213,6 +213,8 @@ export interface ModelFig {
   section(on: boolean, plane?: { normal: THREE.Vector3; constant: number }): void;
   /** Paints parts by a stress function of a point in the part's frame (MPa) against `allowable`; null restores. */
   stress(fields: Map<string, (p: [number, number, number]) => number> | null, allowable?: number): void;
+  /** Paints the fields of the model's own stress tool, every stress scaled by `k` (e.g. a load that ramps up). */
+  fields(list: StressField[] | null, k?: number): void;
   /** A 3D arrow in the scene. */
   arrow(color: string, width?: number): Arrow3D;
   /** A handwritten label that follows a 3D point. */
@@ -252,6 +254,15 @@ export function modelFigure(host: HTMLElement, mech: () => Mechanism, build: (f:
       section(on, plane) {
         if (plane) s.setSectionPlane(plane.normal, plane.constant);
         s.setSection(on);
+      },
+      fields(list, k = 1) {
+        if (!list) {
+          s.paintStress(null);
+          return;
+        }
+        const m = new Map<string, (p: [number, number, number]) => [number, number, number]>();
+        for (const q of list) m.set(q.partId, (p) => rainbow(scaleValue('utilisation', k * q.stress(p), q.allowable, q.allowable)));
+        s.paintStress(m);
       },
       stress(fields, allowable = 1) {
         if (!fields) {
@@ -305,6 +316,9 @@ export function frame(f: ModelFig | Fig3DContext, centre: THREE.Vector3Like, dir
   const up = new THREE.Vector3().crossVectors(right, d.clone().negate()).normalize();
   const t = new THREE.Vector3(centre.x, centre.y, centre.z).addScaledVector(right, sx * radius).addScaledVector(up, -sy * radius);
   c.view(t, d, radius);
+  // A close view down a long part (a shaft seen end on) must still reach its far end.
+  c.camera.far = Math.max(c.camera.far, c.camera.near + 900);
+  c.camera.updateProjectionMatrix();
 }
 
 /** The camera of a model's Model tab (its iso view and whole size), for figures of the whole model. */

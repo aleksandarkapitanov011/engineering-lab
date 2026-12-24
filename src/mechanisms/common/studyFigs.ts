@@ -61,7 +61,8 @@ export function ladderFig(o: LadderFigOptions) {
       const rowH = 17;
       const top = 300 - 24 - rungs.length * rowH;
       card(ov, 6, top - 6, 388, 300 - top);
-      const x0 = 150;
+      // The names' column as wide as the longest name needs.
+      const x0 = Math.min(214, Math.max(130, 22 + 5.4 * Math.max(...rungs.map((r) => lt(r.label).length))));
       const x1 = 380;
       const X = (val: number): number => x0 + (Math.min(val, o.max) / o.max) * (x1 - x0);
       const bars = rungs.map((r, i) => {
@@ -109,7 +110,7 @@ export function ladderFig(o: LadderFigOptions) {
         const last = gone[gone.length - 1];
         news.textContent = last ? lt(last.r.label) : '';
         news.setAttribute('fill', last ? last.c : INK);
-        frame(f, v.target, v.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.12 * Math.sin(t * 0.3)), v.radius * 0.95, 0, 0.34);
+        frame(f, v.target, v.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.12 * Math.sin(t * 0.3)), v.radius * 0.95, 0.2, 0.34);
       };
     });
 }
@@ -189,7 +190,7 @@ export function wohlerFig(o: WohlerFigOptions) {
         const x = Number.isFinite(N) ? X(Math.max(10 ** n0, N)) : bx.x + bx.w - 6;
         line(ov, bx.x, Y(p.sigmaA), x, Y(p.sigmaA), { stroke: p.color, 'stroke-width': 1, 'stroke-dasharray': '3 3' });
         svg('circle', { cx: x, cy: Y(p.sigmaA), r: 4, fill: p.color, stroke: '#fff', 'stroke-width': 1.2 }, ov);
-        text(ov, bx.x - 26, bx.y + bx.h + 44 + i * 14, `${lt(p.label)}: σa = ${fmt(p.sigmaA, 0)} MPa → ${Number.isFinite(N) ? `N ≈ ${pow10(N)}` : '∞'}`, { size: 9.5, anchor: 'start', color: p.color });
+        text(ov, bx.x - 26, bx.y + bx.h + 44 + i * 14, `${lt(p.label)}: ${fmt(p.sigmaA, 0)} MPa → ${Number.isFinite(N) ? `N ≈ ${pow10(N)}` : '∞'}`, { size: 9, anchor: 'start', color: p.color });
         return { N };
       });
       void spots;

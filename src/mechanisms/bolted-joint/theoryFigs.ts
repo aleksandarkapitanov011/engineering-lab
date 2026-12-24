@@ -6,10 +6,9 @@
  * joint (common/studyFigs.ts). Every number comes from params.ts.
  */
 import * as THREE from 'three';
-import type { IllustrationHandle, StressField } from '../../core/types';
+import type { IllustrationHandle } from '../../core/types';
 import { leadAngle, threadFrictionAngle, tighteningTorqueVdi } from '../../core/engineering';
 import { svg } from '../../ui/illus';
-import { rainbow } from '../../three/colormap';
 import { BLUE, GREEN, INK, ORANGE, PENCIL, RED, T, V, card, fmt, frame, hand, inkPlot, line, modelFigure, pathOf, ramp, setLine, text, type ModelFig } from '../common/notebook3d';
 import { boltedJoint } from './index';
 import { BOLT, DKM, DEFAULT_CONFIG, MU, NUT, PLATE, THREAD, Y, analyse } from './params';
@@ -39,21 +38,8 @@ function stretchBolt(f: ModelFig, stretch: number): void {
 
 /** The model's own stress field at a working load FA (N), every value scaled by `k` (e.g. while tightening). */
 function paintAt(f: ModelFig, FA: number, k = 1, parts?: string[]): void {
-  const fields: StressField[] = boltedJoint.stress!.evaluate({ FA }, 0, {}).fields.filter((q) => !parts || parts.includes(q.partId));
-  f.stress(null);
-  f.s.paintStress(
-    new Map(
-      fields.map((q) => [
-        q.partId,
-        (p: [number, number, number]) => {
-          const u = Math.min(1.12, (k * q.stress(p)) / q.allowable);
-          return rainbowOf(u);
-        },
-      ]),
-    ),
-  );
+  f.fields(boltedJoint.stress!.evaluate({ FA }, 0, {}).fields.filter((q) => !parts || parts.includes(q.partId)), k);
 }
-const rainbowOf = (u: number): [number, number, number] => rainbow(Math.max(0, u));
 
 // ------------------------------------------------------------------ 1. The metric thread
 
