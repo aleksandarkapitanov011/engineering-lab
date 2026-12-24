@@ -139,7 +139,7 @@ export const theory: TheoryPage[] = [
       L('Смачканият канал разхлабва главината и тя започва да __чука__ при всяко потегляне.', 'A crushed keyway loosens the hub, and it starts to __knock__ at every start.'),
     ],
     annotations: {
-      caption: L('фиг. – синьо: спира да работи, оранжево: провлачва се, червено: чупи се', 'fig. – blue: stops working, orange: yields, red: breaks'),
+      caption: L('фиг. 5 – синьо: спира да работи, оранжево: провлачва се, червено: чупи се', 'fig. 5 – blue: stops working, orange: yields, red: breaks'),
       formulaNote: L('k = h − t₁ – колко стърчи шпонката в главината', 'k = h − t₁ – how far the key stands into the hub'),
       sticky: L('Инструментът **Претоварване** в Модел оцветява частите в 3D.', 'The **Overload** tool in Model colours the parts in 3D.'),
     },
@@ -156,7 +156,7 @@ export const theory: TheoryPage[] = [
       L(`При 22 kW σa надхвърля σD: валът се чупи след ${lt(cyclesText(OVER.bearing.N))} оборота – __под ${fmt(Math.ceil(HOURS_22), 0)} часа__ работа.`, `At 22 kW σa exceeds σD: the shaft breaks after ${lt(cyclesText(OVER.bearing.N))} turns – __under ${fmt(Math.ceil(HOURS_22), 0)} hours__ of running.`),
     ],
     annotations: {
-      caption: L('фиг. – наклонената част: всеки цикъл над σD изяжда част от живота', 'fig. – the sloped part: every cycle above σD uses up part of the life'),
+      caption: L('фиг. 6 – наклонената част: всеки цикъл над σD изяжда част от живота', 'fig. 6 – the sloped part: every cycle above σD uses up part of the life'),
       formulaNote: L('ND = 10⁶, k = 5 за детайл с концентратор', 'ND = 10⁶, k = 5 for a notched part'),
       warning: L('Опасното място е там, където **моментът** е голям, не непременно там, където е каналът.', 'The dangerous spot is where the **moment** is large, not necessarily where the keyway is.'),
     },

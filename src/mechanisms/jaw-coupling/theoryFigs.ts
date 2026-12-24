@@ -149,6 +149,7 @@ export function legFig(host: HTMLElement): IllustrationHandle {
     const pl = inkPlot(ov, { x0: 262, x1: 384, y0: 146, y1: 46, xMax: tTop, yMax: J0.p * START_RATIO * 1.15, xTicks: [0, Math.round(J0.T), Math.round(J0.Tstart)], yTicks: [0, Math.floor(J0.p * START_RATIO)], xLabel: 'T, N·m', yLabel: 'p, MPa', size: 9 });
     svg('path', { d: pathOf([[pl.x(0), pl.y(0)], [pl.x(tTop), pl.y((J0.p * tTop) / J0.T)]]), fill: 'none', stroke: INK, 'stroke-width': 2 }, ov);
     const dot = svg('circle', { r: 4.5, fill: RED, stroke: '#fff', 'stroke-width': 1.5 }, ov);
+    card(ov, 6, 238, 266, 64);
     const big = text(ov, 14, 256, '', { size: 15, anchor: 'start' });
     const sub = text(ov, 14, 274, '', { size: 12, anchor: 'start', color: BLUE });
     text(ov, 14, 292, `p = 2·T / (z · r_m · h · l)`, { size: 11, anchor: 'start', color: PENCIL });
@@ -166,7 +167,7 @@ export function legFig(host: HTMLElement): IllustrationHandle {
       big.textContent = `T = ${fmt(Tn, 0)} N·m → p = ${fmt(J0.p * k, 2)} MPa`;
       sub.textContent = `φ = T / C_T = ${fmt((Tn / J0.CT) * DEG, 2)}° · ${T('смачкване', 'squeeze')} ${fmt(((Tn / J0.CT) * RM), 2)} mm`;
       f.stage.textContent = k > 1.05 ? T('пускът мачка най-силно', 'the start squeezes hardest') : T('един крак между две гърбици', 'one leg between two jaws');
-      frame(f, V(0, RM, 0), new THREE.Vector3(1, 0.08, 0.12), 19, 0.45, 0.3);
+      frame(f, V(0, RM, 0), new THREE.Vector3(1, 0.08, 0.12), 23, 0.35, 0.36);
     };
   });
 }

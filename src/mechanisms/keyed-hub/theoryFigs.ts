@@ -114,7 +114,7 @@ export function pressureFig(host: HTMLElement): IllustrationHandle {
     const sRow = text(ov, 14, 272, '', { size: 12, anchor: 'start', color: GREEN });
     text(ov, 14, 290, T(`краят към раменото носи ${fmt(100 * dens(0), 0)} % от средното`, `the end at the shoulder carries ${fmt(100 * dens(0), 0)} % of the mean`), { size: 11, anchor: 'start', color: RED });
     const half = KEY.L / 2;
-    f.leader(() => onKey(f, 0, KEY_Y + KEY.h / 2, -half), T('рамо', 'shoulder'), -20, -40, { color: PENCIL });
+    f.leader(() => onKey(f, 0, KEY_Y + KEY.h / 2, -half), T('рамо', 'shoulder'), 18, -40, { color: PENCIL, anchor: 'start' });
     let tick = 0;
     return (t, dt) => {
       const u = (t + 4) % 10;

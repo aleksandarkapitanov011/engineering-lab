@@ -143,7 +143,7 @@ export const theory: TheoryPage[] = [
       L(`Последни се огъват късите дебели гърбици – при ${fmt(FT.jaws, 0)} N·m. Слабото звено е евтиното и лесно сменяемо: __звездата__.`, `The short thick jaws bend last – at ${fmt(FT.jaws, 0)} N·m. The weak link is the cheap one that is easy to replace: __the spider__.`),
     ],
     annotations: {
-      caption: L('фиг. – синьо: спира да работи, оранжево: провлачва се', 'fig. – blue: stops working, orange: yields'),
+      caption: L('фиг. 5 – синьо: спира да работи, оранжево: провлачва се', 'fig. 5 – blue: stops working, orange: yields'),
       formulaNote: L('St – температурата сваля и максималния момент', 'St – the temperature lowers the maximum torque too'),
       warning: L('По-твърдата звезда (98 Shore A) държи повече от канала в главина B – тогава **първа поддава стомана**.', 'The harder spider (98 Shore A) holds more than the keyway in hub B – then **steel gives way first**.'),
     },
@@ -160,7 +160,7 @@ export const theory: TheoryPage[] = [
       L(`Буталната помпа сама е ${fmt(100 * PISTON_ALONE.spider.use, 0)} %, несъосност ${fmt(ALLOW.radial, 2)} mm – ${fmt(100 * PISTON.spider.useOffset, 0)} %. Двете се събират: __${fmt(100 * PISTON.spider.use, 0)} %__ – звездата се напуква.`, `The piston pump alone is ${fmt(100 * PISTON_ALONE.spider.use, 0)} %, a ${fmt(ALLOW.radial, 2)} mm offset ${fmt(100 * PISTON.spider.useOffset, 0)} %. The two add up: __${fmt(100 * PISTON.spider.use, 0)} %__ – the spider cracks.`),
     ],
     annotations: {
-      caption: L('фиг. – звездата загрява от 20 до 80 °C и кривата пада', 'fig. – the spider warms from 20 to 80 °C and the curve falls'),
+      caption: L('фиг. 6 – звездата загрява от 20 до 80 °C и кривата пада', 'fig. 6 – the spider warms from 20 to 80 °C and the curve falls'),
       formulaNote: L('DIN 740-2; Sf = 1 до 10 Hz', 'DIN 740-2; Sf = 1 up to 10 Hz'),
       sticky: L('При бутална помпа центровката се прави **по-точно** от допуска в каталога.', 'With a piston pump the alignment is made **finer** than the catalogue allows.'),
     },
@@ -177,7 +177,7 @@ export const theory: TheoryPage[] = [
       L(`Несъосността не чупи стоманата – тя __изяжда звездата и лагерите__: при 0,4 mm в тях влизат ${fmt(WIDE.shaft.Fmis, 0)} N при всеки оборот.`, `An offset does not break the steel – it __eats the spider and the bearings__: at 0.4 mm ${fmt(WIDE.shaft.Fmis, 0)} N go into them every turn.`),
     ],
     annotations: {
-      caption: L('фиг. – пунктир: гладкият образец, плътно: краят на канала', 'fig. – dashed: the smooth specimen, solid: the end of the keyway'),
+      caption: L('фиг. 7 – пунктир: гладкият образец, плътно: краят на канала', 'fig. 7 – dashed: the smooth specimen, solid: the end of the keyway'),
       formulaNote: L('DIN 743: концентратор, размер, повърхност', 'DIN 743: notch, size, surface'),
       sticky: L('Инструментът **Умора** в Модел показва звездата и вала един до друг.', 'The **Fatigue** tool in Model shows the spider and the shaft side by side.'),
     },

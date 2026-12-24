@@ -148,7 +148,7 @@ export const theory: TheoryPage[] = [
       L('Последен се чупи циментираният зъб. Слабото звено е евтиното и лесно сменяемо: __шпонката__.', 'The case-hardened tooth breaks last. The weak link is the cheap one that is easy to replace: __the key__.'),
     ],
     annotations: {
-      caption: L('фиг. – синьо: спира да работи, оранжево: провлачва се, червено: чупи се', 'fig. – blue: stops working, orange: yields, red: breaks'),
+      caption: L('фиг. 5 – синьо: спира да работи, оранжево: провлачва се, червено: чупи се', 'fig. 5 – blue: stops working, orange: yields, red: breaks'),
       formulaNote: L('вдлъбнатина при C0 ≈ 1/10 000 от диаметъра на тялото', 'a dent at C0 ≈ 1/10 000 of the element diameter'),
       sticky: L('Инструментът **Претоварване** в Модел оцветява частите в 3D.', 'The **Overload** tool in Model colours the parts in 3D.'),
     },
@@ -165,7 +165,7 @@ export const theory: TheoryPage[] = [
       L(`В модела при 99 % лагер A стига само __${h100(SURE.bearings[0].Ln)} h__, B – ${h100(SURE.bearings[1].Ln)} h: и двата под целта ${fmt(LIFE_TARGET)} h.`, `In the model at 99 % bearing A reaches only __${h100(SURE.bearings[0].Ln)} h__, B ${h100(SURE.bearings[1].Ln)} h: both below the ${fmt(LIFE_TARGET)} h target.`),
     ],
     annotations: {
-      caption: L('фиг. – пунктир: L10, плътно: животът при дадената надеждност', 'fig. – dashed: L10, solid: the life at the given reliability'),
+      caption: L('фиг. 6 – пунктир: L10, плътно: животът при дадената надеждност', 'fig. 6 – dashed: L10, solid: the life at the given reliability'),
       formulaNote: L('ISO 281: a1 от разпределението на Weibull', 'ISO 281: a1 from the Weibull spread'),
       warning: L('За машини, чийто отказ е скъп, се смята с **95–99 %**, не с L10.', 'For machines whose failure is costly, reckon with **95–99 %**, not with L10.'),
     },
@@ -182,7 +182,7 @@ export const theory: TheoryPage[] = [
       L(`При ${fmt(5 * J0.cfg.power)} kW стъпалото се чупи след ${lt(cyclesText(HARD.step.N))} оборота – __около ${fmt(Math.max(1, Math.round(HARD_HOURS)))} часа__.`, `At ${fmt(5 * J0.cfg.power)} kW the step breaks after ${lt(cyclesText(HARD.step.N))} turns – __about ${fmt(Math.max(1, Math.round(HARD_HOURS)))} hours__.`),
     ],
     annotations: {
-      caption: L('фиг. – пунктир: гладкият образец, плътно: стъпалото', 'fig. – dashed: the smooth specimen, solid: the step'),
+      caption: L('фиг. 7 – пунктир: гладкият образец, плътно: стъпалото', 'fig. 7 – dashed: the smooth specimen, solid: the step'),
       formulaNote: L('DIN 743: концентратор, размер, повърхност', 'DIN 743: notch, size, surface'),
       warning: L('По-голямо закръгление на рамото сваля βk и вдига трайната якост.', 'A larger fillet at the shoulder lowers βk and raises the endurance limit.'),
     },

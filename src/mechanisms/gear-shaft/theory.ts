@@ -139,7 +139,7 @@ export const theory: TheoryPage[] = [
       L('Слабото звено е евтиното и лесно сменяемо: __шпонката__.', 'The weak link is the cheap one that is easy to replace: __the key__.'),
     ],
     annotations: {
-      caption: L('фиг. – синьо: спира да работи, оранжево: провлачва се, червено: чупи се', 'fig. – blue: stops working, orange: yields, red: breaks'),
+      caption: L('фиг. 5 – синьо: спира да работи, оранжево: провлачва се, червено: чупи се', 'fig. 5 – blue: stops working, orange: yields, red: breaks'),
       formulaNote: L('резерв до всеки отказ', 'the reserve to each failure'),
       sticky: L('Инструментът **Претоварване** в Модел оцветява частите в 3D.', 'The **Overload** tool in Model colours the parts in 3D.'),
     },
@@ -156,7 +156,7 @@ export const theory: TheoryPage[] = [
       L(`При 75 kW и грубо струговане седлото се чупи след ${lt(cyclesText(HARD.N))} оборота – __около ${fmt(Math.round(HARD_HOURS), 0)} часа__.`, `At 75 kW with a rough surface the seat breaks after ${lt(cyclesText(HARD.N))} turns – __about ${fmt(Math.round(HARD_HOURS), 0)} hours__.`),
     ],
     annotations: {
-      caption: L('фиг. – пунктир: гладкият образец, плътно: седлото с канал', 'fig. – dashed: the smooth specimen, solid: the seat with its keyway'),
+      caption: L('фиг. 6 – пунктир: гладкият образец, плътно: седлото с канал', 'fig. 6 – dashed: the smooth specimen, solid: the seat with its keyway'),
       formulaNote: L('DIN 743: концентратор, размер, повърхност', 'DIN 743: notch, size, surface'),
       warning: L('Шлифоването на седлото вдига трайната якост – грапавината я сваля.', 'Grinding the seat raises the endurance limit – roughness lowers it.'),
     },
