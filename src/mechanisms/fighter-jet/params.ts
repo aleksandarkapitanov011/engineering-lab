@@ -21,10 +21,5 @@ export const X_NOSE = 13756;
 export const LENGTH = X_NOSE - X_TAIL;
 export const SPAN = 11032;
 export const HEIGHT = 4680;
-/** Middle plane of the right-hand engine. */
-export const ENGINE_Z = 858;
-
-/** Speed on the ground (km/h) at a speed of the main wheels (min⁻¹). */
-export const kmh = (rpm: number): number => ((Math.abs(rpm) * 2 * Math.PI) / 60) * (R_MAIN / 1000) * 3.6;
-/** The fastest the wheels turn in the app: 300 km/h, about the speed of the take-off run's end. */
-export const N_WHEEL = 2000;
+/** Distance of the nozzles' axes from the middle plane. */
+export const ENGINE_Z = 868;

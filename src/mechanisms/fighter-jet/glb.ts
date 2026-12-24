@@ -121,8 +121,8 @@ export function loadJet(onProgress?: (loaded: number, total: number) => void): P
 }
 
 /**
- * One part of the model. A part on a turning body is given the middle of its axle (`axle`, mm): it is moved there and
- * turned half round, as the bodies' axis points to the left (−z) and their own +z runs along it.
+ * One part of the model. A part that turns is given the middle of its axle (`axle`, mm): its shape is moved so that the
+ * axle passes through the group's own origin.
  */
 export function jetPart(id: string, ctx: PartBuildContext, axle?: { x: number; y: number; z: number }): THREE.Group {
   const list = shapes?.get(id);
@@ -135,7 +135,7 @@ export function jetPart(id: string, ctx: PartBuildContext, axle?: { x: number; y
     const m = new THREE.Mesh(geometry, ghost ?? material.clone());
     m.name = `${id}:${material.name}`;
     m.matrixAutoUpdate = false;
-    if (axle) m.matrix.makeRotationY(Math.PI).multiply(new THREE.Matrix4().makeTranslation(-axle.x * S, -axle.y * S, -axle.z * S));
+    if (axle) m.matrix.makeTranslation(-axle.x * S, -axle.y * S, -axle.z * S);
     g.add(m);
   }
   return g;

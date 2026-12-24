@@ -1,7 +1,7 @@
-# Fighter jet – roadmap (planned: `src/mechanisms/fighter-jet/`)
+# Fighter jet – roadmap and notes (`src/mechanisms/fighter-jet/`)
 
-The second complex model: a twin-engine jet with everything the [superbike](superbike.md) has. Nothing of it is in the
-app yet. Tick a box in the commit that finishes it; when a stage is done, move its facts to the notes below the roadmap.
+The second complex model: a twin-engine jet with everything the [superbike](superbike.md) has. Stages 1 and 2
+are done, on the branch only. Tick a box in the commit that finishes it; when a stage is done, move its facts to the notes below the roadmap.
 
 ## Rules for this model
 
@@ -36,11 +36,11 @@ Left and right sit in one mesh but are separate bodies, so they can be cut apart
 | Superbike | Fighter jet |
 |---|---|
 | Drive: crank → gearbox → chain → wheel | Low- and high-pressure spools, accessory gearbox, for both engines |
-| Slider: road speed; readouts rpm, speed, gear | Slider: throttle; readouts spool speeds, thrust, turbine temperature |
-| 37 parts with descriptions | About 40 parts |
+| Slider: road speed; readouts rpm, speed, gear | Slider: speed of the high-pressure spool; readouts low-pressure spool, thrust, turbine temperature |
+| 37 parts with descriptions | 62 parts: 40 of the airframe, 20 of the right engine, 2 of the left |
 | Fairings / covers off | Skin off, engine covers off |
 | Section, exploded view, labels, cinematic, 10 colours | The same; section along one engine; neutral colours |
-| Motion: bump | Touch-down: the legs take the load |
+| Motion: bump | Taxiing (wheels roll); touch-down: the legs take the load |
 | Motion: braking | Wheel brakes, air brake |
 | Motion: gear change | Landing gear up and down, with doors and locks |
 | Motion: steering | Controls: stabilisers, ailerons, rudders, flaps; nose wheel |
@@ -65,13 +65,13 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 - [x] Pack, performance budget, credit, preview, cover, card; registered only on the branch until stage 6
 - [x] Skin off, colours, section, exploded view, labels
 - [x] A first general view, theory page, quiz and assembly order, so that all four tabs open
-- [ ] Pictures of the new look approved by the owner
+- [x] Pictures of the new look shown to the owner, who then asked for stage 2
 
 ### 2. The engines – XL
-- [ ] Data of the class with sources; the gas cycle worked out station by station (`cycle.ts`) and tested
-- [ ] Fan, compressor, combustion chamber, two turbines, afterburner, mixer, variable nozzle, bearings, casings
-- [ ] One engine built, the other a copy; blades instanced; fits the skin with clearance
-- [ ] Two spools and the accessory gearbox in the kinematics; readouts from the cycle
+- [x] Data of the class with sources; the gas cycle worked out station by station (`cycle.ts`) and tested
+- [x] Fan, compressor, combustion chamber, two turbines, afterburner, mixer, variable nozzle, bearings, casings
+- [x] One engine built, the other shares its shapes; fits the skin with clearance
+- [x] Two spools and the accessory gearbox in the kinematics; readouts from the cycle
 
 ### 3. The motions – XL
 - [ ] Landing gear: folding worked out from the bays, struts, actuators, locks, doors; clearance through the whole travel
@@ -119,11 +119,47 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 - [ ] Opening time, frame rate and memory against the superbike; every text read in both languages; offline
 - [ ] Collisions in all motions, in assembly and exploded view
 
+## The engines
+
+`cycle.ts` works out the gas, `engineShapes.ts` has the shapes (blade rows, turned rings, gears), `engine.ts` the engine
+made of them, `motion.ts` the taxiing. It is a representative engine of the class: no drawing of a real one was followed.
+
+| Figure | Value | Where from |
+|---|---|---|
+| Stages: fan, compressor, high- and low-pressure turbine | 4, 9, 1, 1 | published [1] |
+| Length; inlet; largest diameter | 4229, 730, 1040 mm | published [1]; the model has 4.19 m, 729 mm |
+| Air; bypass ratio; overall pressure ratio | 75.5 kg/s; 0.49; 21 | published [1] |
+| Gas before the turbine | 1680 K | published [1] |
+| Thrust without / with afterburner | 50.0 / 81.3 kN | published [1]; calculated 50 / 79 kN |
+| Fuel for the thrust | 75 / 188 kg/(kN·h) | published [1]; calculated 81 / 189 |
+| Fan pressure ratio | 3.3 | calculated: both streams reach the mixer at equal pressure |
+| Temperatures, pressures, power of the spools, throat | see `cycle.ts` | calculated |
+| Efficiencies, pressure losses, 13% cooling air, 2050 K in the afterburner | constants in `cycle.ts` | assumed |
+| Full speed of the spools | 11,200 and 15,500 min⁻¹ | assumed; an engine of similar size has 13,270 and 16,810 [2] |
+| Slope of the axis, 4° down and 1.5° inwards | `TILT` | assumed; needed to pass below the wheel bay |
+| Numbers of blades and teeth, blade shapes, bearings | `engine.ts` | assumed; fewer blades than a real engine, for the weight |
+
+Sources: [1] Wikipedia, "Klimov RD-33", specifications; [2] a training presentation on the GE F404 family (Scribd). They are
+named here only, never in the app. Both were read in December 2026; neither is a maker's data sheet.
+
+- **Built, not imported.** The ready-made engines under a free licence are airliner turbofans of 235,000 to 3.5 million
+  triangles, without an afterburner or shafts that turn apart: heavier than the whole jet and too wide for its bay.
+- **Part thrust.** The turbine inlets stay choked, a compressor's work grows with the square of its speed, the throat stays
+  fixed. Idle is taken as 70% of full speed. Below it the readouts show that the engine is only being started.
+- **One simplification in the motion.** The spools are not joined, so their ratio changes with the thrust. The kinematics
+  know only fixed ratios: the model turns them at the ratio of full thrust, and the readout gives the calculated speed.
+- **Areas.** `ANNULI` holds the flow areas; a test works out the Mach number in each from the cycle.
+- **Airframe.** `compress-jet.mjs` takes out what stood in the way: the painted fan and turbine discs, the wall at the end of
+  the intakes, the bulkhead and a sheet in the engine bay.
+- **Clearance.** `scripts/collision-audit.ts` finds no crossing between a part of the engines and any other part, at rest and
+  with the spools turned. Its `floating()` reports false gaps for blades whose roots are sunk in a casing; the test of the
+  engine checks those itself.
+
 ## Risks
 
 | Risk | What we do |
 |---|---|
 | The gear does not fit its bays when folded: the source shows it down only | Worked out first in stage 3; the bays or links are corrected, and any change from the real aircraft is written down |
-| Engines add too many triangles | Instanced blades, inner parts built only when the skin is off or cut |
+| Engines add too many triangles | Blades of 8 to 24 triangles; the left engine holds only what can be seen of it |
 | Exact engine data is not public | A representative engine of the class, with assumptions marked |
 | Other sessions change shared code | Newest main merged before each stage |

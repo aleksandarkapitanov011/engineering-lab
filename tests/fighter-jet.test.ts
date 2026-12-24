@@ -4,13 +4,16 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import '../src/mechanisms';
 import { getMechanism } from '../src/core/registry';
-import { solveSpeeds } from '../src/core/kinematics';
-import { MAIN_AXLE, NOSE_AXLE, R_MAIN, R_NOSE, N_WHEEL, kmh } from '../src/mechanisms/fighter-jet/params';
+import { MAIN_AXLE, NOSE_AXLE, R_MAIN, R_NOSE } from '../src/mechanisms/fighter-jet/params';
+import { motions, TAXI, TURNS, wheelTurn } from '../src/mechanisms/fighter-jet/motion';
 import { V_BEST, WEIGHT, level, RHO, WING } from '../src/mechanisms/fighter-jet/physics';
-import { SKIN, GEAR_DOORS } from '../src/mechanisms/fighter-jet/parts';
+import { ENGINE_COVERS, GEAR_DOORS, SKIN } from '../src/mechanisms/fighter-jet/parts';
 
 const jet = getMechanism('fighter-jet')!;
 const script = readFileSync(resolve(__dirname, '../scripts/compress-jet.mjs'), 'utf8');
+
+/** Pieces of the right engine that stand; the left engine is one part. */
+const ENGINE = ['fanCase', 'frame', 'compressorCase', 'combustor', 'turbineCase', 'exhaust', 'bypass', 'afterburner', 'gearbox', 'mounts'].map((id) => `${id}R`);
 
 describe('fighter jet', () => {
   it('turns its wheels about the axles the script cuts them round', () => {
@@ -19,12 +22,14 @@ describe('fighter jet', () => {
     expect(axle('NOSE_AXLE')).toEqual([NOSE_AXLE.x, NOSE_AXLE.y]);
   });
 
-  it('rolls without slipping: every tyre has the same speed on the ground', () => {
-    const n = solveSpeeds(jet.kinematics, 1000);
-    expect(n.get('wheelL')).toBeCloseTo(1000);
-    expect(n.get('noseWheels')! * R_NOSE).toBeCloseTo(1000 * R_MAIN);
-    expect(kmh(N_WHEEL)).toBeGreaterThan(290);
-    expect(kmh(N_WHEEL)).toBeLessThan(320);
+  it('rolls without slipping when it taxis: every tyre has the same speed on the ground', () => {
+    const nose = wheelTurn('nose', 1) * R_NOSE;
+    expect(Math.abs(nose / (wheelTurn('main', 1) * R_MAIN) - 1)).toBeLessThan(0.001);
+    expect((wheelTurn('main', 1) * R_MAIN * 3.6) / 1000).toBeCloseTo(TAXI);
+    // One run is a whole number of turns: the loop does not jump.
+    const run = motions.find((m) => m.id === 'taxi')!.duration;
+    expect(wheelTurn('main', run) / (2 * Math.PI)).toBeCloseTo(TURNS.main);
+    expect(Number.isInteger(TURNS.main) && Number.isInteger(TURNS.nose)).toBe(true);
   });
 
   it('balances the forces in level flight, with the least drag at V_BEST', () => {
@@ -33,10 +38,10 @@ describe('fighter jet', () => {
     expect(level(V_BEST).drag).toBeLessThan(level(V_BEST + 20).drag);
   });
 
-  it('has the parts its buttons take off, each side with its mirror image', () => {
+  it('has the parts its buttons take off, and the airframe the same on both sides', () => {
     const ids = jet.parts.map((p) => p.id);
-    for (const id of [...SKIN, ...GEAR_DOORS]) expect(ids).toContain(id);
-    for (const id of ids) if (/[a-z]R$/.test(id)) expect(ids).toContain(id.replace(/R$/, 'L'));
+    for (const id of [...SKIN, ...GEAR_DOORS, ...ENGINE_COVERS]) expect(ids).toContain(id);
+    for (const p of jet.parts) if (/[a-z]R$/.test(p.id) && !p.body && !ENGINE.includes(p.id)) expect(ids).toContain(p.id.replace(/R$/, 'L'));
   });
 
   it('names no maker or type in what the user reads', () => {

@@ -18,7 +18,8 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 | `parts-pack.test.ts` | the finished-model file gives back what was written; the shipped one, its part pictures and drawing views are made from the current code (else run `node scripts/bake-model.mjs superbike`, about 40 s) |
 | `forces`, `stress`, `mounting`, `measure`, `closeup`, `slip` | gear panels against hand calculations |
 | `stress-look` | the stress view on the model: colours, fading, section, everything back untouched |
-| `fighter-jet.test.ts` | the jet: axles as in the script that cuts the model, rolling without slip, forces in level flight, neutral names |
+| `fighter-jet.test.ts` | the jet: axles as in the script that cuts the model, wheels rolling without slip when it taxis, forces in level flight, neutral names |
+| `jet-engine.test.ts` | the jet's engine: gas cycle against published figures, power and mass balance, part thrust, flow areas, blade tips, accessory drive |
 | `superbike-flow.test.ts` | the shipped flow file: complete, plausible (stagnation, wake, moving road, c·A), force ∝ V², power ∝ V³ |
 | `superbike-heat.test.ts` | the brake disc: energy balance, heat against ½mv², finer cells and steps, the exact ring, FEM at the holes against a hand formula and on four meshes, colours only on the rings |
 | `heat-core.test.ts` | the conduction solver against exact solutions |

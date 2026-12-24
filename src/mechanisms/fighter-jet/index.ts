@@ -1,14 +1,17 @@
-/** Fighter jet: a twin-engine jet shown with a detailed model (glb.ts). It rolls on its wheels; see docs/fighter-jet.md. */
+/** Fighter jet: a twin-engine jet shown with a detailed model (glb.ts) and engines built here (engine.ts); see docs/fighter-jet.md. */
 import * as THREE from 'three';
 import type { Mechanism } from '../../core/types';
-import { fmt } from '../../i18n';
+import { fmt, lt } from '../../i18n';
 import type { MaterialKit } from '../../three/materials';
 import { packed } from '../../three/partsPack';
 import { assembly } from './assembly';
 import { drawings } from './drawing';
 import { CREDIT, FACTORY_GREY, PAINT, loadJet } from './glb';
-import { ENGINE_Z, MAIN_AXLE, NOSE_AXLE, N_WHEEL, R_MAIN, R_NOSE, S, kmh } from './params';
-import { GEAR_DOORS, SKIN, makeParts } from './parts';
+import { N2_MAX, engineAt, type Cycle } from './cycle';
+import { BODIES, SPOOLS, TEETH, engineFrame } from './engine';
+import { motions } from './motion';
+import { S } from './params';
+import { ENGINE_COVERS, GEAR_DOORS, SKIN, makeParts } from './parts';
 import { quiz } from './quiz';
 import { theory } from './theory';
 
@@ -19,7 +22,7 @@ const thumbnail = `<svg viewBox="0 0 120 80" aria-hidden="true" fill="none" stro
   <circle cx="46" cy="63" r="4"/><circle cx="78" cy="65" r="5"/><path d="M46 50 V59 M78 56 V60"/>
 </svg>`;
 
-/** Still picture of the jet (catalogue card, notebook cover): every part where it stands, each wheel on its axle. */
+/** Still picture of the jet (catalogue card, notebook cover): every part where it stands, what turns on its axis. */
 const picture = {
   dir: [1.05, 0.42, 1.0] as [number, number, number],
   load: loadJet,
@@ -40,14 +43,27 @@ const picture = {
   },
 };
 
-const speed = (rpm: number): string => `${fmt(kmh(rpm))} km/h`;
+/** The plane through the right engine's axis: a section takes away what lies nearer the camera (right, +z). */
+const section = (() => {
+  const f = engineFrame('R');
+  const normal = new THREE.Vector3().setFromMatrixColumn(f, 0);
+  return { normal: [normal.x, normal.y, normal.z] as [number, number, number], constant: -normal.dot(new THREE.Vector3().setFromMatrixPosition(f)) * S };
+})();
+
+/** (Signed: the readout may be asked with the spools turning the other way.) */
+const spool = (s: Map<string, number>): number => Math.abs(s.get('highR') ?? 0);
+/** A figure of the gas cycle at the engine's speed; below idle, where only the starter turns it, `still`. */
+const cycle = (s: Map<string, number>, show: (c: Cycle) => string, still = '–'): string => {
+  const c = engineAt(spool(s));
+  return c ? show(c) : still;
+};
 
 export const fighterJet: Mechanism = {
   kind: 'mechanism',
   id: 'fighter-jet',
   category: 'vehicles',
   title: L('Изтребител', 'Fighter jet'),
-  subtitle: L('Двумоторен изтребител: крила, кормила, кабина и колесник', 'Twin-engine jet: wings, control surfaces, cockpit and landing gear'),
+  subtitle: L('Двумоторен изтребител: двигатели, крила, кормила, кабина и колесник', 'Twin-engine jet: engines, wings, control surfaces, cockpit and landing gear'),
   thumbnail,
   parts: makeParts(),
   // The jet comes finished (scripts/bake-model.mjs); loadJet is only for building it again.
@@ -56,6 +72,7 @@ export const fighterJet: Mechanism = {
     L('Тялото и корените на крилата са една обща форма, която сама дава част от подемната сила.', 'The body and the wing roots are one blended shape that gives part of the lift by itself.'),
     L('Стабилизаторите се въртят цели – няма отделно кормило за височина.', 'The stabilisers turn as a whole – there is no separate elevator.'),
     L('Киловете са два, за да работят и когато носът е високо вдигнат.', 'There are two fins so that they work with the nose raised high, too.'),
+    L('Газът пред турбината е около 1400 °C – над точката на топене на лопатките, затова те се охлаждат отвътре.', 'The gas before the turbine is at about 1400 °C – above the melting point of the blades, so they are cooled from inside.'),
     L('При кацане гумите се завъртат от 0 до скоростта на самолета за част от секундата.', 'At touch-down the tyres spin up from 0 to the jet’s speed in a fraction of a second.'),
   ],
   preview: picture,
@@ -65,24 +82,25 @@ export const fighterJet: Mechanism = {
     href: CREDIT.source,
   },
   kinematics: {
-    input: 'wheelR',
-    output: 'wheelL',
-    // The axes point to the left (−z): turning forwards is then positive.
-    bodies: [
-      { id: 'wheelR', label: L('Дясно основно колело', 'Right main wheel'), origin: [MAIN_AXLE.x * S, MAIN_AXLE.y * S, MAIN_AXLE.z * S], axis: [0, 0, -1] },
-      { id: 'wheelL', label: L('Ляво основно колело', 'Left main wheel'), origin: [MAIN_AXLE.x * S, MAIN_AXLE.y * S, -MAIN_AXLE.z * S], axis: [0, 0, -1] },
-      { id: 'noseWheels', label: L('Предни колела', 'Nose wheels'), origin: [NOSE_AXLE.x * S, NOSE_AXLE.y * S, 0], axis: [0, 0, -1] },
-    ],
-    // All roll on the same ground: the speeds are inversely proportional to the radii.
+    input: 'highR',
+    output: 'highR',
+    bodies: BODIES,
+    // The two spools of an engine are not joined: the gas holds them at speeds that go together. The ratio is the one at
+    // full thrust; at part thrust the low-pressure spool falls further behind, and the readout gives its true speed.
     links: [
-      { kind: 'coupling', from: 'wheelR', to: 'wheelL' },
-      { kind: 'internal-gear', from: 'wheelR', to: 'noseWheels', zFrom: R_MAIN, zTo: R_NOSE },
+      { kind: 'internal-gear', from: 'highR', to: 'lowR', ...SPOOLS },
+      { kind: 'coupling', from: 'lowR', to: 'lowL' },
+      { kind: 'internal-gear', from: 'highR', to: 'towerR', zFrom: TEETH.spool, zTo: TEETH.tower },
+      { kind: 'external-gear', from: 'towerR', to: 'driveR', zFrom: TEETH.top, zTo: TEETH.drive },
+      { kind: 'external-gear', from: 'driveR', to: 'generatorR', zFrom: TEETH.main, zTo: TEETH.generator },
+      { kind: 'external-gear', from: 'driveR', to: 'pumpR', zFrom: TEETH.main, zTo: TEETH.pump },
     ],
   },
+  motions,
   readouts: [
-    { label: L('Скорост', 'Speed'), value: (s) => speed(s.get('wheelR') ?? 0) },
-    { label: L('Основни колела', 'Main wheels'), value: (s) => `${fmt(s.get('wheelR') ?? 0)} min⁻¹` },
-    { label: L('Предни колела', 'Nose wheels'), value: (s) => `${fmt(s.get('noseWheels') ?? 0)} min⁻¹` },
+    { label: L('Ротор с ниско налягане', 'Low-pressure spool'), value: (s) => cycle(s, (c) => `${fmt(Math.round(c.n1 / 10) * 10)} min⁻¹`) },
+    { label: L('Тяга на един двигател', 'Thrust of one engine'), value: (s) => cycle(s, (c) => `${fmt(c.thrust / 1000, 1)} kN`, spool(s) > 0 ? lt(L('запуск', 'starting')) : '0 kN') },
+    { label: L('Газ пред турбината', 'Gas before the turbine'), value: (s) => cycle(s, (c) => `${fmt(Math.round((c.st['4'].t - 273) / 5) * 5)} °C`) },
   ],
   assembly,
   drawings,
@@ -92,11 +110,9 @@ export const fighterJet: Mechanism = {
     target: [5100 * S, 2100 * S, 0],
     views: { iso: [1.05, 0.42, 1.0], front: [1, 0.08, 0.0001], top: [0, 1, 0.001], side: [0, 0.05, 1] },
   },
-  // Cut along the right-hand engine: what lies nearer the camera (right, +z) is taken away.
-  section: { normal: [0, 0, -1], constant: ENGINE_Z * S },
-  maxInputRpm: N_WHEEL,
-  // The slider sets the wheels' speed; the pilot reads the speed on the runway.
-  inputDisplay: { label: L('Скорост', 'Speed'), unit: L('km/h', 'km/h'), value: kmh },
+  section,
+  maxInputRpm: N2_MAX,
+  inputDisplay: { label: L('Ротор с високо налягане', 'High-pressure spool'), unit: L('min⁻¹', 'min⁻¹'), value: (rpm) => rpm },
   paint: {
     materials: PAINT,
     colors: [
@@ -114,6 +130,7 @@ export const fighterJet: Mechanism = {
   },
   toggles: [
     { id: 'skin', label: L('Обшивка', 'Skin'), parts: SKIN },
+    { id: 'engineCovers', label: L('Корпуси', 'Casings'), parts: ENGINE_COVERS },
     { id: 'gearDoors', label: L('Врати', 'Doors'), parts: GEAR_DOORS },
   ],
 };

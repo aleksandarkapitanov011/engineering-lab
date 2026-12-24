@@ -32,12 +32,12 @@ const NOSE_AXLE = [6320, 305];
 const GROUPS = new Set(['Fuselage', 'Nozzle', 'Fasteners', 'Cockpit', 'Wing', 'Flaps', 'Keel', 'Cabin', 'Niche', 'Chassis']);
 /** Weapons and what they hang on: left out. */
 const ARMS = new Set(['Pylons', 'Rockets']);
-const PAIRED = new Set(['intake', 'wing', 'slat', 'flap', 'aileron', 'stab', 'fin', 'rudder', 'nozzle', 'fan', 'mainLeg', 'wheel', 'bay', 'mainDoor']);
+const PAIRED = new Set(['intake', 'wing', 'slat', 'flap', 'aileron', 'stab', 'fin', 'rudder', 'nozzle', 'mainLeg', 'wheel', 'bay', 'mainDoor']);
 /** Largest shift of the surface (mm), by part; and what a turned normal counts for (mm). */
 const TOLERANCE = {
   ...{ fuselage: 5, intake: 4, wing: 4, slat: 4, flap: 4, aileron: 4, stab: 4, fin: 4, rudder: 4, mainDoor: 5, noseDoors: 5 },
-  ...{ nozzle: 5, fan: 6, canopy: 4, windscreen: 4, sensor: 3, cockpit: 20, seat: 18, sight: 22 },
-  ...{ wheel: 3, noseWheels: 3, mainLeg: 6, noseLeg: 6, bay: 16, noseBay: 16, lights: 12 },
+  ...{ nozzle: 5, canopy: 4, windscreen: 4, sensor: 3, cockpit: 26, seat: 24, sight: 40 },
+  ...{ wheel: 3, noseWheels: 3, mainLeg: 8, noseLeg: 8, bay: 16, noseBay: 16, lights: 12 },
 };
 const SHADING = { fuselage: 2.2, intake: 2.2, wing: 2.2, slat: 1.5, stab: 2.5, fin: 2.5, rudder: 2.5, flap: 2, aileron: 2, canopy: 2, windscreen: 2, wheel: 1, noseWheels: 1 };
 
@@ -55,7 +55,7 @@ function owner(group, material, c) {
       if (z > 200 && z < 400 && x > 5000 && y < 1900) return 'noseDoors';
       return 'fuselage';
     case 'Nozzle':
-      return x > 3000 ? 'fan' : 'nozzle';
+      return x > 3000 ? 'fan' : 'nozzle'; // (the fan is left out below)
     case 'Fasteners':
       return '?';
     case 'Cockpit':
@@ -149,6 +149,29 @@ for (const node of file.getRoot().listNodes()) {
       bodies.push(c);
     }
   }
+}
+
+// Room for the engines built in src/mechanisms/fighter-jet/engine.ts: the source closes the nozzles with a painted
+// disc and a box, the intakes with a picture of a fan and a wall, and has a sheet and a bulkhead where the engines go.
+/** Middle of the right engine's nozzle (y, z), mm. */
+const NOZZLE = [1642, 868];
+for (const b of bodies) {
+  if (b.part === 'fan') b.part = null;
+  if (b.part !== 'nozzle' && b.part !== 'intake' && b.part !== 'fuselage') continue;
+  if (b.part === 'nozzle' && b.lo[0] > -700 && b.hi[0] < -280 && b.hi[1] - b.lo[1] < 900) b.part = null; // disc, box
+  const keep = [];
+  for (let i = 0; i < b.t.length; i += 3) {
+    const t = [b.t[i], b.t[i + 1], b.t[i + 2]];
+    const xs = t.map((v) => b.pos[3 * v]);
+    const rs = t.map((v) => Math.hypot(b.pos[3 * v + 1] - NOZZLE[0], Math.abs(b.pos[3 * v + 2]) - NOZZLE[1]));
+    const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+    const sheet = b.part === 'nozzle' && x1 > -380 && Math.max(...rs) < 470;
+    const bulkhead = b.part === 'fuselage' && x0 > -330 && x1 < -270 && Math.min(...rs) < 440;
+    const wall = b.part === 'intake' && x0 > 4410 && x1 < 4450;
+    if (!sheet && !bulkhead && !wall) keep.push(...t);
+  }
+  b.t = keep;
+  b.tris = keep.length / 3;
 }
 
 // Fasteners, aerials and static wicks: with the part whose surface is nearest.
