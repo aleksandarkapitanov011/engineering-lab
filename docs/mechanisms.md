@@ -403,6 +403,37 @@ gives the share q = sin α / sin(α + 360°/z) of the pull a seated roller hands
 - `motion.ts` – Working: a direct start (both sprockets together, the whole 2.3·T through the chain), running with
   the polygon effect, a stop (the backstop of an inclined conveyor) and the chain only hanging at rest.
 
+## Relief valve – `relief-valve/` (Learn basics → Springs)
+
+A direct-acting poppet relief valve of a small hydraulic power unit (30 L/min, set to 100 bar), built to teach the
+helical compression spring. A 90° hardened cone sits on the sharp edge of a ø8 seat in a steel block 56 × 56 × 66
+(P from underneath, T to +x through the round ø11 port, four ø9 bolt holes); a spring of ø4 EN 10270-1 DH wire
+(D = 25, n = 7 active, 9 in all, ends closed and ground, L₀ = 70) stands on the collar of the poppet and under an
+upper plate guided in the ø31 bore of the bonnet (M36×1.5, AF 41, on a copper sealing ring); an adjusting screw
+M16×1.5 × 50 with an 8 mm socket presses the plate and a thin lock nut holds it. Published data: the wire strength
+Rm 1740…1930 MPa for ø4.00 DH (IS 4454-1:2001 Table 5, the twin of EN 10270-1), G = 81 500 and E = 206 000 MPa and
+the EN 13906-1 formulas; the block, bonnet, poppet and seat, C_d = 0.7 and ρ = 870 kg/m³ are estimated.
+
+Numbers from `core/engineering/springs.ts` (`springRate`, `springStress`, `bergstrasserFactor`, `springSolidLength`,
+`springMinGaps`, `springStaticAllowable`, `springBucklingDeflection`, `springSurgeFrequency`) and `hydraulics.ts`
+(`poppetFlow`, `poppetLift`): A = 50.27 mm², F₁ = 502.7 N, R = 23.84 N/mm, s₁ = 21.1 mm (L₁ = 48.9); the static check
+by EN 13906-1 compares the uncorrected τ₁ = 500 MPa (τ₁k = 614 MPa with k = 1.227) with 0.5·Rm = 870 MPa; solid at
+Lc = 36 the wire sees 806 MPa, so the spring is solid-safe; Sa = 4.44 mm; full flow lifts the cone 0.263 mm and the
+pressure to 101.25 bar (flow forces left out, as the lesson says); one turn of the screw is 7.1 bar, the range of the
+bonnet 30…130 bar stays under the gap limit (140 bar) and solid (161 bar); with guided ends (ν = 0.5) the spring
+cannot buckle, on balls only at 35.4 mm, with one end free at 6.5 mm; the coils' natural frequency is 332 Hz.
+
+The block, the seal, the bonnet, the plate, the screw and the nut are static; the poppet and the spring are on the
+body `valve` and move through a working cycle by `drive` hooks (`params.ts`: `cycleAt(u)` – the pressure builds,
+the valve opens to the full lift, passes the flow and shuts; one turn of the input is one cycle, the lift shown ten
+times larger). The assembly order: poppet, spring, plate, sealing ring (optional, locked by the bonnet – the valve
+still works but leaks at the thread), bonnet, screw, lock nut. 6 theory pages (two forces on the poppet, the rate and
+the F–s line to solid, the stress in the wire with the Bergsträsser factor, the setting with the screw, buckling and
+the seating of the ends, the p–Q characteristic), a lesson at three levels, 3 drawings (the assembly section at 1:1
+with the parts list, the spring at 2:1 with its F–L diagram and data table, the calculation sheet with the setting
+against the turns, the p–Q curve and the valve, spring, stress and stability tables). The extra Model-tab tools
+come later, as with the other models.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
