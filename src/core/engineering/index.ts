@@ -9,6 +9,7 @@ export * from './mechanics';
 export * from './shafts';
 export * from './fatigue';
 export * from './gears';
+export * from './worms';
 export * from './bearings';
 export * from './springs';
 export * from './fasteners';
