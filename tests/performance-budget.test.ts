@@ -17,6 +17,7 @@ const BUDGET: Record<string, { triangles: number; meshes: number }> = {
   'spur-gear': { triangles: 94000, meshes: 36 },
   'bevel-gear': { triangles: 104000, meshes: 26 },
   'helical-bevel-gearbox': { triangles: 186000, meshes: 44 },
+  'worm-gearbox': { triangles: 195000, meshes: 58 },
   'bolted-joint': { triangles: 25000, meshes: 10 },
   'keyed-hub': { triangles: 40000, meshes: 12 },
   'gear-shaft': { triangles: 60000, meshes: 24 },

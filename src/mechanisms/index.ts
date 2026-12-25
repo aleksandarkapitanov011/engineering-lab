@@ -23,6 +23,7 @@ import { couplingsPreview } from './jaw-coupling/preview';
 import { vBeltDrive } from './v-belt-drive';
 import { beltChainPreview } from './v-belt-drive/preview';
 import { chainDrive } from './chain-drive';
+import { wormGearbox } from './worm-gearbox';
 import { reliefValve } from './relief-valve';
 import { springsPreview } from './relief-valve/preview';
 
@@ -69,8 +70,8 @@ registerCategory({
   id: 'gears',
   title: { bg: 'Предавки', en: 'Gear drives' },
   subtitle: {
-    bg: 'Зъбни предавки и редуктори: цилиндрични, конични и цилиндрично-конични',
-    en: 'Gear drives and gearboxes: spur, bevel and helical-bevel',
+    bg: 'Зъбни предавки и редуктори: цилиндрични, конични, цилиндрично-конични и червячни',
+    en: 'Gear drives and gearboxes: spur, bevel, helical-bevel and worm',
   },
   thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">${gear(44, 40, 20, 14)}${gear(81, 40, 13, 9)}
     <circle ${line} cx="44" cy="40" r="5"/><circle ${line} cx="81" cy="40" r="4"/></svg>`,
@@ -186,6 +187,7 @@ registerCategory({
 registerEntry(spurGear);
 registerEntry(bevelGearPair);
 registerEntry(helicalBevel);
+registerEntry(wormGearbox);
 registerEntry(boltedJoint);
 registerEntry(keyedHub);
 registerEntry(gearShaft);

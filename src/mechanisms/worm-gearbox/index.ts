@@ -9,6 +9,9 @@ import { fmt } from '../../i18n';
 import { makeParts } from './parts';
 import { assembly } from './assembly';
 import { drawings } from './drawings';
+import { theory } from './theory';
+import { lesson } from './lesson';
+import { wormPreview } from './preview';
 import { A, D0, PAIR, RPM, WORM_BRG } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -52,8 +55,9 @@ export const wormGearbox: Mechanism = {
   ],
   assembly,
   drawings,
-  theory: [],
-  quiz: [],
+  theory,
+  lesson,
+  quiz: lesson.quiz,
   camera: {
     target: [-60, 70, 0],
     views: {
@@ -66,4 +70,5 @@ export const wormGearbox: Mechanism = {
   // The plane of the wheel’s middle and the worm axis: it shows the thread in the tooth spaces.
   section: { normal: [0, 0, -1], constant: 0 },
   maxInputRpm: RPM,
+  preview: wormPreview,
 };
