@@ -69,6 +69,19 @@ function exercise(m: Mechanism, out: string[]): void {
     }
     for (const p of c.params) if (p.format) out.push(tr(p.format(p.default)));
   }
+  if (m.setup) {
+    const { groups, params, presets } = m.setup;
+    const all = [...groups.flatMap((g) => g.params), ...params];
+    const to = (of: (p: (typeof all)[number]) => number): Record<string, number> => Object.fromEntries(all.map((p) => [p.id, of(p)]));
+    for (const v of [to((p) => p.min!), to((p) => p.max!), ...presets.map((pr) => ({ ...to((p) => p.default), ...pr.values }))])
+      for (const g of groups) {
+        const r = m.setup.run(v, g.id);
+        walk({ values: r.values, warnings: r.warnings }, out);
+        for (const p of r.plots) p.draw(textCtx(out), 350, 230, () => '#000', 0);
+        walk(r.plots, out);
+      }
+    for (const p of all) if (p.format) out.push(tr(p.format(p.default)));
+  }
   if (m.mounting) {
     const vals = Object.fromEntries(m.mounting.params.map((p) => [p.id, p.default]));
     const cases = [vals, ...m.mounting.presets.map((p) => ({ ...vals, ...p.values })), { ...vals, da: -0.55 }, { ...vals, da: 0.9 }, { ...vals, beta: -0.2 }];

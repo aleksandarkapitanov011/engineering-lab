@@ -40,6 +40,7 @@ export const icons = {
   mount: wrap('<rect x="9" y="3.5" width="6" height="7" rx="1"/><path d="M2 7h7M15 7h7"/><path d="M2 20 22 14.5"/><path d="M2 17h20" stroke-dasharray="1.8 1.8"/>'),
   stress: wrap('<path d="M3 20 12 4l9 16z"/><path d="M7.5 12h9M12 4v16M7.5 12 12 20l4.5-8"/>'),
   flow: wrap('<path d="M2 7.5h9c3 0 3-4 .5-4-1.600 0-2.200 1.200-1.800 2.200M2 12h15.500c3.800 0 3.800 5 .5 5-1.800 0-2.600-1.400-2-2.600M2 16.500h7.500c2.800 0 2.800 4 .3 4-1.300 0-2-.9-1.700-1.900"/>'),
+  spring: wrap('<path d="M7 3.500h10M7 20.500h10M12 3.500v2M12 18.500v2M7.500 7.500l9-2M7.500 11l9-3.500M7.500 14.500l9-3.500M7.500 18.500l9-4M7.500 7.500l9 0M7.500 11l9 0M7.500 14.500l9 0"/>'),
   heat: wrap('<path d="M10 13.6V5.500a2.500 2.500 0 0 1 5 0v8.100a4.300 4.300 0 1 1-5 0z"/><path d="M12.500 8.500v8"/><circle cx="12.500" cy="17.200" r="1.500" fill="currentColor"/><path d="M18.500 6h2.500M18.500 9.500h2.500M3.500 6.500c1.500 1.200-1.500 2.800 0 4s-1.500 2.800 0 4"/>'),
   forces: wrap('<path d="M12 12V3.5M12 3.5 9 6.5M12 3.5l3 3M12 12h8.5M20.5 12l-3-3M20.5 12l-3 3"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M5 19l3.5-3.5" stroke-dasharray="2 2"/>'),
   sliders: wrap('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/>'),

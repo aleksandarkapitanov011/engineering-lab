@@ -521,6 +521,35 @@ export interface HeatCase {
   run(values: Record<string, number>, bodyAngles: Record<string, number>): HeatRun;
 }
 
+/** What a setting does, worked out for the chosen group of a SetupDef. */
+export interface SetupRun {
+  values: LabValue[];
+  /** The verdict in plain words. */
+  warnings: LabWarning[];
+  /** `time` of a moving plot is the time of the motion (s, 0 … its duration). */
+  plots: HeatPlot[];
+}
+
+/**
+ * Optional setup tool: things its user sets on the finished machine (springs, screws, a load) and a motion that shows
+ * what they do. Unlike the parameter lab the machine itself stays the same.
+ */
+export interface SetupDef {
+  title: LText;
+  intro: LText;
+  /** How it was calculated and what is simplified. */
+  note: LText;
+  /** Settings of one group (e.g. the front, the rear) are shown at a time, then those they share. Ids are unique over all of them. */
+  groups: { id: string; label: LText; params: LabParam[] }[];
+  params: LabParam[];
+  presets: LabPreset[];
+  /** Plays while the section is open: it shows the values of the last `run`. */
+  motion: MotionDef;
+  /** The camera looks at `target` from here; `zoom` > 1 brings it nearer than the whole-model views. */
+  view: { dir: Vec3; target: Vec3; zoom: number };
+  run(values: Record<string, number>, group: string): SetupRun;
+}
+
 /** Pose override of a kinematic body (e.g. a mounting error): where its axis is and an extra rotation. */
 export interface BodyPose {
   /** A point on the axis (world, mm). */
@@ -615,6 +644,8 @@ export interface Mechanism {
   closeUp?: CloseUpDef;
   /** Optional parameter lab for the Model tab. */
   lab?: LabDef;
+  /** Optional setup tool: settings, a verdict and a motion that shows what they do. */
+  setup?: SetupDef;
   /** Motions the Model tab can play (e.g. the suspension over a bump). */
   motions?: MotionDef[];
   /** Buttons that make groups of parts see-through or take them off (e.g. the fairings of a motorcycle). */

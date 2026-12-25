@@ -22,6 +22,8 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 | `superbike-heat.test.ts` | the brake disc: energy balance, heat against ½mv², finer cells and steps, the exact ring, FEM at the holes against a hand formula and on four meshes, colours only on the rings |
 | `heat-core.test.ts` | the conduction solver against exact solutions |
 | `superbike-heat-engine`, `-water`, `-exhaust`, `-tyres` | the other heat cases: energy balance, hand formulas, finer steps, plausible sizes, each place of the model with the temperature of that place |
+| `superbike-suspension.test.ts` | the suspension over a hump: sag, natural frequency and logarithmic decrement by hand, virtual work, energy balance, finer steps, no setting passes the ends of the travel |
+| `superbike-setup.test.ts` | the Suspension section: what each ready setting is told, the model moves by the same travel as the plot, stays in the room its parts have at extreme settings, everything back at rest |
 | `gearbox-mesh.test.ts` | the teeth of both gearbox stages never overlap in 3D while turning |
 | `helical-bevel`, `bevel-gear`, `drawings`, `gearbox-drawings` | models and drawings |
 | `i18n.test.ts` | no Cyrillic in English mode |
