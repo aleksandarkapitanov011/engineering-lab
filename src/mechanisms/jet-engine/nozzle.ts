@@ -123,6 +123,8 @@ export const PLATE_SHAPES: Record<SetName, () => { look: 'petal' | 'burnt' | 'st
   outerSeal: () => ({ look: 'petal', geos: [plate(46, 70, LONG.outer, LIFT, 4, 16), ...[240, 400, 560, 720].map((z) => new THREE.CylinderGeometry(4, 4, 2, 8).translate(0, LIFT + 4.6, -z))] }),
   link: () => ({ look: 'steel', geos: [rod([0, 0, 0], [0, 0, -LINK], 4, 8), rod([-7, 0, 0], [7, 0, 0], 5.5, 10), rod([-6, 0, -LINK], [6, 0, -LINK], 5.5, 10)] }),
 };
+/** Where the sensors of the ring's place stand (wiring.ts). */
+export const STROKE = [22.5, 202.5];
 const JACKS = Array.from({ length: 8 }, (_, i) => i * 45);
 /** What stands still: the hinge ring, the outer ring with its brackets, the hydraulic jacks on the casing. */
 export const nozzleFrame = (): Piece => ({
@@ -134,6 +136,6 @@ export const nozzleFrame = (): Piece => ({
 });
 /** What the jacks push to and fro: the ring and their rods. */
 export const nozzleRing = (): Piece => ({
-  steel: [band(380, 393, RING_Z - 7, RING_Z + 7, -180, 180, 64), ...JACKS.map((a) => block(a, 397, RING_Z, 16, 12, 12))],
-  bearing: JACKS.map((a) => at(rod(cyl(0, 399, RING_Z), cyl(0, 399, 150), 3.5, 8), [a])),
+  steel: [band(380, 393, RING_Z - 7, RING_Z + 7, -180, 180, 64), ...STROKE.map((a) => block(a, 397, RING_Z, 14, 12, 10)), ...JACKS.map((a) => block(a, 397, RING_Z, 16, 12, 12))],
+  bearing: [...JACKS.map((a) => at(rod(cyl(0, 399, RING_Z), cyl(0, 399, 150), 3.5, 8), [a])), ...STROKE.map((a) => at(rod(cyl(0, 399, RING_Z), cyl(0, 399, 190), 2.6, 8), [a]))],
 });

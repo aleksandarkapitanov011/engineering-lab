@@ -166,8 +166,9 @@ The button "Engine" in the Model tab opens a second, detailed model of the same 
 | File | What it holds |
 |---|---|
 | `shapes.ts` | fine shapes: blades with a wing's section, walls with real holes, half rings, bolts, pipes |
-| `pieces.ts` | most of the 84 parts' shapes; gas path, teeth and bearings come from `fighter-jet/engine.ts` |
+| `pieces.ts` | most of the 99 parts' shapes; gas path, teeth and bearings come from `fighter-jet/engine.ts` |
 | `outside.ts` | what gives a real engine its look: inlet frame, ribs, regulators, pipes, side mounts, flame holder |
+| `wiring.ts` | the electrical system: looms of separate wires, plugs, clips, boxes, sensors, valves |
 | `nozzle.ts`, `vanes.ts` | what moves: the nozzle's plates and links, the variable vanes and their rings (instanced meshes) |
 | `build.ts`, `layout.ts`, `parts.ts`, `motion.ts` | bodies, places in the exploded view, texts and figures, the two motions |
 
@@ -175,7 +176,10 @@ The button "Engine" in the Model tab opens a second, detailed model of the same 
   four struts, the ribbed casings, the regulators with their bundles of pipes, the white insulated pipe, the pins at the
   sides, the blued shroud and plates of the nozzle, the star-shaped flame holder with its forked arms. No maker's name,
   sign or number is shown.
-- **Weight.** 1.2 MB to download, about 457,000 triangles in 208 meshes (the superbike: about 1,035,000 in 472); the jet's scene is released while it is shown.
+- **Electrics.** Every plug has a wire and every wire ends in a plug, a sensor or a bundle. Orange sleeves: power and wires
+  in hot places; blue: signals. The control unit has the right loom, the monitoring unit the left one, and a loom under the
+  fan casing joins them. Their layout is a typical one, not that of a real engine. The switch "Electrics" shows or hides it.
+- **Weight.** 1.36 MB to download, about 502,000 triangles in 265 meshes (the superbike: about 1,035,000 in 472); the jet's scene is released while it is shown.
 - **Calculated.** The nozzle's throat follows the cycle (dry and with the afterburner); the links keep their length at every
   opening. Temperature and pressure after each stage: the cycle's end points, with the heating shared equally (assumed).
 - **Assumed.** Everything outside the published figures above: numbers of vanes, nozzles, ribs, pipes, probes, holes and bolts, the bearing

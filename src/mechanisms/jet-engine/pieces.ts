@@ -469,7 +469,8 @@ export const generator = (): Piece => ({
     ...steps(14, 1716, 1916).map((z) => ring(71, 76, z, z + 5, 32).translate(GEN_X, SHAFT_Y, 0)),
     new THREE.BoxGeometry(56, 30, 90).translate(GEN_X, SHAFT_Y + 84, 1800),
   ],
-  brass: [-16, 0, 16].map((x) => new THREE.CylinderGeometry(4, 4, 12, 8).translate(GEN_X + x, SHAFT_Y + 104, 1800)),
+  // Ribs between the three terminals.
+  brass: [1778, 1800, 1822].map((z) => new THREE.CylinderGeometry(6, 6, 6, 8).translate(GEN_X, SHAFT_Y + 101, z)),
   bolt: [ringBolts(GEN_X, SHAFT_Y, 76, 1932, 1932, 8)],
 });
 export const hydraulicPump = (): Piece => ({
@@ -539,7 +540,9 @@ export const controlUnit = (): Piece => ({
     ...steps(9, -84, -48).map((a) => band(451.5, 458, 2215, 2485, a, a + 1.2, 1)),
   ],
   casing: [-82.5, -52.5].flatMap((a) => [2230, 2460].map((z) => band(fanTip(z) + 12, 403, z - 9, z + 9, a - 2, a + 2, 2))),
-  brass: [-80, -72, -64, -56].map((a) => at(rod([0, 428, 2200], [0, 428, 2188], 10, 12), [a])),
+  // Screws of the lid, and the plate with its data.
+  bolt: [2212, 2350, 2488].flatMap((z) => [-86, -77, -59, -50].filter((a) => z !== 2350 || a < -80 || a > -55).map((a) => post(a, 451, 455, z, 4, 6))),
+  white: [band(457.6, 458.6, 2440, 2474, -72.4, -66.4, 2)],
 });
 export const ignition = (): Piece => ({
   unit: [arc([[402, 1200], [402, 1290], [440, 1290], [440, 1200]], -62, -49, 6)],
@@ -564,7 +567,7 @@ export const fuelPipes = (): Piece => ({
 export const oilPipes = (): Piece => ({
   bearing: [
     ...line([cyl(60, 440, 1940), cyl(58, 440, 1975), cyl(50, 446, 2060), [282, 420, 2126], [PUMP_X + 80, 485, 2150], [PUMP_X + 50, SHAFT_Y, 2150]], 7, 40),
-    ...line([[PUMP_X, SHAFT_Y - 98, 2150], cyl(24, 424, 2178), cyl(50, 420, 2180), cyl(90, 422, 2170), cyl(108, 424, 2060), cyl(113, 440, 1900), cyl(113, 440, 1820)], 7, 54),
+    ...line([[PUMP_X, SHAFT_Y - 98, 2150], cyl(24, 424, 2178), cyl(50, 422, 2180), cyl(70, 424, 2176), cyl(90, 422, 2170), cyl(108, 424, 2060), cyl(113, 440, 1900), cyl(113, 440, 1820)], 7, 54),
     ...line([cyl(113, 440, 1492), cyl(111, 440, 1470), cyl(98, 440, 1465), cyl(84, 440, 1480), cyl(74, 440, 1560), cyl(72, 440, 1600)], 7, 36),
   ],
 });
@@ -576,17 +579,4 @@ export const bleedPipe = (): Piece => ({
   ],
   steel: [block(-75.6, 409.5, 1390, 26, 45, 9), block(-76, 409.5, 1250, 26, 45, 9)],
 });
-export const harness = (): Piece => {
-  const path: V3[] = [cyl(-80, 428, 2188), cyl(-81, 428, 2150), cyl(-83, 414, 2070), cyl(-83, 413, 1900), cyl(-83, 412, 1500), cyl(-83, 412, 1100), cyl(-83, 414, 760), cyl(-83, 417, 645), cyl(-83, 413, 540), cyl(-86, 412, 330), cyl(-88.5, 412, 262)];
-  return {
-    cable: [
-      ...line(path, 6, 80, false),
-      ...line([cyl(-64, 428, 2188), cyl(-64, 428, 2140), cyl(-63, 414, 2070), cyl(-64, 408, 1950), cyl(-64, 407, 1600), cyl(-63, 407, 1400), cyl(-60, 414, 1330), cyl(-55.5, 420, 1291)], 4, 50, false),
-      ...line([cyl(-56, 428, 2188), cyl(-54, 428, 2140), cyl(-50, 430, 2060), cyl(-44, 455, 1990), [GEN_X - 95, 500, 1930], [GEN_X - 84, 590, 1850], [GEN_X - 40, 612, 1806], [GEN_X - 16, 612, 1800]], 4, 50, false),
-      ...line([cyl(-72, 428, 2188), cyl(-73, 428, 2168), cyl(-76, 420, 2170), cyl(-100, 416, 2180), cyl(-125, 414, 2185), cyl(-150, 404, 2200), cyl(-152, 395, 2266), cyl(-152, 385, 2290), cyl(-152, 376, 2298)], 4, 44, false),
-    ],
-    steel: [...[1960, 1660, 1200, 980].map((z) => block(-83, 400, z, 16, 24, 8)), ...[1960, 1660].map((z) => block(-64, 397, z, 12, 18, 8))],
-    brass: [at(rod([0, 366, 2298], [0, 378, 2298], 9, 6), [-152])],
-  };
-};
 export const { tower: towerShaft, drive: driveGear, generatorGear, pumpGear } = PIECES;

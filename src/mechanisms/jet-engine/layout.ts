@@ -69,6 +69,28 @@ row(
 );
 row(-900, 3500, [['lowShaft', 2624, 836, 200], ['highShaft', 2062, 1018]], 200);
 row(-620, 3500, [['bearingFan', 2682, 2664, 250], ['bearingLow1', 2149, 2131, 850], ['bearingHigh1', 1992, 1972, 620], ['bearingHigh2', 1112, 1092, 300], ['bearingLow2', 860, 838]], 200);
+// The electrical system: the boxes and sensors at the bottom, the looms on top.
+row(
+  -2650,
+  4100,
+  [
+    ['harnessFront', 2860, 2070],
+    ['aircraftPanel', 2440, 2260],
+    ['engineMonitor', 2500, 2270],
+    ['speedSensors', 2100, 2070],
+    ['powerCables', 2300, 1660],
+    ['terminalBlock', 1796, 1644],
+    ['fuelMeter', 1429, 1370],
+    ['solenoids', 1520, 1380],
+    ['junctionBox', 1400, 1180],
+    ['fireWire', 1902, 780],
+    ['gasThermometers', 850, 826],
+    ['flameDetector', 625, 590],
+    ['nozzleSensors', 256, 156],
+  ],
+  110,
+);
+row(2950, 3500, [['harness', 2200, 250], ['harnessLeft', 2270, 250], ['shakeSensors', 2455, 970]], 150);
 targets.set('compressorCaseBottom', [-500, -1100, 0]);
 targets.set('bypassTop', [600, 1950, 0]);
 targets.set('bypassBottom', [600, -1750, 0]);
@@ -99,7 +121,6 @@ targets.set('igniters', [-1250, 1500, 0]);
 targets.set('fuelPipes', [-250, 2650, 0]);
 targets.set('oilPipes', [-1600, 2350, 300]);
 targets.set('bleedPipe', [-1900, 1900, -200]);
-targets.set('harness', [-2200, 2350, -200]);
 targets.set('vaneRings', targets.get('variableVanes')!);
 targets.set('vaneJack', [targets.get('variableVanes')![0], 1300, -200]);
 

@@ -25,6 +25,9 @@ export const LOOKS = {
   tint: [{ color: '#3d4350', metalness: 0.85, roughness: 0.42 }, FINISHES.gear],
   white: [{ color: '#d9dcdc', metalness: 0, roughness: 0.55 }, null],
   cable: [{ color: '#1d1f22', metalness: 0, roughness: 0.7 }, null],
+  // Sleeves of the wiring: fire-resistant, and of signal wires.
+  sleeve: [{ color: '#b1502a', metalness: 0, roughness: 0.68 }, null],
+  wire: [{ color: '#3a6a94', metalness: 0, roughness: 0.6 }, null],
   brass: [{ color: '#b08d4a', metalness: 0.9, roughness: 0.3 }, null],
 } satisfies Record<string, [THREE.MeshPhysicalMaterialParameters, Finish | null]>;
 export type Look = keyof typeof LOOKS;

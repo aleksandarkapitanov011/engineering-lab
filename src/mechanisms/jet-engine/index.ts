@@ -10,7 +10,7 @@ import { SPOOLS, TEETH } from '../fighter-jet/engine';
 import { BODIES } from './build';
 import { motions } from './motion';
 import { S, X_BACK, X_FRONT } from './params';
-import { CASINGS, OUTSIDE, makeParts } from './parts';
+import { CASINGS, ELECTRICS, OUTSIDE, makeParts } from './parts';
 
 const L = (bg: string, en: string) => ({ bg, en });
 
@@ -72,5 +72,6 @@ export const jetEngine: Mechanism = {
   toggles: [
     { id: 'casings', label: L('Корпуси', 'Casings'), parts: CASINGS },
     { id: 'outside', label: L('Агрегати', 'Accessories'), parts: OUTSIDE },
+    { id: 'electrics', label: L('Електрика', 'Electrics'), parts: ELECTRICS },
   ],
 };
