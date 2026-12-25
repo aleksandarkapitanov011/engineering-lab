@@ -17,4 +17,5 @@ export * from './keys';
 export * from './couplings';
 export * from './transmission';
 export * from './hydraulics';
+export * from './blowers';
 export * from './materials';

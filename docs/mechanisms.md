@@ -479,3 +479,20 @@ helpers the drives share).
 
 None. The catalogue lists only models that can be opened: the planned entries ("coming soon") and the folders
 that had only planned entries (mechanisms, fluids, motors, structures) were taken out, with their pictures.
+
+## Engine-driven supercharger (`roots-blower`, in progress)
+
+A lobe (Roots type) blower for a V8, the first model of the car parts. Not registered in the catalogue yet: the
+dimensions, the parts and their test are there; assembly, drawings, theory and the lesson follow.
+
+- All geometry is our own code. The general look (scoop with three throttles, long snout, ribbed pulley) follows the
+  usual drag-racing layout; no file of another author is used.
+- `params.ts`: every size. Centre distance 90 mm, two three-lobe rotors 200 mm long twisted by 60°, 0.2 mm between
+  them, bore 120.1 mm. The sizes are estimated, a representative unbranded unit; the bearings 6204 and 6205 are
+  standard sizes. The volume per turn (1.84 l) is calculated from the profile, without leakage.
+- `core/engineering/blowers.ts`: the cycloidal lobe profile (`lobeProfile`), its tip and root radii and
+  `lobeBlowerDisplacement`.
+- Equal spur timing gears (m 3, z 30) keep the rotors apart; the input shaft drives the gear by three pins. Both
+  bodies have their axis towards the back, so a positive speed is clockwise seen from the pulley, as the crankshaft.
+- `tests/roots-blower.test.ts` measures the surface gap of every pair of parts whose boxes meet, at five angles;
+  the pairs that touch on purpose are listed there. 113 000 triangles.
