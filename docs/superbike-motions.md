@@ -12,7 +12,7 @@ Not every motion uses every rig (the gear change has none: it only moves things 
 
 | id | Button | What happens |
 |---|---|---|
-| `bump` | Bump | A hump of road runs back under the front tyre, then the rear one. The fork slides in along the steering axis, the swingarm swings, the shock compresses (`frontTravel`, `wheelTravel`, `shockTravel`). |
+| `bump` | Bump | A hump of road runs back under the front tyre, then the rear one. The fork slides in along the steering axis, the swingarm swings, the shock compresses (`frontTravel`, `wheelTravel`, `shockTravel`). The hump is 44 mm high: at 48 mm the mudguard would touch the nose’s air duct. |
 | `brake` | Braking | `brakeAt(t) → { pads, load, pace }`: pads grip the discs, the bike slows and dives onto the front wheel (`DIVE`), the brake light comes on, the caption gives front and rear forces. The rear pedal goes down (`setPedal`) and the pushrod goes into the master cylinder (`setMasterRod`). |
 | `shift` | Gears | Sequence `SHIFT_SEQ` 6 → 1 → N → … → 6; each gear held 1.1 s, change 0.5 s. The drum turns (`drumAt`), forks slide the dog rings, the dash follows (`gearAt`). The gear lever goes toe-down for a lower gear and toe-up for a higher one, ±0.2 rad (`leverAt`), and the rod turns the shift arm (`setGearLever`). The engine, fairings and sprocket cover are hidden. `rates()` gives the output shaft and wheel speed in the current gear. |
 | `steer` | Steering | Fork, front wheel and bars turn about the raked axis; rake and trail drawn on the road. |

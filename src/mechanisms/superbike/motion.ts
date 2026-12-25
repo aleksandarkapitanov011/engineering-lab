@@ -54,8 +54,11 @@ export function holdInRoot(obj: THREE.Object3D, root: THREE.Object3D, angle = 0,
   turned.decompose(obj.position, obj.quaternion, obj.scale);
 }
 
-/** The hump: height and length (mm). */
-const HUMP = { h: AXLE_TRAVEL.up, len: 520, width: 380 };
+/**
+ * The hump: height and length (mm). Lower than the 48 mm the rear axle has room for (AXLE_TRAVEL.up): there the front
+ * mudguard would touch the air duct in the nose (it is clear up to 47 mm).
+ */
+const HUMP = { h: 44, len: 520, width: 380 };
 /** The hump's middle runs from ahead of the front wheel to behind the rear one (mm, along x). */
 const START = FW.x + 600;
 const END = RW.x - 600;

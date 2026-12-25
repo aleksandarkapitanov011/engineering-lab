@@ -35,6 +35,8 @@ describe('superbike: the rear wheel over a bump', () => {
     }
     expect(frontTravel(tf)).toBeGreaterThan(40);
     expect(tf).toBeLessThan(tr - 1);
+    // From 48 mm on the mudguard cuts into the air duct in the nose (collision audit); a little room is left.
+    expect(frontTravel(tf)).toBeLessThanOrEqual(45);
     expect(Math.abs(frontTravel(bump.duration - 0.01))).toBeLessThan(0.5);
     expect(frontTravel(0)).toBeCloseTo(0, 6);
   });
