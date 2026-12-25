@@ -10,7 +10,7 @@
  * about a sixth of its power into heat, and without the fan the oil would boil.
  *
  * World frame: y up. The worm axis is the x axis (the motor on the −x side, the fan on +x); the wheel axis is parallel
- * to z through (0, A, 0); +z is towards the viewer, where the output shaft comes out (the large side cover is on −z).
+ * to z through (0, A, 0); +z is towards the viewer, where the cover is and the output shaft comes out.
  * The worm body turns about +x, the wheel body about +z; positions along a shaft are given in its body frame: local z
  * = world x for the worm, local z = world z for the wheel.
  *
@@ -76,12 +76,13 @@ export const BRG_30208 = { code: '30208', d: 40, D: 80, T: 19.75, C: 68200, C0: 
 /** Bearing centres of the worm shaft: 30211 at the input end, 30208 at the fan end. */
 export const WORM_BRG = { in: -135, out: 135 };
 export const WORM_SPAN = WORM_BRG.out - WORM_BRG.in;
-/** The face of the B5 adaptor where the motor flange sits, and the hollow input bore for the motor shaft ø38. */
+/** The face of the B5 adaptor where the motor flange sits, and the hollow input bore for the motor shaft ø38 × 80. */
 export const FLANGE_X = -205;
-export const INPUT_BORE = { d: 38, depth: 83, key: { b: 10, h: 8, t2: 3.3 } };
+export const INPUT_BORE = { d: 38, x0: -200, depth: 78, key: { b: 10, t2: 3.3 } };
 /** Shaft segments [x0, x1, d] from the input end to the fan end. */
 export const WORM_SHAFT: [number, number, number][] = [
-  [-205, -124, 55], // hollow input end: seal and the seat of the 30211
+  [-200, -148, 50], // hollow input end, under the seal
+  [-148, -124, 55], // seat of the 30211
   [-124, -118, 64], // shoulder
   [-118, -WORM_L / 2, 46], // neck to the thread
   [WORM_L / 2, 118, 46],
@@ -98,27 +99,31 @@ export const FAN = { x0: 180, x1: 214, r: 74, blades: 9, cowlR: 92, cowlX0: 162,
 
 export const WHEEL_BRG = { b: -80, a: 80 };
 export const WHEEL_SPAN = WHEEL_BRG.a - WHEEL_BRG.b;
-/** Shaft segments [z0, z1, d] from the side-cover end to the output end. */
+/** Shaft segments [z0, z1, d] from the closed end to the output end. */
 export const WHEEL_SHAFT: [number, number, number][] = [
-  [-92, -68, 55], // seat of bearing B (30211, in the side cover)
+  [-92, -68, 55], // seat of bearing B (30211, in the back wall)
   [-68, -35, 60],
   [-35, 35, 62], // seat of the hub
   [35, 68, 60],
-  [68, 92, 55], // seat of bearing A (30211)
+  [68, 92, 55], // seat of bearing A (30211, in the cover)
   [92, 110, 52], // under the seal
   [110, 200, 50], // output end
 ];
 export const HUB_KEY = { b: 18, h: 11, t1: 7, t2: 4.4, L: 56 };
 export const OUT_KEY = { b: 14, h: 9, t1: 5.5, L: 70, z: 158 };
-/** The wheel: steel hub with its web and the carrier ring, the bronze rim bolted on with eight fitted bolts M8. */
-export const HUB = { bore: 62, r: 50, w: 70, webW: 18, carrierR: 84, carrierW: 40, boltR: 89, bolts: 8 };
+/** The wheel: steel hub with its web and the carrier ring, the bronze rim on its spigot, bolted through the flange with eight fitted bolts M8. */
+export const HUB = { bore: 62, r: 50, w: 70, spigot: 76, flangeR: 92, flangeW: 12, boltR: 85, bolts: 8 };
 
 // ------------------------------------------------------------------ Housing
 
 /** Outer box of the main casting (without bosses, fins and feet), the wall, and the underside of the feet. */
-export const HOUSING = { x0: -150, x1: 150, y0: -142, y1: 257, z0: -72, z1: 72, wall: 12, footY: -160 };
-/** The opening for the wheel on −z, closed by the side cover. */
-export const SIDE_OPENING = { r: 114, coverR: 134, bolts: 8, boltR: 125, t: 16 };
+export const HOUSING = { x0: -150, x1: 150, y0: -142, y1: 257, z0: -85, z1: 85, wall: 12, footY: -160 };
+/**
+ * The housing is open on +z, the side the wheel goes in from; the cover that closes it carries bearing A of the
+ * wheel shaft. Made as a teaching model the cover is clear acrylic (like the cover of the helical-bevel gearbox), so
+ * the worm and the wheel stay in sight; a real one is cast iron like the housing.
+ */
+export const COVER = { t: 12, capT: 6, capR: 72, bolts: 14 };
 /** Oil level: about the worm axis (worm under, splash lubrication). */
 export const OIL_Y = 6;
 /** Outer surface of the housing that gives off heat, m² (the box plus about 30 % for the fins; estimated). */
