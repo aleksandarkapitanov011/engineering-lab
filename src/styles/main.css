@@ -2373,6 +2373,14 @@ input[type='range'] {
   margin-bottom: 12px;
 }
 
+.setup-groups {
+  margin: 0 0 12px;
+}
+
+.setup-intro {
+  margin-top: 14px;
+}
+
 .heat-pace {
   color: var(--text-dim);
   font-size: 12px;
@@ -2420,7 +2428,8 @@ input[type='range'] {
 }
 
 /* ---------- Mounting errors ---------- */
-.mount-canvas {
+.mount-canvas,
+.setup-canvas {
   height: 230px;
 }
 

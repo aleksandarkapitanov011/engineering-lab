@@ -80,11 +80,8 @@ export function damping(end: End, set: EndSetup, s: number, way: 'compression' |
   return (ENDS_DATA[end].c[way] * CLICKS.step ** (set[way] - CLICKS.mid)) / ratioAt(end, s) ** 2;
 }
 
-/** Stiffness at the wheel (N/m): how fast the force of the spring (and the stops) grows at travel s (mm). */
-export function stiffness(end: End, set: EndSetup, s: number): number {
-  const f = (x: number): number => springForce(end, set, x) + stopForce(end, x);
-  return ((f(s + 0.01) - f(s - 0.01)) / 0.02) * 1000;
-}
+/** Stiffness of the spring at the wheel (N/m): how fast its force grows at travel s (mm). */
+export const stiffness = (end: End, set: EndSetup, s: number): number => ((springForce(end, set, s + 0.01) - springForce(end, set, s - 0.01)) / 0.02) * 1000;
 
 /** Sag (mm): where the spring carries `kg`. */
 export function sag(end: End, set: EndSetup, kg: number): number {
@@ -213,7 +210,7 @@ export function ride(end: End, set: EndSetup, rider: number, opt: RideOptions = 
   return { end, every, ...out, sag: s0, mass: ms, top: Math.max(top, out.travel[0]), air, hop, push, energy: { road: y[5], heat: y[4], held } };
 }
 
-/** What a setting is like before it is ridden: its natural frequency (Hz) and the damping ratios, at the sag. */
+/** What a setting is like before it is ridden: its natural frequency (Hz) and the damping ratios on the spring, at the sag. */
 export function character(end: End, set: EndSetup, rider: number): { hz: number; compression: number; rebound: number } {
   const ms = sprungMass(end, rider);
   const s = sag(end, set, ms);

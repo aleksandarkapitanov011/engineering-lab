@@ -92,21 +92,31 @@ export const frontTravel = (t: number): number => travelAt(t, FW.x, 0.2);
 /** Shock travel (mm) for a wheel travel (mm), through the rising-rate linkage. */
 export const shockTravel = (w: number): number => w / linkRatio(Math.max(0, w));
 
-function humpMesh(): THREE.Mesh {
+function humpMesh(h: number, len: number): THREE.Mesh {
   const shape = new THREE.Shape();
   const n = 32;
-  shape.moveTo(-HUMP.len / 2, 0);
-  for (let i = 0; i <= n; i++) {
-    const u = -HUMP.len / 2 + (i / n) * HUMP.len;
-    shape.lineTo(u, humpAt(u));
-  }
-  shape.lineTo(HUMP.len / 2, 0);
+  shape.moveTo(-len / 2, 0);
+  for (let i = 0; i <= n; i++) shape.lineTo(-len / 2 + (i / n) * len, (h * (1 - Math.cos((2 * Math.PI * i) / n))) / 2);
+  shape.lineTo(len / 2, 0);
   const geo = new THREE.ExtrudeGeometry(shape, { depth: HUMP.width, bevelEnabled: false }).translate(0, 0, -HUMP.width / 2);
   geo.scale(S, S, S);
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#8d877d', roughness: 0.95, metalness: 0 }));
   m.name = 'road-hump';
   m.receiveShadow = true;
   return m;
+}
+
+/** Puts a hump of road (height and length, mm) into the rig `road`, its middle at x (mm), under the tyres; null: none is seen. */
+export function placeHump(road: THREE.Object3D, size: { h: number; len: number }, x: number | null, wheelR: THREE.Object3D | undefined): void {
+  let hump = road.getObjectByName('road-hump');
+  if (!hump) {
+    road.add((hump = humpMesh(size.h, size.len)));
+    // On the road under the tyre: the lowest point of the wheel, in the mechanism's frame.
+    const y = wheelR && road.parent ? road.parent.worldToLocal(new THREE.Vector3(0, new THREE.Box3().setFromObject(wheelR, true).min.y, 0)).y : (RW.y - R_ROLL) * S;
+    hump.userData.y = y;
+  }
+  hump.visible = x !== null;
+  if (x !== null) hump.position.set(x * S, hump.userData.y as number, 0);
 }
 
 /* ------------------------------------------------------------------ steering */
@@ -195,8 +205,63 @@ export function brakeAt(t: number): { pads: number; load: number; pace: number }
   return { pads, load, pace };
 }
 
-/** Parts that pitch with the chassis while braking (the rest ride on the swingarm or the fork). */
+/** Parts that pitch with the chassis when the bike moves on its wheels (the rest ride on the swingarm or the fork). */
 const CHASSIS = ['frame', 'engine', 'cylinders', 'shifter', 'sprocketCover', 'radiator', 'exhaust', 'shock', 'fork', 'rearsets', 'tank', 'seat', 'tail', 'nose', 'screen', 'sideL', 'sideR', 'belly'];
+
+/** The rigs of a motion in which the whole bike moves on its wheels, for `poseBike`. */
+export const BIKE_RIGS: MotionDef['rigs'] = [
+  { id: 'chassis', parts: CHASSIS, bodies: ['crank', 'idler', 'main', 'cs'] },
+  { id: 'arm', parts: ['swingarm', 'brakeR', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
+  { id: 'front', parts: ['brakeF', 'fender'], bodies: ['wheelF'] },
+];
+
+/** Heights (mm) over where they are drawn: of the bike over each axle, and of each wheel. */
+export interface BikePose {
+  body: { front: number; rear: number };
+  wheel: { front: number; rear: number };
+}
+
+/** Puts the chassis, the swingarm with the shock, its linkage and the chain, and the fork where the pose has them. */
+export function poseBike(p: BikePose, rig: Parameters<MotionDef['pose']>[1], part: Parameters<MotionDef['pose']>[2]): void {
+  // The chassis turns about the rear axle and rises there.
+  const theta = (p.body.front - p.body.rear) / (FW.x - RW.x);
+  const rx = RW.x * S;
+  const ry = RW.y * S;
+  _mc
+    .makeTranslation(rx, ry + p.body.rear * S, 0)
+    .multiply(new THREE.Matrix4().makeRotationZ(theta))
+    .multiply(new THREE.Matrix4().makeTranslation(-rx, -ry, 0));
+  const chassis = rig('chassis');
+  if (chassis) setMatrix(chassis, _mc.clone());
+  // The swingarm turns about its spindle (in the chassis), the shock and its linkage follow.
+  const w = p.wheel.rear - p.body.rear;
+  const ang = armTurn(w);
+  const arm = rig('arm');
+  if (arm) {
+    const px = PIVOT.x * S;
+    const py = PIVOT.y * S;
+    _ma.makeTranslation(px, py, 0).multiply(new THREE.Matrix4().makeRotationZ(ang)).multiply(new THREE.Matrix4().makeTranslation(-px, -py, 0));
+    setMatrix(arm, _mc.clone().multiply(_ma));
+    const ch = part('chain');
+    if (ch) setChainArm(ch, ang, PIVOT);
+  }
+  const shock = part('shock');
+  if (shock) {
+    setShockTravel(shock, shockTravel(w));
+    poseLinkage(shock, ang, shockTravel(w));
+  }
+  // The fork is pushed in: the wheel, the calipers and the mudguard rise along the legs.
+  const f = forkTravel(p.wheel.front - p.body.front);
+  const front = rig('front');
+  if (front) setMatrix(front, _mc.clone().multiply(new THREE.Matrix4().makeTranslation(STEER_DIR.x * f * S, STEER_DIR.y * f * S, 0)));
+  const fk = part('fork');
+  if (fk) setForkTravel(fk, f);
+  const hoses = part('brakeF');
+  if (hoses) bendHoses(hoses, f);
+  // The bars ride on the rear wheel's body (for the dash): keep them with the chassis.
+  const bars = part('bars');
+  if (bars && chassis) holdInRoot(bars, chassis);
+}
 
 /** See-through caliper bodies (to show the pads inside) while braking; null puts the own material back. */
 function seeThrough(obj: THREE.Object3D | undefined, on: boolean): void {
@@ -347,18 +412,7 @@ export const motions: MotionDef[] = [
       if (bars && arm?.parent) holdInRoot(bars, arm.parent);
       // The hump, under the tyre, running back.
       const road = rig('road');
-      if (road) {
-        let hump = road.getObjectByName('road-hump');
-        if (!hump) {
-          road.add((hump = humpMesh()));
-          // On the road under the tyre: the lowest point of the wheel, in the mechanism's frame.
-          const wheel = part('wheelR');
-          const y = wheel && road.parent ? road.parent.worldToLocal(new THREE.Vector3(0, new THREE.Box3().setFromObject(wheel, true).min.y, 0)).y : (RW.y - R_ROLL) * S;
-          hump.userData.y = y;
-        }
-        hump.visible = t > 0 && t < CROSS;
-        hump.position.set(humpX(t) * S, hump.userData.y as number, 0);
-      }
+      if (road) placeHump(road, HUMP, t > 0 && t < CROSS ? humpX(t) : null, part('wheelR'));
     },
   },
   {
@@ -370,53 +424,14 @@ export const motions: MotionDef[] = [
       `Braking at 1 g: the pads grip the discs; ${F1} % of the weight on the front, ${R1} % on the rear (at rest ${F0} / ${R0})`,
     ),
     duration: BRAKE_T,
-    rigs: [
-      { id: 'chassis', parts: CHASSIS, bodies: ['crank', 'idler', 'main', 'cs'] },
-      { id: 'arm', parts: ['swingarm', 'brakeR', 'chainGuard', 'chainFin'], bodies: ['wheelR'] },
-      { id: 'front', parts: ['brakeF', 'fender'], bodies: ['wheelF'] },
-    ],
+    rigs: BIKE_RIGS,
     pose(t, rig, part) {
       const b = t === 0 ? { pads: 0, load: 0, pace: 1 } : brakeAt(t);
       shift.pace = b.pace;
       const d = DIVE * b.load;
       const e = LIFT * b.load;
-      // The chassis pitches nose down about the rear axle and rises there by e: the front drops by d.
-      const theta = -(d + e) / (FW.x - RW.x);
-      const rx = RW.x * S;
-      const ry = RW.y * S;
-      _mc
-        .makeTranslation(rx, ry + e * S, 0)
-        .multiply(new THREE.Matrix4().makeRotationZ(theta))
-        .multiply(new THREE.Matrix4().makeTranslation(-rx, -ry, 0));
-      const chassis = rig('chassis');
-      if (chassis) setMatrix(chassis, _mc.clone());
-      // The swingarm drops by e about its spindle (in the chassis), the shock extends.
-      const arm = rig('arm');
-      if (arm) {
-        const ang = armTurn(-e);
-        const px = PIVOT.x * S;
-        const py = PIVOT.y * S;
-        _ma.makeTranslation(px, py, 0).multiply(new THREE.Matrix4().makeRotationZ(ang)).multiply(new THREE.Matrix4().makeTranslation(-px, -py, 0));
-        setMatrix(arm, _mc.clone().multiply(_ma));
-        const ch = part('chain');
-        if (ch) setChainArm(ch, ang, PIVOT);
-      }
-      const shock = part('shock');
-      if (shock) {
-        setShockTravel(shock, shockTravel(-e));
-        poseLinkage(shock, armAngle(-e), shockTravel(-e));
-      }
-      // The fork is pushed in by d (upright): the wheel, the calipers and the mudguard rise along the legs.
-      const f = forkTravel(d);
-      const front = rig('front');
-      if (front) setMatrix(front, _mc.clone().multiply(new THREE.Matrix4().makeTranslation(STEER_DIR.x * f * S, STEER_DIR.y * f * S, 0)));
-      const fk = part('fork');
-      if (fk) setForkTravel(fk, f);
-      const hoses = part('brakeF');
-      if (hoses) bendHoses(hoses, f);
-      // The bars ride on the rear wheel's body (for the dash): keep them with the chassis.
-      const bars = part('bars');
-      if (bars && chassis) holdInRoot(bars, chassis);
+      // Nose down: the front drops by d, the rear rises by e; both wheels stay on the road.
+      poseBike({ body: { front: -d, rear: e }, wheel: { front: 0, rear: 0 } }, rig, part);
       const bf = part('brakeF');
       const br = part('brakeR');
       for (const o of [bf, br]) if (o) setPads(o, b.pads);
