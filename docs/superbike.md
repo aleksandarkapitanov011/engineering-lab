@@ -116,6 +116,17 @@ chainFin, fork, wheelF, brakeF, fender, bars, rearsets, tank, seat, tail, nose, 
   engine and cools along its way in the cores. Assumed: heat into the water = the engine's work + 3 kW, 75 l/min at 10 000 min⁻¹.
 - Heat, tyres: `heatTyre.ts`, a strip from bead to bead averaged over a turn, on a made-up lap of ten corners. Slip, the share
   of the heat that stays in the rubber, pressures and the grip curve are assumed: it is for comparing, not for exact degrees.
+- Suspension over a hump (`suspension.ts`, no DOM or WebGL; not shown in the app yet): each wheel as a quarter of the
+  bike – sprung mass, spring through `linkRatio`, compression and rebound damping by clicks, stops, unsprung mass, tyre
+  that only pushes. Runge–Kutta, 0.2 ms steps. Hump 25 mm × 1.2 m at 50 km/h. Standard: 21 N/mm (both fork springs) and
+  the notebook's 95 N/mm, sag 39 / 35 mm, 2.1 / 2.0 Hz.
+  - Agreeing with the notebook (`SUSP`): the whole load of a wheel is sprung mass and the unsprung mass comes on top, so
+    the tyre carries a little more than `wheelLoads` says.
+  - The travel is what the model's parts have room for, not a real bike's 120–130 mm: 78 mm at the front, 70 at the rear.
+    The model is drawn at 32 / 22 mm of it. Measured with the collision audit: the rear is clear from −22 to +48 mm, the
+    front from −50 to +47 mm (at +48 the mudguard grazes the nose's air duct).
+  - Assumed: front unsprung mass and tyre, damping, the rider's share per wheel (45 % front), length and hardness of the
+    stops. Left out: pitching of the bike, friction in the seals, damping in the tyre.
 - Drawings (`drawing.ts`, `drawings/`): kinematic diagram, general view 1:10, assembly drawings of the engine, the
   gearbox with the clutch, the rear suspension with the chain, and the front end – drawn in ink from the 3D model.
 - Theory (`theory.ts`, `theoryMore.ts`, `theoryRide.ts`, figures in `theoryFigs.ts` and `theoryFigs2.ts` – `theoryFigs4.ts`, numbers in
