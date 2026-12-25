@@ -22,6 +22,28 @@ Helical stage (mₙ = 2, z 17/51, β ≈ 13.7°, a = 70) and straight bevel stag
 90°, 3 shafts, 6 bearings, cut-away cast housing. Helical gears: the transverse involute twisted along the axis;
 bevel gears: the heel outline lofted towards the cone apex. 7 drawings, 5 theory pages.
 
+## Worm gearbox – `worm-gearbox/`
+
+Two-start worm (m = 5, q = 10, d₁ = 50, γ = 11.31°, right hand, ZI) and a bronze wheel z₂ = 40 (d₂ = 200, throat
+dₐ₂ = 210, outside d_ae2 = 215, b₂ = 34) on a = 125: i = 20 from a 5.5 kW IEC 132 motor at 1450 min⁻¹ to 72.5 min⁻¹.
+The worm runs about the world x axis (motor at −x through a lantern, a fan with its cowl at +x), the wheel about z
+through (0, a, 0); the cover with the output bearing faces the viewer (+z) and is drawn in acrylic so the mesh shows.
+The motor shaft goes into a hollow end of the worm with a key, so there is no coupling. The worm sits in tapered
+roller bearings 30211 and 30208, the wheel shaft in two 30211; the rim (CuSn12Ni2-C-GZ) is bolted with eight
+fitted bolts to a C45 hub keyed on the 42CrMo4 output shaft. The wheel teeth are the transverse involute twisted
+by tan γ / r₂ and remapped onto the throat: tips on a torus of radius a − dₐ₂/2 = 20, roots on 31, clamped at d_ae2.
+
+The design (`core/engineering/worms.ts`: `wormPair`, `wormSlidingSpeed`, `wormFriction`, `wormEfficiency`,
+`wormForces`, `reducedModulus`, `wormContactStress`, `wormDeflection`, `gearboxOilTemperature`): v_s = 3.87 m/s,
+μ = 0.029 (0.12 at rest), η = 0.859 for the mesh and 0.842 with 2 % for the bearings and the oil, T₂ = 610 N·m,
+868 W of losses. At rest ρ′ = 7.3°: the two-start worm runs back (η′ = 0.35), a single-start one (γ = 5.71°) locks.
+F_t1 = 1449 N, F_a1 = F_t2 = 6226 N, F_r = 2325 N; the worm bends 52 µm against 0.04·√m = 89 µm; σ_Hm = 309 MPa
+against σ_HG = 413 MPa (S_H = 1.34, DIN 3996 with p*ₘ = 1). The oil reaches 70 °C with the fan (k = 28 W/m²K) and
+120 °C in still air (k = 14) on a housing of 0.62 m² with its fins. Estimated, not from a standard or a catalogue:
+the friction table (a ground worm on bronze), p*ₘ, the heat transfer coefficients and the 2 % of other losses.
+3 drawings (assembly, rim, design), 8 theory pages, a lesson at three levels and 12 questions. The Model-tab tools
+(forces, close-up, stress, mounting, measuring, overload, lab) are still to come.
+
 ## Bolted joint – `bolted-joint/` (Learn basics → Bolts and threads)
 
 Two 15 mm steel plates clamped by a bolt ISO 4014 – M10 × 50 – 8.8, two washers and a nut; the nut is the one
