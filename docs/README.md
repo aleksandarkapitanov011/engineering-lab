@@ -11,6 +11,7 @@ installing, running and building for Android.
 | [three-engine.md](three-engine.md) | `src/three`: viewer, scene, materials, looks, performance |
 | [tabs.md](tabs.md) | Model, Assemble, Drawing and Theory tabs |
 | [i18n.md](i18n.md) | Bulgarian / English |
+| [cloud-work.md](cloud-work.md) | Working from cloud sessions: branches, pushing, showing results on a phone |
 | [deploy.md](deploy.md) | PWA and offline cache, GitHub Pages, Android |
 | [lab-tools.md](lab-tools.md) | Offline browser tests, surface clearance, licensed imports and texture compression |
 | [model-factory.md](model-factory.md) | Generate and check teaching drives, CAD solids and visual references |
