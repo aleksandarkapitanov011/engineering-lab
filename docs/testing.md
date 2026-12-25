@@ -9,7 +9,21 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 | `kinematics.test.ts` | n₂ = n₁·z₁/z₂, directions, idler and internal meshes, inconsistent loops, involute gears mesh without overlap |
 | `assembly.test.ts` | order rules, completion, scoring, step validation |
 | `fem2d.test.ts` | patch test and a cantilever against theory |
+| `superbike-fea.test.ts`, `superbike-fea-parts.test.ts`, `superbike-fea-more.test.ts` | the bike's FEA: meshes, balance of the forces, F / A, beam theory and IACS UR M53 (crank fillet), convergence, the colours on the part |
+| `weld.test.ts` | storing each vertex once changes no triangle; the brake hoses still give with the fork |
+| `bundle.test.ts` | joining a part's still pieces keeps every triangle, tells different looks apart and leaves alone what moves; the shock and its linkage pose as before |
+| `batch.test.ts` | like pieces are drawn together, only while they look like the rest; nothing of it is left between renders |
+| `keep.test.ts` | the Download button's files exist, their size is right, and a model counts as kept only when all of them are there |
+| `part-copies.test.ts` | copies of a built part share geometry and textures and own the rest; each part is built once |
+| `parts-pack.test.ts` | the finished-model file gives back what was written; the shipped one, its part pictures and drawing views are made from the current code (else run `node scripts/bake-model.mjs superbike`, about 40 s) |
 | `forces`, `stress`, `mounting`, `measure`, `closeup`, `slip` | gear panels against hand calculations |
+| `stress-look` | the stress view on the model: colours, fading, section, everything back untouched |
+| `superbike-flow.test.ts` | the shipped flow file: complete, plausible (stagnation, wake, moving road, c·A), force ∝ V², power ∝ V³ |
+| `superbike-heat.test.ts` | the brake disc: energy balance, heat against ½mv², finer cells and steps, the exact ring, FEM at the holes against a hand formula and on four meshes, colours only on the rings |
+| `heat-core.test.ts` | the conduction solver against exact solutions |
+| `superbike-heat-engine`, `-water`, `-exhaust`, `-tyres` | the other heat cases: energy balance, hand formulas, finer steps, plausible sizes, each place of the model with the temperature of that place |
+| `superbike-suspension.test.ts` | the suspension over a hump: sag, natural frequency and logarithmic decrement by hand, virtual work, energy balance, finer steps, no setting passes the ends of the travel |
+| `superbike-setup.test.ts` | the Suspension section: what each ready setting is told, the model moves by the same travel as the plot, stays in the room its parts have at extreme settings, everything back at rest |
 | `gearbox-mesh.test.ts` | the teeth of both gearbox stages never overlap in 3D while turning |
 | `helical-bevel`, `bevel-gear`, `drawings`, `gearbox-drawings` | models and drawings |
 | `bolted-joint`, `keyed-hub`, `gear-shaft`, `bearing-unit`, `jaw-coupling`, `lesson-view` | the machine element models (data, lesson, numbers, parts, sheets); number input and format of the lesson view |

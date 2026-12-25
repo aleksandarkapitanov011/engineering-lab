@@ -3,6 +3,7 @@
  * through the primary drive (with an idler), the clutch, 6th gear of the gearbox and the chain; the front wheel
  * rolls with it. The fairings come off with one button.
  */
+import { packed } from '../../three/partsPack';
 import type { Mechanism } from '../../core/types';
 import { fmt } from '../../i18n';
 import { CHAIN_COVERS, FAIRINGS, makeParts } from './parts';
@@ -10,25 +11,20 @@ import { CRANK, CS, FW, I_FINAL, I_PRIMARY, PRIMARY, RW, R_ROLL, F_ROLL, S, SIXT
 import { riding, wheelFromCrank } from './riding';
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
-import { CREDIT, FACTORY_RED, PAINT, bikePreview, loadBike } from './glb';
+import { CREDIT, FACTORY_RED, PAINT, loadBike } from './glb';
 import { createForces } from './forces';
 import { createStress } from './stress';
+import { createFlow } from './flow';
+import { createHeat } from './heat';
+import { createSetup } from './suspensionTool';
 import { motions } from './motion';
-import type { ForcesDef, StressDef } from '../../core/types';
+import type { FlowDef, ForcesDef, StressDef } from '../../core/types';
 
 let forcesDef: ForcesDef | undefined;
 let stressDef: StressDef | undefined;
-import { chain, driveChain, frontSprocket, rearSprocket } from './chain';
-import { chainFin, chainGuard, sprocketCover } from './guards';
-import { rearCaliper, swingarmArms } from './swingarm';
-import { frontBrakes, frontHub } from './brakes';
-import { fork } from './fork';
-import { cockpit } from './cockpit';
-import { upholster } from './seat';
-import { frameArms } from './frameArms';
-import { undertailExhaust } from './silencer';
-import { radiatorPack } from './radiator';
-import { FRONT_TYRE, REAR_TYRE, tyre } from './tyres';
+let flowDef: FlowDef | undefined;
+let heatDef: ReturnType<typeof createHeat> | undefined;
+let setupDef: ReturnType<typeof createSetup> | undefined;
 import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
 import { theory } from './theory';
@@ -43,37 +39,25 @@ const thumbnail = `<svg viewBox="0 0 120 80" aria-hidden="true" fill="none" stro
 </svg>`;
 
 /**
- * Still picture of the bike (catalogue card, notebook cover): the light build of the outside parts with the
- * chain and its sprockets, instead of the whole scene with the engine's insides and every shader.
+ * Still picture of the bike (catalogue card, notebook cover): every part as the scene builds it – the bike as it
+ * is now, in its paint, with the carbon, the lights and the exhaust – each at its body's axle where it turns.
  */
 const picture = {
   dir: [0.95, 0.42, -1.25] as [number, number, number],
   load: loadBike,
   build: (k: MaterialKit): THREE.Object3D => {
-    const g = bikePreview();
-    const front = frontSprocket(k);
-    front.position.set(CS.x * S, CS.y * S, 0);
-    const rear = new THREE.Group().add(rearSprocket(k));
-    const links = chain(k);
-    driveChain(links, 0);
-    rear.add(links, chainGuard(k), chainFin(k), sprocketCover(k));
-    rear.position.set(RW.x * S, RW.y * S, 0);
-    const hub = frontHub(k); // with the front discs (the model's are left out)
-    hub.position.set(FW.x * S, FW.y * S, 0);
-    g.add(front, rear, hub, swingarmArms(k), rearCaliper(k), frontBrakes(k), fork(k), cockpit(k), frameArms(k), undertailExhaust(k), radiatorPack(k));
-    // The same tyres and seat as in the scene (parts.ts).
-    for (const [id, spec, at] of [
-      ['wheelR', REAR_TYRE, RW],
-      ['wheelF', FRONT_TYRE, FW],
-    ] as const) {
-      const wheel = g.getObjectByName(id);
-      wheel?.children.filter((o) => o.name === `${id}:rubber_tyre`).forEach((o) => o.removeFromParent());
-      const t = tyre(k, spec);
-      t.position.set(at.x * S, at.y * S, 0);
-      g.add(t);
+    const g = new THREE.Group();
+    const axles = new Map(superbike.kinematics.bodies.map((b) => [b.id, b.origin]));
+    for (const def of superbike.parts) {
+      const part = def.build({ materials: k });
+      part.position.add(new THREE.Vector3(...def.position));
+      const at = def.body ? axles.get(def.body) : undefined;
+      if (at) {
+        const axle = new THREE.Group();
+        axle.position.set(...at);
+        g.add(axle.add(part));
+      } else g.add(part);
     }
-    const seat = g.getObjectByName('seat');
-    if (seat) upholster(seat);
     return g;
   },
 };
@@ -87,7 +71,8 @@ export const superbike: Mechanism = {
   subtitle: L('Пистов мотор V4: рама, окачване, двигател, верига и обтекатели', 'V4 track bike: frame, suspension, engine, chain and fairings'),
   thumbnail,
   parts: makeParts(),
-  preload: loadBike,
+  // The bike comes finished (scripts/bake-model.mjs); loadBike is only for building it again.
+  preload: packed(() => superbike, `${import.meta.env.BASE_URL}models/superbike.pack?v=${__MODELS_VERSION__}`, loadBike),
   loadingTips: [
     L('Двигателят V4 е носещ елемент: предната рама се закрепва направо за него.', 'The V4 engine is a stressed member: the front frame bolts straight to it.'),
     L('Обърнатата (USD) вилка държи дебелата тръба горе, в стягите, където огъването е най-голямо.', 'The upside-down fork keeps the thick tube on top, in the clamps, where the bending is largest.'),
@@ -98,8 +83,8 @@ export const superbike: Mechanism = {
   preview: picture,
   cover: picture,
   credit: {
-    text: L(`3D модел: ${CREDIT.author} (Sketchfab), ${CREDIT.license}, с промени`, `3D model: ${CREDIT.author} (Sketchfab), ${CREDIT.license}, modified`),
-    href: CREDIT.authorUrl,
+    text: L(`3D модел от ${CREDIT.author}, ${CREDIT.license}, с промени`, `3D model by ${CREDIT.author}, ${CREDIT.license}, modified`),
+    href: CREDIT.source,
   },
   kinematics: {
     input: 'crank',
@@ -157,6 +142,15 @@ export const superbike: Mechanism = {
   // Made on first use: its data imports the gearbox, which must not load before this module is done.
   get forces() {
     return (forcesDef ??= createForces());
+  },
+  get flow() {
+    return (flowDef ??= createFlow());
+  },
+  get setup() {
+    return (setupDef ??= createSetup());
+  },
+  get heat() {
+    return (heatDef ??= createHeat());
   },
   get stress() {
     return (stressDef ??= createStress());

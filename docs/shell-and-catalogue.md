@@ -27,7 +27,8 @@
 
 ## Catalogue pictures (`src/three/thumbs.ts`)
 
-Shipped images in `public/pictures` (listed in `src/three/pictures.json`), so a phone shows a card without
+The bike's part pictures (Assemble) and the model views on its drawings are made by `scripts/bake-model.mjs` together
+with the finished model. The rest: shipped images in `public/pictures` (listed in `src/three/pictures.json`), so a phone shows a card without
 starting WebGL or downloading a big model. They are made in the dev build with `?pictures`; their version is
 `__PICTURES_VERSION__`.
 

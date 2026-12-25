@@ -15,7 +15,7 @@ import { aluminium, plastic, rubber } from './look';
 import { hoseAlong, mergeAll } from './rearBrake';
 
 /** A core's place: the middle of its bottom and top edges (x, y), its thickness and its half width (bottom, top). */
-interface Pack {
+export interface Pack {
   bottom: THREE.Vector2;
   top: THREE.Vector2;
   thick: number;
@@ -29,12 +29,12 @@ interface Pack {
  * (they used to run through both tanks), the foot stays above the side panels' lower edges, which turn in
  * under it, and the top under the nose's inner panel.
  */
-const MAIN: Pack = { bottom: new THREE.Vector2(1091, 384), top: new THREE.Vector2(1156, 642), thick: 30, half: [89, 94], tank: 17 };
+export const MAIN: Pack = { bottom: new THREE.Vector2(1091, 384), top: new THREE.Vector2(1156, 642), thick: 30, half: [89, 94], tank: 17 };
 /** Lower radiator, upright in front of the engine, between the duct's walls (±57 mm near its foot, closing in below). */
-const LOWER: Pack = { bottom: new THREE.Vector2(1049, 204), top: new THREE.Vector2(1052, 340), thick: 34, half: [40, 52], tank: 11 };
+export const LOWER: Pack = { bottom: new THREE.Vector2(1049, 204), top: new THREE.Vector2(1052, 340), thick: 34, half: [40, 52], tank: 11 };
 
 /** The pack's frame: `up` along it, `fwd` out of its front face, and its height. */
-function frame(p: Pack): { up: THREE.Vector2; fwd: THREE.Vector2; h: number } {
+export function frame(p: Pack): { up: THREE.Vector2; fwd: THREE.Vector2; h: number } {
   const d = p.top.clone().sub(p.bottom);
   const h = d.length();
   const up = d.normalize();

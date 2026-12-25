@@ -8,8 +8,13 @@ import * as THREE from 'three';
 import type { BodyPose, Mechanism, MotionDef, PartDef, Vec3 } from '../core/types';
 import { speedFactors } from '../core/kinematics';
 import { createGhostKit, createMaterialKit, type MaterialKit } from './materials';
-import { creased, merge } from './geom';
+import { merge } from './geom';
+import { PartBatch } from './batch';
+import { copyPart, lightPart, type Look } from './partCopies';
+import { meshesOf, prepare } from './prepare';
 import { srgbToLinear } from './colormap';
+import { inSlices } from './slices';
+import { StressLook } from './stressLook';
 
 interface MatState {
   mat: THREE.MeshStandardMaterial;
@@ -23,7 +28,8 @@ interface PartInstance {
   wrapper: THREE.Group;
   content: THREE.Group;
   meshes: THREE.Mesh[];
-  caps: THREE.Mesh[];
+  /** Cut faces, made when the section is first switched on. */
+  caps: THREE.Mesh[] | null;
   mats: MatState[];
   base: THREE.Vector3;
   offset: THREE.Vector3;
@@ -65,7 +71,15 @@ function capColorOf(mat: THREE.Material): THREE.Color {
 const BLACK = new THREE.Color(0, 0, 0);
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
+/** How solid the places without a temperature are drawn (the grain of stressLook.ts). */
+const SEE_THROUGH = 0.16;
+
+/** The colour (sRGB) of a part at a point of its body, and how solid it is there (1 if left out). */
+export type StressColour = (p: [number, number, number]) => [number, number, number, number?];
+
 export class MechanismScene {
+  /** Join a part's small still pieces of one look (bundle.ts). Off only to inspect the pieces one by one. */
+  static bundling = true;
   readonly root = new THREE.Group();
   readonly parts = new Map<string, PartInstance>();
   private readonly bodies = new Map<string, BodyInstance>();
@@ -88,8 +102,11 @@ export class MechanismScene {
     smooth = true,
     /** Light look: plain standard materials instead of the studio's physical ones (see lite.ts). */
     lite = false,
+    /** Copies of the parts built once (see `light`), and which of them: all when not given. */
+    private readonly shared: { only?: string[]; look?: Look } | null = null,
   ) {
     const liteCache = new Map<THREE.Material, THREE.Material>();
+    const copies = new Map<THREE.Material, THREE.Material>();
     const factors = speedFactors(mech.kinematics);
     this.plane = new THREE.Plane(new THREE.Vector3(...mech.section.normal), mech.section.constant);
 
@@ -112,9 +129,14 @@ export class MechanismScene {
     this.maxOrder = Math.max(0, ...mech.parts.map((p) => Math.max(p.explode.order, p.explode.group?.order ?? 0)));
 
     for (const def of mech.parts) {
-      const content = new THREE.Group();
-      content.add(def.build({ materials: kit }));
-      if (lite) liten(content, liteCache);
+      if (shared?.only && !shared.only.includes(def.id)) continue;
+      let content: THREE.Group;
+      if (shared) content = copyPart(lightPart(mech, def) as THREE.Group, copies, shared.look);
+      else {
+        content = new THREE.Group().add(def.build({ materials: kit }));
+        if (lite) liten(content, liteCache);
+        prepare(content, smooth, MechanismScene.bundling);
+      }
       const wrapper = new THREE.Group();
       wrapper.name = `part:${def.id}`;
       wrapper.userData.partId = def.id;
@@ -124,40 +146,20 @@ export class MechanismScene {
       if (!parent) throw new Error(`Part ${def.id} references unknown body ${def.body}`);
       parent.add(wrapper);
 
-      const meshes: THREE.Mesh[] = [];
-      content.traverse((o) => {
-        if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
-      });
+      const meshes = meshesOf(content);
       const mats: MatState[] = [];
-      const caps: THREE.Mesh[] = [];
       for (const m of meshes) {
-        // Extrusions and lathes come with one flat normal per facet: smooth across shallow angles.
-        if (smooth && !m.geometry.userData.smooth) {
-          m.geometry = creased(m.geometry, 34);
-          m.geometry.userData.smooth = true;
-        }
         const mat = m.material as THREE.MeshStandardMaterial;
         mats.push({ mat, opacity: mat.opacity, transparent: mat.transparent, depthWrite: mat.depthWrite });
         m.castShadow = def.castShadow !== false && !mat.transparent;
         m.receiveShadow = true;
-        // Back faces rendered flat: under a clipping plane they read as a solid cut surface.
-        const capColor = capColorOf(mat);
-        const cap = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: capColor, side: THREE.BackSide, clippingPlanes: [this.plane] }));
-        cap.userData.capColor = capColor;
-        cap.visible = false;
-        cap.raycast = () => undefined;
-        cap.userData.isCap = true;
-        // See-through parts, and thin-shell models (no inside to show), get no cut face.
-        if (mat.transparent || mat.userData.noCap) cap.userData.skip = true;
-        m.add(cap);
-        caps.push(cap);
       }
       this.parts.set(def.id, {
         def,
         wrapper,
         content,
         meshes,
-        caps,
+        caps: null,
         mats,
         base: wrapper.position.clone(),
         offset: new THREE.Vector3(...def.explode.offset),
@@ -182,12 +184,59 @@ export class MechanismScene {
     if (!Number.isFinite(this.floorY)) this.floorY = 0;
   }
 
-  /** Bounding sphere of the assembled mechanism (for camera fitting). */
-  boundingSphere(): THREE.Sphere {
+  /**
+   * The mechanism in the light look, from parts that are built once and then only copied (partCopies.ts): the
+   * way to show a big model on another page without building it again. `only`: just these parts.
+   */
+  static light(mech: Mechanism, only?: string[]): MechanismScene {
+    return new MechanismScene(mech, createMaterialKit(), true, true, { only });
+  }
+
+  /** The same parts in the studio look (the Cinematic mode). */
+  static studio(mech: Mechanism): MechanismScene {
+    return new MechanismScene(mech, createMaterialKit(), true, false, { look: 'studio' });
+  }
+
+  private batch: PartBatch | null = null;
+
+  /** Puts the mechanism in a scene that is drawn over and over: one of many pieces is drawn in batches (batch.ts). */
+  addTo(scene: THREE.Scene): void {
+    scene.add(this.root);
+    const meshes = [...this.parts.values()].flatMap((p) => p.meshes);
+    this.batch?.dispose();
+    this.batch = this.shared && meshes.length >= 150 ? new PartBatch(scene, meshes) : null;
+  }
+
+  /** Bounding sphere of the assembled mechanism, or of some of its parts where they stand (for camera fitting). */
+  boundingSphere(only?: string[]): THREE.Sphere {
     this.root.updateMatrixWorld(true);
     const box = new THREE.Box3();
-    for (const p of this.parts.values()) for (const m of p.meshes) box.expandByObject(m);
+    for (const p of this.parts.values()) if (!only || only.includes(p.def.id)) for (const m of p.meshes) box.expandByObject(m);
     return box.getBoundingSphere(new THREE.Sphere());
+  }
+
+  /** The sphere round the places where a part's field has a value (above 0), from a part of its points; null: nowhere. */
+  fieldSphere(fields: Map<string, (p: [number, number, number]) => number>): THREE.Sphere | null {
+    this.root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    const v = new THREE.Vector3();
+    const toFrame = new THREE.Matrix4();
+    for (const [id, field] of fields) {
+      const p = this.parts.get(id);
+      if (!p) continue;
+      const inv = p.def.body ? this.bodies.get(p.def.body)!.pivot.matrixWorld.clone().invert() : new THREE.Matrix4();
+      const total = p.meshes.reduce((n, m) => n + m.geometry.getAttribute('position').count, 0);
+      const step = Math.max(1, Math.floor(total / 6000));
+      for (const mesh of p.meshes) {
+        const pos = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+        toFrame.multiplyMatrices(inv, mesh.matrixWorld);
+        for (let i = 0; i < pos.count; i += step) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(toFrame);
+          if (field([v.x, v.y, v.z]) > 0) box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld));
+        }
+      }
+    }
+    return box.isEmpty() ? null : box.getBoundingSphere(new THREE.Sphere());
   }
 
   minY(): number {
@@ -216,6 +265,10 @@ export class MechanismScene {
   /** Plays a motion (looping) on the assembled mechanism; null stops it and puts everything back. */
   playMotion(def: MotionDef | null): void {
     const m = this.motion;
+    if (m && m.def === def) {
+      m.t = 0; // the same one again: from its start
+      return;
+    }
     if (m) {
       m.def.pose(0, (id) => m.rigs.get(id), (id) => this.parts.get(id)?.content.children[0]);
       for (const [obj, parent] of m.moved) parent.add(obj);
@@ -251,10 +304,13 @@ export class MechanismScene {
     return this.motion?.def.id ?? null;
   }
 
-  /** Time within the playing motion's run (s), or null. */
+  /** Where the motion that plays now is (s), or null. */
   motionTime(): number | null {
-    return this.motion ? this.motion.t : null;
+    return this.motion?.t ?? null;
   }
+
+  private posedAt = NaN;
+  private stillFor = 0;
 
   /** Per-frame update. Returns true while something is still animating. */
   update(dt: number): boolean {
@@ -292,7 +348,11 @@ export class MechanismScene {
       this.ghost.mat.opacity = 0.28 + 0.18 * Math.sin(this.ghost.t * 5);
       animating = true;
     }
-    this.applyPose();
+    // Standing still (a paused model): nothing to place, once the parts that follow with a delay have settled.
+    const same = !animating && this.inputAngle === this.posedAt && this.explode === 0;
+    this.stillFor = same ? this.stillFor + dt : 0;
+    this.posedAt = this.inputAngle;
+    if (this.stillFor < 2) this.applyPose();
     return animating;
   }
 
@@ -394,6 +454,8 @@ export class MechanismScene {
   }
 
   setSection(on: boolean): void {
+    const stressed = this.stressed?.ids ?? null;
+    this.dressStress(null);
     this.sectionOn = on;
     const planes = on ? [this.plane] : null;
     for (const p of this.parts.values()) {
@@ -402,8 +464,29 @@ export class MechanismScene {
         s.mat.clipShadows = true;
         s.mat.needsUpdate = true;
       }
-      for (const c of p.caps) c.visible = on && !c.userData.skip;
+      if (on) p.caps ??= this.cutFaces(p);
+      for (const c of p.caps ?? []) c.visible = on;
     }
+    this.dressStress(stressed); // (cut like the rest)
+  }
+
+  /** Back faces rendered flat: under a clipping plane they read as a solid cut surface. */
+  private cutFaces(p: PartInstance): THREE.Mesh[] {
+    const out: THREE.Mesh[] = [];
+    p.meshes.forEach((m, i) => {
+      const { mat, transparent } = p.mats[i];
+      // See-through parts, and thin-shell models (no inside to show), get no cut face.
+      const own = mat.userData.own as { transparent: boolean } | undefined;
+      if ((own?.transparent ?? transparent) || mat.userData.noCap) return;
+      const capColor = capColorOf(mat);
+      const cap = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: capColor, side: THREE.BackSide, clippingPlanes: [this.plane] }));
+      cap.raycast = () => undefined;
+      cap.userData.isCap = true;
+      cap.userData.capColor = capColor;
+      m.add(cap);
+      out.push(cap);
+    });
+    return out;
   }
 
   /** Moves the cutting plane (scene units): it keeps the side where normal·p + constant ≥ 0. */
@@ -426,105 +509,180 @@ export class MechanismScene {
     }
   }
 
-  private stressSaved = new Map<THREE.MeshStandardMaterial, { color: THREE.Color; metalness: number; roughness: number; envMapIntensity: number }>();
+  private stressLook: StressLook | null = null;
+  /** The painted pieces: the built shape (shared by every scene of the model) with colours of its own. */
+  private readonly painted = new Map<THREE.Mesh, THREE.BufferGeometry>();
+  /** The parts painted now, with their built shapes. */
+  private stressed: { look: 'stress' | 'heat'; ids: Set<string>; built: Map<THREE.Mesh, THREE.BufferGeometry> } | null = null;
+  /** Counts the paintings: a newer one stops the one under way. */
+  private paintings = 0;
 
   /**
-   * Colours parts by a stress field (per vertex). `fields` maps part id → function of a point in the
-   * part's frame (body frame for rotating parts, world for static ones) → [r, g, b].
-   * Parts without a field are faded. Pass null to restore the normal look.
+   * Colours parts by a field (sRGB 0…1 at a point of the part's body frame) and fades the rest; null: the normal look.
+   * The look changes at once; the colours are worked out piece by piece, without holding up the page, and appear
+   * together when the promise is kept (false: a newer call has taken over). Until then the parts are plain grey, or
+   * keep the colours they had.
    */
-  paintStress(fields: Map<string, (p: [number, number, number]) => [number, number, number]> | null): void {
-    // `fields` return sRGB colours (0…1).
-    // Restore first.
-    for (const p of this.parts.values()) {
-      for (const m of p.meshes) {
-        if (m.geometry.getAttribute('color')) m.geometry.deleteAttribute('color');
-      }
-      // Cut faces go back to their part's own colour.
-      for (const c of p.caps) {
-        c.visible = this.sectionOn && !c.userData.skip;
-        const cm = c.material as THREE.MeshBasicMaterial;
-        cm.vertexColors = false;
-        cm.color.copy(c.userData.capColor as THREE.Color);
-        cm.needsUpdate = true;
-      }
-      for (const s of p.mats) {
-        const saved = this.stressSaved.get(s.mat);
-        if (saved) {
-          s.mat.color.copy(saved.color);
-          s.mat.metalness = saved.metalness;
-          s.mat.roughness = saved.roughness;
-          s.mat.envMapIntensity = saved.envMapIntensity;
-        }
-        s.mat.vertexColors = false;
-        s.mat.toneMapped = true;
-        s.mat.opacity = s.opacity;
-        s.mat.transparent = s.transparent;
-        s.mat.depthWrite = s.depthWrite;
-        (s.mat.emissive as THREE.Color | undefined)?.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
-        s.mat.needsUpdate = true;
-      }
-    }
-    this.stressSaved.clear();
-    if (!fields) return;
+  paintStress(fields: Map<string, StressColour> | null): Promise<boolean> {
+    // Fields return sRGB; WebGL vertex colours are linear.
+    return this.paint('stress', fields, (c, out, at) => {
+      out[at] = srgbToLinear(c[0]);
+      out[at + 1] = srgbToLinear(c[1]);
+      out[at + 2] = srgbToLinear(c[2]);
+      out[at + 3] = c[3] ?? 1;
+    });
+  }
 
+  /**
+   * The same for temperatures: every point keeps its place on a small map (0…1, 0…1; null: see-through), and the map
+   * alone is exchanged as the parts warm up (`setHeatMap`) – that is quick enough for every frame.
+   */
+  paintHeat(places: Map<string, (p: [number, number, number]) => [number, number] | null> | null): Promise<boolean> {
+    return this.paint('heat', places, (c, out, at) => {
+      if (c) out.set([c[0], c[1], 1, 1], at);
+      else out.set([0, 0, 0, SEE_THROUGH], at);
+    });
+  }
+
+  /** The map's colours: w × h pixels, sRGB with alpha, 0…255. */
+  setHeatMap(w: number, h: number, colours: Uint8Array): void {
+    (this.stressLook ??= new StressLook()).setHeatMap(w, h, colours);
+  }
+
+  private async paint<T>(look: 'stress' | 'heat', fields: Map<string, (p: [number, number, number]) => T> | null, write: (value: T, out: Float32Array, at: number) => void): Promise<boolean> {
+    const run = ++this.paintings;
+    if (!fields) {
+      this.dressStress(null);
+      return true;
+    }
+    const pieces: { mesh: THREE.Mesh; colors: Float32Array }[] = [];
+    const jobs: { field: (p: [number, number, number]) => T; toFrame: THREE.Matrix4; pos: THREE.BufferAttribute; colors: Float32Array; from: number }[] = [];
     this.root.updateMatrixWorld(true);
-    const v = new THREE.Vector3();
-    for (const [id, p] of this.parts) {
-      const field = fields.get(id);
-      if (!field) {
-        for (const s of p.mats) {
-          s.mat.transparent = true;
-          s.mat.opacity = Math.min(s.opacity, 0.12);
-          s.mat.depthWrite = false;
-          s.mat.needsUpdate = true;
-        }
-        // A faded part shows no cut face either.
-        for (const c of p.caps) c.visible = false;
-        continue;
-      }
+    for (const [id, field] of fields) {
+      const p = this.parts.get(id);
+      if (!p) continue;
       const frameInv = p.def.body ? this.bodies.get(p.def.body)!.pivot.matrixWorld.clone().invert() : new THREE.Matrix4();
       for (const mesh of p.meshes) {
-        const pos = mesh.geometry.getAttribute('position');
-        const colors = new Float32Array(pos.count * 3);
+        const pos = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const colors = new Float32Array(pos.count * 4);
         const toFrame = frameInv.clone().multiply(mesh.matrixWorld);
-        for (let i = 0; i < pos.count; i++) {
-          v.fromBufferAttribute(pos, i).applyMatrix4(toFrame);
-          // Fields return sRGB; WebGL vertex colours are linear.
-          const c = field([v.x, v.y, v.z]);
-          colors[3 * i] = srgbToLinear(c[0]);
-          colors[3 * i + 1] = srgbToLinear(c[1]);
-          colors[3 * i + 2] = srgbToLinear(c[2]);
-        }
-        mesh.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      }
-      // The cut faces share the geometry: they show the same colours, a shade darker.
-      for (const c of p.caps) {
-        const cm = c.material as THREE.MeshBasicMaterial;
-        cm.vertexColors = true;
-        cm.color.setRGB(0.72, 0.72, 0.72);
-        cm.needsUpdate = true;
-      }
-      for (const s of p.mats) {
-        this.stressSaved.set(s.mat, {
-          color: s.mat.color.clone(),
-          metalness: s.mat.metalness,
-          roughness: s.mat.roughness,
-          envMapIntensity: s.mat.envMapIntensity,
-        });
-        s.mat.vertexColors = true;
-        s.mat.toneMapped = false;
-        // Matte and slightly dimmed, so lit faces don't clip to white and the colours stay saturated.
-        s.mat.color.setRGB(0.8, 0.8, 0.8);
-        s.mat.metalness = 0;
-        s.mat.roughness = 0.88;
-        s.mat.envMapIntensity = 0.22;
-        s.mat.opacity = 1;
-        s.mat.transparent = false;
-        s.mat.depthWrite = true;
-        s.mat.needsUpdate = true;
+        for (let from = 0; from < pos.count; from += 2000) jobs.push({ field, toFrame, pos, colors, from });
+        pieces.push({ mesh, colors });
       }
     }
+    if (this.stressed?.look !== look || [...fields.keys()].some((id) => !this.stressed!.ids.has(id))) this.dressStress(new Set(fields.keys()), look);
+    const v = new THREE.Vector3();
+    await inSlices(
+      jobs,
+      ({ field, toFrame, pos, colors, from }) => {
+        for (let i = from; i < Math.min(pos.count, from + 2000); i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(toFrame);
+          write(field([v.x, v.y, v.z]), colors, 4 * i);
+        }
+      },
+      () => run === this.paintings,
+      8,
+    );
+    if (run !== this.paintings) return false;
+    for (const { mesh, colors } of pieces) {
+      const own = this.painted.get(mesh)!.getAttribute('color') as THREE.BufferAttribute;
+      own.copyArray(colors).needsUpdate = true;
+    }
+    return true;
+  }
+
+  /** The look of the stress view: these parts ready for their colours, the others faded; null: as before. */
+  private dressStress(ids: Set<string> | null, kind: 'stress' | 'heat' = 'stress'): void {
+    if (this.stressed) {
+      this.wear(null);
+      for (const [m, built] of this.stressed.built) m.geometry = built;
+      this.stressed = null;
+      this.dressCaps(null, false);
+    }
+    if (!ids) return;
+    const look = (this.stressLook ??= new StressLook());
+    const fieldOf = new Set([...ids].flatMap((id) => this.parts.get(id)?.meshes ?? []));
+    this.wear((own, mesh) => (mesh && fieldOf.has(mesh) ? (kind === 'heat' ? look.heat(own) : look.paint(own)) : look.fade(own, !mesh)), [], fieldOf);
+    const built = new Map<THREE.Mesh, THREE.BufferGeometry>();
+    for (const mesh of fieldOf) {
+      let painted = this.painted.get(mesh);
+      if (!painted) {
+        painted = new THREE.BufferGeometry().setIndex(mesh.geometry.index);
+        for (const [name, a] of Object.entries(mesh.geometry.attributes)) painted.setAttribute(name, a);
+        painted.setAttribute('color', new THREE.BufferAttribute(new Float32Array(mesh.geometry.getAttribute('position').count * 4).fill(0.4), 4));
+        painted.userData = { ...mesh.geometry.userData };
+        this.painted.set(mesh, painted);
+      }
+      if ((painted.userData.look ?? 'stress') !== kind) {
+        // (What the other look wrote there means nothing in this one: plain until the new values come.)
+        const own = painted.getAttribute('color') as THREE.BufferAttribute;
+        for (let i = 0; i < own.count; i++) kind === 'heat' ? own.setXYZW(i, 0, 0, 0, SEE_THROUGH) : own.setXYZW(i, 0.4, 0.4, 0.4, 1);
+        own.needsUpdate = true;
+        painted.userData.look = kind;
+      }
+      built.set(mesh, mesh.geometry);
+      mesh.geometry = painted;
+    }
+    this.stressed = { look: kind, ids, built };
+    this.dressCaps(ids, kind === 'stress');
+  }
+
+  /**
+   * The cut faces of the stress view: a painted part shows the same colours on its cut, a shade darker (`painted`),
+   * and a faded part shows no cut face; null: every cut in its part's own colour again.
+   */
+  private dressCaps(ids: Set<string> | null, painted: boolean): void {
+    for (const [id, p] of this.parts) {
+      for (const c of p.caps ?? []) {
+        const on = !!ids?.has(id);
+        const mat = c.material as THREE.MeshBasicMaterial;
+        c.visible = this.sectionOn && (!ids || on);
+        c.geometry = (c.parent as THREE.Mesh).geometry;
+        mat.vertexColors = on && painted;
+        if (mat.vertexColors) mat.color.setScalar(CAP_SHADE);
+        else mat.color.copy(c.userData.capColor as THREE.Color);
+        mat.needsUpdate = true;
+      }
+    }
+  }
+
+  /** What each mesh and part looked like before `wear`. */
+  private undressed: { mats: Map<THREE.Mesh, THREE.Material>; hidden: THREE.Object3D[] } | null = null;
+
+  /**
+   * Draws every part with one material (e.g. coloured by the pressure of the air on it), without the parts in `hidden`.
+   * Null: the parts' own materials again. Set the normal look first (no highlight, no stress field).
+   * Or a material for each: by the own one of the piece, or of a whole batch (then without a mesh). The pieces in
+   * `alone` stay out of the batches.
+   */
+  wear(material: THREE.Material | ((own: THREE.MeshStandardMaterial, mesh?: THREE.Mesh) => THREE.Material) | null, hidden: string[] = [], alone?: Set<THREE.Mesh>): void {
+    const was = this.undressed;
+    if (was) {
+      for (const [m, mat] of was.mats) m.material = mat;
+      for (const o of was.hidden) o.visible = true;
+      this.batch?.wear(null);
+      this.undressed = null;
+    }
+    if (!material) return;
+    const drawn = this.batch?.wear(material);
+    const now: NonNullable<MechanismScene['undressed']> = { mats: new Map(), hidden: [] };
+    for (const [id, p] of this.parts) {
+      if (hidden.includes(id) && p.wrapper.visible) {
+        p.wrapper.visible = false;
+        now.hidden.push(p.wrapper);
+      }
+      for (const m of p.meshes) {
+        if (drawn?.has(m) && !alone?.has(m)) continue;
+        now.mats.set(m, m.material as THREE.Material);
+        m.material = typeof material === 'function' ? material(m.material as THREE.MeshStandardMaterial, m) : material;
+      }
+    }
+    this.undressed = now;
+  }
+
+  /** The solid pieces of a part cast shadows, as built (its glass and decals never do). */
+  private castShadows(p: PartInstance, on: boolean): void {
+    p.meshes.forEach((m, i) => (m.castShadow = on && p.def.castShadow !== false && !p.mats[i].transparent));
   }
 
   /**
@@ -543,7 +701,7 @@ export class MechanismScene {
         s.transparent = ghost || own.transparent;
         s.depthWrite = ghost ? false : own.depthWrite;
       }
-      for (const m of p.meshes) m.castShadow = p.def.castShadow !== false && state === 'shown' && !p.mats[0]?.transparent;
+      this.castShadows(p, state === 'shown');
     }
     if (this.highlighted) this.highlight(this.highlighted);
     else this.focus(this.focusIds);
@@ -562,7 +720,7 @@ export class MechanismScene {
         (s.mat.emissive as THREE.Color | undefined)?.copy((s.mat.userData.glow as THREE.Color | undefined) ?? BLACK);
         s.mat.needsUpdate = true;
       }
-      for (const m of p.meshes) m.castShadow = p.def.castShadow !== false && keep && !p.mats[0]?.transparent;
+      this.castShadows(p, keep);
     }
   }
 
@@ -589,7 +747,7 @@ export class MechanismScene {
         }
         s.mat.needsUpdate = true;
       }
-      for (const m of p.meshes) m.castShadow = p.def.castShadow !== false && (id === null || pid === id) && !p.mats[0]?.transparent;
+      this.castShadows(p, id === null || pid === id);
     }
   }
 
@@ -777,6 +935,17 @@ export class MechanismScene {
     this.applyPose();
   }
 
+  /** The same for many parts at once, without the move. */
+  setInstalledAll(ids: string[], installed: (id: string) => boolean): void {
+    for (const id of ids) {
+      const p = this.parts.get(id);
+      if (!p) continue;
+      p.wrapper.visible = installed(id);
+      p.away = p.awayTarget = 0;
+    }
+    this.applyPose();
+  }
+
   /** Assembly game: translucent pulsing preview of where a part goes. */
   showGhost(id: string | null): THREE.Object3D | null {
     if (this.ghost) {
@@ -794,8 +963,12 @@ export class MechanismScene {
       opacity: 0.35,
       depthWrite: false,
     });
-    const content = new THREE.Group();
-    content.add(p.def.build({ materials: createGhostKit(mat) }));
+    let content: THREE.Object3D;
+    if (this.shared) {
+      // The built part again, all in the ghost's material.
+      content = copyPart(lightPart(this.mech, p.def));
+      for (const m of meshesOf(content)) m.material = mat;
+    } else content = new THREE.Group().add(p.def.build({ materials: createGhostKit(mat) }));
     const obj = new THREE.Group();
     obj.add(content);
     obj.userData.ghostFor = id;
@@ -821,6 +994,11 @@ export class MechanismScene {
   }
 
   dispose(): void {
+    void this.paintStress(null);
+    this.stressLook?.dispose();
+    this.wear(null);
+    this.batch?.dispose();
+    this.batch = null;
     this.showGhost(null);
     this.idTarget?.dispose();
     this.idMats.forEach((m) => m.dispose());

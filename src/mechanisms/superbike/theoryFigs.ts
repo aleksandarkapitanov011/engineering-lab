@@ -84,10 +84,9 @@ export const P = (x: number, y: number, z = 0): THREE.Vector3 => new THREE.Vecto
 
 /** The bike (light look) with only the `keep` parts shown (all of them when omitted). */
 export function bike(c: Fig3DContext, keep?: string[]): MechanismScene {
-  const s = new MechanismScene(superbike, c.kit, true, true);
-  if (keep) for (const [id, p] of s.parts) p.wrapper.visible = keep.includes(id);
+  const s = MechanismScene.light(superbike, keep);
   s.update(0);
-  c.scene.add(s.root);
+  s.addTo(c.scene);
   return s;
 }
 

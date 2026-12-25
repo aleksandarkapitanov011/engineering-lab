@@ -413,6 +413,159 @@ export interface StressDef {
   evaluate(values: Record<string, number>, inputRpm: number, bodyAngles: Record<string, number>): StressResult;
 }
 
+/** What the flow section shows now. */
+export interface FlowState {
+  /** km/h. */
+  speed: number;
+  /** Id of a FlowView. */
+  view: string;
+  /** One colour scale for every speed (the colours grow with it), or a scale that follows the speed. */
+  fixed: boolean;
+  /** Streamlines shown. */
+  lines: boolean;
+}
+
+/** One picture of the flow (e.g. the pressure on the surface, a slice of the speed). */
+export interface FlowView {
+  id: string;
+  label: LText;
+  hint?: LText;
+  camera: { dir: Vec3; target: Vec3; radius: number };
+}
+
+/** A colour scale: labels spread evenly from the first colour to the last. */
+export interface FlowLegend {
+  title: LText;
+  labels: string[];
+}
+
+export interface FlowResult {
+  legends: FlowLegend[];
+  /** The two main ones first: they stand right under the speed. */
+  values: LabValue[];
+  warnings: LabWarning[];
+  plots: StressPlot[];
+}
+
+/** The flow in 3D. `skin` is worn by every part of the model; the parts in `hidden` are not drawn meanwhile. */
+export interface FlowOverlay3D {
+  object: THREE.Object3D;
+  skin: THREE.Material;
+  hidden: string[];
+  set(state: FlowState): void;
+  /** Where the model stands (it may be lifted onto its floor). */
+  place(origin: THREE.Vector3): void;
+  /** Returns true while something moves. */
+  update(dt: number): boolean;
+  dispose(): void;
+}
+
+/** Optional flow analysis (CFD) of the air round the mechanism, at the speed the user picks. */
+export interface FlowDef {
+  title: LText;
+  intro: LText;
+  /** How it was calculated and what is simplified (after `load`). */
+  note(): LText;
+  speed: LabParam;
+  views: FlowView[];
+  /** Whether a view starts with streamlines. */
+  lines(view: string): boolean;
+  /** How many times slower than real the marks on the streamlines move. */
+  slowed: number;
+  /** The file with the calculated flow (kept with the model by its Download button). */
+  file: string;
+  /** Fetches it, when the section is first opened. */
+  load(): Promise<void>;
+  /** After `load`. */
+  evaluate(state: FlowState): FlowResult;
+  createOverlay(): FlowOverlay3D;
+}
+
+/** A part shown by its temperature: where on the temperature map (0…1, 0…1) a point of its body frame falls; null: not worked out. */
+export interface HeatField {
+  partId: string;
+  place(p: Vec3): [number, number] | null;
+}
+
+/** A plot of the heat section. `moving`: it changes with the time (s) shown, so it is drawn again and again while that runs. */
+export interface HeatPlot {
+  label: LText;
+  moving: boolean;
+  draw(ctx: CanvasRenderingContext2D, w: number, h: number, colour: (t: number) => string, time: number): void;
+}
+
+/** One calculated case: temperatures over time. */
+export interface HeatRun {
+  /** Length, and the moment shown first, s. */
+  duration: number;
+  start: number;
+  /** Temperatures (°C) at the two ends of the colour scale. */
+  range: [number, number];
+  /** The same array as long as the parts stay the same: only the map is exchanged then. */
+  fields: HeatField[];
+  map: { w: number; h: number };
+  /** Fills the map (row by row, °C) for a moment. */
+  temperatures(time: number, out: Float32Array): void;
+  /** Numbers at a moment, and of the whole case. */
+  now(time: number): LabValue[];
+  values: LabValue[];
+  warnings: LabWarning[];
+  plots: HeatPlot[];
+  /** Takes a little longer: asked for after the rest is shown and `prepare` is done. */
+  checks(): StrengthCheck[];
+}
+
+/** Optional heat analysis: how parts warm up and cool down. */
+export interface HeatDef {
+  title: LText;
+  /** One at a time is chosen in the panel; the first is shown at once. */
+  cases: HeatCase[];
+}
+
+export interface HeatCase {
+  id: string;
+  label: LText;
+  intro: LText;
+  /** How it was calculated and what is simplified. */
+  note: LText;
+  params: LabParam[];
+  /** The camera looks at the warm parts from here. */
+  dir: Vec3;
+  /** What the checks and the still plots need once, whatever the parameters: worked out step by step, so the page goes on. */
+  prepare?(): Iterable<void>;
+  /** `bodyAngles`: as the kinematic bodies stand now (rad) – the parts are coloured where they are. */
+  run(values: Record<string, number>, bodyAngles: Record<string, number>): HeatRun;
+}
+
+/** What a setting does, worked out for the chosen group of a SetupDef. */
+export interface SetupRun {
+  values: LabValue[];
+  /** The verdict in plain words. */
+  warnings: LabWarning[];
+  /** `time` of a moving plot is the time of the motion (s, 0 … its duration). */
+  plots: HeatPlot[];
+}
+
+/**
+ * Optional setup tool: things its user sets on the finished machine (springs, screws, a load) and a motion that shows
+ * what they do. Unlike the parameter lab the machine itself stays the same.
+ */
+export interface SetupDef {
+  title: LText;
+  intro: LText;
+  /** How it was calculated and what is simplified. */
+  note: LText;
+  /** Settings of one group (e.g. the front, the rear) are shown at a time, then those they share. Ids are unique over all of them. */
+  groups: { id: string; label: LText; params: LabParam[] }[];
+  params: LabParam[];
+  presets: LabPreset[];
+  /** Plays while the section is open: it shows the values of the last `run`. */
+  motion: MotionDef;
+  /** The camera looks at `target` from here; `zoom` > 1 brings it nearer than the whole-model views. */
+  view: { dir: Vec3; target: Vec3; zoom: number };
+  run(values: Record<string, number>, group: string): SetupRun;
+}
+
 /** Pose override of a kinematic body (e.g. a mounting error): where its axis is and an extra rotation. */
 export interface BodyPose {
   /** A point on the axis (world, mm). */
@@ -546,10 +699,16 @@ export interface Mechanism {
   fatigue?: StudyDef;
   /** Optional stress analysis that colours the parts. */
   stress?: StressDef;
+  /** Optional flow analysis (CFD) of the air round it. */
+  flow?: FlowDef;
+  /** Optional heat analysis: parts that warm up and cool down. */
+  heat?: HeatDef;
   /** Optional close-up of the working zone with a live overlay. */
   closeUp?: CloseUpDef;
   /** Optional parameter lab for the Model tab. */
   lab?: LabDef;
+  /** Optional setup tool: settings, a verdict and a motion that shows what they do. */
+  setup?: SetupDef;
   /** Motions the Model tab can play (e.g. the suspension over a bump). */
   motions?: MotionDef[];
   /** Buttons that make groups of parts see-through or take them off (e.g. the fairings of a motorcycle). */
@@ -563,7 +722,7 @@ export interface Mechanism {
   preload?(onProgress?: (loaded: number, total: number) => void): Promise<void>;
   /** Short facts about the mechanism, shown while its model loads. */
   loadingTips?: LText[];
-  /** Author of a model taken from elsewhere (e.g. a CC BY licence): shown with a link in the Model tab. */
+  /** Author of a model taken from elsewhere (e.g. a CC BY licence): shown with a link under “Licences” on the home screen. */
   credit?: { text: LText; href: string };
   /** Optional forces & strength check for the Model tab. */
   forces?: ForcesDef;

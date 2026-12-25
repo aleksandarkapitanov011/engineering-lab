@@ -7,8 +7,12 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Vec3 } from '../core/types';
 import type { Theme } from '../core/storage';
+import { compileScene } from './batch';
 import { isMobileDevice, studioEnvironment, studioFloor } from './cinematic';
 import { StudioPost } from './post';
+import { Pace, shadowGap } from './pace';
+import { onPicture } from './pictures';
+import { breathe } from './slices';
 
 /**
  * Quality steps of the studio view, best first. The viewer starts at the step this device managed last time
@@ -16,15 +20,16 @@ import { StudioPost } from './post';
  * keep moving smoothly without going soft.
  */
 const QUALITY = [
-  { post: true, bloomScale: 1, maxRatio: 2 },
-  { post: true, bloomScale: 0.5, maxRatio: 2 },
-  { post: true, bloomScale: 0.5, maxRatio: 1.5 },
-  { post: false, bloomScale: 0, maxRatio: 1.5 },
+  { post: true, maxRatio: 2 },
+  { post: true, maxRatio: 1.5 },
+  { post: false, maxRatio: 1.5 },
 ] as const;
 // Never below 1.5 pixels per CSS pixel: at 1 a phone's picture is soft and the highlights smear. Phones keep
-// their detail and aim at a steady 30 frames a second instead (see judgeFrameRate). The key is new so that
-// phones which stepped down to the old blurry step start again from the top.
-const QUALITY_KEY = 'el-gfx-quality-v2';
+// their detail and aim at a steady 30 frames a second instead (see judgeFrameRate and pace.ts). The key is new so
+// that phones which stepped down when the glow cost twice as much start again from the top.
+const QUALITY_KEY = 'el-gfx-quality-v3';
+/** How long the studio waits for its light and floor pictures before a plain stand-in, ms. */
+const MAPS_PATIENCE = 2500;
 const savedQuality = (): number => {
   try {
     const q = Number(localStorage.getItem(QUALITY_KEY));
@@ -87,7 +92,7 @@ export class Viewer {
     null;
   private readonly ro: ResizeObserver;
   private grid: THREE.GridHelper | null = null;
-  private envTex: THREE.Texture;
+  private envTex: THREE.Texture | null = null;
   private down: { x: number; y: number; time: number; id: number } | null = null;
   private multiTouch = false;
   private disposed = false;
@@ -108,20 +113,33 @@ export class Viewer {
   /** Recent intervals between frames drawn one after another (ms), to judge the frame rate. */
   private frameTimes: number[] = [];
   private lastDraw = 0;
-  /** Phones: the animation runs at 30 frames a second (the eye barely tells, the GPU has twice the time). */
+  /** The studio view and the light one: a phone may keep up with 60 frames a second only in the second. */
+  private readonly pace = new Pace();
+  private readonly litePace = new Pace();
+  /** Something that lasts only a moment is moving (a motion, a run of the heat): phones draw it at 60, if they can. */
+  brisk = false;
+  /** The last step of the loop left something moving; the view itself moved. */
+  private running = false;
+  private turned = false;
+  /** The shadow no longer fits the model; when it was last drawn, and whether parts were moving then. */
+  private shadowOld = true;
+  private lastShadow = 0;
+  private partsMoved = false;
+  /** Phones draw a running animation at an even pace (see pace.ts). */
   private readonly mobile = isMobileDevice();
   /** The user is turning or zooming the view: draw every frame, so it follows the finger. */
   private interacting = false;
   /** When the quality last stepped down, and how many judged windows in a row were fast enough to step up. */
   private steppedDownAt = 0;
   private fastWindows = 0;
-  private drawn = 0;
 
   constructor(
-    private readonly host: HTMLElement,
+    private host: HTMLElement,
     theme: Theme,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // (Asking for shader errors makes the page wait for the graphics card, once per shader.)
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.setPixelRatio(this.liteRatio());
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -141,14 +159,10 @@ export class Viewer {
     this.controls.minDistance = 60;
     this.controls.maxDistance = 1200;
     this.controls.maxPolarAngle = Math.PI * 0.52;
-    this.controls.addEventListener('change', () => this.requestRender());
+    this.controls.addEventListener('change', () => (this.needsRender = this.turned = true));
     this.controls.addEventListener('start', () => (this.interacting = true));
     this.controls.addEventListener('end', () => (this.interacting = false));
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
-    this.scene.environment = this.envTex;
     this.scene.environmentIntensity = 0.85;
 
     this.setupLights();
@@ -164,6 +178,65 @@ export class Viewer {
     this.canvas.addEventListener('touchstart', this.onTouch, { passive: true });
 
     this.raf = requestAnimationFrame(this.loop);
+  }
+
+  /** One made ahead by `prepare`, waiting for a tab. */
+  private static spare: Viewer | null = null;
+
+  /**
+   * Makes a viewer while a model still downloads: the graphics context and the light take a while on a phone. The
+   * next `take` gets it; `drop` when nobody will.
+   */
+  static async prepare(theme: Theme): Promise<void> {
+    await breathe();
+    if (Viewer.spare) return;
+    try {
+      Viewer.spare = new Viewer(document.createElement('div'), theme);
+    } catch {
+      return; // No WebGL: the tab will say so.
+    }
+    const v = Viewer.spare;
+    v.pause();
+    await breathe();
+    if (v.disposed) return;
+    v.roomLight();
+    // (One in a turn: the needle of the loading screen keeps moving.)
+    let last = Promise.resolve();
+    onPicture((t) => {
+      last = last.then(breathe).then(() => {
+        if (!v.disposed) v.renderer.initTexture(t);
+      });
+    });
+  }
+
+  /** A viewer in `host`: the one made ahead, or a new one. */
+  static take(host: HTMLElement, theme: Theme): Viewer {
+    const v = Viewer.spare;
+    if (!v) return new Viewer(host, theme);
+    Viewer.spare = null;
+    onPicture(null);
+    v.ro.unobserve(v.host);
+    v.host = host;
+    host.appendChild(v.canvas);
+    v.ro.observe(host);
+    if (v.theme !== theme) v.setTheme(theme);
+    v.resume();
+    return v;
+  }
+
+  static drop(): void {
+    onPicture(null);
+    Viewer.spare?.dispose();
+    Viewer.spare = null;
+  }
+
+  /** The reflections of the light view (made in `warmUp`: they take a while). */
+  private roomLight(): THREE.Texture {
+    if (this.envTex) return this.envTex;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    return this.envTex;
   }
 
   private setupLights(): void {
@@ -228,10 +301,7 @@ export class Viewer {
     const shadowObj = this.scene.getObjectByName('floor-shadow');
     if (on) {
       this.cinema = true;
-      if (!this.studioEnv) {
-        this.studioEnv = studioEnvironment(this.renderer);
-        void this.loadStudioMaps();
-      }
+      this.studioMaps ??= this.loadStudioMaps(); // (`warmUp` waits for them)
       this.scene.environment = this.studioEnv;
       this.scene.environmentIntensity = 0.7;
       this.scene.background = new THREE.Color('#060708');
@@ -265,7 +335,7 @@ export class Viewer {
     } else {
       this.cinema = false;
       this.frameTimes = [];
-      this.scene.environment = this.envTex;
+      this.scene.environment = this.roomLight();
       this.scene.environmentIntensity = 0.85;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.05;
@@ -327,6 +397,7 @@ export class Viewer {
       this.post = null;
     }
     this.frameTimes = [];
+    this.pace.restart();
     this.resize();
   }
 
@@ -339,7 +410,10 @@ export class Viewer {
     return Math.min(window.devicePixelRatio || 1, LITE_RATIOS[this.liteQuality]);
   }
 
-  /** The light view's own judge: only the pixel ratio steps (below ~40 fps down, above ~55 fps up again). */
+  /**
+   * The light view's own judge: only the pixel ratio steps (below ~40 fps down, above ~55 fps up again; on phones,
+   * where the animation runs at 30 fps on purpose, below ~26 and above ~29.5).
+   */
   private judgeLite(ms: number): void {
     const f = this.frameTimes;
     f.push(ms);
@@ -347,11 +421,12 @@ export class Viewer {
     const median = [...f].sort((a, b) => a - b)[45];
     f.length = 0;
     let q = this.liteQuality;
-    if (median > 1000 / 40 && q < LITE_RATIOS.length - 1) {
+    const [slow, fast] = this.mobile ? [1000 / 26, 1000 / 29.5] : [1000 / 40, 1000 / 55];
+    if (median > slow && q < LITE_RATIOS.length - 1) {
       q++;
       this.steppedDownAt = performance.now();
       this.fastWindows = 0;
-    } else if (median <= 1000 / 55) {
+    } else if (median <= fast) {
       this.fastWindows++;
       if (q > 0 && this.fastWindows >= 3 && performance.now() - this.steppedDownAt > 45000) {
         q--;
@@ -371,16 +446,18 @@ export class Viewer {
 
   private judgeFrameRate(ms: number): void {
     if (!this.cinema) {
+      if (this.lively && !this.interacting) this.litePace.drawn(ms);
       this.judgeLite(ms);
       return;
     }
+    if (!this.interacting) this.pace.drawn(ms);
     const f = this.frameTimes;
     f.push(ms);
     if (f.length < 90) return;
     const sorted = [...f].sort((a, b) => a - b);
     f.length = 0;
     const median = sorted[45];
-    // Phones draw the animation at 30 fps on purpose: they step down only below ~27 fps.
+    // Phones may draw the animation at 30 fps on purpose: they step down only below ~27 fps.
     const slow = this.mobile ? 1000 / 27 : 1000 / 42;
     const fast = this.mobile ? 1000 / 29.5 : 1000 / 55;
     if (median <= slow) {
@@ -420,12 +497,25 @@ export class Viewer {
     this.requestRender();
   }
 
-  /** Keep the procedural studio usable during loading and on devices without texture decoding. */
+  /**
+   * The light and the floor of the studio, before its first frame: made once, from the pictures shipped with the app.
+   * A plain studio built here stands in for them when they cannot be had, or while they take long to come.
+   */
+  private async studioLight(): Promise<void> {
+    this.studioMaps ??= this.loadStudioMaps();
+    await Promise.race([this.studioMaps, new Promise((r) => window.setTimeout(r, MAPS_PATIENCE))]);
+    if (this.disposed || !this.cinema) return;
+    this.studioEnv ??= studioEnvironment(this.renderer);
+    this.scene.environment = this.studioEnv;
+  }
+  private studioMaps: Promise<void> | null = null;
+
   private async loadStudioMaps(): Promise<void> {
     try {
       const maps = await import('./studio/maps');
       if (this.disposed) return;
       const [lighting, floor] = await Promise.allSettled([maps.reflections(), maps.floorFinish(this.renderer)]);
+      await breathe();
       if (this.disposed) {
         if (lighting.status === 'fulfilled') lighting.value.dispose();
         if (floor.status === 'fulfilled') floor.value.dispose();
@@ -433,7 +523,10 @@ export class Viewer {
       }
       if (lighting.status === 'fulfilled') {
         this.studioEnv?.dispose();
-        this.studioEnv = lighting.value;
+        const pmrem = new THREE.PMREMGenerator(this.renderer);
+        this.studioEnv = pmrem.fromEquirectangular(lighting.value).texture;
+        pmrem.dispose();
+        lighting.value.dispose();
         if (this.cinema) this.scene.environment = this.studioEnv;
       } else console.warn('Studio lighting unavailable', lighting.reason);
       if (floor.status === 'fulfilled') {
@@ -518,7 +611,7 @@ export class Viewer {
   }
 
   requestRender(): void {
-    this.needsRender = true;
+    this.needsRender = this.shadowOld = true;
   }
 
   /** Stops drawing (the view is hidden) and keeps everything on the GPU, for `resume`. */
@@ -650,7 +743,7 @@ export class Viewer {
     const w = Math.max(1, this.host.clientWidth);
     const h = Math.max(1, this.host.clientHeight);
     this.renderer.setSize(w, h, false);
-    this.post?.setSize(w, h, this.renderer.getPixelRatio(), QUALITY[this.quality].bloomScale);
+    this.post?.setSize(w, h, this.renderer.getPixelRatio());
     this.camera.aspect = w / h;
     const shift = this.insetBottom - this.insetTop;
     if (shift !== 0 && h - Math.abs(shift) > 60) {
@@ -665,13 +758,23 @@ export class Viewer {
     this.requestRender();
   }
 
+  private get lively(): boolean {
+    return this.cinema || this.brisk || !!this.tween;
+  }
+
   private loop = (now: number): void => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
+    // Phones: the view follows the finger (and glides after it) at full rate, and a single change (a tap, a colour)
+    // is drawn at once; an animation keeps its pace, and nothing is worked out for the refreshes between.
+    if (this.mobile && this.running && !this.interacting && !this.needsRender && now - this.lastDraw < (this.cinema ? this.pace : this.litePace).gap(this.lively)) return;
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     let active = false;
     for (const h of this.handlers) if (h(dt)) active = true;
+    // The shadow changes with the moving parts, not with the view: the camera does not move the light.
+    if (this.partsMoved && !active) this.shadowOld = true; // (where they stopped)
+    this.partsMoved = active;
     if (this.tween) {
       const tw = this.tween;
       tw.t = Math.min(1, tw.t + dt / tw.dur);
@@ -682,19 +785,18 @@ export class Viewer {
       active = true;
     }
     // Damping keeps emitting 'change' while the camera settles.
+    this.turned = false;
     this.controls.update(dt);
-    // Phones: the running animation is drawn at 30 fps (a frame every other refresh); the view still follows
-    // the finger at full rate, and a single change (a tap, a colour) is drawn at once.
-    const capped = this.mobile && this.cinema && active && !this.interacting && !this.needsRender && now - this.lastDraw < 30;
-    if ((active || this.needsRender) && !capped && !this.warming) {
+    this.running = active || (this.controls.autoRotate && this.turned);
+    if (this.turned && !this.controls.autoRotate) this.running = false;
+    if ((active || this.needsRender) && this.ready && !this.warming) {
       this.needsRender = false;
-      // Phones: the shadow (the whole model drawn again from the light) is renewed every other frame; it only
-      // changes with the moving parts, and the camera does not move the light.
-      // The light view renews it every third frame everywhere (the spinning parts barely change it).
-      if (!this.cinema || this.mobile) {
-        this.renderer.shadowMap.autoUpdate = false;
-        if (this.drawn++ % (this.cinema ? 2 : 3) === 0 || !active) this.renderer.shadowMap.needsUpdate = true;
-      } else this.renderer.shadowMap.autoUpdate = true;
+      this.renderer.shadowMap.autoUpdate = false;
+      if (this.shadowOld || (this.partsMoved && now - this.lastShadow >= shadowGap(this.cinema, this.mobile))) {
+        this.shadowOld = false;
+        this.lastShadow = now;
+        this.renderer.shadowMap.needsUpdate = true;
+      }
       if (this.post) this.post.render();
       else this.renderer.render(this.scene, this.camera);
       const gap = now - this.lastDraw;
@@ -705,19 +807,37 @@ export class Viewer {
 
   /** While the shaders of a new scene compile (warmUp), nothing is drawn: the page stays responsive. */
   private warming: Promise<void> | null = null;
+  /** Warmed up once; nothing is drawn before that. */
+  private ready = false;
 
   /**
-   * Compiles the shaders of everything in the scene without blocking the page (in parallel where the GPU driver
-   * offers it), then draws. Call after a model is built: the first frame then comes without the long stall of
-   * compiling dozens of programs in one go.
+   * Prepares the light, the shaders and the pictures of everything in the scene without blocking the page, then
+   * draws. Call after a model is built, always the first time: the first frame then comes without a long stall.
    */
   warmUp(): Promise<void> {
     if (this.warming) return this.warming;
     const done = (): void => {
       this.warming = null;
+      this.ready = true;
       this.requestRender();
     };
-    this.warming = this.renderer.compileAsync(this.scene, this.camera).then(done, done);
+    const alive = (): boolean => !this.disposed;
+    const work = async (): Promise<void> => {
+      if (!this.cinema) {
+        if (!this.envTex) await breathe();
+        if (alive()) this.scene.environment = this.roomLight();
+        await breathe();
+      } else {
+        // The light comes from a file: meanwhile the shaders get ready with the light of the plain view in its place
+        // (they are the same for both).
+        this.post?.warm();
+        this.scene.environment = this.studioEnv ?? this.roomLight();
+      }
+      const light = this.cinema ? this.studioLight() : null;
+      if (alive()) await compileScene(this.renderer, this.scene, this.camera, this.post?.sceneTarget, alive, 50);
+      await light;
+    };
+    this.warming = work().then(done, done);
     return this.warming;
   }
 
@@ -741,7 +861,7 @@ export class Viewer {
     this.post?.dispose();
     this.studioEnv?.dispose();
     this.floorFinish?.dispose();
-    this.envTex.dispose();
+    this.envTex?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.canvas.remove();

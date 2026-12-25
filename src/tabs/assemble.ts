@@ -16,6 +16,7 @@ import { renderThumbnails } from '../three/thumbnails';
 import { h, fromHTML, pulseClass, capturePointer } from '../ui/dom';
 import { icons } from '../ui/icons';
 import { showDialog } from '../ui/sheet';
+import { breathe } from '../three/slices';
 
 const REWARD_RPM = 600;
 const DROP_RADIUS_PX = 110;
@@ -66,6 +67,8 @@ function createAssembleTab(mech: Mechanism, ctx: AppContext): TabView {
   let scene: MechanismScene | null = null;
   let radius = 100;
   const cleanups: (() => void)[] = [];
+  /** Counts the openings of the tab: one that was left stops preparing its 3D view. */
+  let visit = 0;
   const scoreKey = (): string => (mode === 'assemble' ? mech.id : `${mech.id}:dis`);
 
   // ----- DOM -----
@@ -318,7 +321,7 @@ function createAssembleTab(mech: Mechanism, ctx: AppContext): TabView {
     if (!scene) return;
     scene.setFrozen([]);
     scene.highlight(null);
-    for (const id of stepIds) scene.setInstalled(id, engine.isInstalled(id));
+    scene.setInstalledAll(stepIds, (id) => engine.isInstalled(id));
   };
 
   const reset = (): void => {
@@ -432,51 +435,11 @@ function createAssembleTab(mech: Mechanism, ctx: AppContext): TabView {
     el,
     activate() {
       if (viewer) return;
-      if (!webglAvailable()) {
-        viewport.replaceChildren(h('p', { class: 'webgl-error' }, t('webglError')));
-        return;
-      }
-      viewer = new Viewer(viewport, ctx.theme());
-      viewer.setInsets(70, 0);
-      scene = new MechanismScene(mech);
-      viewer.scene.add(scene.root);
-      const sphere = scene.boundingSphere();
-      radius = sphere.radius * 0.95;
-      viewer.setFloor(scene.minY(), 700, [sphere.center.x, 0, sphere.center.z]);
-      viewer.viewFrom(mech.camera.views.iso, mech.camera.target, radius, false);
-      for (const id of stepIds) scene.setInstalled(id, engine.isInstalled(id));
-      if (selected) {
-        if (mode === 'assemble') scene.showGhost(selected);
-        else scene.highlight(selected);
-      }
-      const s = scene;
-      const v = viewer;
-      cleanups.push(
-        v.addFrameHandler((dt) => {
-          if (reward) s.advance(dt, REWARD_RPM, 1 / 30);
-          const anim = s.update(dt);
-          if (selected) positionPlaceBtn();
-          return anim || reward;
-        }),
-        v.onTap((e) => {
-          if (mode === 'assemble') {
-            if (selected && nearGhost(e.clientX, e.clientY)) attempt(selected);
-            return;
-          }
-          // Disassembly: tap the part itself.
-          const hit = v.raycast(e.clientX, e.clientY, s.pickables())[0];
-          const id = hit ? s.partIdOf(hit.object) : null;
-          if (id && stepIds.includes(id) && engine.isInstalled(id)) attempt(id);
-        }),
-        ctx.onThemeChange((th) => v.setTheme(th)),
-      );
-      renderThumbnails(mech, stepIds, (id, url) => {
-        const img = cards.get(id)?.querySelector('img');
-        if (img) img.src = url;
-      });
       updateHud();
+      void open();
     },
     deactivate() {
+      visit++;
       cleanups.splice(0).forEach((f) => f());
       scene?.dispose();
       viewer?.dispose();
@@ -488,6 +451,61 @@ function createAssembleTab(mech: Mechanism, ctx: AppContext): TabView {
       window.clearTimeout(hintTimer);
     },
   };
+
+  /** Shows the tray at once and the 3D view after it, step by step: on a phone together they freeze the page. */
+  async function open(): Promise<void> {
+    const mine = ++visit;
+    const left = async (): Promise<boolean> => {
+      await breathe();
+      return mine !== visit;
+    };
+    if (!webglAvailable()) {
+      viewport.replaceChildren(h('p', { class: 'webgl-error' }, t('webglError')));
+      return;
+    }
+    renderThumbnails(mech, stepIds, (id, url) => {
+      const img = cards.get(id)?.querySelector('img');
+      if (img) img.src = url;
+    });
+    if (await left()) return;
+    const v = (viewer = Viewer.take(viewport, ctx.theme()));
+    cleanups.push(ctx.onThemeChange((th) => v.setTheme(th)));
+    v.setInsets(70, 0);
+    if (await left()) return;
+    // A big loaded model: the parts the Model tab has built already, in its light look.
+    const s = mech.preload ? MechanismScene.light(mech) : new MechanismScene(mech);
+    if (await left()) return s.dispose();
+    s.addTo(v.scene);
+    scene = s;
+    const sphere = s.boundingSphere();
+    radius = sphere.radius * 0.95;
+    v.setFloor(s.minY(), 700, [sphere.center.x, 0, sphere.center.z]);
+    v.viewFrom(mech.camera.views.iso, mech.camera.target, radius, false);
+    s.setInstalledAll(stepIds, (id) => engine.isInstalled(id));
+    if (selected) {
+      if (mode === 'assemble') s.showGhost(selected);
+      else s.highlight(selected);
+    }
+    cleanups.push(
+      v.addFrameHandler((dt) => {
+        if (reward) s.advance(dt, REWARD_RPM, 1 / 30);
+        const anim = s.update(dt);
+        if (selected) positionPlaceBtn();
+        return anim || reward;
+      }),
+      v.onTap((e) => {
+        if (mode === 'assemble') {
+          if (selected && nearGhost(e.clientX, e.clientY)) attempt(selected);
+          return;
+        }
+        // Disassembly: tap the part itself.
+        const hit = v.raycast(e.clientX, e.clientY, s.pickables())[0];
+        const id = hit ? s.partIdOf(hit.object) : null;
+        if (id && stepIds.includes(id) && engine.isInstalled(id)) attempt(id);
+      }),
+    );
+    void v.warmUp();
+  }
 }
 
 export const assembleTab: TabSpec = {

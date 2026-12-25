@@ -69,7 +69,7 @@ Document any unsupported feature explicitly. Do not invent results for missing p
    frame rate while moving and any performance regressions that were measured.
 5. Repair each defect and rerun affected checks. Before every commit run `npx vitest run` and
    `npm run build` on the final changes. Keep one visible improvement per commit. Include relevant
-   docs and tests. Never push without the owner's instruction.
+   docs and tests. Push your own branch; never `main` without the owner's word.
 
 ## 5. Handoff
 

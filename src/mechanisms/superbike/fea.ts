@@ -11,7 +11,7 @@
  * Units: mm, N, MPa.
  */
 import type { LText } from '../../core/types';
-import { solvePlaneStress, type FemResult, type Material2D, type Mesh2D } from '../../core/fem2d';
+import { holdPlateInSteps, type FemResult, type HeldPlate, type Material2D, type Mesh2D } from '../../core/fem2d';
 import { fmt, lt } from '../../i18n';
 
 export type Pt = [number, number];
@@ -42,7 +42,7 @@ export interface PlateMesh extends Mesh2D {
 
 const TAU = Math.PI * 2;
 
-function insidePoly(x: number, y: number, poly: Pt[]): boolean {
+export function insidePoly(x: number, y: number, poly: Pt[]): boolean {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, yi] = poly[i];
@@ -53,25 +53,30 @@ function insidePoly(x: number, y: number, poly: Pt[]): boolean {
 }
 
 /** Nearest point of a closed polygon to (x, y), and its distance. */
-function nearestOnPoly(x: number, y: number, poly: Pt[]): { p: Pt; d: number } {
-  let best: Pt = poly[0];
+export function nearestOnPoly(x: number, y: number, poly: Pt[]): { p: Pt; d: number } {
+  let px = poly[0][0];
+  let py = poly[0][1];
   let bd = Infinity;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [ax, ay] = poly[j];
-    const [bx, by] = poly[i];
+  let [ax, ay] = poly[poly.length - 1];
+  for (let i = 0; i < poly.length; i++) {
+    const bx = poly[i][0];
+    const by = poly[i][1];
     const ex = bx - ax;
     const ey = by - ay;
     const l2 = ex * ex + ey * ey || 1e-12;
     const t = Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / l2));
-    const px = ax + t * ex;
-    const py = ay + t * ey;
-    const d = Math.hypot(x - px, y - py);
+    const dx = ax + t * ex - x;
+    const dy = ay + t * ey - y;
+    const d = dx * dx + dy * dy;
     if (d < bd) {
       bd = d;
-      best = [px, py];
+      px = x + dx;
+      py = y + dy;
     }
+    ax = bx;
+    ay = by;
   }
-  return { p: best, d: bd };
+  return { p: [px, py], d: Math.sqrt(bd) };
 }
 
 /** Radius of a star-shaped outline (seen from the centre) at the angle a, from its points sorted by angle. */
@@ -175,15 +180,56 @@ export function gridMesh(reg: Region, radii: number[], angles: number[], h: numb
     }
     return true;
   };
+  const nearest = (x: number, y: number): { p: Pt; d: number } | null => {
+    let best = reg.outline ? nearestOnPoly(x, y, reg.outline) : null;
+    for (let k = 0; k < reg.holes.length; k++) {
+      const b = boxes[k];
+      const mg = 1.5 * h;
+      if (x < b[0] - mg || x > b[1] + mg || y < b[2] - mg || y > b[3] + mg) continue;
+      const o = nearestOnPoly(x, y, reg.holes[k]);
+      if (!best || o.d < best.d) best = o;
+    }
+    return best;
+  };
+  const mid = (i: number, j: number): Pt => {
+    const r = (radii[i] + radii[i + 1]) / 2;
+    const a = angles[j] + dAng(j) / 2;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  };
+  const cellArea = (i: number, j: number): number => ((radii[i] + radii[i + 1]) / 2) * dAng(j) * (radii[i + 1] - radii[i]);
+  // About a cell: the largest of the cells round the node.
+  const reach = (i: number, j: number): number =>
+    Math.max(radii[Math.min(nr, i + 1)] - radii[i], radii[i] - radii[Math.max(0, i - 1)], radii[i] * Math.max(dAng(j), dAng((j - 1 + nt) % nt)));
+  return cutGrid({ nr, nt, X, Y, closed: true, mid, inside, nearest, cellArea, reach }, h);
+}
+
+/** A grid of cells (i, j), its corners the nodes (i, j) … (i + 1, j + 1) at (X, Y) [i·nt + j], and the part to cut from it. */
+interface Grid {
+  nr: number;
+  nt: number;
+  X: Float64Array;
+  Y: Float64Array;
+  /** The last column of nodes joins the first (a ring); otherwise nt counts the nodes, one more than the cells. */
+  closed: boolean;
+  mid(i: number, j: number): Pt;
+  inside(x: number, y: number): boolean;
+  /** The nearest point of the part's edges, and how far it is. */
+  nearest(x: number, y: number): { p: Pt; d: number } | null;
+  cellArea(i: number, j: number): number;
+  /** The size of the cells round a node: it is not moved farther than about this. */
+  reach(i: number, j: number): number;
+}
+
+/** Keeps the cells whose middle is in the part and moves the nodes along the cuts onto its edges. */
+function cutGrid(grid: Grid, h: number): PlateMesh {
+  const { nr, nt, X, Y } = grid;
+  const nNode = (nr + 1) * nt;
+  const id = (i: number, j: number): number => i * nt + (((j % nt) + nt) % nt);
   // Counter-clockwise: out along the radius, then round.
   const corners = (i: number, j: number): [number, number, number, number] => [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)];
   const keep = new Uint8Array(nr * nt);
   for (let i = 0; i < nr; i++)
-    for (let j = 0; j < nt; j++) {
-      const r = (radii[i] + radii[i + 1]) / 2;
-      const a = angles[j] + dAng(j) / 2;
-      keep[i * nt + j] = inside(r * Math.cos(a), r * Math.sin(a)) ? 1 : 0;
-    }
+    for (let j = 0; j < (grid.closed ? nt : nt - 1); j++) keep[i * nt + j] = grid.inside(...grid.mid(i, j)) ? 1 : 0;
   // Nodes on a cut: corners of a kept cell and of a cut-away one.
   const kept = new Uint8Array(nNode);
   const cut = new Uint8Array(nNode);
@@ -198,10 +244,6 @@ export function gridMesh(reg: Region, radii: number[], angles: number[], h: numb
     return out;
   };
   const area = (a: number, b: number, c: number): number => ((X[b] - X[a]) * (Y[c] - Y[a]) - (X[c] - X[a]) * (Y[b] - Y[a])) / 2;
-  const cellArea = (c: number): number => {
-    const i = Math.floor(c / nt);
-    return ((radii[i] + radii[i + 1]) / 2) * dAng(c % nt) * (radii[i + 1] - radii[i]);
-  };
   /** The better split of a cell into two triangles, or null if neither keeps both of them sound. */
   const split = (c: number, min: number): [number, number, number][] | null => {
     const [a, b, cc, d] = corners(Math.floor(c / nt), c % nt);
@@ -224,38 +266,35 @@ export function gridMesh(reg: Region, radii: number[], angles: number[], h: numb
         best = o;
       }
     }
-    return bestMin > min * cellArea(c) ? best : null;
+    const least = min * grid.cellArea(Math.floor(c / nt), c % nt);
+    if (bestMin > least) return best;
+    if (grid.closed) return null;
+    // A corner that sticks out alone may be cut off: no other cell needs it.
+    const ring = [a, b, cc, d];
+    let one: [number, number, number] | null = null;
+    let most = least;
+    ring.forEach((corner, k) => {
+      if (cellsOf(corner).length > 1) return;
+      const rest: [number, number, number] = [ring[(k + 1) % 4], ring[(k + 2) % 4], ring[(k + 3) % 4]];
+      const q = area(...rest);
+      if (q > most) [one, most] = [rest, q];
+    });
+    return one && [one];
   };
-  for (let n = 0; n < nNode; n++) {
-    if (!kept[n] || !cut[n]) continue;
-    let target: Pt | null = null;
-    let d = Infinity;
-    if (reg.outline) {
-      const o = nearestOnPoly(X[n], Y[n], reg.outline);
-      target = o.p;
-      d = o.d;
-    }
-    for (let k = 0; k < reg.holes.length; k++) {
-      const b = boxes[k];
-      const mg = 1.5 * h;
-      if (X[n] < b[0] - mg || X[n] > b[1] + mg || Y[n] < b[2] - mg || Y[n] > b[3] + mg) continue;
-      const o = nearestOnPoly(X[n], Y[n], reg.holes[k]);
-      if (o.d < d) {
-        d = o.d;
-        target = o.p;
-      }
-    }
-    // No farther than about a cell: the largest of the cells round the node.
-    const ni = Math.floor(n / nt);
-    const nj = n % nt;
-    const reach = Math.max(radii[Math.min(nr, ni + 1)] - radii[ni], radii[ni] - radii[Math.max(0, ni - 1)], radii[ni] * Math.max(dAng(nj), dAng((nj - 1 + nt) % nt)));
-    if (!target || d > 0.8 * reach) continue;
+  const moved = new Uint8Array(nNode);
+  // (Once more for a mesh of squares: a node may only find room after its neighbours have moved.)
+  for (let k = 0; k < (grid.closed ? 1 : 3) * nNode; k++) {
+    const n = k % nNode;
+    if (!kept[n] || !cut[n] || moved[n]) continue;
+    const target = grid.nearest(X[n], Y[n]);
+    if (!target || target.d > 0.8 * grid.reach(Math.floor(n / nt), n % nt)) continue;
     const [ox, oy] = [X[n], Y[n]];
-    X[n] = target[0];
-    Y[n] = target[1];
+    [X[n], Y[n]] = target.p;
+    moved[n] = 1;
     if (cellsOf(n).some((c) => !split(c, 0.06))) {
       X[n] = ox;
       Y[n] = oy;
+      moved[n] = 0;
     }
   }
   const tris: number[] = [];
@@ -264,6 +303,12 @@ export function gridMesh(reg: Region, radii: number[], angles: number[], h: numb
     const s = split(c, 0.01);
     if (s) for (const t of s) tris.push(...t);
   }
+  return finishMesh(X, Y, tris, h);
+}
+
+/** A mesh of the triangles `tris` (node numbers, three each): only the nodes they use, and its edges. */
+export function finishMesh(X: ArrayLike<number>, Y: ArrayLike<number>, tris: number[], h: number): PlateMesh {
+  const nNode = X.length;
   // Compact the node numbers.
   const map = new Int32Array(nNode).fill(-1);
   let m = 0;
@@ -318,14 +363,44 @@ export interface PlateSolution {
   peakAt: Pt;
 }
 
-export function solvePlate(mesh: PlateMesh, mat: Material2D, fixed: number[], loads: NodeLoad[], exclude: number): PlateSolution {
+/** A part meshed and held, ready for any load. */
+export interface PlateModel {
+  mesh: PlateMesh;
+  held: HeldPlate;
+  fixed: number[];
+}
+/** In steps, so that the page can work it out ahead without a stop; `all` takes them at once. */
+export function* plateModel(mesh: PlateMesh, mat: Material2D, fixed: number[]): Generator<void, PlateModel> {
+  return { mesh, held: yield* holdPlateInSteps(mesh, mat, fixed.flatMap((n) => [2 * n, 2 * n + 1])), fixed };
+}
+export function all<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+  }
+}
+
+const done = new Map<Generator<void, PlateModel>, PlateModel>();
+/** One step of a model (a few milliseconds of work); false when there is nothing left to do. */
+export function stepOf(steps: Generator<void, PlateModel>): boolean {
+  if (done.has(steps)) return false;
+  const s = steps.next();
+  if (s.done) done.set(steps, s.value);
+  return true;
+}
+/** The model itself: what is left of its steps at once. */
+export function modelOf(steps: Generator<void, PlateModel>): PlateModel {
+  while (stepOf(steps));
+  return done.get(steps)!;
+}
+
+export function loadPlate({ mesh, held, fixed }: PlateModel, loads: NodeLoad[], exclude: number): PlateSolution {
   const f = new Float64Array(mesh.x.length * 2);
   for (const l of loads) {
     f[2 * l.node] += l.fx;
     f[2 * l.node + 1] += l.fy;
   }
-  const dofs = fixed.flatMap((n) => [2 * n, 2 * n + 1]);
-  const fem = solvePlaneStress(mesh, mat, dofs, f);
+  const fem = held.solve(f);
   // The same zone round the loads on every mesh (Saint-Venant), so the peaks of the meshes compare.
   const at = loads.map((l) => [mesh.x[l.node], mesh.y[l.node]]);
   const far = new Uint8Array(mesh.tri.length / 3);
@@ -335,7 +410,7 @@ export function solvePlate(mesh: PlateMesh, mat: Material2D, fixed: number[], lo
     const [a, b, c] = [mesh.tri[3 * e], mesh.tri[3 * e + 1], mesh.tri[3 * e + 2]];
     const cx = (mesh.x[a] + mesh.x[b] + mesh.x[c]) / 3;
     const cy = (mesh.y[a] + mesh.y[b] + mesh.y[c]) / 3;
-    far[e] = at.every(([x, y]) => Math.hypot(cx - x, cy - y) > exclude) ? 1 : 0;
+    far[e] = exclude <= 0 || at.every(([x, y]) => (cx - x) ** 2 + (cy - y) ** 2 > exclude * exclude) ? 1 : 0;
     if (far[e] && fem.vm[e] > peak) {
       peak = fem.vm[e];
       peakAt = [cx, cy];
@@ -344,8 +419,28 @@ export function solvePlate(mesh: PlateMesh, mat: Material2D, fixed: number[], lo
   return { mesh, fem, fixed, loads, far, peak, peakAt };
 }
 
+type Locator = (x: number, y: number, nodal: Float64Array) => number | null;
+const locators = new WeakMap<PlateMesh, Locator>();
+
 /** Finds the result at a point of the part: in the triangle it falls in, else at the nearest node close by. */
-export function locator(mesh: PlateMesh): (x: number, y: number, nodal: Float64Array) => number | null {
+export function locator(mesh: PlateMesh): Locator {
+  let find = locators.get(mesh);
+  if (!find) locators.set(mesh, (find = makeLocator(mesh)));
+  return find;
+}
+
+/** Lists of things by the square of a grid they lie in, one after the other in `items` from `start[square]` on. */
+function sorted(squares: number, each: (put: (square: number, item: number) => void) => void): { start: Int32Array; items: Int32Array } {
+  const start = new Int32Array(squares + 1);
+  each((square) => void start[square + 1]++);
+  for (let i = 0; i < squares; i++) start[i + 1] += start[i];
+  const next = start.slice();
+  const items = new Int32Array(start[squares]);
+  each((square, item) => void (items[next[square]++] = item));
+  return { start, items };
+}
+
+function makeLocator(mesh: PlateMesh): Locator {
   const { x, y, tri } = mesh;
   let x0 = Infinity;
   let y0 = Infinity;
@@ -360,40 +455,50 @@ export function locator(mesh: PlateMesh): (x: number, y: number, nodal: Float64A
   const cs = 2 * mesh.h;
   const nx = Math.ceil((x1 - x0) / cs) + 1;
   const ny = Math.ceil((y1 - y0) / cs) + 1;
-  const bins: number[][] = Array.from({ length: nx * ny }, () => []);
-  for (let e = 0; e < tri.length / 3; e++) {
-    const ns = [tri[3 * e], tri[3 * e + 1], tri[3 * e + 2]];
-    const bx0 = Math.floor((Math.min(...ns.map((n) => x[n])) - x0) / cs);
-    const bx1 = Math.floor((Math.max(...ns.map((n) => x[n])) - x0) / cs);
-    const by0 = Math.floor((Math.min(...ns.map((n) => y[n])) - y0) / cs);
-    const by1 = Math.floor((Math.max(...ns.map((n) => y[n])) - y0) / cs);
-    for (let i = bx0; i <= bx1; i++) for (let j = by0; j <= by1; j++) bins[j * nx + i].push(e);
-  }
+  const col = (px: number): number => Math.floor((px - x0) / cs);
+  const row = (py: number): number => Math.floor((py - y0) / cs);
+  const elements = sorted(nx * ny, (put) => {
+    for (let e = 0; e < tri.length / 3; e++) {
+      const [a, b, c] = [tri[3 * e], tri[3 * e + 1], tri[3 * e + 2]];
+      const i1 = col(Math.max(x[a], x[b], x[c]));
+      const j1 = row(Math.max(y[a], y[b], y[c]));
+      for (let j = row(Math.min(y[a], y[b], y[c])); j <= j1; j++) for (let i = col(Math.min(x[a], x[b], x[c])); i <= i1; i++) put(j * nx + i, e);
+    }
+  });
+  const nodes = sorted(nx * ny, (put) => {
+    for (let n = 0; n < x.length; n++) put(row(y[n]) * nx + col(x[n]), n);
+  });
+  // Points just off the mesh (bevels, the cut edges' chords): the nearest node within a few mm.
+  const reach = Math.max(1.5 * mesh.h, 4);
+  const span = Math.ceil(reach / cs);
   return (px, py, nodal) => {
-    const bi = Math.floor((px - x0) / cs);
-    const bj = Math.floor((py - y0) / cs);
+    const bi = col(px);
+    const bj = row(py);
+    if (bi >= 0 && bj >= 0 && bi < nx && bj < ny) {
+      const q = bj * nx + bi;
+      for (let k = elements.start[q]; k < elements.start[q + 1]; k++) {
+        const e = 3 * elements.items[k];
+        const a = tri[e];
+        const b = tri[e + 1];
+        const c = tri[e + 2];
+        const d = (y[b] - y[c]) * (x[a] - x[c]) + (x[c] - x[b]) * (y[a] - y[c]);
+        const l1 = ((y[b] - y[c]) * (px - x[c]) + (x[c] - x[b]) * (py - y[c])) / d;
+        const l2 = ((y[c] - y[a]) * (px - x[c]) + (x[a] - x[c]) * (py - y[c])) / d;
+        const l3 = 1 - l1 - l2;
+        if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) return l1 * nodal[a] + l2 * nodal[b] + l3 * nodal[c];
+      }
+    }
     let near = -1;
-    // Points just off the mesh (bevels, the cut edges' chords): the nearest node within a few mm.
-    let nd = Math.max(1.5 * mesh.h, 4);
-    const span = Math.ceil(nd / cs);
-    for (let j = bj - span; j <= bj + span; j++)
-      for (let i = bi - span; i <= bi + span; i++) {
-        if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
-        for (const e of bins[j * nx + i]) {
-          const [a, b, c] = [tri[3 * e], tri[3 * e + 1], tri[3 * e + 2]];
-          if (i === bi && j === bj) {
-            const d = (y[b] - y[c]) * (x[a] - x[c]) + (x[c] - x[b]) * (y[a] - y[c]);
-            const l1 = ((y[b] - y[c]) * (px - x[c]) + (x[c] - x[b]) * (py - y[c])) / d;
-            const l2 = ((y[c] - y[a]) * (px - x[c]) + (x[a] - x[c]) * (py - y[c])) / d;
-            const l3 = 1 - l1 - l2;
-            if (l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6) return l1 * nodal[a] + l2 * nodal[b] + l3 * nodal[c];
-          }
-          for (const n of [a, b, c]) {
-            const dd = Math.hypot(px - x[n], py - y[n]);
-            if (dd < nd) {
-              nd = dd;
-              near = n;
-            }
+    let nd = reach * reach;
+    for (let j = Math.max(0, bj - span); j <= Math.min(ny - 1, bj + span); j++)
+      for (let i = Math.max(0, bi - span); i <= Math.min(nx - 1, bi + span); i++) {
+        const q = j * nx + i;
+        for (let k = nodes.start[q]; k < nodes.start[q + 1]; k++) {
+          const n = nodes.items[k];
+          const dd = (px - x[n]) ** 2 + (py - y[n]) ** 2;
+          if (dd < nd) {
+            nd = dd;
+            near = n;
           }
         }
       }
@@ -404,12 +509,12 @@ export function locator(mesh: PlateMesh): (x: number, y: number, nodal: Float64A
 // ------------------------------------------------------------------ plots
 
 const BANDS = 12;
-const INK = '#e8edf4';
-const DIM = 'rgba(232,237,244,0.55)';
-const FONT = (size: number, weight = 600): string => `${weight} ${size}px system-ui, "Segoe UI", sans-serif`;
+export const INK = '#e8edf4';
+export const DIM = 'rgba(232,237,244,0.55)';
+export const FONT = (size: number, weight = 600): string => `${weight} ${size}px system-ui, "Segoe UI", sans-serif`;
 
 /** A step of 1, 2 or 5 × 10ⁿ near span/n. */
-function niceStep(span: number, n: number): number {
+export function niceStep(span: number, n: number): number {
   const raw = span / n;
   const p = 10 ** Math.floor(Math.log10(raw));
   const f = raw / p;
@@ -469,35 +574,38 @@ function boundary(ctx: CanvasRenderingContext2D, mesh: PlateMesh, P: (n: number)
   ctx.stroke();
 }
 
-/** Fills the elements in bands of `value` (per node, averaged per element) over 0…top. */
+/** Fills the elements in bands of `value` (per node, averaged per element) over 0…top: every band in one go. */
 function bands(ctx: CanvasRenderingContext2D, mesh: PlateMesh, P: (n: number) => Pt, value: (n: number) => number, top: number, colour: (t: number) => string, lines: boolean): void {
   const { tri } = mesh;
-  for (let e = 0; e < tri.length / 3; e++) {
-    const [a, b, c] = [tri[3 * e], tri[3 * e + 1], tri[3 * e + 2]];
-    const v = (value(a) + value(b) + value(c)) / 3;
-    const band = Math.min(BANDS - 1, Math.max(0, Math.floor((v / top) * BANDS)));
+  const at = Array.from(mesh.x, (_, n) => P(n));
+  const v = Float64Array.from(mesh.x, (_, n) => value(n));
+  const byBand: number[][] = Array.from({ length: BANDS }, () => []);
+  for (let e = 0; e < tri.length; e += 3) {
+    const mean = (v[tri[e]] + v[tri[e + 1]] + v[tri[e + 2]]) / 3;
+    byBand[Math.min(BANDS - 1, Math.max(0, Math.floor((mean / top) * BANDS)))].push(e);
+  }
+  const outline = (e: number): void => {
+    const [a, b, c] = [at[tri[e]], at[tri[e + 1]], at[tri[e + 2]]];
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.lineTo(c[0], c[1]);
+    ctx.lineTo(a[0], a[1]);
+  };
+  byBand.forEach((list, band) => {
+    if (!list.length) return;
     ctx.fillStyle = colour((band + 0.5) / BANDS);
     ctx.strokeStyle = ctx.fillStyle;
     ctx.lineWidth = 0.6;
     ctx.beginPath();
-    ctx.moveTo(...P(a));
-    ctx.lineTo(...P(b));
-    ctx.lineTo(...P(c));
-    ctx.closePath();
+    list.forEach(outline);
     ctx.fill();
     ctx.stroke();
-  }
+  });
   if (!lines) return;
   ctx.strokeStyle = 'rgba(0,0,0,0.18)';
   ctx.lineWidth = 0.4;
   ctx.beginPath();
-  for (let e = 0; e < tri.length / 3; e++) {
-    const [a, b, c] = [tri[3 * e], tri[3 * e + 1], tri[3 * e + 2]];
-    ctx.moveTo(...P(a));
-    ctx.lineTo(...P(b));
-    ctx.lineTo(...P(c));
-    ctx.closePath();
-  }
+  for (let e = 0; e < tri.length; e += 3) outline(e);
   ctx.stroke();
 }
 
@@ -510,6 +618,8 @@ export interface PlotView {
   rot?: number;
   /** Zoom window in the part's own coordinates (mm): centre and half size; none: the whole part. */
   zoom?: { c: Pt; half: number };
+  /** The forces as a few big arrows (N, in the part's own coordinates), in place of one at every loaded node. */
+  arrows?: { at: Pt; f: Pt }[];
   title: LText;
 }
 
@@ -575,14 +685,20 @@ export function contourPlot(label: LText, view: () => PlotView): { label: LText;
       ctx.strokeStyle = '#ffffff';
       ctx.fillStyle = '#ffffff';
       ctx.lineWidth = 1.6;
-      const fmax = Math.max(...sol.loads.map((l) => Math.hypot(l.fx, l.fy)), 1e-12);
-      for (const l of sol.loads) {
-        const f = Math.hypot(l.fx, l.fy);
-        if (f < 0.05 * fmax) continue;
-        const [px, py] = P(l.node);
-        const len = 6 + 18 * (f / fmax);
-        const dx = l.fx / f;
-        const dy = -l.fy / f;
+      const forces = v.arrows ?? sol.loads.map((l) => ({ at: [mesh.x[l.node], mesh.y[l.node]] as Pt, f: [l.fx, l.fy] as Pt }));
+      const fmax = Math.max(...forces.map((q) => Math.hypot(...q.f)), 1e-12);
+      const [ox, oy] = at(0, 0);
+      const big = v.arrows ? 14 : 0;
+      for (const { at: where, f: [fx, fy] } of forces) {
+        const f = Math.hypot(fx, fy);
+        if (f < (big ? 0.01 : 0.05) * fmax) continue;
+        const [px, py] = at(...where);
+        const len = big + 6 + 18 * (f / fmax);
+        // (Turned with the part.)
+        const [qx, qy] = at(fx / f, fy / f);
+        const k = Math.hypot(qx - ox, qy - oy);
+        const dx = (qx - ox) / k;
+        const dy = (qy - oy) / k;
         ctx.beginPath();
         ctx.moveTo(px - dx * len, py - dy * len);
         ctx.lineTo(px, py);
@@ -759,4 +875,49 @@ export function convergencePlot(label: LText, series: () => Convergence[]): { la
       });
     },
   };
+}
+
+/** Mesh of squares about h in size over a part joined from `solids` (closed polygons that may overlap), less its holes. */
+export function squareMesh(solids: Pt[][], holes: Pt[][], h: number): PlateMesh {
+  const all = solids.flat();
+  // The grid's middle on the part's, so that a symmetrical part gets a symmetrical mesh.
+  const axis = (k: 0 | 1): { from: number; cells: number } => {
+    const v = all.map((p) => p[k]);
+    const [lo, hi] = [Math.min(...v), Math.max(...v)];
+    const cells = Math.ceil((hi - lo) / h);
+    return { from: (lo + hi - cells * h) / 2, cells };
+  };
+  const { from: x0, cells: nr } = axis(0);
+  const { from: y0, cells } = axis(1);
+  const nt = cells + 1;
+  const X = Float64Array.from({ length: (nr + 1) * nt }, (_, n) => x0 + h * Math.floor(n / nt));
+  const Y = Float64Array.from({ length: (nr + 1) * nt }, (_, n) => y0 + h * (n % nt));
+  const solid = (x: number, y: number): boolean => solids.some((p) => insidePoly(x, y, p));
+  return cutGrid(
+    {
+      nr,
+      nt,
+      X,
+      Y,
+      closed: false,
+      mid: (i, j) => [x0 + h * (i + 0.5), y0 + h * (j + 0.5)],
+      inside: (x, y) => solid(x, y) && !holes.some((p) => insidePoly(x, y, p)),
+      nearest: (x, y) => {
+        let best: { p: Pt; d: number } | null = null;
+        solids.forEach((poly, k) => {
+          const o = nearestOnPoly(x, y, poly);
+          // (Where one solid runs on into another there is no edge.)
+          if ((!best || o.d < best.d) && !solids.some((q, m) => m !== k && insidePoly(...o.p, q))) best = o;
+        });
+        for (const poly of holes) {
+          const o = nearestOnPoly(x, y, poly);
+          if (!best || o.d < (best as { d: number }).d) best = o;
+        }
+        return best;
+      },
+      cellArea: () => h * h,
+      reach: () => h,
+    },
+    h,
+  );
 }

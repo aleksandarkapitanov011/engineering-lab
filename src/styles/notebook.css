@@ -97,6 +97,11 @@
   visibility: hidden;
 }
 
+/* Not laid out yet (theory.ts): its text is set later, page by page. */
+.nb-leaf.waiting .nb-front {
+  content-visibility: hidden;
+}
+
 .nb-leaf.turning {
   will-change: transform;
 }
@@ -530,9 +535,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 26px;
-  padding: 30px 40px 30px 52px;
+  gap: 14px;
+  padding: 22px 40px 22px 52px;
   color: #fff;
+  /* The photo takes its size from the cover's height (cqh), so a short book still shows the hint. */
+  container-type: size;
   font-family: var(--nb-font);
   overflow: hidden;
   /* Linen-bound board: soft light, woven texture, darker edges. */
@@ -543,6 +550,8 @@
     repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 1px, transparent 1px 3px),
     linear-gradient(160deg, var(--cover-a, #2f5185) 0%, var(--cover-b, #22396a) 48%, var(--cover-c, #172846) 100%);
   box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35);
+  /* The bottom corner by the spine is torn off: the first page shows through. */
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 21.6% 100%, 18.8% 97.2%, 16.4% 98.4%, 13.8% 95.6%, 10.8% 96.6%, 8.8% 94.2%, 5.8% 95.2%, 3.6% 91.6%, 0 92.6%);
 }
 
 /* One cover colour per catalogue folder. */
@@ -573,10 +582,11 @@
   background:
     linear-gradient(118deg, transparent 47.6%, rgba(255, 255, 255, 0.16) 48.2%, rgba(0, 0, 0, 0.22) 48.9%, transparent 50%),
     linear-gradient(24deg, transparent 63.5%, rgba(0, 0, 0, 0.18) 64%, rgba(255, 255, 255, 0.12) 64.6%, transparent 65.6%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='840'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.011' numOctaves='5' seed='9'/%3E%3CfeDiffuseLighting lighting-color='%23ffffff' surfaceScale='3.2'%3E%3CfeDistantLight azimuth='235' elevation='48'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E");
-  background-size: 100% 100%, 100% 100%, cover;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='840'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.011' numOctaves='5' seed='9'/%3E%3CfeDiffuseLighting lighting-color='%23ffffff' surfaceScale='4.4'%3E%3CfeDistantLight azimuth='235' elevation='44'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='840'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.035' numOctaves='3' seed='4'/%3E%3CfeDiffuseLighting lighting-color='%23ffffff' surfaceScale='1.4'%3E%3CfeDistantLight azimuth='220' elevation='52'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, cover, cover;
   mix-blend-mode: overlay;
-  opacity: 0.5;
+  opacity: 0.72;
   box-shadow:
     inset 0 0 0 2px rgba(255, 255, 255, 0.06),
     inset 0 0 22px rgba(255, 236, 200, 0.18);
@@ -600,8 +610,25 @@
   opacity: 0.75;
 }
 
-/* White gel-pen doodles. */
-.nb-doodles .dd {
+/* A second, fainter ring where the mug stood again. */
+.nb-stain.two {
+  left: 24%;
+  bottom: 15%;
+  width: 64px;
+  height: 62px;
+  opacity: 0.5;
+  transform: rotate(32deg) scaleX(0.96);
+}
+
+/* White gel-pen doodles (a layer over the whole cover, out of the column of label, photo and hint). */
+.nb-doodles {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.nb-cover .dd {
   position: absolute;
   z-index: 1;
   fill: none;
@@ -613,37 +640,213 @@
 }
 
 .nb-doodles .star {
-  width: 34px;
-  left: 12%;
-  top: 6%;
+  width: 28px;
+  right: 10%;
+  top: 8%;
   transform: rotate(-12deg);
 }
 
-.nb-doodles .spiral {
-  width: 44px;
-  right: 16%;
-  bottom: 12%;
+.nb-doodles .tally {
+  width: 52px;
+  left: 9%;
+  top: 6%;
+  transform: rotate(-4deg);
 }
 
-.nb-doodles .gear {
-  width: 40px;
-  left: 14%;
-  bottom: 21%;
-  transform: rotate(10deg);
+.nb-doodles .lifter {
+  width: 76px;
+  left: 6%;
+  top: 43%;
+  transform: rotate(-3deg);
 }
 
-.nb-doodles .bang {
+.nb-doodles .scratch {
+  width: 98px;
+  left: 4.5%;
+  top: 67%;
+  transform: rotate(-6deg);
+}
+
+.nb-doodles .scratch text {
+  fill: rgba(246, 243, 232, 0.8);
+  stroke: none;
+  font-family: var(--nb-font);
+  font-size: 17px;
+}
+
+.nb-doodles .arrow {
+  width: 52px;
+  right: 15%;
+  top: 37%;
+}
+
+.nb-scribbles .smiley {
   width: 46px;
-  right: 20%;
-  top: 5%;
-  transform: rotate(8deg);
+  right: 9%;
+  top: 51%;
+  transform: rotate(12deg);
+}
+
+.nb-doodles .bolt {
+  width: 64px;
+  right: 8%;
+  top: 64%;
+  transform: rotate(-8deg);
+}
+
+.nb-doodles .spiral {
+  width: 38px;
+  right: 16%;
+  bottom: 7%;
 }
 
 .nb-doodles .heart {
-  width: 26px;
-  right: 13%;
-  bottom: 24%;
-  transform: rotate(14deg);
+  width: 22px;
+  left: 22%;
+  top: 36%;
+  transform: rotate(-14deg);
+  stroke: #f9a8c3;
+}
+
+/* Handwritten jokes in gel pen and highlighter, in the margins beside the label and the photo. */
+.nb-scribbles {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.nb-scribbles .sc {
+  position: absolute;
+  max-width: 17%;
+  font-family: var(--nb-font);
+  font-size: 21px;
+  line-height: 1.05;
+  color: rgba(246, 243, 232, 0.88);
+  pointer-events: none;
+}
+
+.nb-scribbles .pi {
+  left: 6%;
+  top: 19%;
+  max-width: 14.5%;
+  font-size: 19px;
+  transform: rotate(-7deg);
+}
+
+.nb-scribbles .exam {
+  right: 7%;
+  top: 17%;
+  max-width: 13%;
+  font-size: 19px;
+  line-height: 1.4; /* room for the wavy line between the rows */
+  font-weight: 700;
+  color: #ffd76a;
+  text-decoration: underline wavy rgba(255, 215, 106, 0.75);
+  text-underline-offset: 5px;
+  transform: rotate(7deg);
+}
+
+.nb-scribbles .dream {
+  right: 7%;
+  top: 31%;
+  max-width: 13%;
+  font-size: 18px;
+  transform: rotate(5deg);
+}
+
+.nb-scribbles .me {
+  left: 6%;
+  top: 56%;
+  font-size: 18px;
+  transform: rotate(-4deg);
+}
+
+.nb-scribbles .tally {
+  left: 8%;
+  top: 11.5%;
+  max-width: 12%;
+  font-size: 16px;
+  transform: rotate(-4deg);
+}
+
+.nb-scribbles .sigma {
+  left: 6%;
+  bottom: 9%;
+  transform: rotate(-6deg);
+}
+
+.nb-scribbles .eff {
+  right: 8.5%;
+  bottom: 22%;
+  max-width: none;
+  white-space: nowrap;
+  color: #f9a8c3;
+  transform: rotate(6deg);
+}
+
+/* Creases, the frayed edges of the tear and the rip, the cloth rubbed through to the board. */
+.nb-damage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.nb-damage svg {
+  width: 100%;
+  height: 100%;
+}
+
+.nb-damage path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.nb-damage .crease path {
+  stroke: rgba(0, 0, 0, 0.26);
+  stroke-width: 1.3;
+}
+
+.nb-damage .crease.lit path {
+  stroke: rgba(255, 255, 255, 0.15);
+  stroke-width: 1;
+}
+
+.nb-damage .rub {
+  fill: rgba(232, 226, 210, 0.42);
+}
+
+.nb-damage .fray {
+  stroke: rgba(240, 234, 218, 0.85);
+  stroke-width: 1.8;
+  stroke-dasharray: 2 1.4;
+}
+
+.nb-damage .rip-shade {
+  stroke: rgba(0, 0, 0, 0.55);
+  stroke-width: 2.6;
+}
+
+.nb-damage .rip {
+  stroke: rgba(238, 228, 204, 0.9);
+  stroke-width: 1.2;
+}
+
+/* Clear tape over the rip. */
+.nb-fix-tape {
+  position: absolute;
+  top: 1%;
+  left: 79%;
+  z-index: 2;
+  width: 64px;
+  height: 22px;
+  transform: rotate(-14deg);
+  background: linear-gradient(180deg, rgba(255, 255, 245, 0.34), rgba(255, 255, 245, 0.2));
+  border-left: 1px dashed rgba(255, 255, 255, 0.35);
+  border-right: 1px dashed rgba(255, 255, 255, 0.35);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
 }
 
 /* Dog-eared corner: the folded flap and the pages it uncovers. */
@@ -798,12 +1001,21 @@
   color: var(--nb-ink-dark);
 }
 
+.nb-label-name {
+  margin-top: 2px;
+  text-align: left;
+  font-size: 19px;
+  line-height: 22px;
+  color: var(--nb-pencil);
+  transform: rotate(-1deg);
+}
+
 /* Polaroid of the 3D model. */
 .nb-photo {
   position: relative;
   z-index: 1;
-  width: min(70%, 290px);
-  margin: 0;
+  width: min(70%, 290px, 44cqh);
+  margin: -10px 0 0;
   padding: 10px 10px 4px;
   background: #fdfdfb;
   border-radius: 3px;
@@ -1208,6 +1420,47 @@
     padding-top: 54px;
   }
 
+  /*
+   * Narrow cover: no margins beside the label and the photo, so a few jokes go under the hint (the cover is as
+   * tall as the longest page here: at its bottom they would be out of the first screen). They take their own room
+   * there, after the hint, whatever the height of the title and the photo above it.
+   */
+  .nb-scribbles {
+    position: relative;
+    inset: auto;
+    flex: none;
+    width: 100%;
+    height: 110px;
+  }
+
+  .nb-scribbles .opt,
+  .nb-doodles .lifter,
+  .nb-doodles .scratch,
+  .nb-doodles .arrow,
+  .nb-doodles .bolt {
+    display: none;
+  }
+
+  .nb-scribbles .exam {
+    top: 4px;
+    right: auto;
+    left: 6%;
+    max-width: none;
+    font-size: 22px;
+  }
+
+  .nb-scribbles .sigma {
+    left: 9%;
+    bottom: auto;
+    top: 64px;
+    max-width: none;
+  }
+
+  .nb-scribbles .smiley {
+    top: 34px;
+    right: 8%;
+  }
+
   .nb-sketch {
     width: 100%;
     transform: rotate(-1.5deg);
@@ -1227,6 +1480,26 @@
   /* A finger on the book is handled in theory.ts (scroll with inertia, or turn the page). */
   .nb-book {
     touch-action: none;
+  }
+}
+
+/* Phones: the hint and its arrow end before the elastic band, and the gear with the face goes under the jokes. */
+@media (max-width: 520px) {
+  .nb-scribbles {
+    height: 150px;
+  }
+
+  .nb-scribbles .smiley {
+    top: 102px;
+    right: 42%;
+  }
+
+  .nb-cover-hint {
+    font-size: 20px;
+  }
+
+  .nb-cover-hint .nb-arrow {
+    width: 40px;
   }
 }
 

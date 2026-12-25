@@ -260,7 +260,25 @@ p {
   .folder-hero .hero-title {
     font-size: min(clamp(56px, 6.4vw, 96px), calc((min(100vw, 1200px) - 48px) / (var(--chars, 8) * 0.7)));
   }
-  .hero-pic.card-thumb {
+  /* The download button fills up as the model comes in. */
+.btn.download {
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat left bottom / calc(var(--part, 0) * 100%) 3px;
+}
+
+.btn.download .icon {
+  margin: 0 2px 0 -4px;
+}
+
+.btn.download:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.btn.download.kept {
+  color: var(--text-dim);
+}
+
+.hero-pic.card-thumb {
     overflow: visible;
   }
   .hero-pic .card-img {
@@ -756,10 +774,24 @@ p {
 .app-version {
   display: flex;
   justify-content: space-between;
+  gap: 14px;
   margin-top: 64px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
   color: var(--text-dim);
+}
+.app-version .licences {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.app-version .licences:hover {
+  color: var(--text);
 }
 
 @media (max-width: 600px) {
@@ -1036,21 +1068,6 @@ p {
   pointer-events: none;
   white-space: nowrap;
   transition: opacity 0.2s;
-}
-
-/* Author of a model taken from elsewhere (licence attribution). */
-.model-credit {
-  position: absolute;
-  left: 12px;
-  top: 58px;
-  max-width: 60%;
-  font-size: 11px;
-  color: var(--text-dim);
-  opacity: 0.8;
-  text-decoration: none;
-}
-.model-credit:hover {
-  text-decoration: underline;
 }
 
 /* The caption of a motion may be a whole sentence: it wraps. */
@@ -2360,6 +2377,24 @@ input[type='range'] {
 }
 
 
+/* ---------- Heat panel ---------- */
+.heat-cases {
+  margin-bottom: 12px;
+}
+
+.setup-groups {
+  margin: 0 0 12px;
+}
+
+.setup-intro {
+  margin-top: 14px;
+}
+
+.heat-pace {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
 /* ---------- Stress (FEM) panel ---------- */
 
 .fem-legend {
@@ -2402,7 +2437,8 @@ input[type='range'] {
 }
 
 /* ---------- Mounting errors ---------- */
-.mount-canvas {
+.mount-canvas,
+.setup-canvas {
   height: 230px;
 }
 
@@ -3489,6 +3525,23 @@ input[type='range'] {
   }
 }
 
+/* Beside the tool panel (176 px and its margins), not over its buttons. From 952 px on there is room for the
+   speed panel in the middle of the window; below that it stands against the tool panel and narrows. */
+@media (min-width: 721px) and (max-width: 951px) and (min-height: 601px) {
+  .model-tab .control-panel {
+    right: 196px;
+    margin-right: 0;
+  }
+}
+
+/* Low windows: closer rows, so that the longest list (12 tools in two groups) still ends above the tabs. */
+@media (min-width: 721px) and (min-height: 601px) and (max-height: 690px) {
+  .tool-rail .tool-btn {
+    min-height: 29px;
+    padding-block: 3px;
+  }
+}
+
 /* The phone's "Tools" and "Full screen" buttons in the same frame. */
 .tool-btn.tool-toggle,
 .tool-btn.fs-btn {
@@ -3514,8 +3567,27 @@ input[type='range'] {
     gap: 0;
     padding: 0;
     width: 196px;
-    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    background: color-mix(in srgb, var(--bg) 96%, transparent);
     backdrop-filter: none;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* The open list lies over the speed panel, never under it, and scrolls where the screen is too low for it. */
+  .model-tab .tool-col.menu-open {
+    bottom: 8px;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .model-tab .tool-col.menu-open > * {
+    flex-shrink: 0;
+    pointer-events: auto;
+  }
+
+  .model-tab .tool-col.menu-open > .tool-rail {
+    flex-shrink: 1;
   }
 
   .tool-rail .tool-btn {
@@ -3877,6 +3949,7 @@ input[type='range'] {
     grid-auto-flow: column;
     grid-template-rows: repeat(5, auto);
     width: auto;
+    max-height: 100%;
   }
 
   .model-tab .tool-col.menu-open .tool-rail .tool-btn {
@@ -4288,4 +4361,14 @@ input[type='range'] {
   to {
     opacity: 0.25;
   }
+}
+
+/* ---------- Flow (CFD) panel ---------- */
+.flow-legend .fem-legend-bar,
+.flow-legend .fem-legend-labels {
+  margin-right: 0;
+}
+
+.flow-legend .lab-hint {
+  margin: 0 0 4px;
 }

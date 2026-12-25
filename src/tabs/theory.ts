@@ -16,6 +16,7 @@ import { transmissionRatio } from '../core/kinematics';
 import { coverPreview, thumbnail } from '../three/thumbs';
 import { h, fromHTML, capturePointer } from '../ui/dom';
 import { icons } from '../ui/icons';
+import { warmFigures } from '../ui/illus3d';
 import {
   arrowRight,
   arrowUpLeft,
@@ -60,6 +61,12 @@ function snapToLines(paper: HTMLElement): void {
     el.style.marginBottom = `${base + extra}px`;
   });
 }
+
+/**
+ * About how tall a page with so many characters is in a book this wide, on a phone (within 5 % on the notebooks measured): the figure, the
+ * title and the gaps, and the lines, more of them on a narrow page. Only until the pages are set and measured.
+ */
+const guessPageHeight = (chars: number, width: number): number => 365 + (456 * chars) / Math.max(120, width - 36);
 
 interface Leaf {
   el: HTMLElement;
@@ -110,14 +117,32 @@ function createTheoryTab(mech: Mechanism): TabView {
       h('div', { class: 'nb-label-line' }, t('nbSubject')),
       h('div', { class: 'nb-label-topic' }, lt(mech.title)),
       h('div', { class: 'nb-label-line small' }, 'Mechanical Design'),
+      h('div', { class: 'nb-label-name' }, t('nbName')),
     ),
     mech.coverSketch ? coverSketchCard(mech) : coverPhoto(mech),
-    // Signs of use: creases, a coffee ring, gel-pen doodles, a dog-eared corner.
+    // A student's notebook after a term: crumpled, a corner torn off, a rip taped up, the cloth rubbed through
+    // to the board, a coffee ring, and gel-pen doodles and jokes all over.
     h('div', { class: 'nb-wear', 'aria-hidden': 'true' }),
+    h('div', { class: 'nb-damage', 'aria-hidden': 'true', html: COVER_DAMAGE }),
+    h('span', { class: 'nb-fix-tape', 'aria-hidden': 'true' }),
     h('div', { class: 'nb-stain', 'aria-hidden': 'true' }),
+    h('div', { class: 'nb-stain two', 'aria-hidden': 'true' }),
     h('div', { class: 'nb-doodles', 'aria-hidden': 'true', html: COVER_DOODLES }),
     h('div', { class: 'nb-dogear', 'aria-hidden': 'true' }),
     h('div', { class: 'nb-cover-hint' }, h('span', null, t('nbOpenHint')), fromHTML(arrowRight)),
+    // After the hint: on a narrow cover the jokes stand under it (elsewhere they lie in the margins).
+    h(
+      'div',
+      { class: 'nb-scribbles', 'aria-hidden': 'true' },
+      h('span', { class: 'sc pi opt' }, t('nbJokePi')),
+      h('span', { class: 'sc exam' }, t('nbJokeExam')),
+      h('span', { class: 'sc sigma' }, t('nbJokeSigma')),
+      h('span', { class: 'sc eff opt' }, t('nbJokeEff')),
+      h('span', { class: 'sc me opt' }, t('nbJokeMe')),
+      h('span', { class: 'sc tally opt' }, t('nbJokeTally')),
+      h('span', { class: 'sc dream opt' }, t('nbJokeDream')),
+      fromHTML(SMILEY_DOODLE),
+    ),
   );
   addLeaf(cover, t('nbCover'), { cover: true });
 
@@ -332,7 +357,9 @@ function createTheoryTab(mech: Mechanism): TabView {
     snapQuiz();
   };
   function snapQuiz(): void {
-    requestAnimationFrame(() => snapToLines(quizPaper));
+    requestAnimationFrame(() => {
+      if (![...waiting].some((leaf) => leaf.paper === quizPaper)) snapToLines(quizPaper);
+    });
   }
   function restartQuiz(): void {
     qi = 0;
@@ -391,13 +418,48 @@ function createTheoryTab(mech: Mechanism): TabView {
     book.classList.add('at-rest');
   };
 
+  // ----- Laying the pages out -----
+  // Setting a page's text in the handwriting is slow on a phone, and a notebook has a dozen pages. So the cover is shown
+  // alone; the pages wait (`content-visibility`) and are set one by one while nothing moves, or when a turn uncovers them.
+  const waiting = new Set(leaves.filter((leaf) => leaf.paper));
+  waiting.forEach((leaf) => leaf.el.classList.add('waiting'));
+  const wake = (leaf: Leaf | undefined): boolean => {
+    if (!leaf || !waiting.delete(leaf)) return false;
+    leaf.el.classList.remove('waiting');
+    return true;
+  };
+  /** Puts the blocks of a page on the ruled lines; on a phone the book grows if the page needs it. */
+  const settlePage = (leaf: Leaf): void => {
+    if (!leaf.paper) return;
+    snapToLines(leaf.paper);
+    if (phone.matches && cur > 0 && leaf.paper.scrollHeight > bookWrap.clientHeight) bookWrap.style.height = `${Math.ceil(leaf.paper.scrollHeight)}px`;
+  };
+  let queue = 0;
+  const layNext = (): void => {
+    queue = window.setTimeout(() => {
+      const [leaf] = waiting;
+      if (!leaf) {
+        fitOnce();
+        void warmFigures();
+        return;
+      }
+      if (!anim && !drag && document.fonts?.status !== 'loading' && wake(leaf)) settlePage(leaf);
+      layNext();
+    }, 120);
+  };
+  /** Once all the pages are set, the exact height takes the place of the guess (not while the cover is in view). */
+  const fitOnce = (): void => {
+    if (cur > 0 && !waiting.size && !exact) fitHeight();
+  };
+
   const ensureIllus = (leafIndex: number): IllustrationHandle | null => {
     const leaf = leaves[leafIndex];
     if (!leaf || leaf.theoryIndex === null) return null;
     const ti = leaf.theoryIndex;
+    if (wake(leaf)) settlePage(leaf);
     if (!handles[ti]) {
       handles[ti] = pages[ti].illustration(leaf.illusHost!);
-      requestAnimationFrame(() => leaf.paper && snapToLines(leaf.paper));
+      requestAnimationFrame(() => settlePage(leaf));
       // The figure grows the page once drawn: the phone layout must take the new height.
       if (active) ro.observe(leaf.illusHost!);
     }
@@ -407,6 +469,7 @@ function createTheoryTab(mech: Mechanism): TabView {
   const onSettled = (): void => {
     if (phone.matches && desk.scrollTop > 0) desk.scrollTo({ top: 0 });
     handles.forEach((hd) => hd?.stop());
+    fitOnce();
     ensureIllus(cur + 1);
     const hd = ensureIllus(cur);
     if (active) hd?.start();
@@ -435,7 +498,9 @@ function createTheoryTab(mech: Mechanism): TabView {
     book.classList.remove('at-rest');
     leaf.el.classList.remove('gone');
     leaf.el.classList.add('turning');
-    // Make sure the page revealed underneath is already drawn.
+    // Make sure the page revealed underneath is already set and drawn.
+    const shown = dir === 1 ? under : leaf;
+    if (shown && wake(shown)) settlePage(shown);
     ensureIllus(dir === 1 ? cur + 1 : cur - 1);
     return { dir, leaf, under, p: 0 };
   };
@@ -617,23 +682,46 @@ function createTheoryTab(mech: Mechanism): TabView {
   // mobile browsers); instead the book is as tall as its longest page and the whole desk scrolls.
   const phone = window.matchMedia('(max-width: 720px)');
   const bookWrap = desk.firstElementChild as HTMLElement;
+  /** The width the height was found for, and whether from all the pages set (else partly guessed from their text). */
+  let fitFor = 0;
+  let exact = false;
   const fitHeight = (): void => {
     if (!phone.matches) {
       if (bookWrap.style.height) bookWrap.style.height = '';
+      fitFor = 0;
       return;
     }
+    // The drawings on the cover are placed by its height: it stays as it is while the reader looks at it.
+    if (cur === 0 && fitFor === book.clientWidth) return;
+    fitFor = book.clientWidth;
+    exact = !waiting.size;
     bookWrap.style.height = '';
     let hmax = bookWrap.clientHeight;
-    for (const leaf of leaves) if (leaf.paper) hmax = Math.max(hmax, leaf.paper.scrollHeight);
+    if (!exact) hmax = Math.max(hmax, guessPageHeight(Math.max(...leaves.map((leaf) => (leaf.theoryIndex === null ? 0 : leaf.paper!.textContent!.length))), fitFor));
+    for (const leaf of leaves) if (leaf.paper && !waiting.has(leaf)) hmax = Math.max(hmax, leaf.paper.scrollHeight);
     bookWrap.style.height = `${Math.ceil(hmax)}px`;
   };
   phone.addEventListener?.('change', () => fitHeight());
 
   const snapAll = (): void => {
-    for (const leaf of leaves) if (leaf.paper) snapToLines(leaf.paper);
+    for (const leaf of leaves) if (leaf.paper && !waiting.has(leaf)) snapToLines(leaf.paper);
+    exact = false;
     fitHeight();
   };
-  const ro = new ResizeObserver(() => snapAll());
+  /** The width the pages are set for; 0 = to be set again. */
+  let setFor = 0;
+  const ro = new ResizeObserver((entries) => {
+    if (book.clientWidth !== setFor) {
+      setFor = book.clientWidth;
+      snapAll();
+    } else for (const leaf of leaves) if (!waiting.has(leaf) && entries.some((e) => e.target === leaf.illusHost)) settlePage(leaf);
+  });
+  /** The handwriting has come in: the text takes other room than in the font that stood in for it. */
+  const onFonts = (): void => {
+    if (active) snapAll();
+    else setFor = 0;
+  };
+  document.fonts?.addEventListener('loadingdone', onFonts);
 
   layout();
 
@@ -643,27 +731,51 @@ function createTheoryTab(mech: Mechanism): TabView {
       active = true;
       ro.observe(book);
       for (const leaf of leaves) if (leaf.illusHost) ro.observe(leaf.illusHost);
-      void document.fonts?.ready.then(snapAll);
       onSettled();
+      layNext();
     },
     deactivate() {
       active = false;
+      window.clearTimeout(queue);
       ro.disconnect();
       handles.forEach((hd) => hd?.stop());
     },
     dispose() {
       cancelAnimationFrame(anim);
+      window.clearTimeout(queue);
+      document.fonts?.removeEventListener('loadingdone', onFonts);
       handles.forEach((hd) => hd?.dispose());
     },
   };
 }
 
-/** Gel-pen doodles on the cover (white ink on the board). */
-const COVER_DOODLES = `<svg class="dd star" viewBox="0 0 40 40"><path d="M20 4 L24 16 L37 16 L26 24 L30 37 L20 29 L10 37 L14 24 L3 16 L16 16 Z"/></svg>
+/** A gear with a face: lies with the jokes, so that it moves with them on a narrow cover. */
+const SMILEY_DOODLE = `<svg class="dd smiley" viewBox="0 0 60 60"><circle cx="30" cy="30" r="15"/><path d="M30 8v7M30 45v7M8 30h7M45 30h7M14 14l5 5M41 41l5 5M46 14l-5 5M19 41l-5 5"/><circle cx="25" cy="27" r="1.2"/><circle cx="35" cy="27" r="1.2"/><path d="M23 34 q7 6 14 0"/></svg>`;
+/**
+ * Gel-pen doodles on the cover (white ink on the board): a stick figure pressing a bar of gears, a bolt and its nut, tally marks, a scribbled-out formula, an arrow to the photo, a star, a spiral, a heart.
+ */
+const COVER_DOODLES = `<svg class="dd lifter" viewBox="0 0 90 80"><circle cx="45" cy="27" r="6"/><path d="M45 33 V54 M45 54 L37 72 M45 54 L53 72 M45 39 L31 19 M45 39 L59 19 M12 17 H78"/><circle cx="12" cy="17" r="8"/><circle cx="78" cy="17" r="8"/><path d="M12 6v3M12 25v3M1 17h3M20 17h3M78 6v3M78 25v3M67 17h3M86 17h3"/><path d="M57 29 q2 4 0 6 M62 33 q2 4 0 6" stroke-width="1.6"/></svg>
+<svg class="dd bolt" viewBox="0 0 70 40"><path d="M6 12 L12 4 H24 L30 12 L24 20 H12 Z"/><path d="M30 10 H62 V14 H30 M36 10 L39 14 M42 10 L45 14 M48 10 L51 14 M54 10 L57 14"/><path d="M44 26 L49 20 H58 L63 26 L58 32 H49 Z"/><circle cx="53.5" cy="26" r="3"/></svg>
+<svg class="dd tally" viewBox="0 0 80 34"><path d="M6 4 V28 M13 4 V28 M20 4 V28 M27 4 V28 M2 22 L32 8 M44 4 V28 M51 4 V28 M58 4 V28"/></svg>
+<svg class="dd scratch" viewBox="0 0 110 36"><text x="4" y="24">M = F·l / 2</text><path d="M2 18 C12 8 18 28 28 14 C38 4 42 30 54 14 C64 4 70 30 82 14 C90 6 96 26 106 14" stroke-width="2"/></svg>
+<svg class="dd arrow" viewBox="0 0 80 60"><path d="M74 6 C60 4 40 14 30 40 M30 40 L26 26 M30 40 L42 32"/></svg>
+<svg class="dd star" viewBox="0 0 40 40"><path d="M20 4 L24 16 L37 16 L26 24 L30 37 L20 29 L10 37 L14 24 L3 16 L16 16 Z"/></svg>
 <svg class="dd spiral" viewBox="0 0 50 50"><path d="M25 25 m0 -2 a2 2 0 1 1 -3 3 a6 6 0 1 1 9 -7 a10 10 0 1 1 -16 13 a14 14 0 1 1 22 -18"/></svg>
-<svg class="dd gear" viewBox="0 0 50 50"><circle cx="25" cy="25" r="11"/><circle cx="25" cy="25" r="4"/><path d="M25 6v7M25 37v7M6 25h7M37 25h7M12 12l5 5M33 33l5 5M38 12l-5 5M17 33l-5 5"/></svg>
-<svg class="dd bang" viewBox="0 0 60 40"><path d="M8 6 L10 26 M10 33 L10 34 M22 6 L24 26 M24 33 L24 34 M36 6 L38 26 M38 33 L38 34"/><path d="M44 30 C50 18 56 22 52 30" /></svg>
 <svg class="dd heart" viewBox="0 0 40 36"><path d="M20 32 C2 20 4 6 13 6 C17 6 19 9 20 12 C21 9 23 6 27 6 C36 6 38 20 20 32 Z"/></svg>`;
+
+/**
+ * Wear and tear over the whole cover (0…100 both ways): creases with a lit and a shaded side, the frayed edge
+ * of the torn-off corner (bottom left, cut by the cover's clip-path), a rip from the top edge, and the cloth
+ * rubbed pale at the corner and the edges.
+ */
+const COVER_DAMAGE = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">
+<g class="crease"><path d="M0 31 L22 36 L47 30 L71 39 L100 33"/><path d="M14 0 L19 24 L16 52 L23 78 L19 100"/><path d="M58 0 L63 22 L60 47 L66 70 L62 100"/><path d="M0 72 L30 66 L52 74 L78 64 L100 70"/><path d="M38 0 L44 14 L36 30"/><path d="M84 40 L92 58 L86 80"/></g>
+<g class="crease lit"><path d="M0 31.6 L22 36.6 L47 30.6 L71 39.6 L100 33.6"/><path d="M14.5 0 L19.5 24 L16.5 52 L23.5 78 L19.5 100"/><path d="M58.5 0 L63.5 22 L60.5 47 L66.5 70 L62.5 100"/><path d="M0 72.6 L30 66.6 L52 74.6 L78 64.6 L100 70.6"/><path d="M38.5 0 L44.5 14 L36.5 30"/><path d="M84.5 40 L92.5 58 L86.5 80"/></g>
+<defs><filter id="nb-rub" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.7"/></filter></defs>
+<g class="rub" filter="url(#nb-rub)"><ellipse cx="98" cy="1.5" rx="5" ry="3"/><ellipse cx="46" cy="99.6" rx="12" ry="1.1"/><ellipse cx="99.4" cy="46" rx="0.9" ry="9"/></g>
+<path class="rip-shade" d="M84 0 L85.5 3 L84.5 5.5 L86.5 8.5 L85.8 10.5"/><path class="rip" d="M84.4 0 L85.9 3 L84.9 5.5 L86.9 8.5 L86.2 10.5"/>
+<path class="fray" d="M0 92.6 L3.6 91.6 L5.8 95.2 L8.8 94.2 L10.8 96.6 L13.8 95.6 L16.4 98.4 L18.8 97.2 L21.6 100"/>
+</svg>`;
 
 /** Things sticking out of the notebook: sticky index tabs and loose sheets between the pages. */
 function strays(): HTMLElement {
@@ -709,6 +821,11 @@ function coverPhoto(mech: Mechanism): HTMLElement {
     img,
     h('figcaption', null, t('nbPhoto')),
   );
+}
+
+/** Fetches the notebook's handwriting ahead: a text set before it comes has to be set a second time. */
+export function loadHandwriting(): void {
+  for (const weight of [400, 700]) void document.fonts?.load(`${weight} 23px Caveat`, 'Теория theory 1').catch(() => undefined);
 }
 
 export const theoryTab: TabSpec = {

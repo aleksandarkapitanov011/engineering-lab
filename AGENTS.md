@@ -45,11 +45,12 @@ Superbike URLs in the dev server: `http://localhost:5174/#/m/superbike/model` (a
    interface (`src/core/types.ts`). Do not add mechanism-specific code to `src/app`, `src/tabs` or `src/three`.
 5. **`src/core` has no DOM and no WebGL** (pure logic, unit-tested).
 6. **Tests and build pass** before every commit (`npx vitest run`, `npm run build`).
-7. **Do not push** unless the owner asks for it.
+7. **Push your own branch, never `main`.** Every push to `main` publishes the live app: merging and publishing need
+   the owner’s word each time. No force push. See [docs/cloud-work.md](docs/cloud-work.md).
 
 ## Commits
 
-- One visible improvement per commit, on `main` (or on your own branch when several agents work at once).
+- One visible improvement per commit, on your own branch.
 - Long English message: a subject like `Superbike: the gear lever moves at every gear change …`, a blank line,
   then a bullet list of what changed and what was checked.
 - Author:

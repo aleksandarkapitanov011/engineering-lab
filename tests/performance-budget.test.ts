@@ -30,7 +30,7 @@ const BUDGET: Record<string, { triangles: number; meshes: number }> = {
 const MAX = { triangles: 300000, meshes: 150 };
 
 /** Size of the 3D files in public/models, bytes. */
-const FILE_BUDGET: Record<string, number> = { 'superbike.glb': 3_400_000 };
+const FILE_BUDGET: Record<string, number> = { 'superbike.glb': 3_400_000, 'superbike.pack': 5_400_000, 'superbike.flow': 900_000 };
 
 function measure(m: Mechanism): { triangles: number; meshes: number } {
   let triangles = 0;

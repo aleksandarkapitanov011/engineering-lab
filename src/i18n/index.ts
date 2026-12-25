@@ -39,6 +39,8 @@ const bg = {
   open: 'Отвори',
   soon: 'Скоро',
   pro: 'Pro',
+  licences: 'Лицензи',
+  licencesAll: 'Всички условия и промени',
   lockedTitle: 'Очаквайте скоро',
   lockedBody: 'Този модел е в разработка и ще се появи с някое от следващите обновления.',
   ok: 'Добре',
@@ -96,6 +98,26 @@ const bg = {
   forces: 'Сили',
   closeUp: 'Зацепване',
   stress: 'FEM',
+  flow: 'CFD',
+  heat: 'Топлина',
+  heatPlay: 'Пусни времето',
+  heatPause: 'Спри времето',
+  heatTime: 'Време',
+  heatScale: 'Температура',
+  heatNow: 'В този момент',
+  heatPlots: 'Графики',
+  heatChecks: 'Издържа ли',
+  heatValues: 'За целия случай',
+  flowLoading: 'Зареждам изчисления поток…',
+  flowError: 'Потокът не се зареди. Проверете връзката и отворете раздела пак.',
+  flowView: 'Какво се вижда',
+  flowLines: 'Токови линии',
+  flowScale: 'Цветна скала',
+  flowFixed: 'Една за всички скорости',
+  flowFollow: 'Според скоростта',
+  flowSlow: 'Светлите петна по линиите се движат с въздуха, забавени {n} пъти.',
+  flowPlots: 'Графики',
+  flowValues: 'Числа при тази скорост',
   stressScale: 'Цветна скала',
   stressPaused: 'Анимацията е спряна по време на статичния анализ',
   stressUtil: 'Използване σ/σдоп',
@@ -227,6 +249,14 @@ const bg = {
   nbSubject: 'по Машинни елементи',
   nbOpenHint: 'плъзни, за да разлистиш',
   nbPhoto: 'моят 3D модел',
+  nbName: 'Име: ............  гр. 7',
+  nbJokePi: 'π ≈ 3, g ≈ 10 (инженерно)',
+  nbJokeSigma: 'σ ≤ [σ] … дано',
+  nbJokeExam: 'ИЗПИТ В ПЕТЪК!!!',
+  nbJokeEff: 'КПД\u00a0<\u00a01\u00a0:(',
+  nbJokeMe: 'аз в сесията',
+  nbJokeTally: 'дни до изпита',
+  nbJokeDream: 'някой ден – истински!',
   nbContents: 'Съдържание',
   nbLecture: 'Лекция',
   nbRemember: 'Запомни!',
@@ -273,6 +303,10 @@ const bg = {
   notFound: 'Механизмът не е намерен.',
   loadingModel: 'Зареждане на 3D модела…',
   loadingScene: 'Сглобяване на сцената…',
+  download: 'Изтегли',
+  downloading: 'Изтегляне',
+  downloaded: 'Изтеглен',
+  downloadFailed: 'Неуспешно – опитай пак',
   drawNone: 'Чертежите на този модел предстоят.',
   loadFailed: '3D моделът не можа да се зареди. Проверете връзката с интернет.',
   webglError: 'Устройството не поддържа WebGL, затова 3D моделът не може да се покаже.',
@@ -312,6 +346,8 @@ const en: Record<StringKey, string> = {
   open: 'Open',
   soon: 'Soon',
   pro: 'Pro',
+  licences: 'Licences',
+  licencesAll: 'All terms and changes',
   lockedTitle: 'Coming soon',
   lockedBody: 'This model is in development and will arrive in one of the next updates.',
   ok: 'OK',
@@ -369,6 +405,26 @@ const en: Record<StringKey, string> = {
   forces: 'Forces',
   closeUp: 'Mesh',
   stress: 'FEM',
+  flow: 'CFD',
+  heat: 'Heat',
+  heatPlay: 'Run the time',
+  heatPause: 'Stop the time',
+  heatTime: 'Time',
+  heatScale: 'Temperature',
+  heatNow: 'At this moment',
+  heatPlots: 'Plots',
+  heatChecks: 'Does it hold',
+  heatValues: 'For the whole case',
+  flowLoading: 'Loading the calculated flow…',
+  flowError: 'The flow did not load. Check the connection and open the section again.',
+  flowView: 'What is shown',
+  flowLines: 'Streamlines',
+  flowScale: 'Colour scale',
+  flowFixed: 'One for all speeds',
+  flowFollow: 'Follows the speed',
+  flowSlow: 'The bright marks on the lines move with the air, {n} times slower.',
+  flowPlots: 'Plots',
+  flowValues: 'Numbers at this speed',
   stressScale: 'Colour scale',
   stressPaused: 'The animation is paused during the static analysis',
   stressUtil: 'Utilisation σ/σallow',
@@ -503,6 +559,14 @@ const en: Record<StringKey, string> = {
   nbSubject: 'Machine Elements',
   nbOpenHint: 'swipe to turn the page',
   nbPhoto: 'my 3D model',
+  nbName: 'Name: ............  gr. 7',
+  nbJokePi: 'π ≈ 3, g ≈ 10 (engineering)',
+  nbJokeSigma: 'σ ≤ [σ] … fingers crossed',
+  nbJokeExam: 'EXAM ON FRIDAY!!!',
+  nbJokeEff: 'efficiency <\u00a01\u00a0:(',
+  nbJokeMe: 'me in exam week',
+  nbJokeTally: 'days to the exam',
+  nbJokeDream: 'a real one some day!',
   nbContents: 'Contents',
   nbLecture: 'Lecture',
   nbRemember: 'Remember!',
@@ -549,6 +613,10 @@ const en: Record<StringKey, string> = {
   notFound: 'Mechanism not found.',
   loadingModel: 'Loading the 3D model…',
   loadingScene: 'Putting the scene together…',
+  download: 'Download',
+  downloading: 'Downloading',
+  downloaded: 'Downloaded',
+  downloadFailed: 'Failed – try again',
   drawNone: 'The drawings of this model are still to come.',
   loadFailed: 'The 3D model could not be loaded. Check the internet connection.',
   webglError: 'This device does not support WebGL, so the 3D model cannot be shown.',
@@ -614,6 +682,8 @@ export function normalise(s: string): { key: string; nums: string[] } {
 
 /** Bulgarian number text → English: decimal comma to point, grouping spaces to commas. */
 export function enNumber(n: string): string {
+  // (Written in English already: 1,200 is not 1.2.)
+  if (grouped.has(n)) return n;
   return n.replace(/[\u00a0\u202f](?=\d{3})/g, '#').replace(/,/g, '.').replace(/#/g, ',');
 }
 
@@ -644,8 +714,13 @@ export function lt(text: LText): string {
 
 /** Number formatting with the locale decimal separator. */
 export function fmt(n: number, digits = 0): string {
-  return n.toLocaleString(current === 'bg' ? 'bg-BG' : 'en-GB', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
+  const key = `${current}${digits}`;
+  let f = formats.get(key);
+  if (!f) formats.set(key, (f = new Intl.NumberFormat(current === 'bg' ? 'bg-BG' : 'en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits })));
+  const s = f.format(n);
+  if (current === 'en' && s.includes(',')) grouped.add(s.replace('-', ''));
+  return s;
 }
+const formats = new Map<string, Intl.NumberFormat>();
+/** English numbers with thousands that `fmt` wrote: a text with them may still go through `tr`. */
+const grouped = new Set<string>();

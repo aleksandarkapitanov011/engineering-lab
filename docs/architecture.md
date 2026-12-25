@@ -13,7 +13,8 @@ src/
     kinematics.ts    signed speed of every body (gear meshes, couplings)
     assembly.ts      assembly order engine, validation, stars
     involute.ts      involute gear math (outline, dimensions, span W_k, contact ratio)
-    fem2d.ts         2D FEM: plane stress, CST triangles, CSR matrix, Jacobi-preconditioned CG
+    heat.ts          Heat conduction between cells: implicit steps, banded Cholesky kept while only the heat changes
+    fem2d.ts         2D FEM: plane stress, CST triangles; Jacobi-preconditioned CG, or K = L·D·Lᵀ for many loads on one part
     entitlements.ts  isPro() seam for paid features (always false for now)
     storage.ts       localStorage wrapper
   three/           3D engine shared by all mechanisms (see three-engine.md)
@@ -25,8 +26,9 @@ src/
   styles/          main.css, notebook.css
 tests/             Vitest
 android/           Capacitor Android project
-scripts/           compress-model.mjs (superbike GLB), icons.mjs
-public/            manifest, icons, models/superbike.glb (~3 MB), pictures/ (shipped catalogue pictures)
+scripts/           compress-model.mjs (superbike GLB), bake-model.mjs (finished superbike.pack), icons.mjs,
+                   bake-flow.mjs + cfd/ (the air round the superbike: superbike.flow)
+public/            manifest, icons, models/superbike.pack (finished parts) and .glb (original), pictures/ (shipped catalogue pictures)
 ```
 
 About 41 000 lines of TypeScript. The biggest files are `src/tabs/model.ts` (~1 570 lines),
