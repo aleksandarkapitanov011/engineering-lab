@@ -20,6 +20,7 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 | `stress-look` | the stress view on the model: colours, fading, section, everything back untouched |
 | `fighter-jet.test.ts` | the jet: axles as in the script that cuts the model, wheels rolling without slip when it taxis, forces in level flight, neutral names |
 | `jet-engine.test.ts` | the jet's engine: gas cycle against published figures, power and mass balance, part thrust, flow areas, blade tips, accessory drive |
+| `jet-engine-alone.test.ts` | the detailed engine behind the "Engine" button: parts and texts, no loose pieces, throat of the nozzle against the gas cycle, links of constant length |
 | `superbike-flow.test.ts` | the shipped flow file: complete, plausible (stagnation, wake, moving road, c·A), force ∝ V², power ∝ V³ |
 | `superbike-heat.test.ts` | the brake disc: energy balance, heat against ½mv², finer cells and steps, the exact ring, FEM at the holes against a hand formula and on four meshes, colours only on the rings |
 | `heat-core.test.ts` | the conduction solver against exact solutions |

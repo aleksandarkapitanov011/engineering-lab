@@ -1,0 +1,62 @@
+/** Metals of the jet's engine, and how its shapes become meshes: once each, shared by every scene. */
+import * as THREE from 'three';
+import type { PartBuildContext } from '../../core/types';
+import { FINISHES, withFinish, type Finish } from '../../three/finish';
+import { creased, merge, weld } from '../../three/geom';
+
+export const LOOKS = {
+  titanium: [{ color: '#80878d', metalness: 0.9, roughness: 0.32 }, FINISHES.ground],
+  steel: [{ color: '#696f75', metalness: 0.9, roughness: 0.36 }, FINISHES.ground],
+  casing: [{ color: '#77746d', metalness: 0.8, roughness: 0.42 }, FINISHES.cast],
+  hot: [{ color: '#7a5f47', metalness: 0.85, roughness: 0.4 }, FINISHES.gear],
+  liner: [{ color: '#96693c', metalness: 0.75, roughness: 0.46 }, FINISHES.gear],
+  burnt: [{ color: '#4a4440', metalness: 0.75, roughness: 0.5 }, FINISHES.cast],
+  hole: [{ color: '#141416', metalness: 0.1, roughness: 0.9 }, null],
+  magnesium: [{ color: '#4b5946', metalness: 0.45, roughness: 0.5 }, FINISHES.cast],
+  unit: [{ color: '#33373c', metalness: 0.5, roughness: 0.48 }, FINISHES.cast],
+  gears: [{ color: '#a98442', metalness: 0.9, roughness: 0.3 }, FINISHES.gear],
+  bearing: [{ color: '#b4b9bd', metalness: 0.95, roughness: 0.18 }, FINISHES.polished],
+  duct: [{ color: '#7b8186', metalness: 0.15, roughness: 0.5 }, null],
+  bolt: [{ color: '#a7a08c', metalness: 0.85, roughness: 0.36 }, null],
+  petal: [{ color: '#585a63', metalness: 0.85, roughness: 0.4 }, FINISHES.gear],
+  white: [{ color: '#d9dcdc', metalness: 0, roughness: 0.55 }, null],
+  cable: [{ color: '#1d1f22', metalness: 0, roughness: 0.7 }, null],
+  brass: [{ color: '#b08d4a', metalness: 0.9, roughness: 0.3 }, null],
+} satisfies Record<string, [THREE.MeshPhysicalMaterialParameters, Finish | null]>;
+export type Look = keyof typeof LOOKS;
+export type Piece = Partial<Record<Look, THREE.BufferGeometry[]>>;
+
+/** One finished shape: smooth across shallow angles, every vertex once, in scene units. */
+export function finished(geos: THREE.BufferGeometry[], S: number): THREE.BufferGeometry {
+  const all = merge(geos);
+  all.deleteAttribute('uv');
+  const geometry = weld(creased(all, 34).scale(S, S, S));
+  return Object.assign(geometry, { userData: { ...geometry.userData, smooth: true, keep: true } });
+}
+
+/** The material of a look; the plain steel of a kit that draws ghosts. */
+export function lookMaterial(ctx: PartBuildContext, look: Look, S: number, sheet = false): THREE.Material {
+  const steel = ctx.materials.steel();
+  if (steel === ctx.materials.steel()) return steel;
+  const [values, finish] = LOOKS[look];
+  const m = new THREE.MeshPhysicalMaterial(values);
+  if (sheet) {
+    m.side = THREE.DoubleSide;
+    m.userData.noCap = true;
+  }
+  return finish ? withFinish(m, finish, 1 / S) : m;
+}
+
+/** Makes the meshes of named pieces at the scale S. `sheets`: names (up to the colon) of single sheets. */
+export function mesher(S: number, sheets = new Set<string>()): (ctx: PartBuildContext, name: string, make: () => Piece) => THREE.Mesh[] {
+  const made = new Map<string, { look: Look; geometry: THREE.BufferGeometry }[]>();
+  return (ctx, name, make) => {
+    let list = made.get(name);
+    if (!list) made.set(name, (list = Object.entries(make()).map(([look, geos]) => ({ look: look as Look, geometry: finished(geos, S) }))));
+    return list.map(({ look, geometry }) => {
+      const mesh = new THREE.Mesh(geometry, lookMaterial(ctx, look, S, sheets.has(name.split(':')[0])));
+      mesh.name = `${name}:${look}`;
+      return mesh;
+    });
+  };
+}

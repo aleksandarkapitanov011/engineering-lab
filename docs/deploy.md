@@ -31,3 +31,4 @@ the app finds its parts by them). Then `node scripts/bake-model.mjs superbike` b
 
 The fighter jet goes the same way: `node scripts/compress-jet.mjs` (source `assets-src/fighter_jet.glb`; it also cuts the
 parts, leaves the weapons out and paints the insignia over), then `node scripts/bake-model.mjs fighter-jet`.
+Its engine alone is built in code only: `node scripts/bake-model.mjs jet-engine`.

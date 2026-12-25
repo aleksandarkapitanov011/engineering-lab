@@ -73,6 +73,8 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 - [x] One engine built, the other shares its shapes; fits the skin with clearance
 - [x] Two spools and the accessory gearbox in the kinematics; readouts from the cycle
 
+- [x] A button that opens the engine alone in full detail (asked for by the owner after stage 2)
+
 ### 3. The motions – XL
 - [ ] Landing gear: folding worked out from the bays, struts, actuators, locks, doors; clearance through the whole travel
 - [ ] Flaps, ailerons, rudders, stabilisers with their actuators; stick and pedals follow
@@ -154,6 +156,31 @@ named here only, never in the app. Both were read in December 2026; neither is a
 - **Clearance.** `scripts/collision-audit.ts` finds no crossing between a part of the engines and any other part, at rest and
   with the spools turned. Its `floating()` reports false gaps for blades whose roots are sunk in a casing; the test of the
   engine checks those itself.
+
+### The engine alone (`src/mechanisms/jet-engine/`)
+
+The button "Engine" in the Model tab opens a second, detailed model of the same engine; "Aircraft" leads back. It is a
+`Mechanism` of its own that is not in the catalogue: `closer` in `src/core/types.ts` names it, and `createModelTab` in
+`src/tabs/model.ts` keeps one of the two 3D scenes alive at a time. Its pack is downloaded when the button is first pressed.
+
+| File | What it holds |
+|---|---|
+| `shapes.ts` | fine shapes: blades with a wing's section, walls with real holes, half rings, bolts, pipes |
+| `pieces.ts` | the 74 parts' shapes; gas path, teeth and bearings come from `fighter-jet/engine.ts` |
+| `nozzle.ts`, `vanes.ts` | what moves: the nozzle's plates and links, the variable vanes and their rings (instanced meshes) |
+| `build.ts`, `layout.ts`, `parts.ts`, `motion.ts` | bodies, places in the exploded view, texts and figures, the two motions |
+
+- **Weight.** 0.94 MB to download, about 350,000 triangles; the jet's scene is released while it is shown.
+- **Calculated.** The nozzle's throat follows the cycle (dry and with the afterburner); the links keep their length at every
+  opening. Temperature and pressure after each stage: the cycle's end points, with the heating shared equally (assumed).
+- **Assumed.** Everything outside the published figures above: numbers of vanes, nozzles, holes and bolts, the shapes and
+  places of the accessories and pipes, the 28° of the variable vanes, the nozzle's exit widths.
+- **Contacts.** The collision audit lists only parts that are joined: flanges, bolts through them, pipes in their unions,
+  pins in their eyes. Checked at rest, with the spools turned, and with the nozzle and the vanes at several positions.
+- **Sections** cap single meshes only, so the instanced plates and vanes are drawn from both sides instead.
+
+After a change: `node scripts/bake-model.mjs jet-engine`, and `fighter-jet` too if `engine.ts`, `engineShapes.ts` or
+`engineLooks.ts` changed.
 
 ## Risks
 

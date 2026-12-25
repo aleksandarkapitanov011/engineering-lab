@@ -4,6 +4,7 @@ import type { Mechanism } from '../../core/types';
 import { fmt, lt } from '../../i18n';
 import type { MaterialKit } from '../../three/materials';
 import { packed } from '../../three/partsPack';
+import { jetEngine } from '../jet-engine';
 import { assembly } from './assembly';
 import { drawings } from './drawing';
 import { CREDIT, FACTORY_GREY, PAINT, loadJet } from './glb';
@@ -127,6 +128,15 @@ export const fighterJet: Mechanism = {
       { name: L('Червен', 'Red'), hex: '#b3201c' },
       { name: L('Жълт', 'Yellow'), hex: '#e6b000' },
     ],
+  },
+  closer: {
+    mechanism: jetEngine,
+    label: L('Двигател', 'Engine'),
+    back: L('Самолет', 'Aircraft'),
+    startRpm: 14000,
+    // A fan seen from the front, and the jet from above.
+    icon: `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M12 9.8C11 7 12 5 14.5 3.6M13.9 10.9c2-2.2 4.2-2.3 6.6-1M14 13.1c3 .3 4.2 2.1 4.5 4.8M12 14.2c1 2.8 0 4.8-2.5 6.2M10.1 13.1c-2 2.2-4.2 2.3-6.6 1M10 10.9C7 10.6 5.8 8.8 5.5 6.1"/></svg>`,
+    backIcon: `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 13.6 9 21 15v2l-6.5-1.5.5 3.5 2 1.5h-4L12 19l-1 1.5H7L9 19l.5-3.5L3 17v-2l7.4-6Z"/></svg>`,
   },
   toggles: [
     { id: 'skin', label: L('Обшивка', 'Skin'), parts: SKIN },

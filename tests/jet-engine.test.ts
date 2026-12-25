@@ -7,6 +7,8 @@ import { COLD, DESIGN, DRY, HOT, IDLE, N1_MAX, N2_MAX, REHEAT, consumption, engi
 import { ANNULI, BODIES, TEETH, cageSpeed, engineFrame, enginePart, fanHub, fanTip, hpcHub, hpcTip } from '../src/mechanisms/fighter-jet/engine';
 import { gear } from '../src/mechanisms/fighter-jet/engineShapes';
 import { fighterJet } from '../src/mechanisms/fighter-jet';
+import { S } from '../src/mechanisms/fighter-jet/params';
+import { loosePieces } from './helpers/loosePieces';
 
 const within = (value: number, published: number, part: number): void => expect(Math.abs(value / published - 1)).toBeLessThan(part);
 
@@ -122,62 +124,10 @@ describe('engine shapes', () => {
   });
 });
 
-/** Pieces of a part (triangles joined at their corners) that neither pass through nor touch any other piece of it. */
-function loosePieces(part: THREE.Object3D): number {
-  const tris: THREE.Vector3[][] = [];
-  part.updateMatrixWorld(true);
-  part.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    // The holes are dark spots laid on the walls.
-    if (!mesh.isMesh || mesh.name.endsWith(':hole')) return;
-    const p = (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry).attributes.position;
-    for (let i = 0; i < p.count; i += 3) tris.push([0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(p, i + k).applyMatrix4(mesh.matrixWorld)));
-  });
-  const up = tris.map((_, i) => i);
-  const root = (i: number): number => {
-    while (up[i] !== i) i = up[i] = up[up[i]];
-    return i;
-  };
-  const corner = new Map<string, number>();
-  tris.forEach((t, i) =>
-    t.forEach((v) => {
-      const key = v.toArray().map((c) => Math.round(c * 20)).join();
-      const j = corner.get(key);
-      if (j === undefined) corner.set(key, i);
-      else up[root(i)] = root(j);
-    }),
-  );
-  const pieces = new Map<number, number[]>();
-  tris.forEach((_, i) => pieces.set(root(i), [...(pieces.get(root(i)) ?? []), i]));
-  const boxes = tris.map((t) => new THREE.Box3().setFromPoints(t));
-  const ray = new THREE.Ray();
-  const hit = new THREE.Vector3();
-  /** Whether an edge of the triangles `a` meets one of the triangles `b`, within half a millimetre. */
-  const meets = (a: number[], b: number[]): boolean =>
-    a.some((i) =>
-      [0, 1, 2].some((k) => {
-        const [from, to] = [tris[i][k], tris[i][(k + 1) % 3]];
-        const length = from.distanceTo(to);
-        if (length < 1e-6) return false;
-        ray.origin.copy(from);
-        ray.direction.copy(to).sub(from).normalize();
-        return b.some((j) => ray.intersectTriangle(tris[j][0], tris[j][1], tris[j][2], false, hit) !== null && hit.distanceTo(from) <= length + 0.5);
-      }),
-    );
-  let loose = 0;
-  for (const own of pieces.values()) {
-    const mine = new Set(own);
-    const box = own.reduce((b, i) => b.union(boxes[i]), new THREE.Box3()).expandByScalar(0.5);
-    const near = boxes.flatMap((b, i) => (!mine.has(i) && box.intersectsBox(b) ? [i] : []));
-    if (!meets(own, near) && !meets(near, own)) loose += 1;
-  }
-  return loose;
-}
-
 describe('engine parts', () => {
   it.each(['fan', 'fanCase', 'frame', 'compressor', 'compressorCase', 'combustor', 'turbineCase', 'highTurbine', 'lowTurbine', 'exhaust', 'bypass', 'afterburner'] as const)(
     'every blade, vane and strut of %s is held by its part',
-    (piece) => expect(loosePieces(enginePart({ materials: createMaterialKit() }, 'R', [piece]))).toBe(0),
+    (piece) => expect(loosePieces(enginePart({ materials: createMaterialKit() }, 'R', [piece]), S)).toEqual([]),
   );
 });
 

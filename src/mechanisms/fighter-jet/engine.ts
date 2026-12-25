@@ -11,10 +11,10 @@
  */
 import * as THREE from 'three';
 import type { KinematicBody, PartBuildContext, Vec3 } from '../../core/types';
-import { FINISHES, withFinish, type Finish } from '../../three/finish';
-import { creased, merge, roundedRect, weld } from '../../three/geom';
+import { roundedRect } from '../../three/geom';
 import { N1_MAX, N2_MAX } from './cycle';
 import { around, bar, blades, gear, holedRing, lerp, loft, pipe, plate, ring, rod, strut, turn, wall, type P } from './engineShapes';
+import { mesher, type Piece } from './engineLooks';
 import { ENGINE_Z, S } from './params';
 
 const deg = Math.PI / 180;
@@ -36,19 +36,19 @@ export function engineFrame(side: Side): THREE.Matrix4 {
 /** Front of the engine (its fan casing), and the ends of the exhaust. */
 export const FRONT = 2700;
 /** Fan stages: rotor and stator, from the leading to the trailing edge. */
-const FAN: [P, P][] = [[[2650, 2575], [2555, 2505]], [[2490, 2430], [2415, 2370]], [[2355, 2300], [2287, 2245]], [[2232, 2182], [2170, 2132]]];
-const FAN_BLADES = [22, 26, 30, 34];
+export const FAN: [P, P][] = [[[2650, 2575], [2555, 2505]], [[2490, 2430], [2415, 2370]], [[2355, 2300], [2287, 2245]], [[2232, 2182], [2170, 2132]]];
+export const FAN_BLADES = [22, 26, 30, 34];
 export const fanTip = (z: number): number => lerp(362, 352, (2650 - z) / 520);
 export const fanHub = (z: number): number => {
   const t = (2650 - z) / 520;
   return 130 + 66 * t * (1.3 - 0.3 * t);
 };
 /** Compressor: the stages get shorter as the air gets denser. */
-const HPC0 = 2015;
-const HPC1 = 1432;
+export const HPC0 = 2015;
+export const HPC1 = 1432;
 export const hpcTip = (z: number): number => lerp(283, 247, (HPC0 - z) / (HPC0 - HPC1));
 export const hpcHub = (z: number): number => lerp(186, 222, (HPC0 - z) / (HPC0 - HPC1));
-const HPC: [P, P][] = (() => {
+export const HPC: [P, P][] = (() => {
   const out: [P, P][] = [];
   const size = Array.from({ length: 9 }, (_, i) => 80 - 3.8 * i);
   const k = (HPC0 - HPC1) / size.reduce((a, b) => a + b);
@@ -76,12 +76,12 @@ export const ANNULI: Record<'2' | '21' | '16' | '3' | '45' | '5' | '6', P> = {
 /** Teeth: compressor shaft → tower shaft; tower shaft → drive shaft; drive shaft → generator, → hydraulic pump. */
 export const TEETH = { spool: 35, tower: 21, top: 12, drive: 30, main: 30, generator: 38, pump: 42 };
 /** Where the tower shaft crosses the axis, how high the gearbox's shafts lie, and the module of its spur gears. */
-const TOWER = 2062;
-const SHAFT_Y = 505;
+export const TOWER = 2062;
+export const SHAFT_Y = 505;
 const M_SPUR = 4;
 const spurR = (z: number): number => (z * M_SPUR) / 2;
-const GEN_X = -(spurR(TEETH.main) + spurR(TEETH.generator));
-const PUMP_X = spurR(TEETH.main) + spurR(TEETH.pump);
+export const GEN_X = -(spurR(TEETH.main) + spurR(TEETH.generator));
+export const PUMP_X = spurR(TEETH.main) + spurR(TEETH.pump);
 /** The two pairs of bevel gears: pitch radii, and the part of the cone's length that carries teeth. */
 const LOW = { spool: 100, tower: 60 };
 const HIGH = { top: 26, drive: 65 };
@@ -89,24 +89,8 @@ const FACE = 0.217;
 
 // -------------------------------------------------------------------------------------------------------- the pieces
 
-const LOOKS = {
-  titanium: [{ color: '#80878d', metalness: 0.9, roughness: 0.32 }, FINISHES.ground],
-  steel: [{ color: '#696f75', metalness: 0.9, roughness: 0.36 }, FINISHES.ground],
-  casing: [{ color: '#77746d', metalness: 0.8, roughness: 0.42 }, FINISHES.cast],
-  hot: [{ color: '#7a5f47', metalness: 0.85, roughness: 0.4 }, FINISHES.gear],
-  liner: [{ color: '#96693c', metalness: 0.75, roughness: 0.46 }, FINISHES.gear],
-  burnt: [{ color: '#4a4440', metalness: 0.75, roughness: 0.5 }, FINISHES.cast],
-  hole: [{ color: '#141416', metalness: 0.1, roughness: 0.9 }, null],
-  magnesium: [{ color: '#4b5946', metalness: 0.45, roughness: 0.5 }, FINISHES.cast],
-  unit: [{ color: '#33373c', metalness: 0.5, roughness: 0.48 }, FINISHES.cast],
-  gears: [{ color: '#a98442', metalness: 0.9, roughness: 0.3 }, FINISHES.gear],
-  bearing: [{ color: '#b4b9bd', metalness: 0.95, roughness: 0.18 }, FINISHES.polished],
-  duct: [{ color: '#7b8186', metalness: 0.15, roughness: 0.5 }, null],
-} satisfies Record<string, [THREE.MeshPhysicalMaterialParameters, Finish | null]>;
-type Look = keyof typeof LOOKS;
 /** Single sheets: seen from both sides, and no cut face in a section. */
-const SHEETS = new Set(['lobes', 'duct', 'collar']);
-type Piece = Partial<Record<Look, THREE.BufferGeometry[]>>;
+const meshes = mesher(S, new Set(['lobes', 'duct', 'collar']));
 
 const disc = (bore: number, rim: number, z: number, wide = 11): THREE.BufferGeometry => turn([[bore, z - wide], [rim, z - 4], [rim, z + 4], [bore, z + wide]], 24);
 /** Round spots on a cylinder of radius r (holes in a liner), looking outwards or inwards. */
@@ -121,7 +105,7 @@ const onTower = (g: THREE.BufferGeometry, y: number, up: boolean): THREE.BufferG
 /** V-shaped gutter behind which the flame of the afterburner holds: its section across, pointing forwards at z. */
 const vee = (z: number): P[] => [[0, z], [22, z - 40], [18, z - 42], [0, z - 9], [-18, z - 42], [-22, z - 40]];
 
-const PIECES = {
+export const PIECES = {
   fan: (): Piece => ({
     titanium: [
       ...FAN.map(([r], i) =>
@@ -129,7 +113,7 @@ const PIECES = {
       ),
     ],
     steel: [wall([2652, 2560, 2430, 2300, 2178].map((z): P => [fanHub(z) - 16, z]), 12)],
-    casing: [turn([[0, 2822], [58, 2790], [104, 2725], [126, 2653], [114, 2653], [94, 2720], [50, 2778], [0, 2808]], 32)],
+    casing: [turn([[0, 2822], [58, 2790], [104, 2725], [126, 2651], [114, 2651], [94, 2720], [50, 2778], [0, 2808]], 32)],
   }),
   /** Inside the fan's drum. */
   fanDiscs: (): Piece => ({
@@ -140,10 +124,10 @@ const PIECES = {
   }),
   fanCase: (): Piece => ({
     casing: [
-      wall([[fanTip(2700) + 2.5, FRONT], [fanTip(2132) + 2.5, 2139]], 10, 36),
+      wall([[fanTip(2700) + 2.5, FRONT], [fanTip(2132) + 2.5, 2141]], 10, 36),
       ring(372, 398, FRONT - 8, FRONT, 36),
       ring(362, 402, 2139, 2147, 36),
-      ...[2530, 2392, 2266].map((z) => ring(370, 383, z - 5, z + 5, 36)),
+      ...[2530, 2392, 2266].map((z) => ring(365, 383, z - 5, z + 5, 36)),
     ],
     titanium: FAN.map(([, s], i) =>
       blades({ n: 30 + 4 * i, z: s, root: [fanTip(s[0]) + 5, fanTip(s[1]) + 5], tip: [fanHub(s[0]) - 1, fanHub(s[1]) - 1], lean: [-20, -30], camber: -0.1, thick: 0.08 }),
@@ -355,14 +339,14 @@ const PIECES = {
     steel: [
       ring(369.5, 392, 2318, 2342, 36),
       ring(388.6, 402, 548, 572, 36),
-      ...[-1, 1].flatMap((s) => [rod([s * 200, 350, 2330], [s * 150, 700, 2330], 17, 10), rod([s * 190, 356, 560], [s * 150, 585, 560], 17, 10)]),
+      ...[-1, 1].flatMap((s) => [rod([s * 193, 338, 2330], [s * 150, 700, 2330], 17, 10), rod([s * 190, 356, 560], [s * 150, 585, 560], 17, 10)]),
     ],
   }),
 } satisfies Record<string, () => Piece>;
 export type PieceName = keyof typeof PIECES;
 
 /** Bearings: the inner ring turns with the shaft, the outer one stands, the balls or rollers go round at their own speed. */
-const BEARINGS = {
+export const BEARINGS = {
   low: [{ r: [45, 78] as P, z: [2131, 2149] as P, balls: true }, { r: [45, 75] as P, z: [838, 860] as P, balls: false }],
   high: [{ r: [68, 104] as P, z: [1972, 1992] as P, balls: true }, { r: [68, 95] as P, z: [1092, 1112] as P, balls: false }],
 };
@@ -383,47 +367,10 @@ function bearing({ r: [r0, r1], z: [z0, z1], balls }: (typeof BEARINGS)['low'][n
 
 // ----------------------------------------------------------------------------------------------- shapes to parts
 
-/** Finished shapes, once each: both engines and every scene share them. In scene units. */
-const made = new Map<string, { look: Look; geometry: THREE.BufferGeometry }[]>();
-function shapes(name: string, make: () => Piece): { look: Look; geometry: THREE.BufferGeometry }[] {
-  let list = made.get(name);
-  if (!list) {
-    list = Object.entries(make()).map(([look, geos]) => {
-      const all = merge(geos);
-      all.deleteAttribute('uv');
-      const geometry = weld(creased(all, 34).scale(S, S, S));
-      Object.assign(geometry.userData, { smooth: true, keep: true });
-      return { look: look as Look, geometry };
-    });
-    made.set(name, list);
-  }
-  return list;
-}
-
-function meshes(ctx: PartBuildContext, name: string, make: () => Piece): THREE.Mesh[] {
-  const steel = ctx.materials.steel();
-  const ghost = steel === ctx.materials.steel();
-  return shapes(name, make).map(({ look, geometry }) => {
-    let mat = steel;
-    if (!ghost) {
-      const [values, finish] = LOOKS[look];
-      const m = new THREE.MeshPhysicalMaterial(values);
-      if (SHEETS.has(name.split(':')[0])) {
-        m.side = THREE.DoubleSide;
-        m.userData.noCap = true;
-      }
-      mat = finish ? withFinish(m, finish, 1 / S) : m;
-    }
-    const mesh = new THREE.Mesh(geometry, mat);
-    mesh.name = `${name}:${look}`;
-    return mesh;
-  });
-}
-
 const L = (bg: string, en: string) => ({ bg, en });
 const vec = (v: THREE.Vector3): Vec3 => [v.x, v.y, v.z];
 /** Turning parts: which way their axis runs in the engine frame and where it passes. */
-const AXES: Record<string, { at: P; up?: boolean }> = { low: { at: [0, 0] }, high: { at: [0, 0] }, tower: { at: [0, 0], up: true }, drive: { at: [0, SHAFT_Y] }, generator: { at: [GEN_X, SHAFT_Y] }, pump: { at: [PUMP_X, SHAFT_Y] } };
+export const AXES: Record<string, { at: P; up?: boolean }> = { low: { at: [0, 0] }, high: { at: [0, 0] }, tower: { at: [0, 0], up: true }, drive: { at: [0, SHAFT_Y] }, generator: { at: [GEN_X, SHAFT_Y] }, pump: { at: [PUMP_X, SHAFT_Y] } };
 const body = (id: string, side: Side, bg: string, en: string): KinematicBody => {
   const f = engineFrame(side);
   const { at, up } = AXES[id];

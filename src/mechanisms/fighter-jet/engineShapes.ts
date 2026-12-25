@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { merge, revolve } from '../../three/geom';
 
 export type P = [number, number];
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** Triangles from points and index triples, without shared normals (engine.ts smooths them). */
-function solid(points: V3[], faces: number[][]): THREE.BufferGeometry {
+export function solid(points: V3[], faces: number[][]): THREE.BufferGeometry {
   const pos: number[] = [];
   for (const f of faces) for (const i of f) pos.push(...points[i]);
   const g = new THREE.BufferGeometry();
@@ -32,8 +32,8 @@ export const ring = (r0: number, r1: number, z0: number, z1: number, seg = 40): 
 /** A wall that follows the line `inner` ([radius, z] points) with the thickness `t` outwards. */
 export const wall = (inner: P[], t: number, seg = 40): THREE.BufferGeometry => turn([...inner, ...inner.map(([r, z]): P => [r + t, z]).reverse()], seg);
 
-/** A closed skin between loops of equally many points; the ends are closed too (`open`: neither). */
-export function loft(loops: V3[][], open = false): THREE.BufferGeometry {
+/** A closed skin between loops of equally many points; the ends are closed too (`open`: neither, or only the last). */
+export function loft(loops: V3[][], open: boolean | 'first' = false): THREE.BufferGeometry {
   const n = loops[0].length;
   const pts = loops.flat();
   const faces: number[][] = [];
@@ -61,7 +61,7 @@ export function loft(loops: V3[][], open = false): THREE.BufferGeometry {
     volume += p[0] * (q[1] * r[2] - q[2] * r[1]) + p[1] * (q[2] * r[0] - q[0] * r[2]) + p[2] * (q[0] * r[1] - q[1] * r[0]);
   }
   const sides = 2 * n * (loops.length - 1);
-  const all = open ? faces.slice(0, sides) : [...faces, ...first];
+  const all = open === true ? faces.slice(0, sides) : open ? faces : [...faces, ...first];
   return solid(pts, volume > 0 ? all : all.map(([a, b, c]) => [a, c, b]));
 }
 

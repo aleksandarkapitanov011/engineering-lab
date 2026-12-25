@@ -3,7 +3,7 @@
  *   - public/models/<id>.pack: the finished parts;
  *   - public/pictures: the part pictures of the Assemble tab and the model views on the drawing sheets.
  * Run it after any change to the model's code or its drawings (tests/parts-pack.test.ts says when).
- *   node scripts/bake-model.mjs [superbike]
+ *   node scripts/bake-model.mjs [superbike | fighter-jet | jet-engine]
  * It all happens in a hidden browser (the parts draw textures on canvases): Edge, or CHROMIUM_BIN.
  */
 import { chromium } from 'playwright';
@@ -30,7 +30,8 @@ try {
     const files = ['/src/core/registry.ts', '/src/three/partCopies.ts', '/src/three/partsPack.ts', '/scripts/packWriter.ts', '/src/three/thumbnails.ts', '/src/three/orthoView.ts', '/src/three/shipped.ts', '/src/i18n/index.ts'];
     window.lab = Object.assign({}, ...(await Promise.all(files.map(load))));
     await load('/src/mechanisms/index.ts');
-    const mech = (window.mech = window.lab.getMechanism(id));
+    // One of the catalogue, or the detailed model that one of them opens.
+    const mech = (window.mech = window.lab.catalogue().flatMap((m) => [m, m.closer?.mechanism]).find((m) => m?.id === id));
     await mech.preload();
     window.base64 = (blob) =>
       new Promise((done) => {

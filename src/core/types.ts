@@ -69,6 +69,17 @@ export interface PartDef {
   drive?(obj: THREE.Object3D, angle: number): void;
 }
 
+/** See Mechanism.closer: the model, the names of the two buttons, and their icons (inline SVG markup). */
+export interface CloserDef {
+  mechanism: Mechanism;
+  label: LText;
+  back: LText;
+  /** Input speed it opens with (default: as every model, a third of the largest). */
+  startRpm?: number;
+  icon: string;
+  backIcon: string;
+}
+
 /** The colours the Model tab offers for the paint of a mechanism, and the materials that take them. */
 export interface PaintDef {
   materials: string[];
@@ -630,6 +641,12 @@ export interface Mechanism {
   loadingTips?: LText[];
   /** Author of a model taken from elsewhere (e.g. a CC BY licence): shown with a link under “Licences” on the home screen. */
   credit?: { text: LText; href: string };
+  /**
+   * A detailed model of one assembly of this machine (e.g. the engine of an aircraft): the Model tab shows a button
+   * that opens it alone, in the same tab and with the same tools, and one that leads back. It is a mechanism of its
+   * own, outside the catalogue; what it preloads is loaded only when it is opened.
+   */
+  closer?: CloserDef;
   /** Optional forces & strength check for the Model tab. */
   forces?: ForcesDef;
   id: string;
