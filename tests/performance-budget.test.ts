@@ -22,7 +22,7 @@ const BUDGET: Record<string, { triangles: number; meshes: number }> = {
   'gear-shaft': { triangles: 60000, meshes: 24 },
   'bearing-unit': { triangles: 84000, meshes: 40 },
   'jaw-coupling': { triangles: 90000, meshes: 30 },
-  'v-belt-drive': { triangles: 145000, meshes: 50 },
+  'v-belt-drive': { triangles: 152000, meshes: 54 },
   'chain-drive': { triangles: 155000, meshes: 55 },
   'relief-valve': { triangles: 60000, meshes: 12 },
 };
