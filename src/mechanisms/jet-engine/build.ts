@@ -1,11 +1,11 @@
 /** From the engine's pieces to parts of the scene: still ones, turning ones, bearings, and plates that move. */
 import * as THREE from 'three';
 import type { KinematicBody, PartBuildContext, Vec3 } from '../../core/types';
-import { AXES, TOWER, cageSpeed, BEARINGS } from '../fighter-jet/engine';
+import { AXES, TOWER, cageSpeed } from '../fighter-jet/engine';
 import { finished, lookMaterial, mesher, type Look, type Piece } from '../fighter-jet/engineLooks';
 import { PLATE_SHAPES, SETS, places, type SetName } from './nozzle';
 import { S } from './params';
-import { bearing } from './pieces';
+import { ALL_BEARINGS, bearing } from './pieces';
 import { ROWS, vane, vanePlaces } from './vanes';
 
 const L = (bg: string, en: string) => ({ bg, en });
@@ -29,7 +29,7 @@ export const BODIES: KinematicBody[] = [
 ];
 const turnOf = (b: KinematicBody): THREE.Quaternion => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...b.axis));
 
-const meshes = mesher(S, new Set(['mixer', 'spinner']));
+const meshes = mesher(S, new Set(['mixer']));
 
 /** A group in which shapes of the engine frame stand right: in the scene, or on a turning body. */
 function placed(bodyId?: string): THREE.Group {
@@ -62,7 +62,7 @@ export function bearingPart(ctx: PartBuildContext, spool: 'low' | 'high', i: num
   }
   return root;
 }
-export const bearingSpin = (spool: 'low' | 'high', i: number): Record<string, number> => ({ outer: 0, cage: cageSpeed(BEARINGS[spool][i].r) });
+export const bearingSpin = (spool: 'low' | 'high', i: number): Record<string, number> => ({ outer: 0, cage: cageSpeed(ALL_BEARINGS[spool][i].r) });
 
 // ------------------------------------------------------------------------------------------- what the motions move
 

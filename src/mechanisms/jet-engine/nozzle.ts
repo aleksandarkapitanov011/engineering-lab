@@ -94,7 +94,7 @@ const rib = (x: number, y: number, h: number, z0: number, z1: number): THREE.Buf
   loft([[[x - 2.5, y - 1, z0], [x + 2.5, y - 1, z0], [x + 2.5, y + 2, z0], [x - 2.5, y + 2, z0]], [[x - 2.5, y - 1, (z0 + z1) / 2], [x + 2.5, y - 1, (z0 + z1) / 2], [x + 2.5, y + h, (z0 + z1) / 2], [x - 2.5, y + h, (z0 + z1) / 2]], [[x - 2.5, y - 1, z1], [x + 2.5, y - 1, z1], [x + 2.5, y + 2, z1], [x - 2.5, y + 2, z1]]]);
 
 /** One of every set, at the origin (`places` puts the others round). */
-export const PLATE_SHAPES: Record<SetName, () => { look: 'petal' | 'burnt' | 'steel'; geos: THREE.BufferGeometry[] }> = {
+export const PLATE_SHAPES: Record<SetName, () => { look: 'petal' | 'burnt' | 'steel' | 'tint'; geos: THREE.BufferGeometry[] }> = {
   innerPlate: () => ({
     look: 'burnt',
     geos: [
@@ -110,10 +110,17 @@ export const PLATE_SHAPES: Record<SetName, () => { look: 'petal' | 'burnt' | 'st
   exitPlate: () => ({ look: 'burnt', geos: [plate(88, 112, LONG.exit, 0, THICK), knuckle(76), ...[-1, 1].map((s) => rib(s * 26, THICK, 10, -30, -470))] }),
   exitSeal: () => ({ look: 'petal', geos: [plate(46, 64, LONG.exit, LIFT, 4, 14), rib(0, LIFT + 4, 5, -40, -480)] }),
   outerPlate: () => ({
-    look: 'petal',
-    geos: [plate(156, 122, LONG.outer, 0, 5), knuckle(130, 2.5), ...[-46, 46].flatMap((x) => [90, 300, 510, 720].map((z) => new THREE.CylinderGeometry(4, 4, 2, 8).translate(x * lerp(1, 0.8, z / 876), 6, -z)))],
+    look: 'tint',
+    geos: [
+      plate(156, 122, LONG.outer, 0, 5),
+      knuckle(130, 2.5),
+      // A strip that stiffens the plate along its middle, straps across it, a doubled rear edge.
+      loft([60, 780].map((z): V3[] => [[-9, 4.6, -z], [9, 4.6, -z], [6, 10, -z], [-6, 10, -z]])),
+      ...[150, 440, 700].flatMap((z) => [-1, 1].map((s) => new THREE.BoxGeometry(44, 3, 26).translate(s * 32, 6, -z))),
+      new THREE.BoxGeometry(112, 3, 40).translate(0, 6, -846),
+      ...[-46, 46].flatMap((x) => [90, 300, 510, 720].map((z) => new THREE.CylinderGeometry(4, 4, 2, 8).translate(x * lerp(1, 0.8, z / 876), 6, -z)))],
   }),
-  outerSeal: () => ({ look: 'petal', geos: [plate(46, 70, LONG.outer, LIFT, 4, 16)] }),
+  outerSeal: () => ({ look: 'petal', geos: [plate(46, 70, LONG.outer, LIFT, 4, 16), ...[240, 400, 560, 720].map((z) => new THREE.CylinderGeometry(4, 4, 2, 8).translate(0, LIFT + 4.6, -z))] }),
   link: () => ({ look: 'steel', geos: [rod([0, 0, 0], [0, 0, -LINK], 4, 8), rod([-7, 0, 0], [7, 0, 0], 5.5, 10), rod([-6, 0, -LINK], [6, 0, -LINK], 5.5, 10)] }),
 };
 const JACKS = Array.from({ length: 8 }, (_, i) => i * 45);

@@ -8,38 +8,13 @@ import { merge } from '../../three/geom';
 import { BEARINGS, FAN, FAN_BLADES, FRONT, GEN_X, HPC, HPC1, PIECES, PUMP_X, SHAFT_Y, TOWER, fanHub, fanTip, hpcHub, hpcTip } from '../fighter-jet/engine';
 import type { Piece } from '../fighter-jet/engineLooks';
 import { bar, lerp, plate, ring, rod, strut, turn, type P, type V3 } from '../fighter-jet/engineShapes';
+import { burnerRibs, bypassRibs } from './outside';
 import { arc, at, band, block, bolts, cyl, foils, hoop, line, perforated, post, shares, shell, splitBolts } from './shapes';
 import { BEAM, ROWS, VARIABLE, caseR, vanesIn } from './vanes';
 
 const steps = (n: number, from = 0, to = 360): number[] => Array.from({ length: n }, (_, i) => from + (i * (to - from)) / n);
 
 // ------------------------------------------------------------------------------------------------------ cold part
-
-export function spinner(): Piece {
-  const [R, long, z0] = [128.5, 170, 2652];
-  const line = (d: number): P[] => Array.from({ length: 11 }, (_, i): P => [(R - d) * Math.sin((i * Math.PI) / 20), z0 + (long - d) * Math.cos((i * Math.PI) / 20)]);
-  // The white spiral: it shows people on the ground that the engine turns.
-  const swirl: number[] = [];
-  const on = (u: number, w: number): V3 => {
-    const v = (0.09 + 0.36 * u + w) * Math.PI;
-    const a = u * 2.4 * Math.PI;
-    return [(R + 0.5) * Math.sin(v) * Math.sin(a), (R + 0.5) * Math.sin(v) * Math.cos(a), z0 + (long + 0.5) * Math.cos(v)];
-  };
-  const N = 60;
-  for (let i = 0; i < N; i++) {
-    const w = (k: number): number => 0.022 * Math.sin((Math.PI * (k + 1)) / (N + 2)) + 0.004;
-    const [p, q, r, s] = [on(i / N, -w(i)), on(i / N, w(i)), on((i + 1) / N, w(i + 1)), on((i + 1) / N, -w(i + 1))];
-    swirl.push(...p, ...q, ...r, ...p, ...r, ...s);
-  }
-  const mark = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(swirl, 3));
-  mark.computeVertexNormals();
-  if (mark.attributes.normal.getZ(3) < 0) {
-    for (let i = 0; i < swirl.length; i += 9) for (let k = 0; k < 3; k++) [swirl[i + 3 + k], swirl[i + 6 + k]] = [swirl[i + 6 + k], swirl[i + 3 + k]];
-    mark.setAttribute('position', new THREE.Float32BufferAttribute(swirl, 3));
-    mark.computeVertexNormals();
-  }
-  return { casing: [turn([...line(0).reverse(), ...line(6)], 48)], white: [mark] };
-}
 
 /** A disc with its rim under a row of blades, and the arm that joins it to the next disc. */
 function disc(hub: (z: number) => number, [z0, z1]: P, next: number, o: { bore: number; web: number; arm: P; solid?: boolean }): THREE.BufferGeometry {
@@ -57,6 +32,17 @@ const fins = (hub: (z: number) => number, z0: number, z1: number, low: number, h
     return turn([[hub(z) - low - 0.6, z - 2], [hub(z) - low - 0.6, z + 2], [hub(z) - high, z + 0.4], [hub(z) - high, z - 0.4]], 64);
   });
 
+/** The dovetails of the blades, as they show on the faces of a disc's rim: the front one, then the rear one. */
+const roots = (hub: (z: number) => number, zs: number[], wide: number, tall: number, n: number): THREE.BufferGeometry => {
+  const tail = new THREE.Shape([[-0.32, 0], [0.32, 0], [0.5, -0.7], [0.36, -1], [-0.36, -1], [-0.5, -0.7]].map(([x, y]) => new THREE.Vector2(x * wide, y * tall)));
+  return at(merge(zs.map((z, i) => plate(tail, [], z - 0.5 + (i ? -0.5 : 0.5), z + (i ? 0.5 : 1)).translate(0, hub(z) - 0.8, 0))), steps(n));
+};
+/** The roots of turbine blades: like a fir tree, so that several steps share the pull of the blade. */
+const firTree = (r: number, wide: number, tall: number): THREE.BufferGeometry => {
+  const half: P[] = [[0.34, 0], [0.5, -0.14], [0.33, -0.3], [0.42, -0.42], [0.26, -0.58], [0.32, -0.7], [0.14, -1]];
+  const tree = new THREE.Shape([...half, ...half.map(([x, y]): P => [-x, y]).reverse()].map(([x, y]) => new THREE.Vector2(x * wide, y * tall)));
+  return plate(tree, [], 0, 1.6).translate(0, r, 0);
+};
 export function fanStage(i: number): Piece {
   const [r, s] = FAN[i];
   const rim: P = [r[0] - 3, r[1] + 3];
@@ -67,6 +53,7 @@ export function fanStage(i: number): Piece {
     ],
     steel: [
       disc(fanHub, rim, next, { bore: 62, web: 4, arm: [10, 16] }),
+      roots(fanHub, rim, 15, 13, FAN_BLADES[i]),
       ...fins(fanHub, s[0], Math.max(s[1], 2142), 10, 4.5),
       // The last disc carries the cone that sits on the shaft of the low-pressure turbine.
       ...(i === 3 ? [turn([[45.6, 2156], [45.6, 2192], [60, 2192], [150, 2212], [150, 2203], [62, 2176], [62, 2156]], 48), bolts(132, 2200, 2207.5, shares(16), 4)] : []),
@@ -91,6 +78,8 @@ export function fanCase(): Piece {
     casing: [
       shell([[inner(2700), FRONT], [inner(2141), 2141]], 10, -180, 180, 72),
       ring(372, 398, FRONT - 8, FRONT, 72),
+      // Slots ahead of the first blades keep the air from breaking away there.
+      ...steps(120).map((a) => block(a, 363.4, 2680, 5, 4.6, 34)),
       ring(362, 402, 2139, 2147, 72),
       ...[2530, 2392, 2266].map((z) => ring(365, 383, z - 5, z + 5, 72)),
       ...ribs(2692, 2535),
@@ -99,7 +88,9 @@ export function fanCase(): Piece {
       // Ports to look at the blades through, closed with a plug.
       ...[2568, 2432, 2300].map((z) => post(135, fanTip(z) + 8, fanTip(z) + 20, z, 11)),
     ],
-    bolt: [bolts(389, 2692, FRONT, shares(32), 4.5), ...[2568, 2432, 2300].map((z) => at(new THREE.CylinderGeometry(6, 6, 6, 6).translate(0, fanTip(z) + 23, z), [135]))],
+    // The pins that hold the fixed vanes, row by row.
+    brass: FAN.slice(0, 3).map(([, s]) => at(new THREE.CylinderGeometry(4.2, 4.2, 5, 6).translate(0, fanTip((s[0] + s[1]) / 2) + 14.6, (s[0] + s[1]) / 2), shares(48))),
+    bolt: [...[2568, 2432, 2300].map((z) => at(new THREE.CylinderGeometry(6, 6, 6, 6).translate(0, fanTip(z) + 23, z), [135]))],
   };
 }
 export function frame(): Piece {
@@ -124,6 +115,7 @@ export function compressorStage(i: number): Piece {
     [i < 5 ? 'casing' : 'burnt']: [
       // (The first disc is only a rim: the cone of the shaft holds it, and the bearing sits where its web would be.)
       disc(hpcHub, [r[0] - 0.8, r[1] + 0.8], next, { bore: 76, web: 3, arm: free ? [1.5, 7] : [9, 14], solid: i > 0 }),
+      roots(hpcHub, [r[0] - 0.8], 9, 9, 31 + 3 * i),
       ...(free ? [] : fins(hpcHub, s[0], s[1], 9, 5.4)),
     ],
   };
@@ -151,11 +143,11 @@ export function compressorCase(up: boolean): Piece {
       ...[2021, 1430].map((z, i) => band(inner(z) - (i ? 0 : 0), i ? 268 : 298, z, z + 7 + (i ? 0 : 1), a0, a1, 36)),
       ...[1640, 1560, 1490].map((z) => band(caseR(z) - 1, caseR(z) + 5, z - 3, z + 3, a0, a1, 36)),
       // The flanges along the split.
-      ...[-1, 1].map((x) => new THREE.BoxGeometry(18, 6, 572).applyMatrix4(new THREE.Matrix4().makeRotationY(x * Math.atan(36 / 583))).translate(x * (caseR(1729) + 1), 3 * y, 1729)),
+      ...[-1, 1].map((x) => new THREE.BoxGeometry(13, 6, 572).applyMatrix4(new THREE.Matrix4().makeRotationY(x * Math.atan(36 / 583))).translate(x * (caseR(1729) - 0.5), 3 * y, 1729)),
     ],
     steel,
     bolt: [
-      ...[-1, 1].flatMap((x) => steps(16, 1990, 1470).map((z) => new THREE.CylinderGeometry(3.6, 3.6, 3, 6).translate(x * (caseR(z) + 5), 7.5 * y, z))),
+      ...[-1, 1].flatMap((x) => steps(16, 1990, 1470).map((z) => new THREE.CylinderGeometry(3.6, 3.6, 3, 6).translate(x * (caseR(z) + 2), 7.5 * y, z))),
       bolts(293, 2021, 2029, shares(16, a0, a1), 3.6),
     ],
   };
@@ -172,7 +164,7 @@ export const highShaft = (): Piece => ({
   gears: PIECES.compressor().gears!,
 });
 export const lowShaft = (): Piece => ({
-  steel: [ring(33, 45, 836, 2600, 48), ring(33, 57, 2600, 2624, 6), ring(45, 52, 2126, 2130.5, 32), ring(45, 51, 933, 945, 48)],
+  steel: [ring(33, 45, 836, 2690, 48), ring(45, 52, 2600, 2663.8, 32), ring(45.2, 57, 2682.4, 2692, 6), ring(45, 52, 2126, 2130.5, 32), ring(45, 51, 933, 945, 48)],
   // Splines: teeth along the shaft that carry the torque into the fan.
   bearing: [ring(45.05, 45.5, 2160, 2190, 48), ...steps(24).map((a) => block(a, 45.6, 2230, 4, 3, 70))],
 });
@@ -181,8 +173,11 @@ export const lowShaft = (): Piece => ({
 
 const RING = 0.26;
 /** The outer ring and the cage are named: they turn at their own speeds (PartDef.spin). */
+/** The bearing in the nose cone's hub, in front of the fan; the others are the jet's own. */
+export const FRONT_BEARING = { r: [45, 78] as P, z: [2664, 2682] as P, balls: false };
+export const ALL_BEARINGS = { low: [...BEARINGS.low, FRONT_BEARING], high: BEARINGS.high };
 export function bearing(spool: 'low' | 'high', i: number): Record<'inner' | 'outer' | 'cage', Piece> {
-  const { r: [r0, r1], z: [z0, z1], balls } = BEARINGS[spool][i];
+  const { r: [r0, r1], z: [z0, z1], balls } = ALL_BEARINGS[spool][i];
   const w = RING * (r1 - r0);
   const [m, d, zm] = [(r0 + r1) / 2, (r1 - r0 - 2 * w) / 2, (z0 + z1) / 2];
   const n = Math.floor((2 * Math.PI * m) / (d * 2.5));
@@ -259,6 +254,8 @@ export function liner(): Piece {
       shell([[inner(1373), 1373], [186, 1352], [186, 1338]], 3, -180, 180, 40),
       perforated(inner, 3, rows.slice(1), 40, (i, k) => ((i + k) % 2 ? 0 : wide.has(k + 1) ? 6.5 : 3.4)),
       plate(dome, NOZZLES.map((a): [number, number, number] => [232 * Math.sin((a * Math.PI) / 180), 232 * Math.cos((a * Math.PI) / 180), 19]), 1370, 1375),
+      // Lips that lay the cooling air along the wall.
+      ...[1301, 1278, 1235, 1194, 1155].map((z) => ring(286.6, 290, z - 1.6, z + 1.6, 48)),
       // Hooks that hold it in the casing.
       ...steps(12, 11.25).map((a) => block(a, 291.9, 1346, 10, 13, 6)),
     ],
@@ -301,7 +298,7 @@ export const highTurbine = (): Piece => ({
     turn([[68.4, 1022], [68.4, 1060], [92, 1060], [118, 1048], [190, 1043], [206, 1058], [206, 1062], [213, 1062], [213, 1015], [206, 1015], [206, 1019], [190, 1032], [118, 1030], [92, 1022]], 64),
     // Labyrinth seals on both faces, and the roots that hold the blades.
     ...[1062, 1015].flatMap((_, i) => [176, 184].map((r) => ring(r, r + 1.4, i ? 1026 : 1042, i ? 1033 : 1051, 64))),
-    at(merge([1062, 1014].map((z) => new THREE.BoxGeometry(9, 13, 1.4).translate(0, 206.6, z + 0.5))), steps(46)),
+    at(merge([1061.6, 1013.8].map((z) => firTree(212.5, 15, 17).translate(0, 0, z))), steps(46)),
   ],
   bolt: [bolts(104, 1024, 1055, shares(18), 4)],
   hot: [
@@ -332,7 +329,7 @@ export const lowTurbine = (): Piece => ({
   steel: [
     turn([[45.2, 890], [45.2, 928], [68, 928], [92, 916], [168, 912], [178, 926], [178, 930], [185, 930], [185, 887], [178, 887], [178, 891], [168, 903], [92, 899], [68, 890]], 64),
     ...[150, 158].map((r) => ring(r, r + 1.4, 911, 921, 64)),
-    at(merge([930, 886].map((z) => new THREE.BoxGeometry(8, 12, 1.4).translate(0, 178.6, z + 0.5))), steps(50)),
+    at(merge([929.6, 885.8].map((z) => firTree(184.5, 13, 14).translate(0, 0, z))), steps(50)),
   ],
   hot: [
     foils({ angles: steps(50), z: [929, 888], root: [188, 188], tip: [298, 298], lean: [22, 34], camber: -0.18, thick: 0.17, points: 5, sections: 5 }),
@@ -355,7 +352,7 @@ export const rearFrame = (): Piece => ({
 });
 export const cone = (): Piece => ({
   burnt: [turn([[0, 560], [30, 563], [62, 575], [112, 620], [158, 680], [180, 740], [190, 800], [184, 800], [174, 742], [152, 685], [107, 627], [58, 582], [28, 570], [0, 567]], 64)],
-  bolt: [at(new THREE.CylinderGeometry(3.4, 3.4, 2.4, 6).translate(0, 190.4, 792), shares(24))],
+  bolt: [at(new THREE.CylinderGeometry(3.4, 3.4, 2.4, 6).translate(0, 190.4, 792), shares(24)), bolts(20, 566, 566, shares(6), 3).rotateY(0)],
 });
 /** The mixer: a folded sheet that leads the cold bypass air in between the hot gas. */
 export function mixer(): Piece {
@@ -395,6 +392,7 @@ export const bypassCase = (up: boolean): Piece => {
   return {
     casing: [
       ...walls,
+      bypassRibs(up, [...(up ? PORTS.map(([a, e, r]): [number, number, number, number] => [a, (r + 11) / 6.8, e, r + 12]) : []), ...doors.map(([a, e]): [number, number, number, number] => [a, 7, e, 48])]),
       ...[A - 8, B].map((e) => band(387, 402, e, e + 8, a0, a1, 24)),
       ...[1950, 1720, 1600, 1460, 1230, 1100, 930].map((e) => band(387, 396, e - 4, e + 4, a0, a1, 24)),
       ...[-1, 1].map((x) => new THREE.BoxGeometry(18, 7, A - B - 17).translate(x * 396, 3.5 * y, (A + B) / 2)),
@@ -421,6 +419,7 @@ export const afterburnerCase = (): Piece => ({
     ring(387, 395, 90, 98, 72),
     ...[470, 350, 280].map((z) => ring(387, 395, z - 4, z + 4, 72)),
     ...steps(16, 11.25).map((a) => block(a, 390, 410, 5, 6, 112)),
+    burnerRibs(),
   ],
   bolt: [bolts(395.5, 751, 768, shares(40), 4.5)],
 });
@@ -431,37 +430,6 @@ export const afterburnerLiner = (): Piece => ({
     ...[587, 503, 419, 335, 251, 167].map((z) => ring(368, 371.5, z - 3, z + 3, 64)),
   ],
 });
-const vee = (z: number): P[] => [[0, z], [22, z - 40], [18, z - 42], [0, z - 9], [-18, z - 42], [-22, z - 40]];
-export const flameholder = (): Piece => ({
-  hot: [
-    ...[130, 255].map((r) => turn(vee(612).map(([d, z]): P => [r + d, z]), 64)),
-    ...shares(10).map((a) => at(gutter(), [a])),
-    // Links to the liner's front end.
-    ...steps(8, -165, 195).map((a) => at(rod([0, 255, 606], [0, 364, 668], 4, 8), [a])),
-  ],
-});
-const gutter = (): THREE.BufferGeometry => {
-  const loop = (r: number): V3[] => vee(612).map(([d, z]): V3 => [d, r, z]);
-  const [a, b] = [loop(130), loop(365.6)];
-  const g = new THREE.BufferGeometry();
-  const p: number[] = [];
-  const n = a.length;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    p.push(...a[i], ...a[j], ...b[j], ...a[i], ...b[j], ...b[i]);
-  }
-  const caps = [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]];
-  for (const [i, j, k] of caps) p.push(...a[i], ...a[k], ...a[j], ...b[i], ...b[j], ...b[k]);
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  // Outwards, whichever way the outline runs.
-  let volume = 0;
-  const [u, v, w] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  for (let i = 0; i < p.length; i += 9) volume += u.fromArray(p, i).dot(v.fromArray(p, i + 3).cross(w.fromArray(p, i + 6)));
-  if (volume < 0) for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) [p[i + 3 + k], p[i + 6 + k]] = [p[i + 6 + k], p[i + 3 + k]];
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
-  g.computeVertexNormals();
-  return g;
-};
 export const sprayBars = (): Piece => ({
   bearing: [
     hoop(402, 7, 645, 72),
@@ -481,7 +449,7 @@ export const gearbox = (): Piece => {
   for (const x of steps(9, x0 + 40, x1 - 20)) edge.push([x, y1 - 9], [x, y0 + 9]);
   for (const y of [470, 510, 550]) edge.push([x0 + 9, y], [x1 - 9, y]);
   return {
-    magnesium: [
+    alu: [
       ...old.magnesium!,
       // Bosses of the shafts, and ribs between them.
       ...[GEN_X, PUMP_X].map((x) => ring(14, 30, 2107.5, 2113, 24).translate(x, SHAFT_Y, 0)),
@@ -505,7 +473,7 @@ export const generator = (): Piece => ({
   bolt: [ringBolts(GEN_X, SHAFT_Y, 76, 1932, 1932, 8)],
 });
 export const hydraulicPump = (): Piece => ({
-  casing: [
+  alu: [
     can(PUMP_X, SHAFT_Y, [[30, 1768], [38, 1776], [38, 1806], [54, 1816], [54, 1900], [46, 1910], [46, 1936], [62, 1940], [62, 1954.4]]),
     new THREE.BoxGeometry(46, 42, 60).translate(PUMP_X + 34, SHAFT_Y + 38, 1856),
     rod([PUMP_X, SHAFT_Y - 50, 1846], [PUMP_X, SHAFT_Y - 72, 1846], 15, 16),
@@ -514,7 +482,7 @@ export const hydraulicPump = (): Piece => ({
   bolt: [ringBolts(PUMP_X, SHAFT_Y, 54, 1940, 1940, 6)],
 });
 export const fuelPump = (): Piece => ({
-  unit: [
+  alu: [
     can(0, SHAFT_Y, [[45, 1791], [45, 1932], [55, 1936], [55, 1954.4]]),
     new THREE.BoxGeometry(112, 90, 150).translate(8, SHAFT_Y + 12, 1716),
     ...[-28, 0, 28].map((x) => rod([8 + x, SHAFT_Y + 56, 1716], [8 + x, SHAFT_Y + 72, 1716], 10, 16)),
@@ -524,12 +492,12 @@ export const fuelPump = (): Piece => ({
   bolt: [ringBolts(0, SHAFT_Y, 50, 1936, 1936, 6, 3.4), ...[-28, 0, 28].map((x) => new THREE.CylinderGeometry(6, 6, 5, 6).translate(8 + x, SHAFT_Y + 74, 1716))],
 });
 export const starter = (): Piece => ({
-  unit: [can(0, SHAFT_Y, [[62, 2108.6], [62, 2116], [54, 2120], [54, 2160], [60, 2168], [60, 2216], [48, 2236], [30, 2246]]), ...steps(12).map((a) => new THREE.BoxGeometry(5, 5, 46).translate(0, 61, 2192).rotateZ((a * Math.PI) / 180).translate(0, SHAFT_Y, 0))],
+  alu: [can(0, SHAFT_Y, [[62, 2108.6], [62, 2116], [54, 2120], [54, 2160], [60, 2168], [60, 2216], [48, 2236], [30, 2246]]), ...steps(12).map((a) => new THREE.BoxGeometry(5, 5, 46).translate(0, 61, 2192).rotateZ((a * Math.PI) / 180).translate(0, SHAFT_Y, 0))],
   burnt: [rod([0, SHAFT_Y + 40, 2140], [0, SHAFT_Y + 96, 2140], 17, 20), ring(17, 24, 0, 6, 20).rotateX(-Math.PI / 2).translate(0, SHAFT_Y + 90, 2140)],
   bolt: [ringBolts(0, SHAFT_Y, 58, 2116, 2116, 8)],
 });
 export const oilPump = (): Piece => ({
-  casing: [
+  alu: [
     can(PUMP_X, SHAFT_Y, [[46, 2113.2], [46, 2122], [38, 2126], [38, 2172], [28, 2180]]),
     rod([PUMP_X, SHAFT_Y - 30, 2150], [PUMP_X, SHAFT_Y - 88, 2150], 17, 20),
     rod([PUMP_X + 30, SHAFT_Y, 2150], [PUMP_X + 50, SHAFT_Y, 2150], 9, 14),
@@ -539,10 +507,12 @@ export const oilPump = (): Piece => ({
 });
 const TANK: P = [1600, 1940];
 export const oilTank = (): Piece => ({
-  casing: [
+  alu: [
     arc([[404, TANK[0] + 8], [404, TANK[1] - 8], [412, TANK[1]], [462, TANK[1]], [478, TANK[1] - 16], [478, TANK[0] + 16], [462, TANK[0]], [412, TANK[0]]], 40, 82, 18),
     ...[1650, 1890].flatMap((z) => [48, 74].map((a) => band(388, 405, z - 12, z + 12, a - 4, a + 4, 3))),
     post(46, 476, 494, 1850, 20, 24),
+    // Pressed ribs stiffen the thin sheet.
+    ...[1632, 1716, 1750, 1784, 1824, 1904].map((z) => band(476, 483, z - 8, z + 8, 44, z > 1700 && z < 1830 ? 64 : 79, 12)),
   ],
   steel: [1680, 1860].map((z) => band(477, 481, z - 9, z + 9, 39.6, 82.4, 18)),
   brass: [post(46, 494, 502, 1850, 24, 8)],
@@ -553,7 +523,7 @@ const COOLER: { a: number; r: number }[] = [{ a: 113, r: 34 }, { a: 128, r: 27 }
 export const oilCooler = (): Piece => {
   const along = (a: number, profile: P[]): THREE.BufferGeometry => can(cyl(a, 440, 0)[0], cyl(a, 440, 0)[1], profile, 28);
   return {
-    casing: [
+    alu: [
       along(COOLER[0].a, [[20, 1492], [34, 1504], [34, 1796], [20, 1808]]),
       ...[1530, 1770].map((z) => ring(33, 38, z - 5, z + 5, 28).translate(...cyl(COOLER[0].a, 440, 0))),
       ...[1560, 1740].flatMap((z) => COOLER.map(({ a }) => block(a, 402, z, 22, 28, 16))),
@@ -582,13 +552,14 @@ export const ignition = (): Piece => ({
 });
 export const fuelPipes = (): Piece => ({
   bearing: [
-    // To the combustion chamber, and to the afterburner.
+    // To the combustion chamber, to the regulator of the afterburner, and to the main regulator.
     ...line([[42, SHAFT_Y - 10, 1629], [48, 455, 1585], cyl(10, 426, 1530), cyl(20, 418, 1440), cyl(25.5, 420, 1398), cyl(26.25, 415, 1388)], 6.5, 34),
-    ...line([[8, SHAFT_Y - 30, 1629], [2, 448, 1580], cyl(-3, 420, 1520), cyl(-4, 417, 1300), cyl(-4, 416, 1000), cyl(-4, 417, 760), cyl(-3.75, 417, 670), cyl(-3.75, 409, 645)], 8, 56),
+    ...line([[8, SHAFT_Y - 30, 1629], [2, 448, 1580], cyl(-3, 420, 1520), cyl(-4, 417, 1440), cyl(-4, 417, 1350), cyl(1, 420, 1312), cyl(12, 436, 1284), [124, 428.4, 1262]], 8, 44),
+    ...line([[-30, SHAFT_Y + 38, 1641], [-33, SHAFT_Y + 36, 1616], [-84, 478, 1586], [-124, 436, 1570], [-126.3, 430, 1553]], 6.5, 26),
     // Fuel under pressure moves the jack of the variable vanes.
     ...line([[-30, SHAFT_Y - 10, 1629], [-48, 446, 1600], cyl(-13, 412, 1632), cyl(-19, 404, 1720), cyl(-25, 404, 1805), cyl(BEAM, 398, 1850), cyl(BEAM, 366, 1850)], 4.5, 40),
   ],
-  steel: [1480, 1180, 900].map((z) => block(-4, 402.5, z, 20, 31, 9)),
+  steel: [1480].map((z) => block(-4, 402.5, z, 20, 31, 9)),
 });
 export const oilPipes = (): Piece => ({
   bearing: [
@@ -618,5 +589,4 @@ export const harness = (): Piece => {
     brass: [at(rod([0, 366, 2298], [0, 378, 2298], 9, 6), [-152])],
   };
 };
-export const mounts = (): Piece => PIECES.mounts();
 export const { tower: towerShaft, drive: driveGear, generatorGear, pumpGear } = PIECES;

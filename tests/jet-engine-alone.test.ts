@@ -62,8 +62,8 @@ describe('the engine on its own', () => {
         meshes += 1;
         triangles += ((m.geometry.index ?? m.geometry.attributes.position).count / 3) * (m.isInstancedMesh ? m.count : 1);
       });
-    expect(triangles).toBeLessThan(360_000);
-    expect(meshes).toBeLessThan(185);
+    expect(triangles).toBeLessThan(460_000);
+    expect(meshes).toBeLessThan(210);
   });
 
   // (A cable of the harness is held by the units it joins.)

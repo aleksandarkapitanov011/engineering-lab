@@ -166,14 +166,20 @@ The button "Engine" in the Model tab opens a second, detailed model of the same 
 | File | What it holds |
 |---|---|
 | `shapes.ts` | fine shapes: blades with a wing's section, walls with real holes, half rings, bolts, pipes |
-| `pieces.ts` | the 74 parts' shapes; gas path, teeth and bearings come from `fighter-jet/engine.ts` |
+| `pieces.ts` | most of the 84 parts' shapes; gas path, teeth and bearings come from `fighter-jet/engine.ts` |
+| `outside.ts` | what gives a real engine its look: inlet frame, ribs, regulators, pipes, side mounts, flame holder |
 | `nozzle.ts`, `vanes.ts` | what moves: the nozzle's plates and links, the variable vanes and their rings (instanced meshes) |
 | `build.ts`, `layout.ts`, `parts.ts`, `motion.ts` | bodies, places in the exploded view, texts and figures, the two motions |
 
-- **Weight.** 0.94 MB to download, about 350,000 triangles; the jet's scene is released while it is shown.
+- **After photographs** of engines of this class in museums, looked at and not copied into the app: the fixed nose cone on
+  four struts, the ribbed casings, the regulators with their bundles of pipes, the white insulated pipe, the pins at the
+  sides, the blued shroud and plates of the nozzle, the star-shaped flame holder with its forked arms. No maker's name,
+  sign or number is shown.
+- **Weight.** 1.2 MB to download, about 457,000 triangles in 208 meshes (the superbike: about 1,035,000 in 472); the jet's scene is released while it is shown.
 - **Calculated.** The nozzle's throat follows the cycle (dry and with the afterburner); the links keep their length at every
   opening. Temperature and pressure after each stage: the cycle's end points, with the heating shared equally (assumed).
-- **Assumed.** Everything outside the published figures above: numbers of vanes, nozzles, holes and bolts, the shapes and
+- **Assumed.** Everything outside the published figures above: numbers of vanes, nozzles, ribs, pipes, probes, holes and bolts, the bearing
+  in front of the fan, the roots of the blades, the shapes and
   places of the accessories and pipes, the 28° of the variable vanes, the nozzle's exit widths.
 - **Contacts.** The collision audit lists only parts that are joined: flanges, bolts through them, pipes in their unions,
   pins in their eyes. Checked at rest, with the spools turned, and with the nozzle and the vanes at several positions.

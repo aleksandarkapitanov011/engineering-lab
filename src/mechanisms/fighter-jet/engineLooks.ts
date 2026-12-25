@@ -7,7 +7,7 @@ import { creased, merge, weld } from '../../three/geom';
 export const LOOKS = {
   titanium: [{ color: '#80878d', metalness: 0.9, roughness: 0.32 }, FINISHES.ground],
   steel: [{ color: '#696f75', metalness: 0.9, roughness: 0.36 }, FINISHES.ground],
-  casing: [{ color: '#77746d', metalness: 0.8, roughness: 0.42 }, FINISHES.cast],
+  casing: [{ color: '#74766f', metalness: 0.8, roughness: 0.42 }, FINISHES.cast],
   hot: [{ color: '#7a5f47', metalness: 0.85, roughness: 0.4 }, FINISHES.gear],
   liner: [{ color: '#96693c', metalness: 0.75, roughness: 0.46 }, FINISHES.gear],
   burnt: [{ color: '#4a4440', metalness: 0.75, roughness: 0.5 }, FINISHES.cast],
@@ -19,6 +19,10 @@ export const LOOKS = {
   duct: [{ color: '#7b8186', metalness: 0.15, roughness: 0.5 }, null],
   bolt: [{ color: '#a7a08c', metalness: 0.85, roughness: 0.36 }, null],
   petal: [{ color: '#585a63', metalness: 0.85, roughness: 0.4 }, FINISHES.gear],
+  // Bare cast aluminium, heat-resistant enamel, and steel blued by heat.
+  alu: [{ color: '#74797c', metalness: 0.82, roughness: 0.42 }, FINISHES.cast],
+  enamel: [{ color: '#3d5a3f', metalness: 0.35, roughness: 0.42 }, null],
+  tint: [{ color: '#3d4350', metalness: 0.85, roughness: 0.42 }, FINISHES.gear],
   white: [{ color: '#d9dcdc', metalness: 0, roughness: 0.55 }, null],
   cable: [{ color: '#1d1f22', metalness: 0, roughness: 0.7 }, null],
   brass: [{ color: '#b08d4a', metalness: 0.9, roughness: 0.3 }, null],
