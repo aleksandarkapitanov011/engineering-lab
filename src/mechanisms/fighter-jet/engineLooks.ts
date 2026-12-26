@@ -38,6 +38,9 @@ export const LOOKS = {
   pressure: [{ color: '#a01f38', metalness: 0.25, roughness: 0.4 }, null],
   cold: [{ color: '#8fbccb', metalness: 0.05, roughness: 0.5 }, null],
   oxygen: [{ color: '#2a7f76', metalness: 0.25, roughness: 0.4 }, null],
+  // The pilot's seat: cushions, straps.
+  cloth: [{ color: '#363c2b', metalness: 0, roughness: 0.95 }, null],
+  webbing: [{ color: '#6b654c', metalness: 0, roughness: 0.9 }, null],
   brass: [{ color: '#b08d4a', metalness: 0.9, roughness: 0.3 }, null],
 } satisfies Record<string, [THREE.MeshPhysicalMaterialParameters, Finish | null]>;
 export type Look = keyof typeof LOOKS;

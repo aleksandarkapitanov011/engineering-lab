@@ -1,6 +1,6 @@
 /**
  * Makes the fighter jet's 3D file for the app: assets-src/fighter_jet.glb (274 MB, not in the repository) →
- * public/models/fighter-jet.glb (about 2 MB).
+ * public/models/fighter-jet.glb (about 2.5 MB).
  *   node scripts/compress-jet.mjs
  *
  * 1. Every mesh is taken apart into its connected bodies, moved into the app's frame (mm; x forward, y up, z to the
@@ -36,10 +36,13 @@ const PAIRED = new Set(['intake', 'wing', 'slat', 'flap', 'aileron', 'stab', 'fi
 /** Largest shift of the surface (mm), by part; and what a turned normal counts for (mm). */
 const TOLERANCE = {
   ...{ fuselage: 5, intake: 4, wing: 4, slat: 4, flap: 4, aileron: 4, stab: 4, fin: 4, rudder: 4, mainDoor: 5, noseDoors: 5 },
-  ...{ nozzle: 5, canopy: 4, windscreen: 4, sensor: 3, cockpit: 26, seat: 24, sight: 40 },
+  ...{ nozzle: 5, canopy: 4, windscreen: 4, sensor: 3, cockpit: 3, seat: 3, sight: 3 },
   ...{ wheel: 3, noseWheels: 3, mainLeg: 8, noseLeg: 8, bay: 16, noseBay: 16, lights: 12 },
 };
 const SHADING = { fuselage: 2.2, intake: 2.2, wing: 2.2, slat: 1.5, stab: 2.5, fin: 2.5, rudder: 2.5, flap: 2, aileron: 2, canopy: 2, windscreen: 2, wheel: 1, noseWheels: 1 };
+
+/** Screws and pins of the cockpit's instruments shorter than this (mm) are left out: nobody sees them. */
+const SCREW = { cockpit: 10, sight: 16 };
 
 const dist = (c, [x, y]) => Math.hypot((c.lo[0] + c.hi[0]) / 2 - x, (c.lo[1] + c.hi[1]) / 2 - y);
 
@@ -202,7 +205,7 @@ const materialOf = (m) => {
 };
 const groups = new Map();
 for (const b of bodies) {
-  if (!b.part) continue;
+  if (!b.part || Math.hypot(...b.hi.map((v, a) => v - b.lo[a])) < (SCREW[b.part] ?? 0)) continue;
   if (PAIRED.has(b.part) && b.lo[2] + b.hi[2] < 0) continue; // the left one is the mirror image
   const k = `${b.part}|${b.material.getName()}`;
   if (!groups.has(k)) groups.set(k, []);
@@ -271,7 +274,7 @@ for (const [k, list] of groups) {
 /** Painted skin: these take the colour panel's paint. The tone (sRGB) divided out of them is the factory colour. */
 const SKIN = ['Fuselage', 'Air_intake', 'Wing', 'Flaps', 'Keel', 'Cockpit', 'Fasteners'];
 const TONE = [185, 189, 192];
-const SIZE = { Fuselage: 2048, Air_intake: 1024, Wing: 1024, Flaps: 1024, Keel: 1024, Cockpit: 512, chassis: 1024 };
+const SIZE = { Fuselage: 2048, Air_intake: 1024, Wing: 1024, Flaps: 1024, Keel: 1024, Cockpit: 512, Cabin: 1024, Seat: 1024, chassis: 1024 };
 /** Finer relief (rivets, panel lines) only on the skin, the wheels and the nozzles. */
 const RELIEF = new Set(['Fuselage', 'Air_intake', 'Wing', 'Flaps', 'Keel', 'chassis', 'Nozzle']);
 

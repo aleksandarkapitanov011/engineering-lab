@@ -8,7 +8,8 @@ are done, on the branch only. Tick a box in the commit that finishes it; when a 
 - Name in the app: „Изтребител“ / “Fighter jet”. No maker's name, type number, insignia or side number anywhere.
 - No weapons: missiles, pylons and gun are left out. The subject is flight, the engine and the mechanisms.
 - **Weight first.** Limits: 4 MB to open the model (the superbike's pack: 4.7 MB), 200,000 triangles with the engines and
-  60,000 more for the wiring and 45,000 for the fuel, hydraulic and air systems, both asked for later by the owner
+  60,000 more for the wiring, 45,000 for the fuel, hydraulic and air systems and 20,000 for a detailed cockpit, all asked
+  for later by the owner
   (the superbike: about 1,035,000),
   1 MB for the air flow, loaded only when its panel is opened. Measured on a phone-sized viewport at the end of every stage.
 - No runway, hangar, sky or other surroundings.
@@ -28,7 +29,7 @@ number and stencils painted out.
 |---|---|
 | Skin, wings, flaps, fins, rudders, stabilisers | Both engines inside (only nozzles are there) |
 | Three landing gear legs, wheels, bays | Actuators, hinges, locks, hydraulic lines |
-| Cockpit: seat, panel, sight, canopy | Canopy mechanism, stick and pedals linked to the surfaces |
+| Cockpit: seat, panel, stick, sight, canopy | Cushions, harness, pedals; canopy mechanism, stick and pedals linked to the surfaces |
 | Intakes, nozzles | Spars and ribs, tanks, accessory gearbox |
 
 Left and right sit in one mesh but are separate bodies, so they can be cut apart.
@@ -246,6 +247,19 @@ the skin.
   pins of the wing cells in the ribs, grommets where the pipes go up into the fins.
 - **Weight.** 2.67 MB to download (2.52 before), about 303,000 triangles in 404 meshes (260,000 in 271 before): 42,000 are these
   systems. Tanks are lofts of a few hundred triangles; pipes have rings only where they bend.
+
+## The cockpit
+
+- **Why it was poor.** The first light version allowed a shift of 24 to 40 mm there against 3 to 5 mm on the skin: round
+  instruments turned into triangles, most switches were gone, the headrest was dented. The sight's two glass plates were
+  taken for dark plastic.
+- **Now.** 3 mm in the whole cockpit, pictures of 1024 pixels for the panel and the seat, clear glass in the sight. Screws
+  and pins shorter than 10 mm (16 mm in the sight) are left out: they were an eighth of its triangles and nobody sees them.
+- **To see it.** The switch "Canopy" takes off the canopy and the windscreen; their glass is thinner to the eye (13 % instead
+  of 24 % of its own colour).
+- **Built by us** (`cockpit.ts`): cushions and a harness with four straps and a round buckle, part of the seat; two pedals on
+  an axle, part of the cockpit. Their shapes and sizes are assumed.
+- **Weight.** 2.94 MB to download (2.67 before), about 322,000 triangles in 412 meshes (303,000 in 404 before).
 
 ## Risks
 

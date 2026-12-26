@@ -13,7 +13,7 @@ import { ELECTRICS } from './electrics';
 import { BODIES, SPOOLS, TEETH, engineFrame } from './engine';
 import { motions } from './motion';
 import { S } from './params';
-import { ENGINE_COVERS, GEAR_DOORS, SKIN, makeParts } from './parts';
+import { CANOPY, ENGINE_COVERS, GEAR_DOORS, SKIN, makeParts } from './parts';
 import { quiz } from './quiz';
 import { AIR_PARTS, FUEL_PARTS, HYDRAULIC_PARTS } from './systems';
 import { theory } from './theory';
@@ -142,6 +142,7 @@ export const fighterJet: Mechanism = {
   },
   toggles: [
     { id: 'skin', label: L('Обшивка', 'Skin'), parts: SKIN },
+    { id: 'canopy', label: L('Стъкла', 'Canopy'), parts: CANOPY },
     { id: 'engineCovers', label: L('Корпуси', 'Casings'), parts: ENGINE_COVERS },
     { id: 'electrics', label: L('Електрика', 'Electrics'), parts: ELECTRICS },
     { id: 'fuel', label: L('Гориво', 'Fuel'), parts: FUEL_PARTS },

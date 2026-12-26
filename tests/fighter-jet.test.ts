@@ -9,7 +9,8 @@ import { motions, TAXI, TURNS, wheelTurn } from '../src/mechanisms/fighter-jet/m
 import { V_BEST, WEIGHT, level, RHO, WING } from '../src/mechanisms/fighter-jet/physics';
 import { ELECTRICS, electricParts } from '../src/mechanisms/fighter-jet/electrics';
 import { AIR_PARTS, FUEL_PARTS, HYDRAULIC_PARTS, ON_SKIN, systemParts } from '../src/mechanisms/fighter-jet/systems';
-import { ENGINE_COVERS, GEAR_DOORS, SKIN } from '../src/mechanisms/fighter-jet/parts';
+import { cushions, pedals } from '../src/mechanisms/fighter-jet/cockpit';
+import { CANOPY, ENGINE_COVERS, GEAR_DOORS, SKIN } from '../src/mechanisms/fighter-jet/parts';
 
 const jet = getMechanism('fighter-jet')!;
 const script = readFileSync(resolve(__dirname, '../scripts/compress-jet.mjs'), 'utf8');
@@ -42,7 +43,7 @@ describe('fighter jet', () => {
 
   it('has the parts its buttons take off, and the airframe the same on both sides', () => {
     const ids = jet.parts.map((p) => p.id);
-    for (const id of [...SKIN, ...GEAR_DOORS, ...ENGINE_COVERS, ...ELECTRICS]) expect(ids).toContain(id);
+    for (const id of [...SKIN, ...CANOPY, ...GEAR_DOORS, ...ENGINE_COVERS, ...ELECTRICS]) expect(ids).toContain(id);
     for (const p of jet.parts) if (/[a-z]R$/.test(p.id) && !p.body && !ENGINE.includes(p.id)) expect(ids).toContain(p.id.replace(/R$/, 'L'));
   });
 
@@ -69,6 +70,20 @@ describe('fighter jet', () => {
     expect(SKIN).toEqual(expect.arrayContaining(ON_SKIN));
     // Only the parachute's box, inside the tail, has no button.
     expect(parts.map((p) => p.id).filter((id) => !taken.includes(id))).toEqual(['parachute']);
+  });
+
+  it('puts cushions and straps inside the seat, and pedals inside the cockpit', () => {
+    const inside = (shape: ReturnType<typeof cushions>, lo: number[], hi: number[]): void => {
+      for (const g of Object.values(shape).flat()) {
+        g.computeBoundingBox();
+        const { min, max } = g.boundingBox!;
+        min.toArray().forEach((v, i) => expect(v).toBeGreaterThan(lo[i]));
+        max.toArray().forEach((v, i) => expect(v).toBeLessThan(hi[i]));
+      }
+    };
+    // Measured on the model (mm): between the sides of the seat; between the floor and the wall ahead of the feet.
+    inside(cushions(), [7925, 2145, -199], [8380, 2815, 199]);
+    inside(pedals(), [8850, 1895, -250], [9000, 2060, 250]);
   });
 
   it('names no maker or type in what the user reads', () => {

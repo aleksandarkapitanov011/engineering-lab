@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import type { PartBuildContext, PartDef, PartMeta, Vec3 } from '../../core/types';
 import { ANNULI, BODIES, FRONT, TEETH, bearings, bearingSpin, duct, enginePart, type PieceName, type Side } from './engine';
+import { cushions, pedals } from './cockpit';
 import { DESIGN, DRY, N1_MAX, N2_MAX, REHEAT } from './cycle';
 import { electricParts } from './electrics';
+import { mesher, type Piece } from './engineLooks';
 import { jetPart } from './glb';
 import { ON_SKIN, systemParts } from './systems';
 import { ENGINE_Z, HEIGHT, LENGTH, MAIN_AXLE, NOSE_AXLE, R_MAIN, R_NOSE, S, SPAN } from './params';
@@ -28,6 +30,10 @@ const STEEL: Pair = ['Високоякостна стомана', 'High-strength
 function part(id: string, data: PartMeta, offset: [number, number, number], order: number, more: Partial<PartDef> = {}): PartDef {
   return { id, meta: data, build: (c: PartBuildContext) => jetPart(id, c), position: [0, 0, 0], explode: { offset: sc(...offset), order }, ...more };
 }
+
+const meshes = mesher(S);
+/** A part of the source model with something built added to it. */
+const withMore = (id: string, shape: () => Piece): Partial<PartDef> => ({ build: (c) => jetPart(id, c).add(...meshes(c, id, shape)) });
 
 /** A part and its mirror image: the right one's data, with „Дясно / Ляво“ put before the name. */
 function pair(id: string, genus: 'm' | 'f' | 'n' | 'p', name: Pair, material: Pair, func: Pair, offset: [number, number, number], order: number, dims: Dim[] = [], more: Partial<PartDef> = {}): PartDef[] {
@@ -123,9 +129,9 @@ export function makeParts(): PartDef[] {
     part('canopy', meta(['Подвижен капак на кабината', 'Canopy'], ['Акрилно стъкло в метална рамка', 'Acrylic glass in a metal frame'], ['Отваря се нагоре и назад, за да влезе пилотът. В полет е заключен и уплътнен, защото в кабината се поддържа по-високо налягане от това навън. При катапултиране се отхвърля пръв.', 'Opens up and back to let the pilot in. In flight it is locked and sealed, as the cockpit is kept at a higher pressure than the air outside. In an ejection it is thrown off first.']), [-300, 1900, 0], 1),
     part('windscreen', meta(['Предно стъкло', 'Windscreen'], ['Многослойно стъкло', 'Laminated glass'], ['Поема насрещния поток и удар от птица. Стъклото е по-дебело от капака зад него и остава на мястото си, когато капакът се отваря.', 'Takes the oncoming air and a bird strike. It is thicker than the canopy behind it and stays in place when the canopy opens.']), [900, 1500, 0], 1),
     part('sensor', meta(['Оптичен датчик', 'Optical sensor'], ['Стъкло и алуминиева сплав', 'Glass and aluminium alloy'], ['Гледа напред през прозрачна сфера и намира топли тела, без самият той да излъчва нищо.', 'Looks ahead through a clear ball and finds warm bodies without sending anything out itself.']), [1700, 900, 0], 1),
-    part('seat', meta(['Катапултно кресло', 'Ejection seat'], ['Алуминиева сплав, ремъци, възглавница', 'Aluminium alloy, straps, cushion'], ['Държи пилота в полет, а при авария го изстрелва нагоре с ракетен двигател, стабилизира се и отваря парашута.', 'Holds the pilot in flight; in an emergency a rocket fires it upwards, it steadies itself and opens the parachute.']), [0, 1300, 0], 2),
+    part('seat', meta(['Катапултно кресло', 'Ejection seat'], ['Алуминиева сплав, ремъци, възглавница', 'Aluminium alloy, straps, cushion'], ['Държи пилота в полет, а при авария го изстрелва нагоре с ракетен двигател, стабилизира се и отваря парашута.', 'Holds the pilot in flight; in an emergency a rocket fires it upwards, it steadies itself and opens the parachute.']), [0, 1300, 0], 2, withMore('seat', cushions)),
     part('sight', meta(['Прицелна глава', 'Head-up display'], ['Стъкло, алуминиева сплав', 'Glass, aluminium alloy'], ['Показва скоростта, височината и хоризонта върху прозрачно стъкло пред пилота, за да не сваля поглед към таблото.', 'Shows speed, height and horizon on a clear glass in front of the pilot, who need not look down at the panel.']), [700, 1000, 0], 2),
-    part('cockpit', meta(['Кабина', 'Cockpit'], ['Алуминиева сплав, прибори', 'Aluminium alloy, instruments'], ['Херметична вана с таблото, лоста, педалите и лостовете за газта. Оттук тръгват командите към кормилата и двигателите.', 'A pressurised tub with the panel, the stick, the pedals and the throttles. The commands to the control surfaces and the engines start here.']), [0, 700, 0], 3, { fixed: true }),
+    part('cockpit', meta(['Кабина', 'Cockpit'], ['Алуминиева сплав, прибори', 'Aluminium alloy, instruments'], ['Херметична вана с таблото, лоста, педалите и лостовете за газта. Оттук тръгват командите към кормилата и двигателите.', 'A pressurised tub with the panel, the stick, the pedals and the throttles. The commands to the control surfaces and the engines start here.']), [0, 700, 0], 3, { ...withMore('cockpit', pedals), fixed: true }),
     ...pair('wing', 'n', ['крило', 'wing'], ALU, ['Дава подемната сила: въздухът над него тече по-бързо и налягането там е по-ниско, отколкото отдолу. Стреловидно е, за да дойде ударната вълна по-късно, при по-висока скорост. Вътре е резервоар.', 'Gives the lift: the air above it runs faster and its pressure is lower than below. It is swept back so that the shock wave comes later, at a higher speed. There is a fuel tank inside.'], [0, 0, 2200], 4, [['Разпереност на самолета', 'Span of the jet', m(SPAN)]], { fixed: true }),
     ...pair('slat', 'm', ['предкрилник', 'slat'], ALU, ['Излиза напред и надолу при ниска скорост и голям ъгъл. Така потокът не се откъсва от крилото и самолетът излита и каца по-бавно.', 'Moves forward and down at low speed and high angle. The flow then stays on the wing, and the jet can take off and land more slowly.'], [900, 0, 2900], 3),
     ...pair('flap', 'f', ['задкрилка', 'flap'], ALU, ['Спуска се при излитане и кацане: крилото става по-извито и дава повече подемна сила при ниска скорост, но и повече съпротивление.', 'Goes down for take-off and landing: the wing becomes more curved and gives more lift at low speed, and more drag too.'], [-1100, 0, 2200], 3),
@@ -155,4 +161,6 @@ export function makeParts(): PartDef[] {
 export const SKIN = ['fuselage', 'intakeR', 'intakeL', 'wingR', 'wingL', 'slatR', 'slatL', 'flapR', 'flapL', 'aileronR', 'aileronL', 'finR', 'finL', 'rudderR', 'rudderL', 'stabR', 'stabL', ...ON_SKIN];
 /** The casings round the right engine: without them its rotors, the combustion chamber and the turbines show. */
 export const ENGINE_COVERS = ['fanCaseR', 'bypassR', 'compressorCaseR', 'afterburnerR', 'mountsR'];
+/** All the glass over the pilot: without it the cockpit is open to look at. */
+export const CANOPY = ['canopy', 'windscreen'];
 export const GEAR_DOORS = ['noseDoors', 'mainDoorR', 'mainDoorL'];

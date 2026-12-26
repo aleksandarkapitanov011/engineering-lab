@@ -38,9 +38,10 @@ const LOOKS: Record<string, Look> = {
   Seat: { metalness: 0.05, roughness: 0.72 },
   'ASP-17ML': { metalness: 0.2, roughness: 0.55 },
   Black: { color: '#101113', metalness: 0.1, roughness: 0.5 },
-  'Material.002': { color: '#15171a', metalness: 0.2, roughness: 0.4 },
+  // The two slanted plates of the head-up display.
+  'Material.002': glass('#9fd6b8', 0.2),
   'Material.004': { color: '#8d9299', metalness: 0.9, roughness: 0.35 },
-  Glass: glass('#b9c6cc', 0.24),
+  Glass: glass('#b9c6cc', 0.13),
   'Glass.001': glass('#eef4ff', 0.3),
   'Glass.002': glass('#a8d8c0', 0.22),
   Black_glass: { color: '#0b0d10', metalness: 0.3, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03 },
