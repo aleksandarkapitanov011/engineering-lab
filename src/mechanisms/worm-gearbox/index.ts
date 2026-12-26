@@ -13,6 +13,8 @@ import { theory } from './theory';
 import { lesson } from './lesson';
 import { wormPreview } from './preview';
 import { createLab } from './lab';
+import { createForces } from './forces';
+import { createCloseUp } from './closeup';
 import { A, D0, WORM_BRG, type WormDrive } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -74,6 +76,8 @@ export function mechanismFor(d: WormDrive): Mechanism {
   },
   // The plane of the wheel’s middle and the worm axis: it shows the thread in the tooth spaces.
   section: { normal: [0, 0, -1], constant: 0 },
+  forces: createForces(d),
+  closeUp: createCloseUp(d),
   maxInputRpm: d.cfg.rpm,
   preview: wormPreview,
   };
