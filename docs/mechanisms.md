@@ -463,6 +463,40 @@ with the parts list, the spring at 2:1 with its F–L diagram and data table, th
 against the turns, the p–Q curve and the valve, spring, stress and stability tables). The extra Model-tab tools
 come later, as with the other models.
 
+## Belt-driven supercharger – `roots-blower/` (Learn basics → Car parts)
+
+A lobe (Roots type) blower for a V8, the first model of the car parts. All geometry is our own code; the general look
+(scoop with three throttles, long snout, toothed pulley) follows the usual drag-racing layout and no file of another
+author is used. Two three-lobe rotors 200 mm long, twisted by 60°, on centres 90 mm apart in bores of 120.1 mm, 0.2 mm
+between them; equal spur timing gears (m 3, z 30) keep them apart and the input shaft drives the gear by three pins.
+Both bodies have their axis towards the back, so a positive speed is clockwise seen from the pulley, as the crankshaft.
+
+What the numbers rest on: published – the bearings 6204 and 6205 (sizes and load ratings), the HTD 8M belt pitch and
+the properties of air; calculated – the volume per turn (1.86 l, from the profile), the working point, temperature,
+power, forces and bearing lives; estimated – every other size, the 4.6 l engine that fills to 90 %, the leakage
+(the speed that covers the slip, with the root of the pressure), the mechanical efficiency 0.9 and the belt's shaft
+pull of 1.5 times the turning force. The model is a representative, unbranded unit.
+
+`core/engineering/blowers.ts`: `lobeProfile` with its radii, `lobeBlowerDisplacement`, `blowerFlowM3Min`,
+`blowerPowerKw`, `lobeOutletK` (the constant-volume work of a lobe blower), `isentropicOutletK`, `boostBalance` and
+`matchBoost` – the pressure at which the engine takes exactly what the blower delivers. At 5000 min⁻¹ of the engine with
+the 60/36 pulleys: 8333 min⁻¹, 0.57 bar, 73 °C (60 °C for perfect compression), 32 % more air, 16.3 kW and 18.7 N·m at
+the pulley, 40 m/s belt speed, 1364 N of pressure under each rotor; the bearing behind the pulley lasts 5765 h.
+
+- `params.ts` holds every size and `analyse(config)`; `shapes.ts` the castings' building blocks; `common/metals.ts` the
+  surfaces. `makeParts(pulleyZ)` draws the pulley of the lab with 32 to 44 teeth.
+- `assembly.ts`: 22 steps from the bare casing with its finished rear end. The seats open towards the side a part comes
+  from, and a spacer sleeve parts the two bearings of the snout. The snout's seal can be forgotten.
+- `lab.ts` (pulley, engine volume and speed, gap; warnings for boost, temperature, belt and rotor speed, bearing life),
+  `forces.ts` (pressure, belt, gears, the driven rotor), `closeup.ts` (the pockets coloured by what they are open to).
+- 6 theory pages drawn with the model itself, a lesson at three levels, 3 drawings (section with parts list, the rotor
+  with its profile, the calculation sheet with boost and power against the engine speed).
+- `tests/roots-blower.test.ts` measures the surface gap of every pair of parts whose boxes meet, at five angles; the
+  pairs that touch on purpose are listed there. 56 meshes, under 120 000 triangles.
+
+Stress, mounting, measuring, overload and fatigue tools come later, as with the other models. A bypass valve is
+explained but not drawn: it sits in the manifold.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
@@ -471,7 +505,7 @@ The featured model and current focus: [superbike.md](superbike.md).
 
 `discMicrometer.ts` (3D disc micrometer), `sketch.ts` (hand-drawn sketch pen), `tools.ts` (standard ways to mount
 and remove parts), `drafting.ts` (shared drawing helpers: bilingual notes, balloons, parts list, data tables, extra
-hatch patterns), `plot.ts` (axes and curves for the notebook graphs), `pedestal.ts` (a bearing pedestal, whole or split into a
+hatch patterns, `chart` for the curves of a calculation sheet), `plot.ts` (axes and curves for the notebook graphs), `pedestal.ts` (a bearing pedestal, whole or split into a
 lower half and a cap, for the shaft models), `machines.ts` (the detailed IEC 132 motor, on feet or with the FF265 flange, and the plate, rod and bolt
 helpers the drives share).
 
@@ -479,22 +513,3 @@ helpers the drives share).
 
 None. The catalogue lists only models that can be opened: the planned entries ("coming soon") and the folders
 that had only planned entries (mechanisms, fluids, motors, structures) were taken out, with their pictures.
-
-## Engine-driven supercharger (`roots-blower`, in progress)
-
-A lobe (Roots type) blower for a V8, the first model of the car parts. Not registered in the catalogue yet: the
-dimensions, the parts and their test are there; assembly, drawings, theory and the lesson follow.
-
-- All geometry is our own code. The general look (scoop with three throttles, long snout, toothed pulley) follows the
-  usual drag-racing layout; no file of another author is used.
-- `shapes.ts`: the castings' building blocks – bodies swept round both rotor axes with rounded edges, webs, cap
-  screws. `common/metals.ts`: the surfaces – cast, machined and polished aluminium, black screws, anodising, gasket.
-- `params.ts`: every size. Centre distance 90 mm, two three-lobe rotors 200 mm long twisted by 60°, 0.2 mm between
-  them, bore 120.1 mm. The sizes are estimated, a representative unbranded unit; the bearings 6204 and 6205 are
-  standard sizes. The volume per turn (1.84 l) is calculated from the profile, without leakage.
-- `core/engineering/blowers.ts`: the cycloidal lobe profile (`lobeProfile`), its tip and root radii and
-  `lobeBlowerDisplacement`.
-- Equal spur timing gears (m 3, z 30) keep the rotors apart; the input shaft drives the gear by three pins. Both
-  bodies have their axis towards the back, so a positive speed is clockwise seen from the pulley, as the crankshaft.
-- `tests/roots-blower.test.ts` measures the surface gap of every pair of parts whose boxes meet, at five angles;
-  the pairs that touch on purpose are listed there. 115 000 triangles in 55 meshes.

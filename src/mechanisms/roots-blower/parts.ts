@@ -1,6 +1,6 @@
 /**
- * Parts of the engine-driven supercharger. Fixed: the casing, its end plates, the gear cover with the snout, the
- * adapter, the scoop with its throttles and the bolts. Turning: the drive rotor with its timing gear, the input shaft
+ * Parts of the engine-driven supercharger. Standing still: the casing, its end plates, the gear cover with the snout,
+ * the adapter, the scoop with its throttles and the bolts. Turning: the drive rotor with its timing gear, the input shaft
  * and the pulley; the driven rotor with its gear.
  *
  * Intended contacts: the timing gears on their flanks; the bearings on their seats and in their bores; the seals on
@@ -13,7 +13,7 @@ import { gearOutline, type Pt } from '../../core/involute';
 import { circlePath, creased, hexBolt, merge, revolve, ringProfile, shapeFromPoints, steppedShaft } from '../../three/geom';
 import { anodisedAluminium, blackSteel, castAluminium, gasket, machinedAluminium, polishedAluminium } from '../common/metals';
 import { helicalGear } from '../helical-bevel/geometry';
-import { A, BRG_FRONT, BRG_REAR, CASE, COVER, DISPLACEMENT, GEAR, HAT, INPUT, PLATE, PULLEY, PULLEY_PD, ROTOR, SNOUT, X_DRIVE } from './params';
+import { A, BRG_FRONT, BRG_REAR, CASE, COVER, DISPLACEMENT, GEAR, HAT, INPUT, PLATE, PULLEY, pulleyPd, ROTOR, SNOUT, X_DRIVE } from './params';
 import { scoopSection, scoopShell } from './scoop';
 import { arcPts, band, capScrew, DEG, onBoth, plate, rrect, slab, stadium, sweepRound, web } from './shapes';
 
@@ -94,8 +94,7 @@ function frontPlate({ materials: m }: PartBuildContext): THREE.Object3D {
     band(64, CASE.bandR, z, PLATE.front1, 0.6, 0.6),
     ...lugs(z, PLATE.front1),
     slab(stadium(R, onBoth(14.6)), z, z + 1),
-    slab(stadium(R, onBoth(23.5)), z + 1, z + 7),
-    slab(stadium(R, onBoth(22)), z + 7, BRG_FRONT.z0),
+    slab(stadium(R, onBoth(23.5)), z + 1, BRG_FRONT.z0),
     slab(stadium(R, onBoth(BRG_FRONT.D / 2)), BRG_FRONT.z0, PLATE.front1),
   ], machinedAluminium(m)]]);
 }
@@ -108,9 +107,8 @@ function rearPlate({ materials: m }: PartBuildContext): THREE.Object3D {
     band(64, CASE.bandR, face, z, 3, 0.6),
     ...lugs(face - 2, z),
     slab(stadium(R), face, BRG_REAR.z0),
-    slab(stadium(R, onBoth(BRG_REAR.D / 2)), BRG_REAR.z0, z - 6),
-    slab(stadium(R, onBoth(22)), z - 6, z - 1),
-    slab(stadium(R, onBoth(13)), z - 1, z),
+    // One bore for the bearing and the seal in front of it, open to the chamber: that is where they go in
+    slab(stadium(R, onBoth(BRG_REAR.D / 2)), BRG_REAR.z0, z),
   ];
   // Webs from the bearings to the screws, and round caps over the bearings, each on three screws
   const caps: THREE.BufferGeometry[] = [];
@@ -212,8 +210,8 @@ function snout({ materials: m }: PartBuildContext): THREE.Object3D {
   const { flangeR: R, flange1: f, end, brgA, brgB } = SNOUT;
   const z = COVER.wall1;
   const body = turned([
-    [22, z], [R - 0.6, z], [R, z + 0.6], ...arcPts(R - 1.6, f - 1.6, 1.6, 0, 90, 4), ...arcPts(37.5, f + 5, 5, 270, 180, 5), [31.6, 204], [31.6, 228], [32.6, 233], [34.5, 237],
-    ...arcPts(32.5, end - 2, 2, 0, 90, 4), [26, end], [26, brgB], [23.5, brgB], [23.5, brgA + 15], [26, brgA + 15], [26, brgA], [22, brgA], [22, z],
+    [26, z], [R - 0.6, z], [R, z + 0.6], ...arcPts(R - 1.6, f - 1.6, 1.6, 0, 90, 4), ...arcPts(37.5, f + 5, 5, 270, 180, 5), [31.6, 204], [31.6, 228], [32.6, 233], [34.5, 237],
+    ...arcPts(32.5, end - 2, 2, 0, 90, 4), [26, end], [26, brgB], [23.5, brgB], [23.5, brgA + 15], [26, brgA + 15], [26, z],
   ], 60);
   const screws = Array.from({ length: 6 }, (_, i) => capScrew(6, [SNOUT.screwR * Math.cos(i * 60 * DEG), SNOUT.screwR * Math.sin(i * 60 * DEG), f], [0, 0, 1]));
   const webs = Array.from({ length: 6 }, (_, i) => web([[29, -1], [45, -1], [45, 1.5], [34, 24], [29, 24]], 5, i * 60 + 30, f));
@@ -231,18 +229,19 @@ function inputShaft({ materials: m }: PartBuildContext): THREE.Object3D {
       { z0: INPUT.flange1, z1: SNOUT.brgA, r: 16 },
       { z0: SNOUT.brgA, z1: PULLEY.z0, r: 12.5 },
       { z0: PULLEY.z0, z1: INPUT.end, r: 11 },
-    ], 0.8), ring(12.5, 16, SNOUT.brgA + 15, SNOUT.brgB)], m.steel()],
-    [pins, m.darkSteel()],
+    ], 0.8), ...pins], m.steel()],
   ]);
 }
 
-/** Outline of the toothed pulley: a round groove for every tooth of the belt. */
-function toothedOutline(): Pt[] {
-  const R = PULLEY_PD / 2 - PULLEY.pld;
+const spacer = ({ materials: m }: PartBuildContext): THREE.Object3D => new THREE.Mesh(ring(12.6, 16, SNOUT.brgA + 15.05, SNOUT.brgB - 0.05, 0, 0.5, 40), m.steel());
+
+/** Outline of a toothed pulley: a round groove for every tooth of the belt. */
+function toothedOutline(teeth: number): Pt[] {
+  const R = pulleyPd(teeth) / 2 - PULLEY.pld;
   const half = 2.75; // half-width of a groove at the outside
   const pts: Pt[] = [];
-  for (let i = 0; i < PULLEY.z; i++) {
-    const a = (2 * Math.PI * i) / PULLEY.z;
+  for (let i = 0; i < teeth; i++) {
+    const a = (2 * Math.PI * i) / teeth;
     for (let k = 0; k <= 6; k++) {
       const u = -1 + k / 3;
       const r = R - PULLEY.toothH * Math.sqrt(1 - Math.abs(u) ** 2.4);
@@ -253,16 +252,17 @@ function toothedOutline(): Pt[] {
   return pts;
 }
 
-function pulley({ materials: m }: PartBuildContext): THREE.Object3D {
+const pulley = (teeth: number) => ({ materials: m }: PartBuildContext): THREE.Object3D => {
   const { z0, w } = PULLEY;
+  const inner = pulleyPd(teeth) / 2 - PULLEY.pld - PULLEY.toothH - 3.2;
   const web0 = z0 + 15;
   const at = (r: number, i: number, turn = 0): [number, number] => [r * Math.cos((i * 60 + turn) * DEG), r * Math.sin((i * 60 + turn) * DEG)];
-  const rim = shapeFromPoints(toothedOutline());
-  rim.holes.push(circlePath(38.5));
+  const rim = shapeFromPoints(toothedOutline(teeth));
+  rim.holes.push(circlePath(inner));
   const disc = new THREE.Shape();
-  disc.absarc(0, 0, 39, 0, 2 * Math.PI, false);
+  disc.absarc(0, 0, inner + 0.5, 0, 2 * Math.PI, false);
   disc.holes.push(circlePath(11));
-  for (let i = 0; i < 6; i++) disc.holes.push(circlePath(5.5, ...at(31, i, 30)));
+  for (let i = 0; i < 6; i++) disc.holes.push(circlePath(Math.min(0.42 * (inner - 24), 7), ...at((inner + 24) / 2 + 0.5, i, 30)));
   const hub = turned([[11, z0], [18, z0], [18, web0], [27, web0], [27, web0 + 10], ...arcPts(25.5, web0 + 11, 1.5, 0, 90, 3), [11, web0 + 12.5], [11, z0]], 64);
   const end = web0 + 12.5;
   return meshes([
@@ -273,7 +273,7 @@ function pulley({ materials: m }: PartBuildContext): THREE.Object3D {
       hexBolt(10.4, 7.5, { washer: false }).rotateX(Math.PI / 2).translate(0, 0, INPUT.end + 6.75),
     ], blackSteel(m)],
   ]);
-}
+};
 
 // ------------------------------------------------------------------ Inlet
 
@@ -365,7 +365,8 @@ const STEEL = L('Легирана стомана', 'Alloy steel');
 const nb = (v: number, d: number): [string, string] => [v.toFixed(d).replace('.', ','), v.toFixed(d)];
 const [vBg, vEn] = nb(DISPLACEMENT, 2);
 
-export function makeParts(): PartDef[] {
+/** The parts; `pulleyZ`: teeth of the pulley (the lab offers others). */
+export function makeParts(pulleyZ = PULLEY.z): PartDef[] {
   const mid = (b: { B: number; z0: number }): V3 => [0, 0, b.z0 + b.B / 2];
   const list: PartDef[] = [
     part({
@@ -380,17 +381,17 @@ export function makeParts(): PartDef[] {
       func: L('Затваря камерата отзад и носи задните лагери на двата ротора.', 'Closes the chamber at the back and carries the rear bearings of both rotors.'),
     }),
     part({
-      id: 'frontPlate', fixed: true, build: frontPlate, explode: { offset: [0, 0, 130], order: 2 }, approach: [0, 0, 80],
+      id: 'frontPlate', build: frontPlate, explode: { offset: [0, 0, 130], order: 2 }, approach: [0, 0, 80],
       name: L('Предна плоча', 'Front end plate'), label: L('Предна плоча', 'Front plate'), material: ALLOY,
       func: L('Отделя камерата с въздуха от маслото на зъбните колела и носи предните лагери.', 'Keeps the air chamber apart from the oil of the gears and carries the front bearings.'),
     }),
     part({
-      id: 'gearCover', fixed: true, build: gearCover, explode: { offset: [0, 0, 265], order: 5 }, approach: [0, 0, 110],
+      id: 'gearCover', build: gearCover, explode: { offset: [0, 0, 390], order: 6 }, approach: [0, 0, 110],
       name: L('Капак на зъбните колела', 'Gear cover'), label: L('Капак', 'Gear cover'), material: ALLOY,
       func: L('Затваря зъбните колела в масло. Отгоре се налива, отдолу се източва, а кръглото прозорче показва нивото.', 'Closes the gears in oil: filled at the top, drained below, with a round glass that shows the level.'),
     }),
     part({
-      id: 'snout', fixed: true, build: snout, explode: { offset: [0, 0, 345], order: 6 }, approach: [0, 0, 110],
+      id: 'snout', build: snout, explode: { offset: [0, 0, 470], order: 8 }, approach: [0, 0, 110],
       name: L('Носач на входящия вал с шест винта', 'Snout with its six screws'), label: L('Носач', 'Snout'), material: L('Алуминий, обработен', 'Machined aluminium'),
       func: L('Носи двата лагера на входящия вал и изнася шайбата напред, в равнината на ремъка.', 'Carries the two bearings of the input shaft and brings the pulley forward into the plane of the belt.'),
     }),
@@ -423,62 +424,67 @@ export function makeParts(): PartDef[] {
         dims: [{ label: L('d × D × B', 'd × D × B'), value: `${BRG_FRONT.d} × ${BRG_FRONT.D} × ${BRG_FRONT.B}` }],
       }),
       part({
-        id: `bearingRear${id}`, body, position: mid(BRG_REAR), build: bearing(BRG_REAR), spin: rolling(BRG_REAR), explode: { offset: [side, 0, -75], order: 3 }, approach: [0, 0, -60],
+        id: `bearingRear${id}`, fixed: true, body, position: mid(BRG_REAR), build: bearing(BRG_REAR), spin: rolling(BRG_REAR), explode: { offset: [side, 0, -75], order: 3 }, approach: [0, 0, -60],
         name: L(`Заден лагер на ${bg} ротор 6204`, `Rear bearing of the ${en} rotor 6204`), label: L('Лагер 6204', 'Bearing 6204'), material: L('Лагерна стомана', 'Bearing steel'),
         func: L('Носи задния край на ротора; може да се плъзга в отвора си, когато роторът се удължи от топлината.', 'Carries the rear end of the rotor; it can slide in its bore when the rotor grows with the heat.'),
         dims: [{ label: L('d × D × B', 'd × D × B'), value: `${BRG_REAR.d} × ${BRG_REAR.D} × ${BRG_REAR.B}` }],
       }),
       part({
-        id: `sealFront${id}`, fixed: true, position: [s * X_DRIVE, 0, CASE.half + 4], build: seal(14, 23.5, 6), explode: { offset: [side, 0, 45], order: 3 }, approach: [0, 0, 60],
-        name: L('Предно уплътнение на вала', 'Front shaft seal'), label: L('Уплътнение', 'Seal'), material: L('Гума FKM', 'FKM rubber'),
+        id: `sealFront${id}`, position: [s * X_DRIVE, 0, CASE.half + 4], build: seal(14, 23.5, 6), explode: { offset: [side, 0, 45], order: 3 }, approach: [0, 0, 60],
+        name: L(`Предно уплътнение на ${bg} ротор`, `Front seal of the ${en} rotor`), label: L('Уплътнение', 'Seal'), material: L('Гума FKM', 'FKM rubber'),
         func: L('Не пуска маслото от зъбните колела при въздуха.', 'Keeps the oil of the gears out of the air.'),
       }),
       part({
-        id: `sealRear${id}`, fixed: true, position: [s * X_DRIVE, 0, -CASE.half - 3.5], build: seal(12.5, 22, 5), explode: { offset: [side, 0, -45], order: 3 }, approach: [0, 0, -60],
-        name: L('Задно уплътнение на вала', 'Rear shaft seal'), label: L('Уплътнение', 'Seal'), material: L('Гума FKM', 'FKM rubber'),
+        id: `sealRear${id}`, fixed: true, position: [s * X_DRIVE, 0, -CASE.half - 3.5], build: seal(12.5, 23.5, 5), explode: { offset: [side, 0, -45], order: 3 }, approach: [0, 0, -60],
+        name: L(`Задно уплътнение на ${bg} ротор`, `Rear seal of the ${en} rotor`), label: L('Уплътнение', 'Seal'), material: L('Гума FKM', 'FKM rubber'),
         func: L('Пази греста в задния лагер от налягането в камерата.', 'Protects the grease of the rear bearing from the pressure in the chamber.'),
       }),
     );
   }
   list.push(
     part({
-      id: 'inputShaft', body: 'drive', build: inputShaft, explode: { offset: [0, 0, 455], order: 6 }, approach: [0, 0, 120],
+      id: 'inputShaft', body: 'drive', build: inputShaft, explode: { offset: [0, 0, 235], order: 5 }, approach: [0, 0, 120],
       name: L('Входящ вал с три щифта', 'Input shaft with three pins'), label: L('Входящ вал', 'Input shaft'), material: STEEL,
       func: L('Трите му щифта влизат в зъбното колело и въртят водещия ротор.', 'Its three pins enter the gear and turn the drive rotor.'),
     }),
     ...[SNOUT.brgA, SNOUT.brgB].map((z, i) => part({
-      id: `bearingSnout${i + 1}`, body: 'drive', position: [0, 0, z + BRG_FRONT.B / 2], build: bearing(BRG_FRONT), spin: rolling(BRG_FRONT), explode: { offset: [0, 0, 480 + 25 * i], order: 7 }, approach: [0, 0, 100],
+      id: `bearingSnout${i + 1}`, body: 'drive', position: [0, 0, z + BRG_FRONT.B / 2], build: bearing(BRG_FRONT), spin: rolling(BRG_FRONT), explode: { offset: [0, 0, i ? 520 : 415], order: i ? 9 : 7 }, approach: [0, 0, 100],
       name: i ? L('Преден лагер в носача 6205', 'Front snout bearing 6205') : L('Заден лагер в носача 6205', 'Rear snout bearing 6205'), label: L('Лагер 6205', 'Bearing 6205'), material: L('Лагерна стомана', 'Bearing steel'),
       func: L('Поема опъна на ремъка заедно с другия лагер в носача.', 'Takes the pull of the belt together with the other bearing in the snout.'),
     })),
     part({
-      id: 'sealSnout', fixed: true, position: [X_DRIVE, 0, SNOUT.seal + 3.5], build: seal(12.5, 26, 7), explode: { offset: [0, 0, 530], order: 7 }, approach: [0, 0, 60],
+      id: 'spacer', body: 'drive', build: spacer, explode: { offset: [0, 0, 428], order: 7 }, approach: [0, 0, 100],
+      name: L('Дистанционна втулка', 'Spacer sleeve'), label: L('Втулка', 'Spacer'), material: STEEL,
+      func: L('Държи двата лагера на входящия вал на точно разстояние.', 'Keeps the two bearings of the input shaft at the right distance.'),
+    }),
+    part({
+      id: 'sealSnout', position: [X_DRIVE, 0, SNOUT.seal + 3.5], build: seal(12.5, 26, 7), explode: { offset: [0, 0, 545], order: 9 }, approach: [0, 0, 60],
       name: L('Уплътнение в носача', 'Snout seal'), label: L('Уплътнение', 'Seal'), material: L('Гума FKM', 'FKM rubber'),
       func: L('Затваря маслото в носача откъм шайбата.', 'Closes the oil in the snout at the pulley end.'),
     }),
     part({
-      id: 'pulley', body: 'drive', build: pulley, explode: { offset: [0, 0, 555], order: 8 }, approach: [0, 0, 80],
+      id: 'pulley', body: 'drive', build: pulley(pulleyZ), explode: { offset: [0, 0, 570], order: 9 }, approach: [0, 0, 80],
       name: L('Зъбна ремъчна шайба', 'Toothed belt pulley'), label: L('Шайба', 'Pulley'), material: L('Алуминий, обработен', 'Machined aluminium'),
       func: L('Ремъкът от коляновия вал я върти. По-малка шайба значи по-бързи ротори и повече въздух.', 'The belt from the crankshaft turns it. A smaller pulley means faster rotors and more air.'),
-      dims: [{ label: L('Зъби', 'Teeth'), value: `${PULLEY.z}` }, { label: L('Стъпка', 'Pitch'), value: `${PULLEY.pitch} mm` }],
+      dims: [{ label: L('Зъби', 'Teeth'), value: `${pulleyZ}` }, { label: L('Стъпка', 'Pitch'), value: `${PULLEY.pitch} mm` }],
     }),
     part({
-      id: 'adapter', fixed: true, build: adapter, explode: { offset: [0, 70, 0], order: 3 }, approach: [0, 60, 0],
+      id: 'adapter', build: adapter, explode: { offset: [0, 70, 0], order: 3 }, approach: [0, 60, 0],
       name: L('Междинна рамка с болтове', 'Adapter frame with its bolts'), label: L('Рамка', 'Adapter'), material: ALLOY,
       func: L('Свързва въздухозаборника с входния прозорец на корпуса.', 'Joins the scoop to the inlet window of the casing.'),
     }),
     part({
-      id: 'scoop', fixed: true, build: scoop, explode: { offset: [0, 150, 0], order: 4 }, approach: [0, 90, 0],
+      id: 'scoop', build: scoop, explode: { offset: [0, 150, 0], order: 4 }, approach: [0, 90, 0],
       name: L('Въздухозаборник с три дроселни отвора', 'Scoop with three throttle bores'), label: L('Въздухозаборник', 'Scoop'), material: L('Лят алуминий, полиран', 'Cast aluminium, polished'),
       func: L('Хваща въздуха отпред и го завърта надолу към роторите.', 'Takes the air from the front and turns it down to the rotors.'),
     }),
     part({
-      id: 'throttles', fixed: true, position: [0, HAT.throttleY, HAT.throttleZ], build: throttles, explode: { offset: [0, 150, 90], order: 5 }, approach: [0, 0, 80],
+      id: 'throttles', position: [0, HAT.throttleY, HAT.throttleZ], build: throttles, explode: { offset: [0, 150, 90], order: 5 }, approach: [0, 0, 80],
       name: L('Три дроселни клапи на общ вал', 'Three throttle plates on one spindle'), label: L('Дроселни клапи', 'Throttles'), material: L('Анодиран алуминий и стомана', 'Anodised aluminium and steel'),
       func: L('Педалът ги отваря заедно и определя колко въздух влиза.', 'The pedal opens them together and sets how much air comes in.'),
     }),
     part({
-      id: 'boltsFront', fixed: true, build: flangeScrews(COVER.flange1, 1), explode: { offset: [0, 0, 305], order: 6 }, approach: [0, 0, 60],
+      id: 'boltsFront', build: flangeScrews(COVER.flange1, 1), explode: { offset: [0, 0, 425], order: 7 }, approach: [0, 0, 60],
       name: L('Предни болтове M8', 'Front bolts M8'), label: L('Болтове M8', 'Bolts M8'), material: L('Стомана 8.8', 'Steel 8.8'),
       func: L('Стягат капака и предната плоча към корпуса.', 'Clamp the cover and the front plate to the casing.'),
     }),
@@ -488,7 +494,7 @@ export function makeParts(): PartDef[] {
       func: L('Стягат задната плоча към корпуса.', 'Clamp the rear plate to the casing.'),
     }),
     part({
-      id: 'boltsFoot', fixed: true, build: footScrews, explode: { offset: [0, 40, 0], order: 1 }, approach: [0, 60, 0],
+      id: 'boltsFoot', build: footScrews, explode: { offset: [0, 40, 0], order: 1 }, approach: [0, 60, 0],
       name: L('Болтове към двигателя M8', 'Bolts to the engine M8'), label: L('Болтове M8', 'Bolts M8'), material: L('Стомана 8.8', 'Steel 8.8'),
       func: L('Закрепват компресора върху всмукателния колектор на двигателя.', 'Hold the supercharger on the intake manifold of the engine.'),
     }),

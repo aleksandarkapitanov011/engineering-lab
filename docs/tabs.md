@@ -37,7 +37,7 @@ painted on the parts, 3D force arrows, oil or air as moving dots (`flowDots`), h
 of the model and small ink plots on a card (`card`, `inkPlot`), the model's own stress fields (`fields`), the Forces
 tool's arrows (`toolArrows`) and labels on leaders (`leader`). Each model keeps its figures in `theoryFigs.ts`
 (relief valve, bolted joint, keyed joint, gear shaft, bearing arrangement, jaw coupling, V-belt drive, roller
-chain); the overload and fatigue pages share `mechanisms/common/studyFigs.ts` (`ladderFig`: the model painted by the
+chain, supercharger); the overload and fatigue pages share `mechanisms/common/studyFigs.ts` (`ladderFig`: the model painted by the
 overload study as the torque grows beside the ladder; `wohlerFig`: the counted part painted by the stress tool
 beside the S–N curves). The shared figure renderer has local clipping on for the sections.
 A 3D figure is prepared in short steps once its page is open; what all of them share is made ahead (`warmFigures`),

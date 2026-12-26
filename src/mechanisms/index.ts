@@ -25,6 +25,8 @@ import { beltChainPreview } from './v-belt-drive/preview';
 import { chainDrive } from './chain-drive';
 import { reliefValve } from './relief-valve';
 import { springsPreview } from './relief-valve/preview';
+import { rootsBlower } from './roots-blower';
+import { carPartsPreview } from './roots-blower/preview';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -180,6 +182,20 @@ registerCategory({
   preview: springsPreview,
 });
 
+registerCategory({
+  id: 'car-parts',
+  title: { bg: 'Части за коли', en: 'Car parts' },
+  subtitle: {
+    bg: 'Компресор, който двигателят върти с ремък: ротори, свръхналягане, температура на въздуха, мощност',
+    en: 'A supercharger that the engine turns with a belt: rotors, boost, air temperature, power',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
+    <path ${line} d="M12 50 V40 L30 36 L44 20 H76 L92 36 L108 40 V50 H98 M80 50 H40 M22 50 H12"/>
+    <circle ${line} cx="31" cy="52" r="9"/><circle ${line} cx="89" cy="52" r="9"/><path ${thin} d="M34 36 H88 M60 20 V36"/>
+  </svg>`,
+  preview: carPartsPreview,
+});
+
 
 // ---------------------------------------------------------------- Models
 
@@ -194,4 +210,5 @@ registerEntry(jawCoupling);
 registerEntry(vBeltDrive);
 registerEntry(chainDrive);
 registerEntry(reliefValve);
+registerEntry(rootsBlower);
 registerEntry(superbike);
