@@ -15,6 +15,7 @@ import { wormPreview } from './preview';
 import { createLab } from './lab';
 import { createForces } from './forces';
 import { createCloseUp } from './closeup';
+import { createStress } from './stress';
 import { A, D0, WORM_BRG, type WormDrive } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -78,6 +79,7 @@ export function mechanismFor(d: WormDrive): Mechanism {
   section: { normal: [0, 0, -1], constant: 0 },
   forces: createForces(d),
   closeUp: createCloseUp(d),
+  stress: createStress(d),
   maxInputRpm: d.cfg.rpm,
   preview: wormPreview,
   };
