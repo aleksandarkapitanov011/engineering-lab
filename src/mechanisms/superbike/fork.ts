@@ -34,6 +34,9 @@ export const TOP = 662; // just under the top face of the top clamp: the cap sit
 const rake = THREE.MathUtils.degToRad(RAKE_DEG);
 const AXIS = new THREE.Vector3(-Math.sin(rake), Math.cos(rake), 0);
 const FWD = new THREE.Vector3(Math.cos(rake), Math.sin(rake), 0);
+/** The steering axis (bike frame, mm): its direction, up and back at the rake, and a point on it, FORK_OFFSET behind the axle. */
+export const STEER_DIR: THREE.Vector3 = AXIS;
+export const STEER_AT = new THREE.Vector3(FW.x, FW.y, 0).addScaledVector(FWD, -FORK_OFFSET);
 /** Leg frame → bike frame (mm). */
 export const LEG = new THREE.Matrix4().makeBasis(FWD, AXIS, new THREE.Vector3(0, 0, 1)).setPosition(FW.x, FW.y, 0);
 /** A point given in the leg frame, in the bike's frame. */

@@ -15,5 +15,6 @@
 - **13 Dec:** superbike notebook (11 pages) and ink drawings; forces panel; bump, steering, gear change, braking
   motions; no maker's name; rear shock; racing and bigger radiator; rear brake hydraulics with pedal, pushrod,
   braided line and reservoir; connected wiring; gear lever with its rod; these docs.
+- **26 Dec:** the superbike's wiring: battery, fuses, engine computer, regulator, two looms, leads that bend.
 
 `git log` has the details: every commit message lists what changed and what was checked.

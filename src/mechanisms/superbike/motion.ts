@@ -8,12 +8,13 @@
  */
 import * as THREE from 'three';
 import type { MotionDef } from '../../core/types';
-import { FORK_OFFSET, FW, F_ROLL, RAKE_DEG, RW, R_ROLL, S, STEER_LOCK_DEG, TRAIL } from './params';
+import { FW, F_ROLL, RAKE_DEG, RW, R_ROLL, S, STEER_LOCK_DEG, TRAIL } from './params';
 import { AXLE_TRAVEL, PIVOT, armTurn } from './swingarm';
 import { linkRatio } from './physics';
 import { setShockTravel } from './shock';
 import { poseLinkage } from './linkage';
-import { forkTravel, setForkTravel } from './fork';
+import { STEER_AT, STEER_DIR, forkTravel, setForkTravel } from './fork';
+import { setHarness } from './harness';
 import { DRUM_GEARS, gearRate, gearRatio, setDogRings, setShifter } from './gearbox';
 import { shift } from './params';
 import { LEVER_TRAVEL, setGearLever } from './gearLever';
@@ -124,10 +125,6 @@ export function placeHump(road: THREE.Object3D, size: { h: number; len: number }
 
 /* ------------------------------------------------------------------ steering */
 
-const RAKE = THREE.MathUtils.degToRad(RAKE_DEG);
-/** The steering axis (mm): up and back at the rake, FORK_OFFSET behind the front axle. */
-const STEER_DIR = new THREE.Vector3(-Math.sin(RAKE), Math.cos(RAKE), 0);
-const STEER_AT = new THREE.Vector3(FW.x, FW.y, 0).addScaledVector(new THREE.Vector3(Math.cos(RAKE), Math.sin(RAKE), 0), -FORK_OFFSET);
 /** Lock to lock, and one full swing (s). */
 const LOCK = THREE.MathUtils.degToRad(STEER_LOCK_DEG);
 const STEER_T = 5;
@@ -209,7 +206,7 @@ export function brakeAt(t: number): { pads: number; load: number; pace: number }
 }
 
 /** Parts that pitch with the chassis when the bike moves on its wheels (the rest ride on the swingarm or the fork). */
-const CHASSIS = ['frame', 'engine', 'cylinders', 'shifter', 'sprocketCover', 'radiator', 'exhaust', 'shock', 'fork', 'rearsets', 'tank', 'seat', 'tail', 'nose', 'screen', 'sideL', 'sideR', 'belly'];
+const CHASSIS = ['frame', 'engine', 'cylinders', 'shifter', 'sprocketCover', 'radiator', 'exhaust', 'shock', 'fork', 'rearsets', 'wiring', 'tank', 'seat', 'tail', 'nose', 'screen', 'sideL', 'sideR', 'belly'];
 
 /** The rigs of a motion in which the whole bike moves on its wheels, for `poseBike`. */
 export const BIKE_RIGS: MotionDef['rigs'] = [
@@ -261,6 +258,7 @@ export function poseBike(p: BikePose, rig: Parameters<MotionDef['pose']>[1], par
   if (fk) setForkTravel(fk, f);
   const hoses = part('brakeF');
   if (hoses) bendHoses(hoses, f);
+  setHarness(part('wiring'), { travel: f, arm: ang }); // its leads to the wheel sensors follow
   // The bars ride on the rear wheel's body (for the dash): keep them with the chassis.
   const bars = part('bars');
   if (bars && chassis) holdInRoot(bars, chassis);
@@ -410,6 +408,7 @@ export const motions: MotionDef[] = [
       if (fk) setForkTravel(fk, f);
       const hoses = part('brakeF');
       if (hoses) bendHoses(hoses, f);
+      setHarness(part('wiring'), { travel: f, arm: armTurn(w) });
       // The bars ride on the rear wheel's body (for the dash): keep them with the frame.
       const bars = part('bars');
       if (bars && arm?.parent) holdInRoot(bars, arm.parent);
@@ -476,8 +475,8 @@ export const motions: MotionDef[] = [
       const sel = part('shifter');
       if (sel) setShifter(sel, p);
       setGearLever(part('rearsets'), t === 0 ? 0 : leverAt(t));
-      // The crankcase and the fairings in front of it are out of the way while the gears change.
-      for (const id of ['engine', 'sideL', 'sideR', 'belly', 'sprocketCover']) {
+      // The crankcase, the wiring on it and the fairings in front of it are out of the way while the gears change.
+      for (const id of ['engine', 'wiring', 'sideL', 'sideR', 'belly', 'sprocketCover']) {
         const o = part(id);
         if (o) o.visible = t === 0;
       }
@@ -509,6 +508,7 @@ export const motions: MotionDef[] = [
         steer.quaternion.copy(q);
         steer.position.copy(point).sub(point.clone().applyQuaternion(q));
       }
+      setHarness(part('wiring'), { steer: d });
       // The bars turn with the fork; the dash, on the fairing stay, does not.
       const bars = part('bars');
       if (bars && root) {

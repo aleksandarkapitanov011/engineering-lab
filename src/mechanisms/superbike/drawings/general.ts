@@ -23,12 +23,14 @@ const SEAT = 893;
 /** The bodywork, the engine's cases, the radiator and the covers are drawn see-through: the mechanisms show inside. */
 const GHOST = ['nose', 'screen', 'sideL', 'sideR', 'belly', 'tank', 'seat', 'tail', 'fender', 'engine', 'cylinders', 'radiator', 'sprocketCover', 'chainGuard', 'chainFin', 'rearsets'];
 const ink = { ghost: GHOST };
+/** Its cables would only cover the mechanisms with fine lines. */
+const hide = ['wiring'];
 
 const views: AsmView[] = [
-  { x: 31, y: 30, k, spec: { ink, dir: 'right', centre: [702, GY + 560, 0], w: 2100, h: 1140 }, label: L('Изглед отдясно', 'Right view'), key: 'v-right', labelLeft: true },
-  { x: 31, y: 179, k, spec: { ink, dir: 'top', centre: [702, 0, 0], w: 2100, h: 760 }, label: L('Изглед отгоре', 'Top view'), key: 'v-top', labelLeft: true },
-  { x: 252, y: 30, k, spec: { ink, dir: 'front', centre: [0, GY + 560, 0], w: 760, h: 1140 }, label: L('А', 'A'), key: 'v-front' },
-  { x: 333, y: 30, k, spec: { ink, dir: 'rear', centre: [0, GY + 560, 0], w: 760, h: 1140 }, label: L('Б', 'B'), key: 'v-rear' },
+  { x: 31, y: 30, k, spec: { ink, hide, dir: 'right', centre: [702, GY + 560, 0], w: 2100, h: 1140 }, label: L('Изглед отдясно', 'Right view'), key: 'v-right', labelLeft: true },
+  { x: 31, y: 179, k, spec: { ink, hide, dir: 'top', centre: [702, 0, 0], w: 2100, h: 760 }, label: L('Изглед отгоре', 'Top view'), key: 'v-top', labelLeft: true },
+  { x: 252, y: 30, k, spec: { ink, hide, dir: 'front', centre: [0, GY + 560, 0], w: 760, h: 1140 }, label: L('А', 'A'), key: 'v-front' },
+  { x: 333, y: 30, k, spec: { ink, hide, dir: 'rear', centre: [0, GY + 560, 0], w: 760, h: 1140 }, label: L('Б', 'B'), key: 'v-rear' },
 ];
 
 const A = (bg: string, en: string, n: string): DrawingNote => N(L(bg, en), L(`Има собствен асемблиращ чертеж: ${n}.`, `It has its own assembly drawing: ${n}.`));
