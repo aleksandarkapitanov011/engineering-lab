@@ -33,6 +33,11 @@ export const LOOKS = {
   // Glass of the navigation lights: red on the left, green on the right, white at the tail.
   red: [{ color: '#c0231c', metalness: 0, roughness: 0.12, clearcoat: 1 }, null],
   green: [{ color: '#1f8f4a', metalness: 0, roughness: 0.12, clearcoat: 1 }, null],
+  // The jet's systems: fuel, oil under pressure, cooled air, oxygen.
+  fuel: [{ color: '#8a6b2b', metalness: 0.1, roughness: 0.55 }, null],
+  pressure: [{ color: '#a01f38', metalness: 0.25, roughness: 0.4 }, null],
+  cold: [{ color: '#8fbccb', metalness: 0.05, roughness: 0.5 }, null],
+  oxygen: [{ color: '#2a7f76', metalness: 0.25, roughness: 0.4 }, null],
   brass: [{ color: '#b08d4a', metalness: 0.9, roughness: 0.3 }, null],
 } satisfies Record<string, [THREE.MeshPhysicalMaterialParameters, Finish | null]>;
 export type Look = keyof typeof LOOKS;

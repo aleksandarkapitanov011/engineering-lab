@@ -8,7 +8,8 @@ are done, on the branch only. Tick a box in the commit that finishes it; when a 
 - Name in the app: „Изтребител“ / “Fighter jet”. No maker's name, type number, insignia or side number anywhere.
 - No weapons: missiles, pylons and gun are left out. The subject is flight, the engine and the mechanisms.
 - **Weight first.** Limits: 4 MB to open the model (the superbike's pack: 4.7 MB), 200,000 triangles with the engines and
-  60,000 more for the wiring the owner asked for later (the superbike: about 1,035,000),
+  60,000 more for the wiring and 45,000 for the fuel, hydraulic and air systems, both asked for later by the owner
+  (the superbike: about 1,035,000),
   1 MB for the air flow, loaded only when its panel is opened. Measured on a phone-sized viewport at the end of every stage.
 - No runway, hangar, sky or other surroundings.
 - Nothing passes through anything else, at rest and in every motion; no holes, no floating parts.
@@ -38,7 +39,7 @@ Left and right sit in one mesh but are separate bodies, so they can be cut apart
 |---|---|
 | Drive: crank → gearbox → chain → wheel | Low- and high-pressure spools, accessory gearbox, for both engines |
 | Slider: road speed; readouts rpm, speed, gear | Slider: speed of the high-pressure spool; readouts low-pressure spool, thrust, turbine temperature |
-| 37 parts with descriptions | 62 parts: 40 of the airframe, 20 of the right engine, 2 of the left |
+| 37 parts with descriptions | 131 parts: airframe, engines, electrics, fuel, hydraulics, air, what stands on the skin |
 | Fairings / covers off | Skin off, engine covers off |
 | Section, exploded view, labels, cinematic, 10 colours | The same; section along one engine; neutral colours |
 | Motion: bump | Taxiing (wheels roll); touch-down: the legs take the load |
@@ -76,6 +77,7 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 
 - [x] A button that opens the engine alone in full detail (asked for by the owner after stage 2)
 - [x] The electrical system of the engine and of the aircraft (asked for by the owner after stage 2)
+- [x] Fuel, hydraulics, air and oxygen, auxiliary turbine, fire bottles, braking parachute, antennas (asked for before stage 3)
 
 ### 3. The motions – XL
 - [ ] Landing gear: folding worked out from the bays, struts, actuators, locks, doors; clearance through the whole travel
@@ -217,6 +219,33 @@ the frames stay, since they belong to the airframe.
   sockets, branches in their looms, the grommets where the wires go up into the fins, frames that meet their shelf.
 
 After a change to `engineLooks.ts` or `jet-engine/wiring.ts` bake both packs, one after the other.
+
+## Fuel, hydraulics, air and what stands on the skin
+
+35 parts. The switches "Fuel", "Hydraulics" and "Air" show or hide the three systems; antennas, probes and beacons go with
+the skin.
+
+| File | What it holds |
+|---|---|
+| `lines.ts` | tanks that follow the skin (`tank`, `strap`), pipes with nuts and stands (`line`), bottles, turned bodies |
+| `fuel.ts` | three tanks across the body, two beside the nose gear's bay, three cells in each wing, pipes, fire valves, filling mouth |
+| `hydraulics.ts` | two circuits: reservoir, pump pipes, filters, mains, accumulators, pipes to wings, tail and gear |
+| `air.ts` | hot air duct, cooling unit, cold air, oxygen, auxiliary turbine with the starters' pipes, fire bottles |
+| `outside.ts` | antennas, air probes, beacons, box of the braking parachute |
+| `systems.ts` | names, texts, figures, places in the exploded view, lists for the switches |
+
+- **Colours.** Yellow: fuel. Red pipe: oil under pressure; bare steel: oil on its way back. White: hot air in its insulation;
+  light blue: cooled air. Green-blue: oxygen. Red spheres: extinguishing gas.
+- **What carries them.** `KEEL` (two beams along the belly with cross members) under the tanks and the machines between the
+  engines, `DECK` (a shelf on each side of the nose gear's bay), both part of `frames`. Pipes hang on frames and beams.
+- **Assumed.** Which parts there are, their sizes, places and ways: a typical layout, not that of a real aircraft. 21 MPa is
+  the usual pressure of this class. The sizes shown in the texts are measured on this model.
+- **Left out.** Cylinders of the landing gear and of the canopy, and the pipes down the legs: they move, so they belong to
+  stage 3. The pipes end at the walls of the bays. Pumps, valves and the auxiliary turbine have no wires of their own yet.
+- **Contacts.** The collision audit lists only parts that are joined: nuts on their faces, stands on frames and beams, straps,
+  pins of the wing cells in the ribs, grommets where the pipes go up into the fins.
+- **Weight.** 2.67 MB to download (2.52 before), about 303,000 triangles in 404 meshes (260,000 in 271 before): 42,000 are these
+  systems. Tanks are lofts of a few hundred triangles; pipes have rings only where they bend.
 
 ## Risks
 

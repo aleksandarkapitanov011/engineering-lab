@@ -15,6 +15,7 @@ import { motions } from './motion';
 import { S } from './params';
 import { ENGINE_COVERS, GEAR_DOORS, SKIN, makeParts } from './parts';
 import { quiz } from './quiz';
+import { AIR_PARTS, FUEL_PARTS, HYDRAULIC_PARTS } from './systems';
 import { theory } from './theory';
 
 const L = (bg: string, en: string) => ({ bg, en });
@@ -143,6 +144,9 @@ export const fighterJet: Mechanism = {
     { id: 'skin', label: L('Обшивка', 'Skin'), parts: SKIN },
     { id: 'engineCovers', label: L('Корпуси', 'Casings'), parts: ENGINE_COVERS },
     { id: 'electrics', label: L('Електрика', 'Electrics'), parts: ELECTRICS },
+    { id: 'fuel', label: L('Гориво', 'Fuel'), parts: FUEL_PARTS },
+    { id: 'hydraulics', label: L('Хидравлика', 'Hydraulics'), parts: HYDRAULIC_PARTS },
+    { id: 'air', label: L('Въздух', 'Air'), parts: AIR_PARTS },
     { id: 'gearDoors', label: L('Врати', 'Doors'), parts: GEAR_DOORS },
   ],
 };

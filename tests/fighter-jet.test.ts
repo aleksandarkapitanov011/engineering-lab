@@ -8,6 +8,7 @@ import { MAIN_AXLE, NOSE_AXLE, R_MAIN, R_NOSE } from '../src/mechanisms/fighter-
 import { motions, TAXI, TURNS, wheelTurn } from '../src/mechanisms/fighter-jet/motion';
 import { V_BEST, WEIGHT, level, RHO, WING } from '../src/mechanisms/fighter-jet/physics';
 import { ELECTRICS, electricParts } from '../src/mechanisms/fighter-jet/electrics';
+import { AIR_PARTS, FUEL_PARTS, HYDRAULIC_PARTS, ON_SKIN, systemParts } from '../src/mechanisms/fighter-jet/systems';
 import { ENGINE_COVERS, GEAR_DOORS, SKIN } from '../src/mechanisms/fighter-jet/parts';
 
 const jet = getMechanism('fighter-jet')!;
@@ -55,6 +56,19 @@ describe('fighter jet', () => {
     // The frames stay when the wiring goes: they belong to the airframe.
     expect(ELECTRICS).not.toContain('frames');
     expect(ELECTRICS).toHaveLength(parts.length - 1);
+  });
+
+  it('explains every part of the fuel, hydraulic and air systems, and puts each behind one button at most', () => {
+    const parts = systemParts();
+    for (const lang of ['bg', 'en'] as const) for (const p of parts) expect(p.meta.func?.[lang]?.length ?? 0, p.id).toBeGreaterThan(40);
+    for (const p of parts) expect(p.meta.dims!.length, p.id).toBeGreaterThan(0);
+    // Every part of the jet is taken off by one button only; what stands on the skin goes with the skin.
+    const taken = jet.toggles!.flatMap((t) => t.parts);
+    expect(new Set(taken).size).toBe(taken.length);
+    for (const id of [...FUEL_PARTS, ...HYDRAULIC_PARTS, ...AIR_PARTS, ...ON_SKIN]) expect(taken).toContain(id);
+    expect(SKIN).toEqual(expect.arrayContaining(ON_SKIN));
+    // Only the parachute's box, inside the tail, has no button.
+    expect(parts.map((p) => p.id).filter((id) => !taken.includes(id))).toEqual(['parachute']);
   });
 
   it('names no maker or type in what the user reads', () => {

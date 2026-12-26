@@ -342,9 +342,9 @@ export function tailWiring(w: Side): Piece {
     plug(top, d, 0.65), { wire: [wire([fin.points[fin.points.length - 1], ...leave(top, d, 0.65).reverse()], 6)] },
   ];
   if (w === 'L') {
-    // Along the middle to the light at the very end and the lock of the braking parachute.
-    const mid = track([[760, 2105, -210], [640, 2080, -150], [200, 2048, -90], [-350, 2012, -40], [-700, 1985, -10], [-1000, 1972, 0], ...leave([-1215, 1970, 0], AHEAD).reverse()]);
-    list.push({ wire: [tube(mid.curve, 8)] }, plug([-1215, 1970, 0], AHEAD), hung(mid, 8, [200, -350]));
+    // Along the middle, under the braking parachute, to the light at the very end and the parachute's lock.
+    const mid = track([[760, 2105, -210], [640, 2080, -150], [200, 2048, -90], [-350, 2012, -40], [-620, 1985, -14], [-780, 1929, 0], [-1100, 1928, 0], ...leave([-1215, 1962, 0], AHEAD, 0.8).reverse()]);
+    list.push({ wire: [tube(mid.curve, 8)] }, plug([-1215, 1962, 0], AHEAD, 0.8), hung(mid, 8, [200, -350]));
   }
   return join(...list);
 }

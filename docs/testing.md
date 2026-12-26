@@ -18,7 +18,7 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 | `parts-pack.test.ts` | the finished-model file gives back what was written; the shipped one, its part pictures and drawing views are made from the current code (else run `node scripts/bake-model.mjs superbike`, about 40 s) |
 | `forces`, `stress`, `mounting`, `measure`, `closeup`, `slip` | gear panels against hand calculations |
 | `stress-look` | the stress view on the model: colours, fading, section, everything back untouched |
-| `fighter-jet.test.ts` | the jet: axles as in the script that cuts the model, wheels rolling without slip when it taxis, forces in level flight, neutral names |
+| `fighter-jet.test.ts` | the jet: axles as in the script that cuts the model, wheels rolling without slip when it taxis, forces in level flight, every system's part explained in both languages and behind one button, neutral names |
 | `jet-engine.test.ts` | the jet's engine: gas cycle against published figures, power and mass balance, part thrust, flow areas, blade tips, accessory drive |
 | `jet-engine-alone.test.ts` | the detailed engine behind the "Engine" button: parts and texts, no loose pieces, throat of the nozzle against the gas cycle, links of constant length |
 | `superbike-flow.test.ts` | the shipped flow file: complete, plausible (stagnation, wake, moving road, c·A), force ∝ V², power ∝ V³ |

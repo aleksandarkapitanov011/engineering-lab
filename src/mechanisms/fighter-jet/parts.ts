@@ -5,6 +5,7 @@ import { ANNULI, BODIES, FRONT, TEETH, bearings, bearingSpin, duct, enginePart, 
 import { DESIGN, DRY, N1_MAX, N2_MAX, REHEAT } from './cycle';
 import { electricParts } from './electrics';
 import { jetPart } from './glb';
+import { ON_SKIN, systemParts } from './systems';
 import { ENGINE_Z, HEIGHT, LENGTH, MAIN_AXLE, NOSE_AXLE, R_MAIN, R_NOSE, S, SPAN } from './params';
 
 const L = (bg: string, en: string) => ({ bg, en });
@@ -136,6 +137,7 @@ export function makeParts(): PartDef[] {
     ...pair('nozzle', 'n', ['сопло', 'nozzle'], ['Титанова и никелова сплав', 'Titanium and nickel alloy'], ['Ускорява горещите газове назад и така дава тягата. Пластините се разтварят и свиват: при форсаж отворът трябва да е по-голям, защото газовете са по-горещи и заемат повече място.', 'Speeds the hot gases up backwards, and that gives the thrust. Its plates open and close: with the afterburner on the opening has to be larger, as the gases are hotter and take up more room.'], [-1100, ROW, 700], 5, [], { fixed: true }),
     ...engineParts(),
     ...electricParts(),
+    ...systemParts(),
     part('noseBay', meta(['Ниша на предния колесник', 'Nose gear bay'], ALU, ['Тук се прибира предният колесник. По стените минават тръбите на хидравликата и кабелите.', 'The nose gear folds in here. Hydraulic pipes and cables run along its walls.']), [600, -500, 0], 7, { fixed: true }),
     ...pair('bay', 'f', ['ниша на колесника', 'gear bay'], ALU, ['Тук се прибира основният колесник. Нишата трябва да е здрава, защото е изрязана точно там, където крилото предава силите си на тялото.', 'The main gear folds in here. The bay has to be strong: it is cut out just where the wing passes its forces to the body.'], [300, -700, 900], 7, [], { fixed: true }),
     part('noseDoors', meta(['Врати на предния колесник', 'Nose gear doors'], ALU, ['Затварят нишата, когато колесникът е прибран, за да е гладко тялото.', 'Close the bay when the gear is up, so that the body is smooth.']), [500, -1100, 0], 2),
@@ -150,7 +152,7 @@ export function makeParts(): PartDef[] {
 }
 
 /** What the button "Skin" takes off. */
-export const SKIN = ['fuselage', 'intakeR', 'intakeL', 'wingR', 'wingL', 'slatR', 'slatL', 'flapR', 'flapL', 'aileronR', 'aileronL', 'finR', 'finL', 'rudderR', 'rudderL', 'stabR', 'stabL'];
+export const SKIN = ['fuselage', 'intakeR', 'intakeL', 'wingR', 'wingL', 'slatR', 'slatL', 'flapR', 'flapL', 'aileronR', 'aileronL', 'finR', 'finL', 'rudderR', 'rudderL', 'stabR', 'stabL', ...ON_SKIN];
 /** The casings round the right engine: without them its rotors, the combustion chamber and the turbines show. */
 export const ENGINE_COVERS = ['fanCaseR', 'bypassR', 'compressorCaseR', 'afterburnerR', 'mountsR'];
 export const GEAR_DOORS = ['noseDoors', 'mainDoorR', 'mainDoorL'];

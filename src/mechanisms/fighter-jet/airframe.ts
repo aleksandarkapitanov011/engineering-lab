@@ -106,6 +106,11 @@ function rib(id: string, axis: 'y' | 'z', value: number, [u, v]: P, deep: number
 /** Shelves of the electronics: nose, above the nose gear's bay, behind the cockpit. [x0, x1, height, half width] */
 export const SHELVES = { nose: [9380, 10262, 2000, 315], tray: [4560, 6490, 2472, 225], rear: [6500, 7030, 2492, 235] } as const;
 
+/** Under the tanks and the machines between the engines: beams along the belly, and members across them. */
+export const KEEL = { z: 120, x0: 900, x1: 4508, top: 27, cross: [[960, 150], [1130, 150], [1660, 300], [1890, 300]] as [x: number, half: number][] };
+/** The shelf on each side of the nose gear's bay. */
+export const DECK = { x0: 5940, x1: 6780, z0: 306, z1: 1002, y: 1956 };
+
 /** Beams along the body that join its frames: across the jet, from, to. */
 const BEAMS: [z: number, x0: number, x1: number][] = [[0, 6800, -350], ...[1, -1].flatMap((s): [number, number, number][] => [[s * 1000, 4100, 200], [s * 1485, 3450, -640]])];
 /** How far a beam's middle is under the skin. */
@@ -143,6 +148,13 @@ export function frames(): Piece {
       ...both.flatMap((s) => [beam(along(1790, 4720, 700).map((z) => { const [x, y] = rearSpar(z); return [x, y, s * z]; })), beam(along(1790, 4650, 700).map((z): V3 => [4270 - 0.9065 * (z - 2050) - 24, 2093 - 0.0705 * (z - 2200), s * z])), beam(along(2080, 3225, 400).map((y) => { const [x, , z] = finSpar(y); return [x, y, s * z]; }))]),
       // Shelves with the bars that hold them.
       ...Object.values(SHELVES).map(([x0, x1, y, w]) => box(x0, x1, y - 8, y, -w, w)),
+      ...both.flatMap((s) => [
+        beam(along(KEEL.x0, KEEL.x1, 330).map((x): V3 => [x, floor(x, 2050, s * KEEL.z) + 17, s * KEEL.z])),
+        box(DECK.x0, DECK.x1, DECK.y - 8, DECK.y, Math.min(s * DECK.z0, s * DECK.z1), Math.max(s * DECK.z0, s * DECK.z1)),
+        // The shelf hangs on the wall of the bay.
+        ...[5990, 6440].map((x) => box(x - 9, x + 9, DECK.y - 30, DECK.y - 6, s > 0 ? 285 : -700, s > 0 ? 700 : -285)),
+      ]),
+      ...KEEL.cross.map(([x, half]) => strip('x', x, Array.from({ length: 7 }, (_, i): P => [half * (i / 3 - 1), floor(x, 2050, half * (i / 3 - 1))]), [0, 2050], KEEL.top - OFF)),
       box(6793, 6807, 2446, 2484, -462, 462),
       ...both.flatMap((s) => [rod([9500, 1996, s * 305], [9500, 1996, s * (side(9500, 1996, s * 300) * s - 20)], 11, 6), rod([10250, 1996, s * 305], [10250, 1996, s * (side(10250, 1996, s * 300) * s - 20)], 11, 6)]),
       ...[4640, 5150, 5650, 6060].flatMap((x) => both.map((s) => box(x - 25, x + 25, 2441, 2464, s * 170 - 20, s * 170 + 20))),

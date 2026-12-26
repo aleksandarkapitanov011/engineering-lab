@@ -1,7 +1,7 @@
 /** The parts of the jet's electrical system: names, explanations, place in the exploded view. Shapes: wiring.ts, airframe.ts. */
 import * as THREE from 'three';
 import type { PartDef } from '../../core/types';
-import { FRAMES, frames } from './airframe';
+import { FRAMES, KEEL, frames } from './airframe';
 import { mesher, type Piece } from './engineLooks';
 import { S } from './params';
 import * as W from './wiring';
@@ -11,7 +11,8 @@ type Pair = [string, string];
 type Dim = [string, string, string];
 const meshes = mesher(S);
 
-function part(id: string, name: Pair, material: Pair, func: Pair, dims: Dim[], [x, y, z]: [number, number, number], order: number, shape: () => Piece): PartDef {
+/** One part of a system, made of the pieces `shape` gives. */
+export function part(id: string, name: Pair, material: Pair, func: Pair, dims: Dim[], [x, y, z]: [number, number, number], order: number, shape: () => Piece): PartDef {
   return {
     id,
     meta: { name: L(...name), material: L(...material), func: L(...func), dims: dims.map(([bg, en, value]) => ({ label: L(bg, en), value })) },
@@ -23,7 +24,7 @@ function part(id: string, name: Pair, material: Pair, func: Pair, dims: Dim[], [
   };
 }
 /** The same on both sides; z of the offset is for the right one. */
-const pair = (id: string, right: Pair, left: Pair, material: Pair, func: Pair, dims: Dim[], [x, y, z]: [number, number, number], order: number, shape: (w: 'R' | 'L') => Piece): PartDef[] =>
+export const pair = (id: string, right: Pair, left: Pair, material: Pair, func: Pair, dims: Dim[], [x, y, z]: [number, number, number], order: number, shape: (w: 'R' | 'L') => Piece): PartDef[] =>
   (['R', 'L'] as const).map((w) => part(id + w, w === 'R' ? right : left, material, func, dims, [x, y, w === 'R' ? z : -z], order, () => shape(w)));
 
 const BOX: Pair = ['Електроника в алуминиева кутия', 'Electronics in an aluminium box'];
@@ -36,7 +37,7 @@ const TOP = 4800;
 
 export function electricParts(): PartDef[] {
   return [
-    part('frames', ['Рамки и ребра', 'Frames and ribs'], ['Алуминиева сплав', 'Aluminium alloy'], ['Носят обшивката отвътре и пазят формата ѝ. За тях са захванати кабелните снопове, а за рафтовете – електронните блокове.', 'Hold the skin from inside and keep its shape. The cable looms are fixed to them, and the electronic boxes to the shelves.'], [['Рамки в тялото', 'Frames in the body', `${FRAMES.length + 8}`]], [0, 0, 0], 0, frames),
+    part('frames', ['Рамки и ребра', 'Frames and ribs'], ['Алуминиева сплав', 'Aluminium alloy'], ['Носят обшивката отвътре и пазят формата ѝ. За тях са захванати кабелните снопове, а за рафтовете – електронните блокове.', 'Hold the skin from inside and keep its shape. The cable looms are fixed to them, and the electronic boxes to the shelves.'], [['Рамки в тялото', 'Frames in the body', `${FRAMES.length + 8 + KEEL.cross.length}`]], [0, 0, 0], 0, frames),
 
     // Where the current comes from.
     part('generatorControl', ['Управление на генераторите', 'Generator control units'], BOX, ['По една кутия за всеки генератор. Държи напрежението постоянно, когато оборотите на двигателя се менят, и изключва генератора при повреда.', 'One box for each generator. It holds the voltage steady while the engine’s speed changes, and cuts the generator off when something fails.'], [['Напрежение', 'Voltage', '115 / 200 V'], ['Честота', 'Frequency', '400 Hz']], [0, UPPER, 0], 6, W.BOXES.generatorControl),
