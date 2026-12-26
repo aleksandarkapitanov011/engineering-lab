@@ -1616,6 +1616,17 @@
   font-weight: 700;
 }
 
+/* The line to write on gives way, so that a long unit stays on the page. */
+.nb-answer-row > span {
+  flex: none;
+  white-space: nowrap;
+}
+
+.nb-answer-row > .nb-input {
+  flex: 0 1 8em;
+  min-width: 0;
+}
+
 .nb-input {
   width: 8em;
   min-height: 38px;
