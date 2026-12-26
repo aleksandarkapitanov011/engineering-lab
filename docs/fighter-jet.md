@@ -7,7 +7,8 @@ are done, on the branch only. Tick a box in the commit that finishes it; when a 
 
 - Name in the app: „Изтребител“ / “Fighter jet”. No maker's name, type number, insignia or side number anywhere.
 - No weapons: missiles, pylons and gun are left out. The subject is flight, the engine and the mechanisms.
-- **Weight first.** Limits: 4 MB to open the model (the superbike's pack: 4.7 MB), 200,000 triangles with the engines,
+- **Weight first.** Limits: 4 MB to open the model (the superbike's pack: 4.7 MB), 200,000 triangles with the engines and
+  60,000 more for the wiring the owner asked for later (the superbike: about 1,035,000),
   1 MB for the air flow, loaded only when its panel is opened. Measured on a phone-sized viewport at the end of every stage.
 - No runway, hangar, sky or other surroundings.
 - Nothing passes through anything else, at rest and in every motion; no holes, no floating parts.
@@ -74,6 +75,7 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 - [x] Two spools and the accessory gearbox in the kinematics; readouts from the cycle
 
 - [x] A button that opens the engine alone in full detail (asked for by the owner after stage 2)
+- [x] The electrical system of the engine and of the aircraft (asked for by the owner after stage 2)
 
 ### 3. The motions – XL
 - [ ] Landing gear: folding worked out from the bays, struts, actuators, locks, doors; clearance through the whole travel
@@ -191,6 +193,30 @@ The button "Engine" in the Model tab opens a second, detailed model of the same 
 
 After a change: `node scripts/bake-model.mjs jet-engine`, and `fighter-jet` too if `engine.ts`, `engineShapes.ts` or
 `engineLooks.ts` changed.
+
+## The aircraft's electrics
+
+33 parts and the frames that carry them, seen with the skin see-through or off. The switch "Electrics" shows or hides them;
+the frames stay, since they belong to the airframe.
+
+| File | What it holds |
+|---|---|
+| `airframe.ts` | frames, ribs, spars, beams and shelves, worked out from cuts through the skin (`cut`, `reach` in `glb.ts`) |
+| `wires.ts` | what the wiring is made of: ways, wires, looms, plugs, clips, boxes |
+| `wiring.ts` | the shapes: boxes, radar, main looms, feeders, wiring of the nose, cockpit, wings, tail and gear |
+| `electrics.ts` | names, texts, figures, places in the exploded view |
+
+- **The way of the current.** Generators on the gearboxes → generator control → main panel → transformer-rectifiers and
+  batteries → two main looms, one on each side → nose, cockpit, wings, tail, gear. Orange: power; blue: signals.
+- **Assumed.** Which boxes there are, their sizes and places, the ways of the looms, frames, ribs and spars: a typical
+  layout, not that of a real aircraft. Voltages are the usual ones for aircraft. Wires are drawn about three times thicker
+  than real ones, so that they can be seen on a phone.
+- **Weight.** 2.52 MB to download, about 260,000 triangles in 271 meshes; before the wiring 196,500 in 142. Tubes have
+  rings only where they bend (`stations`).
+- **Contacts.** The collision audit lists only parts that are joined: clips on frames, feet on shelves, plugs in their
+  sockets, branches in their looms, the grommets where the wires go up into the fins, frames that meet their shelf.
+
+After a change to `engineLooks.ts` or `jet-engine/wiring.ts` bake both packs, one after the other.
 
 ## Risks
 

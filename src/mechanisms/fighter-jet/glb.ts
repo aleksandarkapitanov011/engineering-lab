@@ -140,3 +140,46 @@ export function jetPart(id: string, ctx: PartBuildContext, axle?: { x: number; y
   }
   return g;
 }
+
+/** A cut through a part of the model with the plane x, y or z = `value`: pieces of line [u1, v1, u2, v2], mm (u, v: z, y; x, z; x, y). */
+const cuts = new Map<string, number[][]>();
+export function cut(id: string, axis: 'x' | 'y' | 'z', value: number): number[][] {
+  const key = `${id} ${axis} ${value}`;
+  const known = cuts.get(key);
+  if (known) return known;
+  const list = shapes?.get(id);
+  if (!list) throw new Error(`fighter jet: no shape to cut for ${id}`);
+  const [a, u, v] = { x: [0, 2, 1], y: [1, 0, 2], z: [2, 0, 1] }[axis];
+  const lines: number[][] = [];
+  for (const { geometry } of list) {
+    const p = geometry.attributes.position.array;
+    const index = geometry.index!.array;
+    for (let i = 0; i < index.length; i += 3) {
+      const corners = [0, 1, 2].map((k) => 3 * index[i + k]);
+      const d = corners.map((c) => p[c + a] / S - value);
+      const ends: number[] = [];
+      for (const [m, n] of [[0, 1], [1, 2], [2, 0]]) {
+        if (d[m] < 0 === d[n] < 0) continue;
+        const f = d[m] / (d[m] - d[n]);
+        for (const k of [u, v]) ends.push((p[corners[m] + k] + (p[corners[n] + k] - p[corners[m] + k]) * f) / S);
+      }
+      if (ends.length === 4) lines.push(ends);
+    }
+  }
+  cuts.set(key, lines);
+  return lines;
+}
+
+/** How far the first line of a cut is from the point (u, v) in the direction (du, dv); Infinity when there is none. */
+export function reach(lines: number[][], u: number, v: number, du: number, dv: number): number {
+  let best = Infinity;
+  for (const [u1, v1, u2, v2] of lines) {
+    const [eu, ev] = [u2 - u1, v2 - v1];
+    const det = du * ev - dv * eu;
+    if (Math.abs(det) < 1e-9) continue;
+    const t = ((u1 - u) * ev - (v1 - v) * eu) / det;
+    const w = ((u1 - u) * dv - (v1 - v) * du) / det;
+    if (t > 0 && t < best && w >= -1e-6 && w <= 1 + 1e-6) best = t;
+  }
+  return best;
+}

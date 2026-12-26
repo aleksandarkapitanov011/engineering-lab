@@ -9,6 +9,7 @@ import { assembly } from './assembly';
 import { drawings } from './drawing';
 import { CREDIT, FACTORY_GREY, PAINT, loadJet } from './glb';
 import { N2_MAX, engineAt, type Cycle } from './cycle';
+import { ELECTRICS } from './electrics';
 import { BODIES, SPOOLS, TEETH, engineFrame } from './engine';
 import { motions } from './motion';
 import { S } from './params';
@@ -141,6 +142,7 @@ export const fighterJet: Mechanism = {
   toggles: [
     { id: 'skin', label: L('Обшивка', 'Skin'), parts: SKIN },
     { id: 'engineCovers', label: L('Корпуси', 'Casings'), parts: ENGINE_COVERS },
+    { id: 'electrics', label: L('Електрика', 'Electrics'), parts: ELECTRICS },
     { id: 'gearDoors', label: L('Врати', 'Doors'), parts: GEAR_DOORS },
   ],
 };

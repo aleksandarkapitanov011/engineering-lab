@@ -28,6 +28,11 @@ export const LOOKS = {
   // Sleeves of the wiring: fire-resistant, and of signal wires.
   sleeve: [{ color: '#b1502a', metalness: 0, roughness: 0.68 }, null],
   wire: [{ color: '#3a6a94', metalness: 0, roughness: 0.6 }, null],
+  // Primer on the frames under the skin.
+  primer: [{ color: '#565f40', metalness: 0.15, roughness: 0.66 }, null],
+  // Glass of the navigation lights: red on the left, green on the right, white at the tail.
+  red: [{ color: '#c0231c', metalness: 0, roughness: 0.12, clearcoat: 1 }, null],
+  green: [{ color: '#1f8f4a', metalness: 0, roughness: 0.12, clearcoat: 1 }, null],
   brass: [{ color: '#b08d4a', metalness: 0.9, roughness: 0.3 }, null],
 } satisfies Record<string, [THREE.MeshPhysicalMaterialParameters, Finish | null]>;
 export type Look = keyof typeof LOOKS;

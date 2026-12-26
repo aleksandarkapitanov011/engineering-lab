@@ -11,14 +11,14 @@ import { arc, at, band, block, cyl, hoop, post } from './shapes';
 
 type Spot = [a: number, r: number, z: number];
 /** What the makers below give back: shapes by look. */
-const join = (...list: Piece[]): Piece => {
+export const join = (...list: Piece[]): Piece => {
   const out: Piece = {};
   for (const p of list) for (const [k, g] of Object.entries(p) as [Look, THREE.BufferGeometry[]][]) (out[k] ??= []).push(...g);
   return out;
 };
 const UP = new THREE.Vector3(0, 1, 0);
 const vec = (p: V3): THREE.Vector3 => new THREE.Vector3(...p);
-const plus = (p: V3, d: V3, k: number): V3 => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
+export const plus = (p: V3, d: V3, k: number): V3 => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
 /** Outwards from the axis at an angle. */
 const out = (a: number): V3 => cyl(a, 1, 0);
 const BACK: V3 = [0, 0, -1];

@@ -7,6 +7,7 @@ import { getMechanism } from '../src/core/registry';
 import { MAIN_AXLE, NOSE_AXLE, R_MAIN, R_NOSE } from '../src/mechanisms/fighter-jet/params';
 import { motions, TAXI, TURNS, wheelTurn } from '../src/mechanisms/fighter-jet/motion';
 import { V_BEST, WEIGHT, level, RHO, WING } from '../src/mechanisms/fighter-jet/physics';
+import { ELECTRICS, electricParts } from '../src/mechanisms/fighter-jet/electrics';
 import { ENGINE_COVERS, GEAR_DOORS, SKIN } from '../src/mechanisms/fighter-jet/parts';
 
 const jet = getMechanism('fighter-jet')!;
@@ -40,8 +41,20 @@ describe('fighter jet', () => {
 
   it('has the parts its buttons take off, and the airframe the same on both sides', () => {
     const ids = jet.parts.map((p) => p.id);
-    for (const id of [...SKIN, ...GEAR_DOORS, ...ENGINE_COVERS]) expect(ids).toContain(id);
+    for (const id of [...SKIN, ...GEAR_DOORS, ...ENGINE_COVERS, ...ELECTRICS]) expect(ids).toContain(id);
     for (const p of jet.parts) if (/[a-z]R$/.test(p.id) && !p.body && !ENGINE.includes(p.id)) expect(ids).toContain(p.id.replace(/R$/, 'L'));
+  });
+
+  it('explains every part of the electrical system, in both languages, each under a name of its own', () => {
+    const parts = electricParts();
+    for (const lang of ['bg', 'en'] as const) {
+      expect(new Set(jet.parts.map((p) => p.meta.name[lang])).size).toBe(jet.parts.length);
+      for (const p of parts) expect(p.meta.func?.[lang]?.length ?? 0, p.id).toBeGreaterThan(40);
+    }
+    for (const p of parts) expect(p.meta.dims!.length, p.id).toBeGreaterThan(0);
+    // The frames stay when the wiring goes: they belong to the airframe.
+    expect(ELECTRICS).not.toContain('frames');
+    expect(ELECTRICS).toHaveLength(parts.length - 1);
   });
 
   it('names no maker or type in what the user reads', () => {
