@@ -41,8 +41,38 @@ F_t1 = 1449 N, F_a1 = F_t2 = 6226 N, F_r = 2325 N; the worm bends 52 µm against
 against σ_HG = 413 MPa (S_H = 1.34, DIN 3996 with p*ₘ = 1). The oil reaches 70 °C with the fan (k = 28 W/m²K) and
 120 °C in still air (k = 14) on a housing of 0.62 m² with its fins. Estimated, not from a standard or a catalogue:
 the friction table (a ground worm on bronze), p*ₘ, the heat transfer coefficients and the 2 % of other losses.
-3 drawings (assembly, rim, design), 8 theory pages, a lesson at three levels and 12 questions. The Model-tab tools
-(forces, close-up, stress, mounting, measuring, overload, lab) are still to come.
+3 drawings (assembly, rim, design), 8 theory pages, a lesson at three levels and 12 questions; `coverSketch.ts`
+draws the notebook cover (the wheel over the worm, n₁, n₂, F_a1, i and η).
+
+`index.ts` builds the mechanism from a design (`mechanismFor(d)`, and `makeParts(d)` in `parts.ts`), so the lab
+rebuilds the thread and the wheel for one, two or four starts. `loads.ts` (`wormLoads`, `startLoads`) is the
+running gearbox shared by the Model-tab tools: the mesh forces, the reactions of both shafts (the axial force r₁
+above the worm axis acts as a couple), the induced axial forces of the back-to-back tapered pairs, L10h, the
+shaft stresses, the key pressures and σ_H; forward the thrust goes to the 30211 at the motor end and to bearing B,
+reversed to the other bearing. The tools:
+
+- `lab.ts` – Parameters: the starts (1 / 2 / 4), the power, the motor speed and the fan; checks of the oil
+  temperature, S_H, the worm deflection, the bearing lives, the hub key and self-locking; six presets.
+- `forces.ts` – Forces: F_t, F_a and F_r on the worm and on the wheel, the bearing reactions and the thrust arrow
+  at the bearing that takes it, with the turning direction as a parameter.
+- `closeup.ts` – Close-up of the mesh: the velocity triangle v₁, v₂, v_s, the contact zone in the mid-plane
+  (`contactZone`, ε = 1.82) and the teeth in contact (`teethInContact`).
+- `stress.ts` – Stress: the worm shaft with its flank spot, the bronze rim at the mesh, the wheel shaft with its
+  keyways and the hub key; the stresses along the path of the power and the moment of the worm with the jump
+  r₁·F_a1. Notch factors estimated.
+- `mounting.ts` – Mounting: the wheel shifted along its axis, the centre distance and the shaft angle off (drawn
+  exaggerated), the worm end play and the breather; the contact print on a wheel tooth. Tolerances estimated after
+  DIN 3974 quality 7, the print qualitative.
+- `measure.ts` – Measuring: the end play of the worm with a dial indicator at the fan end, 0.02–0.05 mm
+  (estimated); add a shim, good or take one out.
+- `overload.ts` – Overload of the output torque: the hub keyway (C45+N) at 2.6·T₂ just before the motor stalls
+  (2.8·T₂), then the key, the bronze teeth (DIN 3996 root shear, factors estimated), the shaft keyways, the teeth
+  breaking and the shaft.
+- `fatigue.ts` – Life against the power and the fan: the bronze against pitting (the DIN 3996 life factor turned
+  round), the oil (10 000 h at 80 °C, halved per 10 K – estimated), the bearings and the wheel shaft at the hub
+  keyway (DIN 743) with its Wöhler curve.
+- `motion.ts` – Working: start, forward, stop, reverse, stop; the captions follow the thrust from one bearing to
+  the other and say why the two-start worm does not lock itself.
 
 ## Bolted joint – `bolted-joint/` (Learn basics → Bolts and threads)
 
