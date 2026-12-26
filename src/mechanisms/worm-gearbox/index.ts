@@ -12,7 +12,8 @@ import { drawings } from './drawings';
 import { theory } from './theory';
 import { lesson } from './lesson';
 import { wormPreview } from './preview';
-import { A, D0, PAIR, RPM, WORM_BRG } from './params';
+import { createLab } from './lab';
+import { A, D0, WORM_BRG, type WormDrive } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -26,17 +27,21 @@ export const thumbnail = `<svg viewBox="0 0 120 80" aria-hidden="true">
   <path ${line} stroke-dasharray="5 3 1.5 3" d="M8 64 H112"/>
 </svg>`;
 
-export const wormGearbox: Mechanism = {
+/** The gearbox for a design: the starts of the worm change the thread, the wheel teeth and the readouts. */
+export function mechanismFor(d: WormDrive): Mechanism {
+  const P = d.pair;
+  const starts = P.z1 === 1 ? L('Еднозаходен', 'A single-start') : P.z1 === 4 ? L('Четиризаходен', 'A four-start') : L('Двузаходен', 'A two-start');
+  return {
   kind: 'mechanism',
   id: 'worm-gearbox',
   category: 'gears',
   title: L('Червячен редуктор', 'Worm gearbox'),
   subtitle: L(
-    `Двузаходен червяк и бронзово колело, i = ${PAIR.i}: самозадържане, к.п.д., загряване, осова сила`,
-    `A two-start worm and a bronze wheel, i = ${PAIR.i}: self-locking, efficiency, heat, axial force`,
+    `${starts.bg} червяк и бронзово колело, i = ${P.i}: самозадържане, к.п.д., загряване, осова сила`,
+    `${starts.en} worm and a bronze wheel, i = ${P.i}: self-locking, efficiency, heat, axial force`,
   ),
   thumbnail,
-  parts: makeParts(),
+  parts: makeParts(d),
   kinematics: {
     input: 'worm',
     output: 'wheel',
@@ -45,13 +50,13 @@ export const wormGearbox: Mechanism = {
       { id: 'wheel', label: L('Колело', 'Wheel'), origin: [0, A, 0], axis: [0, 0, 1], arrow: { z: 150, radius: 34 } },
     ],
     // A right-hand worm turning about +x moves its thread at the mesh towards −x: the wheel turns about −z.
-    links: [{ kind: 'external-gear', from: 'worm', to: 'wheel', zFrom: PAIR.z1, zTo: PAIR.z2 }],
+    links: [{ kind: 'external-gear', from: 'worm', to: 'wheel', zFrom: P.z1, zTo: P.z2 }],
   },
   readouts: [
     { label: L('n₁', 'n₁'), value: (s) => fmt(Math.abs(s.get('worm') ?? 0)), sign: (s) => Math.sign(s.get('worm') ?? 0) },
     { label: L('n₂', 'n₂'), value: (s) => fmt(Math.abs(s.get('wheel') ?? 0), 1), sign: (s) => Math.sign(s.get('wheel') ?? 0) },
-    { label: L('i = z₂/z₁', 'i = z₂/z₁'), value: () => fmt(PAIR.i, 0) },
-    { label: L('η', 'η'), value: () => fmt(D0.eta, 2) },
+    { label: L('i = z₂/z₁', 'i = z₂/z₁'), value: () => fmt(P.i, 0) },
+    { label: L('η', 'η'), value: () => fmt(d.eta, 2) },
   ],
   assembly,
   drawings,
@@ -69,6 +74,12 @@ export const wormGearbox: Mechanism = {
   },
   // The plane of the wheel’s middle and the worm axis: it shows the thread in the tooth spaces.
   section: { normal: [0, 0, -1], constant: 0 },
-  maxInputRpm: RPM,
+  maxInputRpm: d.cfg.rpm,
   preview: wormPreview,
+  };
+}
+
+export const wormGearbox: Mechanism = {
+  ...mechanismFor(D0),
+  lab: createLab(mechanismFor),
 };
