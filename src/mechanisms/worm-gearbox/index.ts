@@ -18,6 +18,7 @@ import { createCloseUp } from './closeup';
 import { createStress } from './stress';
 import { createMounting } from './mounting';
 import { createMeasure } from './measure';
+import { createOverload } from './overload';
 import { A, D0, WORM_BRG, type WormDrive } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -84,6 +85,7 @@ export function mechanismFor(d: WormDrive): Mechanism {
   stress: createStress(d),
   mounting: createMounting(d),
   measure: createMeasure(),
+  overload: createOverload(d),
   maxInputRpm: d.cfg.rpm,
   preview: wormPreview,
   };
