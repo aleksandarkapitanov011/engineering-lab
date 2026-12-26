@@ -71,8 +71,8 @@ describe('supercharger parts', () => {
   /** Pairs that touch on purpose: seats, bores, flanges, gear flanks, pins, threads. */
   const touches = new Set(
     `casing-rearPlate casing-frontPlate frontPlate-gearCover casing-adapter adapter-scoop scoop-throttles gearCover-boltsFront rearPlate-boltsRear casing-boltsFoot
-    gearDrive-gearDriven inputShaft-gearDrive inputShaft-pulley inputShaft-sealSnout gearCover-sealSnout
-    inputShaft-bearingSnout1 inputShaft-bearingSnout2 gearCover-bearingSnout1 gearCover-bearingSnout2
+    gearDrive-gearDriven inputShaft-gearDrive inputShaft-pulley inputShaft-sealSnout snout-sealSnout gearCover-snout
+    inputShaft-bearingSnout1 inputShaft-bearingSnout2 snout-bearingSnout1 snout-bearingSnout2
     ${['Drive', 'Driven'].map((s) => `rotor${s}-gear${s} rotor${s}-bearingFront${s} rotor${s}-bearingRear${s} rotor${s}-sealFront${s} rotor${s}-sealRear${s} gear${s}-bearingFront${s} frontPlate-bearingFront${s} rearPlate-bearingRear${s} frontPlate-sealFront${s} rearPlate-sealRear${s}`).join(' ')}`.split(/\s+/),
   );
 
