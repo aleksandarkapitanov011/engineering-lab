@@ -86,9 +86,9 @@ export type Door = keyof typeof DOORS;
 
 const M4 = THREE.Matrix4;
 /** A turn about the line through p along d. */
-const about = (p: V3, d: V3, deg: number): THREE.Matrix4 => new M4().makeTranslation(...p).multiply(new M4().makeRotationAxis(vec(d).normalize(), deg * rad)).multiply(new M4().makeTranslation(-p[0], -p[1], -p[2]));
+export const about = (p: V3, d: V3, deg: number): THREE.Matrix4 => new M4().makeTranslation(...p).multiply(new M4().makeRotationAxis(vec(d).normalize(), deg * rad)).multiply(new M4().makeTranslation(-p[0], -p[1], -p[2]));
 /** Moves a to a2 and turns the direction from a to b into that from a2 to b2, the shortest way. */
-function carry(a: V3, b: V3, a2: V3, b2: V3): THREE.Matrix4 {
+export function carry(a: V3, b: V3, a2: V3, b2: V3): THREE.Matrix4 {
   const q = new THREE.Quaternion().setFromUnitVectors(vec(b).sub(vec(a)).normalize(), vec(b2).sub(vec(a2)).normalize());
   return new M4().makeTranslation(...a2).multiply(new M4().makeRotationFromQuaternion(q)).multiply(new M4().makeTranslation(-a[0], -a[1], -a[2]));
 }
@@ -99,15 +99,16 @@ export function mirrored(m: THREE.Matrix4): THREE.Matrix4 {
   return new M4().fromArray(e);
 }
 
-/** How the gear stands: legs folded 0…1, doors 0…1 closed, the leg's door 0…1 out of the way, struts pressed in 0…1, nose wheels turned (degrees, to the right). */
+/** How the gear stands: legs folded 0…1, doors 0…1 closed, the leg's door 0…1 out of the way, main struts pressed in 0…1 (a little below 0 in flight), the nose strut the same, nose wheels turned (degrees, to the right). */
 export interface Stance {
   up: number;
   closed: number;
   wide: number;
   press: number;
+  dip: number;
   steer: number;
 }
-export const REST: Stance = { up: 0, closed: 0, wide: 0, press: 0, steer: 0 };
+export const REST: Stance = { up: 0, closed: 0, wide: 0, press: 0, dip: 0, steer: 0 };
 
 /** Names of the moving groups, by the part they are in; the wheels' groups are filled in parts.ts. */
 export type MainPiece = 'swing' | 'strut' | 'upperLink' | 'lowerLink' | 'jackBarrel' | 'jackRod' | 'frontDoor' | 'legDoor' | 'jackDoor';
@@ -140,7 +141,8 @@ export function mainGear({ up, closed, wide, press }: Stance): Record<MainPiece,
   };
 }
 
-const lever = (deg: number): THREE.Matrix4 => about(NOSE.knee, [0, 0, 1], -deg);
+/** The nose lever turned up by an angle. */
+export const lever = (deg: number): THREE.Matrix4 => about(NOSE.knee, [0, 0, 1], -deg);
 /** The angle by which the nose leg folds (it brings the axle to the height NOSE.up). */
 export const NOSE_DEG = ((): number => {
   const a = vec(move(lever(NOSE.drawn), NOSE.axle)).sub(vec(NOSE.pivot));
@@ -149,10 +151,10 @@ export const NOSE_DEG = ((): number => {
   return (Math.atan2(-a.x, -a.y) - Math.atan2(Math.sqrt(r * r - h * h), -h)) / rad;
 })();
 /** The same for the nose gear; the door is the right one. */
-export function noseGear({ up, closed, press, steer }: Stance): Record<NosePiece, THREE.Matrix4> {
+export function noseGear({ up, closed, dip, steer }: Stance): Record<NosePiece, THREE.Matrix4> {
   const swing = about(NOSE.pivot, [0, 0, 1], NOSE_DEG * up);
   const turn = swing.clone().multiply(about(NOSE.pivot, [0, 1, 0], -steer));
-  const lift = lever(NOSE.drawn * smooth(up / 0.6) + NOSE.most * press);
+  const lift = lever(NOSE.drawn * smooth(up / 0.6) + NOSE.most * dip);
   const eye = move(swing, NOSE_JACK.eye);
   const { p, d, close } = DOORS.noseDoor;
   return {
@@ -346,7 +348,7 @@ export function noseLeg(): Detail[] {
 // ------------------------------------------------------------------------------------------------------------- the bays
 
 /** A single sheet between lines of equally many points. */
-function sheet(rows: V3[][]): THREE.BufferGeometry {
+export function sheet(rows: V3[][]): THREE.BufferGeometry {
   const n = rows[0].length;
   const faces: number[][] = [];
   for (let k = 0; k + 1 < rows.length; k++) for (let i = 0; i + 1 < n; i++) faces.push([k * n + i, k * n + i + 1, k * n + n + i + 1], [k * n + i, k * n + n + i + 1, k * n + n + i]);

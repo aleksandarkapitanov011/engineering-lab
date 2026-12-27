@@ -109,6 +109,8 @@ export function tailPipes(w: Side): Piece {
     line(flip(s, fin), RP, 'pressure', { ends: [false, true] }),
     line(flip(s, [[-34, 1955, 1436], ...up.slice(1)]), RP + 1, 'bolt', { ends: [false, true] }),
     collar(fin, RP), collar(up, RP + 1),
+    // A branch to the front wall of the air brakes' wells.
+    line(flip(s, [[850, 2022, 314], [780, 2016, 312], [400, 2012, 292], [-100, 2008, 268], [-600, 2004, 236], [-694, 2004, 234]]), 6, 'pressure', { ends: [false, true] }),
   );
 }
 

@@ -2,8 +2,11 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BAY_WALL, DOORS, JACK, LOCK, MAIN, NOSE, NOSE_JACK, REST, knee, locked, mainGear, mirrored, noseGear, onLeg } from '../src/mechanisms/fighter-jet/gear';
+import { BAY_WALL, DOORS, DOWN, JACK, LOCK, MAIN, NOSE, NOSE_JACK, REST, knee, lever, locked, mainGear, mirrored, noseGear, onLeg } from '../src/mechanisms/fighter-jet/gear';
 import { command, deflections, extended, folding, FOLDING, gearAt, gearTime, motions } from '../src/mechanisms/fighter-jet/motion';
+import { BRAKE, OPEN, PLATES, brakePose, type Plate } from '../src/mechanisms/fighter-jet/brakes';
+import { AT, ENERGY, LANDING, NOSE_TOUCH, STRUT, braked, flapped, gap, gasForce, impact, noseLift, pitch, place, rolled, squeeze, stanceAt, steer } from '../src/mechanisms/fighter-jet/landing';
+import { G } from '../src/mechanisms/fighter-jet/physics';
 import { R_MAIN, R_NOSE, S } from '../src/mechanisms/fighter-jet/params';
 import { HINGES, NOSES, RODS, TRACK, TRAVEL, onHinge, rodPose, roundSlat, turned, type RodId, type Surface } from '../src/mechanisms/fighter-jet/surfaces';
 
@@ -171,5 +174,97 @@ describe('the landing gear', () => {
     const m = mainGear(folding(3)).strut;
     const [x, y, z] = go(m, [2969, 402, 1661]);
     expect(dist(go(mirrored(m), [2969, 402, -1661]), [x, y, -z])).toBeLessThan(1e-6);
+  });
+});
+
+describe('touch-down', () => {
+  const times = Array.from({ length: 321 }, (_, i) => (i * AT.end) / 320);
+  const wheel = (t: number, leg: 'main' | 'nose'): THREE.Vector3 => {
+    const m = place(t);
+    if (leg === 'main') return new THREE.Vector3(...onLeg(R_MAIN).map((v, i) => v - DOWN[i] * squeeze(t))).applyMatrix4(m);
+    return new THREE.Vector3(...NOSE.axle).applyMatrix4(lever(noseLift(m))).applyMatrix4(m);
+  };
+
+  it('keeps every wheel on the runway or above it, never in it', () => {
+    for (const t of times) {
+      expect(wheel(t, 'main').y - R_MAIN, `main at ${t}`).toBeCloseTo(gap(t), 3);
+      expect(gap(t)).toBeGreaterThanOrEqual(-1e-6);
+      expect(wheel(t, 'nose').y - R_NOSE, `nose at ${t}`).toBeGreaterThan(-0.05);
+    }
+    // The main wheels first, the nose wheels a good second later; then all three stand on it.
+    expect(gap(AT.touch - 0.1)).toBeGreaterThan(1);
+    expect(NOSE_TOUCH).toBeGreaterThan(AT.touch + 1);
+    for (const t of times.filter((x) => x > NOSE_TOUCH + 0.1)) expect(wheel(t, 'nose').y - R_NOSE, `nose at ${t}`).toBeLessThan(0.05);
+    expect(pitch(AT.touch)).toBeGreaterThan(5);
+  });
+
+  it('works the strut out from the sink speed: the energy goes into the gas and the oil, and it comes to rest where it stands', () => {
+    const mass = (0.9 * LANDING.mass) / 2;
+    expect(gasForce(STRUT.out)).toBeCloseTo(mass * G, 3);
+    const deepest = Math.max(...impact.map((i) => i.s));
+    expect(1000 * (deepest - STRUT.out)).toBeLessThan(MAIN.stroke);
+    // Work of the strut up to its deepest place = energy of the sinking mass + what the weight added; the wing still carried some of it.
+    let work = 0;
+    const n = impact.findIndex((i) => i.s === deepest);
+    for (let i = 1; i <= n; i++) work += ((impact[i].force + impact[i - 1].force) / 2) * (impact[i].s - impact[i - 1].s);
+    const kinetic = 0.5 * mass * LANDING.sink ** 2;
+    expect(work).toBeGreaterThan(0.97 * kinetic);
+    expect(work).toBeLessThan(kinetic + mass * G * deepest);
+    const last = impact[impact.length - 1];
+    expect(last.s).toBeCloseTo(STRUT.out, 2);
+    expect(last.force / (mass * G)).toBeCloseTo(1, 1);
+    expect(ENERGY).toBeCloseTo(26.6, 1);
+  });
+
+  it('keeps the struts and the steering inside their room', () => {
+    for (const t of times) {
+      const { press, dip } = stanceAt(t);
+      expect(press * MAIN.stroke).toBeGreaterThanOrEqual(-1000 * STRUT.out - 1e-6);
+      expect(press).toBeLessThan(1);
+      expect(dip).toBeLessThan(1);
+      expect(Math.abs(steer(t))).toBeLessThanOrEqual(30);
+      if (t < NOSE_TOUCH) expect(Math.abs(steer(t))).toBe(0); // it steers only on the ground
+    }
+    expect(Math.max(...times.map(steer))).toBeGreaterThan(28);
+    expect(Math.min(...times.map(steer))).toBeLessThan(-28);
+  });
+
+  it('makes no jumps: the jet, the wheels, the flaps and the brakes move smoothly, also round the loop', () => {
+    const step = 0.02;
+    for (let t = 0; t < AT.end - step; t += step) {
+      expect(Math.abs(squeeze(t + step) - squeeze(t)), `strut at ${t}`).toBeLessThan(1000 * LANDING.sink * 0.5 * step * 1.1);
+      expect(Math.abs(pitch(t + step) - pitch(t)), `pitch at ${t}`).toBeLessThan(0.15);
+      expect(Math.abs(steer(t + step) - steer(t)), `steering at ${t}`).toBeLessThan(2);
+      expect(Math.abs(braked(t + step) - braked(t))).toBeLessThan(0.05);
+      expect(Math.abs(flapped(t + step) - flapped(t))).toBeLessThan(0.05);
+      for (const w of ['main', 'nose'] as const) expect(rolled(w, t + step)).toBeGreaterThanOrEqual(rolled(w, t));
+    }
+    for (const w of ['main', 'nose'] as const) expect(rolled(w, AT.end) / (2 * Math.PI) % 1).toBeCloseTo(Math.round((rolled(w, AT.end) / (2 * Math.PI)) % 1), 5);
+  });
+
+  it('cuts the air brakes where the script does, and keeps their rods in the barrels', () => {
+    const script = readFileSync('scripts/compress-jet.mjs', 'utf8');
+    const [, ...found] = script.match(/const BRAKE = \{ x0: (\S+), x1: (\S+), z0: (\S+), z1: (\S+), thick: (\S+) \}/)!;
+    expect(found.map(Number)).toEqual([BRAKE.x0, BRAKE.x1, BRAKE.z0, BRAKE.z1, BRAKE.thick]);
+    for (const id of Object.keys(PLATES) as Plate[])
+      for (const w of ['R', 'L'] as const) {
+        const { foot, eye, z, way } = PLATES[id];
+        const s = w === 'R' ? 1 : -1;
+        const at = ([x, y]: readonly number[]): THREE.Vector3 => new THREE.Vector3(x, y, s * z);
+        const closed = at(foot).distanceTo(at(eye));
+        for (let k = 0; k <= 1; k += 0.1) {
+          const p = brakePose(id, w, k);
+          const end = at(eye).applyMatrix4(p.plate);
+          expect(at(foot).applyMatrix4(p.barrel).distanceTo(at(foot))).toBeLessThan(1e-6);
+          expect(at(eye).applyMatrix4(p.rod).distanceTo(end)).toBeLessThan(1e-6);
+          // The barrel ends 112 mm from the foot; the rod's inner end starts 34 mm from it when the plate is closed.
+          const longer = at(foot).distanceTo(end) - closed;
+          expect(longer).toBeGreaterThanOrEqual(-1e-6);
+          expect(34 + longer).toBeLessThan(112 - 8);
+        }
+        // The rear end goes out into the air: up above, down below.
+        const rear = new THREE.Vector3(BRAKE.x0, 2000, s * 200);
+        expect((rear.clone().applyMatrix4(brakePose(id, w, 1).plate).y - rear.y) * way).toBeGreaterThan(0.6 * (BRAKE.x1 - BRAKE.x0) * Math.sin((OPEN * Math.PI) / 180));
+      }
   });
 });

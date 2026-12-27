@@ -4,9 +4,12 @@ import type { MotionDef } from '../../core/types';
 import { PIVOT, SWING } from '../jet-cockpit/motion';
 import type { V3 } from './engineShapes';
 import { REST, mainGear, mirrored, noseGear, smooth, type Stance } from './gear';
+import { PLATES, brakePose, type Plate } from './brakes';
+import { BODIES } from './engine';
+import { AT, ENERGY, LANDING, NOSE_TOUCH, braked, flapped, impact, place as placeJet, rolled, stanceAt } from './landing';
 import type { Side } from './lines';
 import { R_MAIN, R_NOSE, S } from './params';
-import { PEDALS } from './parts';
+import { PEDALS, makeParts } from './parts';
 import { TRAVEL, hinge, rodPose, type RodId, type Surface } from './surfaces';
 
 const L = (bg: string, en: string) => ({ bg, en });
@@ -73,6 +76,21 @@ const GEAR = { wait: 0.6, rest: 2 };
 export const gearTime = 2 * GEAR.wait + 2 * FOLDING + GEAR.rest;
 export const gearAt = (t: number): Stance => folding(Math.max(0, Math.min(FOLDING, t - GEAR.wait, gearTime - GEAR.wait - t)));
 
+/** Opens the air brakes by k (0…1). */
+function poseBrakes(part: Find, k: number): void {
+  const o = part('airBrakes');
+  for (const w of SIDES)
+    for (const id of Object.keys(PLATES) as Plate[]) {
+      const m = brakePose(id, w, k);
+      place(o?.getObjectByName(id + w), m.plate);
+      place(o?.getObjectByName(`${id}Barrel${w}`), m.barrel);
+      place(o?.getObjectByName(`${id}Rod${w}`), m.rod);
+    }
+}
+/** The whole jet as one group, without what the engines turn (`bodies`) and the flaps and slats, which move in it. */
+const FLAPS = (['flap', 'slat'] as const).flatMap((id) => SIDES.map((w) => ({ id: id + w, parts: [id + w] })));
+const JET = { id: 'jet', parts: makeParts().filter((p) => !p.body && !FLAPS.some((f) => f.id === p.id)).map((p) => p.id), bodies: BODIES.map((b) => b.id) };
+
 /** What the pilot does in the motion "controls", each −1…1: stick to the right, stick back, right pedal forward. */
 export interface Command {
   roll: number;
@@ -97,6 +115,14 @@ export function deflections({ roll, pitch, yaw }: Command): Record<`${'aileron' 
 /** How far the flaps and the slats are out, 0…1: out, a pause, and in again. */
 export const extended = (t: number): number => smooth((t - 0.6) / 3) - smooth((t - 6) / 3);
 
+function spinWheels(part: Find, main: number, nose: number): void {
+  for (const [id, angle] of [['wheelR', main], ['wheelL', main], ['noseWheels', nose]] as const) {
+    const axle = part(id)?.getObjectByName('axle');
+    if (axle) axle.rotation.z = -angle;
+  }
+}
+const MOST_FORCE = Math.max(...impact.map((i) => i.force));
+
 export const motions: MotionDef[] = [
   {
     id: 'taxi',
@@ -108,10 +134,7 @@ export const motions: MotionDef[] = [
     duration: DURATION,
     rigs: [],
     pose(t, _rig, part) {
-      for (const [id, kind] of [['wheelR', 'main'], ['wheelL', 'main'], ['noseWheels', 'nose']] as const) {
-        const axle = part(id)?.getObjectByName('axle');
-        if (axle) axle.rotation.z = -wheelTurn(kind, t);
-      }
+      spinWheels(part, wheelTurn('main', t), wheelTurn('nose', t));
     },
   },
   {
@@ -130,6 +153,42 @@ export const motions: MotionDef[] = [
     rigs: [],
     pose(t, _rig, part) {
       poseGear(part, gearAt(t));
+    },
+  },
+  {
+    id: 'landing',
+    label: L('Кацане', 'Landing'),
+    icon: 'film',
+    // From behind and aside: the air brakes, the flaps and the main wheels are all in sight.
+    view: { target: [2500, 1500, 0], dir: [-0.75, 0.4, 0.9], radius: 6200 },
+    captionAt(t) {
+      if (t < AT.down) return L('Отлепване: крилото поема тежестта, амортисьорите се отпускат и колелата увисват', 'Lift-off: the wing takes the weight, the struts grow longer and the wheels hang');
+      if (t < AT.touch) return L(`Кацане: носът е вдигнат, задкрилките са спуснати, самолетът слиза с ${LANDING.sink} m/s при около ${LANDING.speed} km/h`, `Landing: the nose is up, the flaps are down, the jet sinks at ${LANDING.sink} m/s at about ${LANDING.speed} km/h`);
+      if (t < NOSE_TOUCH) return L(`Първо опират основните колела. Всеки амортисьор се свива и поема до ${Math.round(MOST_FORCE / 1000)} kN; гумите се завъртат за миг (показано два пъти по-бавно)`, `The main wheels touch first. Each strut goes in and takes up to ${Math.round(MOST_FORCE / 1000)} kN; the tyres spin up at once (shown at half speed)`);
+      if (t < AT.brake) return L('Носът слиза, предният крак опира. Въздушните спирачки са отворени и бавят самолета, докато е бърз', 'The nose comes down and the nose leg touches. The air brakes are open and slow the jet while it is fast');
+      if (t < AT.turn) return L(`Спирачките в колелата притискат дисковете: общо около ${Math.round(ENERGY)} MJ трябва да станат на топлина. Носът леко клюмва`, `The brakes in the wheels press their discs together: about ${Math.round(ENERGY)} MJ in all must turn into heat. The nose dips a little`);
+      return L('Завиване: два малки цилиндъра на предния крак обръщат колелата до 30° на всяка страна', 'Steering: two small cylinders on the nose leg turn its wheels by up to 30° to each side');
+    },
+    duration: AT.end,
+    rigs: [JET, ...FLAPS],
+    pose(t, rig, part) {
+      const jet = placeJet(t);
+      place(rig('jet'), jet);
+      poseGear(part, stanceAt(t));
+      poseBrakes(part, braked(t));
+      spinWheels(part, rolled('main', t), rolled('nose', t));
+      const k = flapped(t);
+      for (const w of SIDES) {
+        for (const [id, deg] of [['flap', TRAVEL.flap * k], ['slat', -TRAVEL.slat * k]] as const) {
+          turnSurface(rig, id, w, deg);
+          const o = rig(id + w);
+          if (!o) continue;
+          o.updateMatrix();
+          const m = new THREE.Matrix4().makeScale(S, S, S).multiply(jet).multiply(new THREE.Matrix4().makeScale(1 / S, 1 / S, 1 / S)).multiply(o.matrix);
+          m.decompose(o.position, o.quaternion, o.scale);
+        }
+        pushRod(part, 'flapRod', w, TRAVEL.flap * k);
+      }
     },
   },
   {

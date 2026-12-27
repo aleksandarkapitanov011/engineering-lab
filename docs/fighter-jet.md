@@ -85,7 +85,7 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 ### 3. The motions – XL
 - [x] Landing gear: folding worked out from the bays, struts, actuators, locks, doors; clearance through the whole travel
 - [x] Flaps, slats, ailerons, rudders, stabilisers with their actuators; stick and pedals follow
-- [ ] Touch-down, wheel brakes, air brake, nose wheel steering
+- [x] Touch-down, wheel brakes, air brake, nose wheel steering
 - [ ] Nozzles, canopy, intake doors
 
 ### 4. Assemble – M
@@ -291,7 +291,7 @@ After a change to the script, `cockpit.ts` or `deck.ts` bake `jet-cockpit` and `
 
 `motion.ts` holds what happens when, `surfaces.ts` the hinges, angles, rods and what is built for them.
 
-- **Three buttons.** "Landing gear": up and down again. "Controls": roll, pitch, yaw, one after another, with the stick and the pedals. "Flaps": flaps and slats out and
+- **Four buttons.** "Landing gear": up and down again. "Landing": see below. "Controls": roll, pitch, yaw, one after another, with the stick and the pedals. "Flaps": flaps and slats out and
   in again.
 - **Hinges** are taken from the source model: the flap's from the eye under the wing, the stabiliser's from the boss on the
   body. The aileron's and the rudder's are assumed at half the thickness of their front edges; the slat's is 250 mm below its
@@ -329,6 +329,23 @@ size of the nose tyres.
   source's jack went through, is closed.
 - **Moved to make room:** tanks 1 and 2 are smaller, a fuel pipe and the hot air duct go round the bays, one frame is thinner.
 - **Clearance.** Checked with the collision audit at 20 places of the way: only joints, hinges and the edges of the closed doors touch.
+
+### Touch-down (`landing.ts`, `brakes.ts`)
+
+One run of 16 s: a short lift-off, the way down, main wheels, nose wheels, brakes, a turn to each side, back to rest. The jet moves
+as one group (`rigs`), the flaps and slats as groups of their own on top of it; the runway stays where it is.
+
+- **The place of the jet** follows from the wheels: the main ones stand at one spot, the pitch angle turns the jet about them,
+  and the lever of the nose leg goes up as far as the runway pushes it.
+- **Assumed:** 12.5 t at landing, 235 km/h, sinking at 1.8 m/s, 90 % of the weight on the main legs, nose up 7°, wheels
+  steered by 30°, the wing letting go of the jet within 0.9 s after touch-down.
+- **Calculated:** the travel of a main strut from its gas (exponent 1.1, it carries the standing jet) and its oil (force
+  with the square of the speed, much more on the way out): 117 mm in all, at most 95 kN. It is shown at half speed. The brakes
+  and the air have to take ½mv² = 27 MJ. The nose's dip while braking is drawn, not calculated.
+- **Air brakes.** Four plates of 500 × 223 mm, two above and two below, between the engines beside the parachute's box. They are cut
+  out of the source's skin by `compress-jet.mjs`, which gives them a back side and edges; ribs, hinges, jacks and wells are
+  ours. Place, size and the 50° are assumed.
+- **Clearance.** Checked with the collision audit at six moments: only joints and the seams of the plates touch.
 
 ## Risks
 

@@ -37,7 +37,7 @@ const PAIRED = new Set(['intake', 'wing', 'slat', 'flap', 'aileron', 'stab', 'fi
 const TOLERANCE = {
   ...{ fuselage: 5, intake: 4, wing: 4, slat: 4, flap: 4, aileron: 4, stab: 4, fin: 4, rudder: 4, frontDoor: 5, legDoor: 5, jackDoor: 5, noseDoor: 5 },
   ...{ nozzle: 5, canopy: 4, windscreen: 4, sensor: 3, cockpit: 3, stick: 3, seat: 3, sight: 3 },
-  ...{ wheel: 3, noseWheels: 3, doorLamp: 4 },
+  ...{ wheel: 3, noseWheels: 3, doorLamp: 4, brakeTopR: 3, brakeTopL: 3, brakeLowR: 3, brakeLowL: 3 },
 };
 const SHADING = { fuselage: 2.2, intake: 2.2, wing: 2.2, slat: 1.5, stab: 2.5, fin: 2.5, rudder: 2.5, flap: 2, aileron: 2, canopy: 2, windscreen: 2, wheel: 1, noseWheels: 1 };
 
@@ -380,6 +380,41 @@ function lid(b, t, [nx, ny, nz, d], way) {
 /** A new body of the given triangles. */
 const body = (b, part, t) => ({ ...b, part, t, tris: t.length / 3 });
 
+/** Gives a sheet a back side, `dy` higher, and edges between the two. */
+function slab(b, dy) {
+  const { pos, nor, uv } = Object.assign(b, { pos: Array.from(b.pos), nor: Array.from(b.nor), uv: Array.from(b.uv) });
+  const copy = (k, d, n) => {
+    pos.push(pos[3 * k], pos[3 * k + 1] + d, pos[3 * k + 2]);
+    nor.push(...n);
+    uv.push(uv[2 * k], uv[2 * k + 1]);
+    return pos.length / 3 - 1;
+  };
+  const key = (k) => [0, 1, 2].map((i) => Math.round(10 * pos[3 * k + i])).join();
+  const rim = new Map();
+  for (let i = 0; i < b.t.length; i += 3) for (const [m, n] of [[0, 1], [1, 2], [2, 0]]) {
+    const [p, q] = [b.t[i + m], b.t[i + n]];
+    if (key(p) === key(q)) continue;
+    const k = [key(p), key(q)].sort().join('|');
+    rim.set(k, rim.has(k) ? null : [p, q]);
+  }
+  const back = new Map([...new Set(b.t)].map((k) => [k, copy(k, dy, [0, 1, 2].map((i) => -nor[3 * k + i]))]));
+  const out = [];
+  for (let i = 0; i < b.t.length; i += 3) out.push(back.get(b.t[i]), back.get(b.t[i + 2]), back.get(b.t[i + 1]));
+  for (const e of rim.values()) if (e) {
+    const [p, q] = e;
+    const n = [(pos[3 * q + 2] - pos[3 * p + 2]) * Math.sign(dy), 0, -(pos[3 * q] - pos[3 * p]) * Math.sign(dy)];
+    const l = Math.hypot(...n) || 1;
+    // (Outwards: away from the middle of the plate; the loops of the sheet run round it the same way.)
+    const m = n.map((v) => v / l);
+    const [a, d] = [copy(p, 0, m), copy(q, 0, m)];
+    const [f, g] = [copy(p, dy, m), copy(q, dy, m)];
+    out.push(a, f, g, a, g, d);
+  }
+  b.t = [...b.t, ...out];
+  b.tris = b.t.length / 3;
+  return b;
+}
+
 // ------------------------------------------------------------------------------------ Control surfaces cut to move
 /**
  * Hinges of the aileron and the rudder (right side): inner end, outer end, and the radius of the nose there. The strip of
@@ -543,6 +578,39 @@ const STRIP = [[-0.0418, 0, -1, -1473 - 0.0418 * 1491], [0.9328, -0.3605, 0, 168
 for (const c of right.filter((b) => b.part === 'jackDoor')) for (const plane of STRIP) {
   c.t = clip(c, [plane]);
   c.t.push(...lid(c, c.t, plane, 1));
+}
+/**
+ * The air brakes: four plates cut out of the tail between the engines, beside the box of the parachute (BRAKE in brakes.ts;
+ * a test compares the numbers). The skin is a single sheet, so the plates get a back side and edges.
+ */
+const BRAKE = { x0: -1200, x1: -700, z0: 122, z1: 345, thick: 8 };
+const SEAM = 2;
+for (const c of bodies.filter((b) => b.part === 'fuselage' && b.lo[0] < BRAKE.x0 && b.hi[0] > BRAKE.x1)) {
+  const { x0, x1, z0, z1, thick } = BRAKE;
+  for (const [s, w] of [[1, 'R'], [-1, 'L']]) {
+    const inner = [0, 0, -s];
+    const touched = [];
+    const rest = [];
+    for (let i = 0; i < c.t.length; i += 3) {
+      const t = [c.t[i], c.t[i + 1], c.t[i + 2]];
+      const [xs, zs] = [t.map((k) => c.pos[3 * k]), t.map((k) => s * c.pos[3 * k + 2])];
+      (Math.max(...xs) > x0 - SEAM && Math.min(...xs) < x1 + SEAM && Math.max(...zs) > z0 - SEAM && Math.min(...zs) < z1 + SEAM ? touched : rest).push(...t);
+    }
+    if (!touched.length) continue;
+    const plate = clip(c, [[1, 0, 0, x1], [-1, 0, 0, -x0], [0, 0, s, z1], [...inner, -z0]], touched);
+    const long = [[1, 0, 0, x1 + SEAM], [-1, 0, 0, SEAM - x0]];
+    c.t = [...rest, ...clip(c, [[-1, 0, 0, -x1 - SEAM]], touched), ...clip(c, [[1, 0, 0, x0 - SEAM]], touched), ...clip(c, [...long, [...inner, -z1 - SEAM]], touched), ...clip(c, [...long, [0, 0, s, z0 - SEAM]], touched)];
+    c.tris = c.t.length / 3;
+    for (const [name, way] of [['brakeTop', 1], ['brakeLow', -1]]) {
+      const t = [];
+      for (let i = 0; i < plate.length; i += 3) {
+        const k = plate.slice(i, i + 3);
+        const mid = k.reduce((sum, v) => sum + c.pos[3 * v + 1] - 2005 - 0.056 * (c.pos[3 * v] + 700), 0);
+        if (mid * way > 0) t.push(...k);
+      }
+      if (t.length) bodies.push(slab(body(c, name + w, t), -way * thick));
+    }
+  }
 }
 /** The slot in front of the nose gear's bay, through which the source's jack passed: closed. */
 for (const c of bodies.filter((b) => b.part === 'fuselage' && b.tris > 5000 && b.lo[0] < 6600 && b.hi[0] > 7500)) {
