@@ -244,9 +244,9 @@ describe('superbike physics, pages 18–23', () => {
 });
 
 describe('superbike theory notebook', () => {
-  it('has twenty-three pages, each with 3–5 sentences in both languages', () => {
-    expect(theory).toHaveLength(23);
-    expect(new Set(theory.map((p) => p.id)).size).toBe(23);
+  it('has twenty-four pages, each with 3–5 sentences in both languages', () => {
+    expect(theory).toHaveLength(24);
+    expect(new Set(theory.map((p) => p.id)).size).toBe(24);
     for (const p of theory) {
       expect(p.sentences.length).toBeGreaterThanOrEqual(3);
       expect(p.sentences.length).toBeLessThanOrEqual(5);
