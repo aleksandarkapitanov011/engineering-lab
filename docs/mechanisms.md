@@ -518,6 +518,43 @@ with the parts list, the spring at 2:1 with its F–L diagram and data table, th
 against the turns, the p–Q curve and the valve, spring, stress and stability tables). The extra Model-tab tools
 come later, as with the other models.
 
+## Screw jack – `screw-jack/` (Learn basics → Bolts and threads)
+
+A hand screw jack for 30 kN with a lift of 150 mm, built to teach the power screw. A cast-iron body EN-GJL-250
+(a ø200 foot ring, a cone with four ribs up to a ø88 boss, a grease nipple) holds a bronze nut CuSn12 pressed into
+its top (ø56 H7/r6, 66 mm high, eleven threads, a collar on the boss) and locked by an M8 grub screw through the
+wall. The screw, C45+N with a single-start Tr 32 × 6 thread (ISO 2904), has a head with two ø23 cross holes for the
+ø22 × 600 lever and a spigot that carries the cap: the cap rests on a ring ø40 / ø22.5 on the head, does not turn
+with the screw and is held by an M6 grub screw in the spigot groove. A stop washer screwed under the foot of the
+screw meets the nut at the end of the travel. Published data: the thread sizes (ISO 2904), C45+N (Re 305, Rm 580,
+EN 10083-2), the Tetmajer line of E335 (used for C45) and the thrust bearing 51105; the friction (thread 0.10,
+collar 0.12), the allowed flank pressure of 10 MPa, the 250 N of the hand and the body, head and cap are estimated.
+
+Numbers from `core/engineering/screws.ts` (`trapezoidalThread`, `screwLeadAngle`, `screwFrictionAngle`,
+`screwThreadTorque`, `collarFrictionRadius`, `collarTorque`, `screwEfficiency`, `nutFlankPressure`,
+`nutThreadsNeeded`, `columnBuckling`): φ = 3.77°, ρ′ = 5.91° (self-locking), the thread 74.2 N·m and the collar
+57.7 N·m, 131.9 N·m in all, 240 N at the 550 mm arm (138 N with a thrust bearing under the cap); the thread
+efficiency 38.6 %, the jack 21.7 %; 25 turns for the lift; the nut 9.98 MPa (11 threads, 11 needed); the screw
+σ 61.1 and τ 24.2, σv 74.1 MPa (safety 4.1); at full lift L = 265 mm, L_k = 2L, λ = 84.8 in the Tetmajer range,
+σ_k = 282 MPa, safety 4.6 (3.5 asked); the lever 120 MPa (safety 1.95). Two starts would lift at φ = 7.5° and
+η = 55 % but run down by themselves; a 1.2 m pipe over the lever lifts 68 kN.
+
+The body, the nut and its grub screw are static; the screw, the stop washer and its screw and the lever are on the
+body `screw` and turn and climb through a working cycle by `drive` hooks (`params.ts`: `cycleAt(angle)` – up the
+whole lift in 25 turns, a pause, down again; one turn of the input is one turn of the screw); the cap and its grub
+screw climb without turning. Touching faces are drawn 0.05 mm apart so that the section shows no z-fighting. The
+assembly order: nut (pressed with a mandrel), its grub screw, the greased screw from the top, the stop washer and
+its screw from underneath, the cap, its grub screw backed off in the groove, the lever; the wrong tools are worked
+out from the model (a dry thread, a washer first, a welded cap, a pipe over the lever). 6 theory pages drawn with
+the jack itself (`theoryFigs.ts`: the lever going round beside the thread rolled out as a wedge; the load, the hand
+and the torque split into thread and collar; the efficiency against the lead angle with the jack held by friction
+and, with two starts, running down; the nut cut open with the flanks that carry the load; the screw and the lever
+painted with their stresses at full lift; the screw climbing as a column beside the σ_k–λ curve), a lesson at three
+levels, 3 drawings (the assembly section at 1:2 with the head and cap at full lift in phantom and the parts list, the
+screw at 1:1 with a 5:1 detail of the thread profile, the calculation sheet with the efficiency and hand-force
+charts and the thread, torque, nut, screw, buckling and lever tables). The extra Model-tab tools come later, as
+with the other models.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).

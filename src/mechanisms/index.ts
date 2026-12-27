@@ -25,6 +25,7 @@ import { beltChainPreview } from './v-belt-drive/preview';
 import { chainDrive } from './chain-drive';
 import { wormGearbox } from './worm-gearbox';
 import { reliefValve } from './relief-valve';
+import { screwJack } from './screw-jack';
 import { springsPreview } from './relief-valve/preview';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -84,8 +85,8 @@ registerCategory({
   id: 'fasteners',
   title: { bg: 'Болтове и резби', en: 'Bolts and threads' },
   subtitle: {
-    bg: 'Резба, затягане, предварителна сила и диаграмата на болтовото съединение',
-    en: 'Threads, tightening, preload and the joint diagram of a bolted joint',
+    bg: 'Резба, затягане, предварителна сила, диаграмата на болтовото съединение и ходовият винт',
+    en: 'Threads, tightening, preload, the joint diagram of a bolted joint and the power screw',
   },
   thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
     <path ${line} d="M30 22 H54 V32 H30 Z M36 32 V66 M48 32 V66"/>
@@ -196,4 +197,5 @@ registerEntry(jawCoupling);
 registerEntry(vBeltDrive);
 registerEntry(chainDrive);
 registerEntry(reliefValve);
+registerEntry(screwJack);
 registerEntry(superbike);

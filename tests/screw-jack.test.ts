@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import '../src/mechanisms';
+import { getMechanism } from '../src/core/registry';
+import { checkMechanism } from '../src/core/quality';
+import { checkLesson, lessonAt } from '../src/core/education';
+import { GDT_NOTES } from '../src/ui/gdt';
+import { screwJack as screwJackModel } from '../src/mechanisms/screw-jack';
 import { BODY, CAP, CFG0, D0, LIFT, LIFT_STOP, NUT, NUT_Z, SCREW, STOP, THREAD, Y, screwJack } from '../src/mechanisms/screw-jack/params';
 
 describe('screw jack: the design', () => {
@@ -56,5 +62,37 @@ describe('screw jack: the design', () => {
     expect(STOP.r).toBeGreaterThan(THREAD.D1 / 2);
     expect(CAP.boreR).toBeGreaterThan(SCREW.spigotR);
     expect(NUT.r).toBeLessThan(BODY.coneR1);
+  });
+});
+
+describe('screw jack: the model', () => {
+  it('is registered in the bolts and threads folder', () => {
+    expect(getMechanism('screw-jack')?.category).toBe('fasteners');
+  });
+
+  it('passes the data checks, English inline included', () => {
+    const r = checkMechanism(screwJackModel, { inlineEnglish: true, sharedNotes: Object.keys(GDT_NOTES) });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('has a lesson whose printed answers match the engineering library', () => {
+    expect(checkLesson(screwJackModel.lesson!)).toEqual([]);
+    const at = (l: 'beginner' | 'intermediate' | 'engineer') => lessonAt(screwJackModel.lesson!, l);
+    expect(at('beginner').formulas.length).toBeLessThan(at('intermediate').formulas.length);
+    expect(at('intermediate').examples.length).toBeLessThan(at('engineer').examples.length);
+    expect(screwJackModel.quiz).toBe(screwJackModel.lesson!.quiz);
+  });
+
+  it('the examples use the numbers of the design', () => {
+    const ex = (id: string) => screwJackModel.lesson!.examples.find((e) => e.id === id)!;
+    expect(ex('lead-model').answer.value).toBeCloseTo(D0.phi, 2);
+    expect(ex('hand-model').answer.value).toBeCloseTo(D0.hand, 0);
+    expect(ex('thread-model').answer.value).toBeCloseTo(D0.thread.raise, 1);
+    expect(ex('collar-model').answer.value).toBeCloseTo(D0.Tcollar, 1);
+    expect(ex('nut-model').answer.value).toBeCloseTo(D0.pNut, 2);
+    expect(ex('eta-model').answer.value).toBeCloseTo(D0.eff.eta, 3);
+    expect(ex('stress-model').answer.value).toBeCloseTo(D0.sigmaV, 1);
+    expect(ex('buckling-model').answer.value).toBeCloseTo(D0.column.sigmaK, 0);
   });
 });

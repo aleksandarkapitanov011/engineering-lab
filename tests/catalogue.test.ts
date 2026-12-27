@@ -21,7 +21,7 @@ describe('catalogue folders', () => {
     // The track bike is the complex model; every gear drive, the gearbox too, is in the basics.
     expect(entriesIn('vehicles').map((e) => e.id)).toEqual(['superbike']);
     expect(entriesIn('gears').map((e) => e.id)).toEqual(['spur-gear', 'bevel-gear', 'helical-bevel-gearbox', 'worm-gearbox']);
-    expect(entriesIn('fasteners').map((e) => e.id)).toEqual(['bolted-joint']);
+    expect(entriesIn('fasteners').map((e) => e.id)).toEqual(['bolted-joint', 'screw-jack']);
     expect(entriesIn('shaft-hub').map((e) => e.id)).toEqual(['keyed-hub']);
     expect(entriesIn('shafts').map((e) => e.id)).toEqual(['gear-shaft']);
     expect(entriesIn('bearings').map((e) => e.id)).toEqual(['bearing-unit']);

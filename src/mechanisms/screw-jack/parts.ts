@@ -304,13 +304,14 @@ function buildLever({ materials }: PartBuildContext): THREE.Object3D {
   const x0 = LEVER.out - LEVER.L;
   const x1 = LEVER.out;
   const r = LEVER.r;
+  // Rings every 25 mm along the rod, so that a stress painted on it (bending, largest at the head) shows.
   const bar: Pt[] = [
     [0, x0],
     [r - 1, x0],
     [r, x0 + 1],
-    [r, x1],
-    [0, x1],
   ];
+  for (let x = x0 + 25; x < x1; x += 25) bar.push([r, x]);
+  bar.push([r, x1], [0, x1]);
   const along = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateY(Math.PI / 2).translate(0, 0, zc);
   const kr = LEVER.knobR;
   const knob: Pt[] = [];
