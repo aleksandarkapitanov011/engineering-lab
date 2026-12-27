@@ -41,8 +41,11 @@ F_t1 = 1449 N, F_a1 = F_t2 = 6226 N, F_r = 2325 N; the worm bends 52 µm against
 against σ_HG = 413 MPa (S_H = 1.34, DIN 3996 with p*ₘ = 1). The oil reaches 70 °C with the fan (k = 28 W/m²K) and
 120 °C in still air (k = 14) on a housing of 0.62 m² with its fins. Estimated, not from a standard or a catalogue:
 the friction table (a ground worm on bronze), p*ₘ, the heat transfer coefficients and the 2 % of other losses.
-3 drawings (assembly, rim, design), 8 theory pages, a lesson at three levels and 12 questions; `coverSketch.ts`
-draws the notebook cover (the wheel over the worm, n₁, n₂, F_a1, i and η).
+3 drawings (assembly, rim, design), 12 theory pages (the eight above; then, drawn from the Model-tab tools, the
+contact print, the end play of the worm, what gives way first and what sets the life), a lesson at three levels
+(with the mounting errors adding up, the end play, the overload order and the lives of the bronze, the oil and the
+bearings) and 18 questions; `coverSketch.ts` draws the notebook cover (the wheel over the worm, n₁, n₂, F_a1, i
+and η).
 
 `index.ts` builds the mechanism from a design (`mechanismFor(d)`, and `makeParts(d)` in `parts.ts`), so the lab
 rebuilds the thread and the wheel for one, two or four starts. `loads.ts` (`wormLoads`, `startLoads`) is the
