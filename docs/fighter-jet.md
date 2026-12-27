@@ -52,7 +52,7 @@ Left and right sit in one mesh but are separate bodies, so they can be cut apart
 | FEM: 12 parts | 12 parts (stage 8) |
 | Heat: 6 cases | 6 cases (stage 9) |
 | CFD: 50–300 km/h | Air round the jet at take-off and landing speeds (stage 10) |
-| Assembly: 36 steps, tools, stars | About 40 steps |
+| Assembly: 36 steps, tools, stars | 46 steps, 22 questions about how it is done, two parts that can be forgotten |
 | 6 drawings | 6 drawings (stage 5) |
 | Theory: 23 pages, quiz of 11 | 23 pages, quiz of 12 or more (stage 6) |
 | Loading tips, cover, preview, credit, offline | The same |
@@ -89,8 +89,8 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 - [x] Nozzles, canopy, intake doors
 
 ### 4. Assemble – M
-- [ ] About 40 steps with order, tool choices and reasons, for example torque on the wheel nut, engine on its mounts
-- [ ] Dismantling, consequences of a forgotten part
+- [x] 46 steps with order, tool choices and reasons, for example torque on the wheel nut, engine on its mounts
+- [x] Dismantling, consequences of a forgotten part
 
 ### 5. Drawings – L
 - [ ] Kinematic and hydraulic diagram; general view in three projections; engine section; main leg; nose leg;
@@ -362,6 +362,20 @@ as one group (`rigs`), the flaps and slats as groups of their own on top of it; 
   other without crossing; the links and jacks are in the engine shown alone.
 - **The canopy** moves as in the cockpit shown alone: 15 mm up, then 38° back.
 - **Clearance.** Checked with the collision audit: only seams, shafts and seals touch.
+
+## The assembly game (`assembly.ts`)
+
+- **From the skeleton.** Frames, cockpit tub, bays, air ducts, the right engine, pipes, cables and boxes stand ready; everything else is
+  put on: what goes inside, the skin, the moving surfaces, the landing gear, the cockpit. `makeParts` marks every part without a step `fixed`.
+- **Order.** It follows from what covers what in this model. In a factory the skin is riveted before the engines go in; here
+  it comes later so that the inside can be seen, and the game says so.
+- **Questions.** Asked for the right one of a pair only. The answers are general practice in aircraft maintenance, without
+  torques or pressures: those belong to a real aircraft's manual.
+- **Forgotten parts.** The radar (centre of gravity moves back) and the braking parachute (longer landing run). Once the
+  fuselage is on, they can no longer go in.
+- **Ways in** (`WAY`). Checked at 30 places of each way against everything that may be there already: a part touches its own seat and
+  what it slides along. The exception are closed shells – fuselage, wings, fins, the left engine's casing – which cannot get
+  over the ribs, pipes or rotor inside them in one piece; there the move is only a picture of putting them on.
 
 ## Risks
 
