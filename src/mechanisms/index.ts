@@ -1,6 +1,6 @@
 /**
  * Catalogue: folders and the entries in them, in the two parts of the home screen – the complex models (the
- * track bike and the fighter jet) and the basics (the gear drives and the machine element library). Only models that can be opened are listed. To add a mechanism:
+ * track bike, the fighter jet and the formula car) and the basics (the gear drives and the machine element library). Only models that can be opened are listed. To add a mechanism:
  * create a folder next to `spur-gear/` that exports a `Mechanism` (with its `category`), import it here and
  * register it. The app shell never needs to change.
  */
@@ -10,6 +10,7 @@ import { helicalBevel } from './helical-bevel';
 import { bevelGearPair } from './bevel-gear';
 import { superbike } from './superbike';
 import { fighterJet } from './fighter-jet';
+import { formulaCar } from './formula-car';
 import { gearLibraryPreview } from './libraryPreviews';
 import { boltedJoint } from './bolted-joint';
 import { fastenersPreview } from './bolted-joint/preview';
@@ -24,7 +25,10 @@ import { couplingsPreview } from './jaw-coupling/preview';
 import { vBeltDrive } from './v-belt-drive';
 import { beltChainPreview } from './v-belt-drive/preview';
 import { chainDrive } from './chain-drive';
+import { wormGearbox } from './worm-gearbox';
 import { reliefValve } from './relief-valve';
+import { screwJack } from './screw-jack';
+import { pressFit } from './press-fit';
 import { springsPreview } from './relief-valve/preview';
 import { rootsBlower } from './roots-blower';
 import { carPartsPreview } from './roots-blower/preview';
@@ -73,8 +77,8 @@ registerCategory({
   id: 'gears',
   title: { bg: 'Предавки', en: 'Gear drives' },
   subtitle: {
-    bg: 'Зъбни предавки и редуктори: цилиндрични, конични и цилиндрично-конични',
-    en: 'Gear drives and gearboxes: spur, bevel and helical-bevel',
+    bg: 'Зъбни предавки и редуктори: цилиндрични, конични, цилиндрично-конични и червячни',
+    en: 'Gear drives and gearboxes: spur, bevel, helical-bevel and worm',
   },
   thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">${gear(44, 40, 20, 14)}${gear(81, 40, 13, 9)}
     <circle ${line} cx="44" cy="40" r="5"/><circle ${line} cx="81" cy="40" r="4"/></svg>`,
@@ -87,8 +91,8 @@ registerCategory({
   id: 'fasteners',
   title: { bg: 'Болтове и резби', en: 'Bolts and threads' },
   subtitle: {
-    bg: 'Резба, затягане, предварителна сила и диаграмата на болтовото съединение',
-    en: 'Threads, tightening, preload and the joint diagram of a bolted joint',
+    bg: 'Резба, затягане, предварителна сила, диаграмата на болтовото съединение и ходовият винт',
+    en: 'Threads, tightening, preload, the joint diagram of a bolted joint and the power screw',
   },
   thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
     <path ${line} d="M30 22 H54 V32 H30 Z M36 32 V66 M48 32 V66"/>
@@ -102,8 +106,8 @@ registerCategory({
   id: 'shaft-hub',
   title: { bg: 'Шпонки и шлицове', en: 'Keys and splines' },
   subtitle: {
-    bg: 'Как главина предава момент на вал: шпонки, шлицове, натиск и сглобки',
-    en: 'How a hub passes torque to a shaft: keys, splines, bearing pressure and fits',
+    bg: 'Как главина предава момент на вал: шпонки, шлицове, натиск и пресови сглобки',
+    en: 'How a hub passes torque to a shaft: keys, splines, bearing pressure and interference fits',
   },
   thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
     <circle ${line} cx="40" cy="42" r="24"/><circle ${line} cx="40" cy="42" r="12"/><path ${line} d="M36 31 V22 H44 V31"/>
@@ -204,6 +208,7 @@ registerCategory({
 registerEntry(spurGear);
 registerEntry(bevelGearPair);
 registerEntry(helicalBevel);
+registerEntry(wormGearbox);
 registerEntry(boltedJoint);
 registerEntry(keyedHub);
 registerEntry(gearShaft);
@@ -214,5 +219,8 @@ registerEntry(chainDrive);
 registerEntry(reliefValve);
 registerEntry(rootsBlower);
 registerEntry(turbocharger);
+registerEntry(screwJack);
+registerEntry(pressFit);
 registerEntry(superbike);
 registerEntry(fighterJet);
+registerEntry(formulaCar);

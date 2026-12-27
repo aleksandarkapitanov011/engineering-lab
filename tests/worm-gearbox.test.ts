@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import '../src/mechanisms';
+import { wormGearbox } from '../src/mechanisms/worm-gearbox';
+import { checkMechanism } from '../src/core/quality';
+import { checkLesson, lessonAt } from '../src/core/education';
+import { GDT_NOTES } from '../src/ui/gdt';
 import { CFG0, D0, HOUSING, OIL_MAX, PAIR, WHEEL_SHAFT, WORM_L, WORM_SHAFT, WHEEL_B, wormDrive } from '../src/mechanisms/worm-gearbox/params';
 
 describe('worm gearbox: the design', () => {
@@ -43,5 +48,21 @@ describe('worm gearbox: the design', () => {
       for (let k = 1; k < s.length; k++) if (s[k - 1][1] !== s[k][0]) expect(Math.abs(s[k - 1][1]) === WORM_L / 2 && Math.abs(s[k][0]) === WORM_L / 2).toBe(true);
     expect(PAIR.dae2 / 2 + PAIR.a).toBeLessThan(HOUSING.y1 - HOUSING.wall);
     expect(PAIR.da1 / 2).toBeLessThan(-HOUSING.y0 - HOUSING.wall);
+  });
+});
+
+describe('worm gearbox: the model', () => {
+  it('passes the data checks, English inline included', () => {
+    const r = checkMechanism(wormGearbox, { inlineEnglish: true, sharedNotes: Object.keys(GDT_NOTES) });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('has a lesson whose printed answers match the engineering library', () => {
+    expect(checkLesson(wormGearbox.lesson!)).toEqual([]);
+    const at = (l: 'beginner' | 'intermediate' | 'engineer') => lessonAt(wormGearbox.lesson!, l);
+    expect(at('beginner').formulas.length).toBeLessThan(at('intermediate').formulas.length);
+    expect(at('intermediate').examples.length).toBeLessThan(at('engineer').examples.length);
+    expect(wormGearbox.quiz).toBe(wormGearbox.lesson!.quiz);
   });
 });

@@ -161,8 +161,10 @@ function ladderPlot(spec: OverloadSpec, load: number): StressPlot {
           ctx.lineWidth = 1;
           const text = `${nb(m.at, decimals)} ${unit}`;
           ctx.fillStyle = c;
-          ctx.textAlign = end + 8 + ctx.measureText(text).width < w - 2 ? 'left' : 'right';
-          label(text, ctx.textAlign === 'left' ? end + 8 : end - 8, y + 11);
+          // After the end of the bar, but never over the name of the mode (a short bar ends under it).
+          const x = Math.max(end + 8, pad.l + ctx.measureText(lt(m.label)).width + 10);
+          ctx.textAlign = x + ctx.measureText(text).width < w - 2 ? 'left' : 'right';
+          label(text, ctx.textAlign === 'left' ? x : Math.max(end - 8, w - pad.r), y + 11);
         } else {
           ctx.fillStyle = '#9aa6b2';
           ctx.textAlign = 'right';
