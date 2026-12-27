@@ -256,6 +256,7 @@ export function rearShock(k: MaterialKit): THREE.Group {
   g.add(lower);
 
   const spring = add(g, 'spring', coil(), yellow);
+  spring.userData.solo = true; // shortens with the travel
   spring.position.y = -SPRING_TOP;
 
   // Place it on the model's eyes: local −y along the axis, the pins across the bike.

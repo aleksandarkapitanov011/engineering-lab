@@ -7,6 +7,7 @@ import { lt, t } from '../i18n';
 import { h, capturePointer } from '../ui/dom';
 import { icons } from '../ui/icons';
 import { createSheet } from '../ui/sheet';
+import { picturePart } from '../three/partCopies';
 import { thumbnail } from '../three/thumbs';
 import { renderOrthoViews, type OrthoSpec } from '../three/orthoView';
 import { GDT_NOTES } from '../ui/gdt';
@@ -118,7 +119,7 @@ function createDrawingTab(mech: Mechanism): TabView {
           dir: [1, 0.62, 0.72],
           build: (kit) => {
             const g = new THREE.Group();
-            g.add(part.build({ materials: kit }));
+            g.add(picturePart(mech, part, kit));
             return g;
           },
         },

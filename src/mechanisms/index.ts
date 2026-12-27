@@ -1,6 +1,6 @@
 /**
  * Catalogue: folders and the entries in them, in the two parts of the home screen – the complex models (the
- * track bike) and the basics (the gear drives and the machine element library). Only models that can be opened are listed. To add a mechanism:
+ * track bike, the fighter jet and the formula car) and the basics (the gear drives and the machine element library). Only models that can be opened are listed. To add a mechanism:
  * create a folder next to `spur-gear/` that exports a `Mechanism` (with its `category`), import it here and
  * register it. The app shell never needs to change.
  */
@@ -9,6 +9,8 @@ import { spurGear } from './spur-gear';
 import { helicalBevel } from './helical-bevel';
 import { bevelGearPair } from './bevel-gear';
 import { superbike } from './superbike';
+import { fighterJet } from './fighter-jet';
+import { formulaCar } from './formula-car';
 import { gearLibraryPreview } from './libraryPreviews';
 import { boltedJoint } from './bolted-joint';
 import { fastenersPreview } from './bolted-joint/preview';
@@ -28,6 +30,9 @@ import { reliefValve } from './relief-valve';
 import { screwJack } from './screw-jack';
 import { pressFit } from './press-fit';
 import { springsPreview } from './relief-valve/preview';
+import { rootsBlower } from './roots-blower';
+import { carPartsPreview } from './roots-blower/preview';
+import { turbocharger } from './turbocharger';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -183,6 +188,20 @@ registerCategory({
   preview: springsPreview,
 });
 
+registerCategory({
+  id: 'car-parts',
+  title: { bg: 'Части за коли', en: 'Car parts' },
+  subtitle: {
+    bg: 'Компресор с ремък и турбокомпресор: как двигателят получава повече въздух, налягане, температура, мощност',
+    en: 'A belt-driven supercharger and a turbocharger: how an engine gets more air, boost, temperature, power',
+  },
+  thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
+    <path ${line} d="M12 50 V40 L30 36 L44 20 H76 L92 36 L108 40 V50 H98 M80 50 H40 M22 50 H12"/>
+    <circle ${line} cx="31" cy="52" r="9"/><circle ${line} cx="89" cy="52" r="9"/><path ${thin} d="M34 36 H88 M60 20 V36"/>
+  </svg>`,
+  preview: carPartsPreview,
+});
+
 
 // ---------------------------------------------------------------- Models
 
@@ -198,6 +217,10 @@ registerEntry(jawCoupling);
 registerEntry(vBeltDrive);
 registerEntry(chainDrive);
 registerEntry(reliefValve);
+registerEntry(rootsBlower);
+registerEntry(turbocharger);
 registerEntry(screwJack);
 registerEntry(pressFit);
 registerEntry(superbike);
+registerEntry(fighterJet);
+registerEntry(formulaCar);

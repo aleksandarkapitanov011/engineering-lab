@@ -116,13 +116,13 @@ export function createLoadingScreen(mech: Mechanism): LoadingScreen {
     const time = (now - t0) / 1000;
     // Without a size the needle creeps up on its own (never quite to the end); with one it follows it.
     const guess = 0.9 * (1 - Math.exp(-time / 3));
-    let target = done ? 1 : Math.max(real * 0.95, total ? 0 : guess);
+    let target = Math.max(real * 0.95, total ? 0 : guess);
     // A rider blipping the throttle while waiting: small revs on top, fading out near the end.
     if (!done && !reduced) target += (0.035 + 0.02 * Math.sin(time * 1.7)) * Math.max(0, Math.sin(time * 5.3)) * (1 - shown);
     // A sprung needle: quick, with a little overshoot.
-    const k = done ? 120 : 60;
+    const k = 60;
     vel += (k * (target - shown) - 2 * Math.sqrt(k) * 0.75 * vel) * dt;
-    shown = Math.min(1.02, Math.max(0, shown + vel * dt));
+    shown = done ? 1 : Math.min(1.02, Math.max(0, shown + vel * dt));
     const v = Math.min(1, shown);
     needle.style.transform = `rotate(${(SPAN * v + A0 + 90).toFixed(2)}deg)`;
     fill.style.strokeDashoffset = String(1 - v);
@@ -131,12 +131,12 @@ export function createLoadingScreen(mech: Mechanism): LoadingScreen {
     percent.textContent = String(pct);
     gear.textContent = v < 0.04 ? 'N' : String(Math.min(6, 1 + Math.floor(v * 6)));
     dialBox.classList.toggle('red', v > 12 / MAX);
-    if (done && shown >= 0.995) {
+    if (done) {
       const then = done;
       done = null;
       stop();
-      // Let the full dial show for a moment before the heavy scene build takes the main thread.
-      window.setTimeout(then, reduced ? 0 : 220);
+      // (The full dial is painted, then the scene is built: nobody waits for the needle.)
+      window.setTimeout(then);
       return;
     }
     raf = requestAnimationFrame(frame);

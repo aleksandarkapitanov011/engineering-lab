@@ -16,15 +16,17 @@ const deg = Math.PI / 180;
 /** Crank radius (stroke 53.5 mm), con rod length, piston pin to crown, bore radius. */
 export const CRANK_R = 26.75;
 export const ROD = 95;
-const COMP = 24;
+/** The con rod's shape (its stress analysis, stressParts.ts, meshes the same): the eyes are rings of radius R and half section a (in the plane) × c (across), the shank goes from half width w0 at y0 to w1 at y1, `depth` thick. */
+export const ROD_SHAPE = { big: { R: 24.8, a: 5.5, c: 8.8 }, small: { R: 12.5, a: 3.6, c: 8.64 }, shank: { w0: 9, y0: 24, w1: 6, y1: ROD - 9, depth: 18 } };
+export const COMP = 24;
 export const BORE_R = 40.5;
 /** From the crank axis to the face of the head, and to the face of the valves. */
-const DECK = 148;
+export const DECK = 148;
 const VALVE_A = 150;
 /** Valve layout: face off the bore axis, stem tilt, stem length, cam base radius and lift. */
 const VALVE_B = 18;
 const VALVE_TILT = 12 * deg;
-const VALVE_L = 68;
+export const VALVE_L = 68;
 const CAM_RB = 14;
 const CAM_LIFT = 10;
 /** Half the opening of a cam lobe, in cam degrees (260° of crank). */
@@ -35,7 +37,7 @@ const SPRING_TOP = 58;
 type Bank = 'F' | 'R';
 const BANK_ANGLE: Record<Bank, number> = { F: 42 * deg, R: 132 * deg };
 /** The crank pins: angle in the crank and position across the bike. */
-const PINS = { A: { phi: 42 * deg, z: -50 }, B: { phi: 112 * deg, z: 50 } };
+export const PINS = { A: { phi: 42 * deg, z: -50 }, B: { phi: 112 * deg, z: 50 } };
 
 interface Cyl {
   bank: Bank;
@@ -53,17 +55,17 @@ export const CYLS: Cyl[] = [
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 /** Up the bore of a bank. */
-const axis = (b: Bank): THREE.Vector3 => V(Math.cos(BANK_ANGLE[b]), Math.sin(BANK_ANGLE[b]), 0);
+export const boreAxis = (b: Bank): THREE.Vector3 => V(Math.cos(BANK_ANGLE[b]), Math.sin(BANK_ANGLE[b]), 0);
 /** Across the bore, towards the middle of the V (the intake side). */
 const inward = (b: Bank): THREE.Vector3 => {
   const a = BANK_ANGLE[b] + (b === 'F' ? 90 : -90) * deg;
   return V(Math.cos(a), Math.sin(a), 0);
 };
-type Kind = 'I' | 'E';
+export type Kind = 'I' | 'E';
 /** Valve axis (from the face out to the tappet) and the middle of its face. */
-const valveAxis = (b: Bank, k: Kind): THREE.Vector3 =>
-  axis(b).multiplyScalar(Math.cos(VALVE_TILT)).addScaledVector(inward(b), (k === 'I' ? 1 : -1) * Math.sin(VALVE_TILT));
-const valveFace = (b: Bank, k: Kind): THREE.Vector3 => axis(b).multiplyScalar(VALVE_A).addScaledVector(inward(b), k === 'I' ? VALVE_B : -VALVE_B);
+export const valveAxis = (b: Bank, k: Kind): THREE.Vector3 =>
+  boreAxis(b).multiplyScalar(Math.cos(VALVE_TILT)).addScaledVector(inward(b), (k === 'I' ? 1 : -1) * Math.sin(VALVE_TILT));
+export const valveFace = (b: Bank, k: Kind): THREE.Vector3 => boreAxis(b).multiplyScalar(VALVE_A).addScaledVector(inward(b), k === 'I' ? VALVE_B : -VALVE_B);
 const camCentre = (b: Bank, k: Kind): THREE.Vector3 => valveFace(b, k).addScaledVector(valveAxis(b, k), VALVE_L + 4 + CAM_RB);
 /** Crank angle of full lift: exhaust 110° before the overlap TDC, intake 110° after it. */
 const peak = (c: Cyl, k: Kind): number => c.fire + (k === 'E' ? 250 : 470) * deg;
@@ -134,6 +136,9 @@ export const gear = (z: number, r: number, depth: number, z0: number, z1: number
 
 // ------------------------------------------------------------------ crankshaft
 
+/** The crankshaft's journals and webs (mm), for its stress analysis: radii, the counterweight's arc (half angle), the webs and pins either side of a throw's middle, the ends of the main journals. */
+export const CRANK_SHAPE = { main: 21, pin: 19, lobe: 27, cw: 52, cwHalf: 68 * deg, web: [21, 31], journals: [[-118, -81], [-19, 19]] } as const;
+
 /**
  * Crank web: a lobe round the pin and a counterweight opposite it. The counterweight turns just under the
  * pistons' skirts at the bottom of their stroke (54.25 mm out) and the liners' ends; its bevel stays within
@@ -141,7 +146,7 @@ export const gear = (z: number, r: number, depth: number, z0: number, z1: number
  */
 function web(phi: number, z0: number, z1: number): THREE.BufferGeometry {
   const s = new THREE.Shape();
-  const cw = 52;
+  const cw = CRANK_SHAPE.cw;
   const n = 18;
   for (let i = 0; i <= n; i++) {
     const a = phi + 112 * deg + (i / n) * 136 * deg;
@@ -241,19 +246,20 @@ export function pistons(k: MaterialKit): THREE.Group {
     const r = new THREE.Group();
     r.name = `rod${i}`;
     const shank = new THREE.Shape();
-    shank.moveTo(-9, 24); // from inside the big end, clear of the pin
-    shank.lineTo(9, 24);
-    shank.lineTo(6, ROD - 9);
-    shank.lineTo(-6, ROD - 9);
+    const { big, small, shank: q } = ROD_SHAPE;
+    shank.moveTo(-q.w0, q.y0); // from inside the big end, clear of the pin
+    shank.lineTo(q.w0, q.y0);
+    shank.lineTo(q.w1, q.y1);
+    shank.lineTo(-q.w1, q.y1);
     shank.closePath();
     r.add(
       mesh(
         mergeList([
-          new THREE.ExtrudeGeometry(shank, { depth: 18, bevelEnabled: false }).translate(0, 0, -9),
+          new THREE.ExtrudeGeometry(shank, { depth: q.depth, bevelEnabled: false }).translate(0, 0, -q.depth / 2),
           // Big end (split cap with its two bolts) and small end; the big end's bore just clear of the pin.
-          new THREE.TorusGeometry(24.8, 5.5, 10, 32).scale(1, 1, 1.6),
+          new THREE.TorusGeometry(big.R, big.a, 10, 32).scale(1, 1, big.c / big.a),
           zCyl(30, -9, 9).scale(1, 0.18, 1).translate(0, -25, 0),
-          new THREE.TorusGeometry(12.5, 3.6, 8, 24).scale(1, 1, 2.4).translate(0, ROD, 0),
+          new THREE.TorusGeometry(small.R, small.a, 8, 24).scale(1, 1, small.c / small.a).translate(0, ROD, 0),
         ]),
         rodMat,
       ),
@@ -269,9 +275,17 @@ export function pistons(k: MaterialKit): THREE.Group {
   return g;
 }
 
+/** Where con rod i stands with the crank at θ (crank frame, mm): its crank pin, its piston pin, its place across the bike. */
+export function rodPlace(i: number, theta: number): { pin: [number, number]; top: [number, number]; z: number } {
+  const c = CYLS[i];
+  const u = boreAxis(c.bank).multiplyScalar(pinDistance(c, theta));
+  const a = theta + PINS[c.pin].phi;
+  return { pin: [CRANK_R * Math.cos(a), CRANK_R * Math.sin(a)], top: [u.x, u.y], z: c.z };
+}
+
 export function drivePistons(obj: THREE.Object3D, theta: number): void {
   CYLS.forEach((c, i) => {
-    const u = axis(c.bank);
+    const u = boreAxis(c.bank);
     const phi = PINS[c.pin].phi;
     const pin = V(CRANK_R * Math.cos(theta + phi), CRANK_R * Math.sin(theta + phi), 0);
     const top = u.clone().multiplyScalar(pinDistance(c, theta));
@@ -294,7 +308,7 @@ export function drivePistons(obj: THREE.Object3D, theta: number): void {
  * The liners end above the big ends of the rods as they swing, also of the rod beside on the same pin, half in
  * under the liner (the pistons' skirts leave them at the bottom of the stroke).
  */
-const LINER_END = 64;
+export const LINER_END = 64;
 
 export function cylinders(k: MaterialKit): THREE.Group {
   const liner = k.paint('#a9afb6', 0.9, 0.22); // Nikasil-coated bore: a thin skin, the block round it
@@ -302,7 +316,7 @@ export function cylinders(k: MaterialKit): THREE.Group {
   const geos: THREE.BufferGeometry[] = [];
   const gaskets: THREE.BufferGeometry[] = [];
   for (const c of CYLS) {
-    const u = axis(c.bank);
+    const u = boreAxis(c.bank);
     const at = V(0, 0, c.z);
     geos.push(
       along(
@@ -332,7 +346,7 @@ const CAMS: { bank: Bank; kind: Kind }[] = [
   { bank: 'R', kind: 'I' },
   { bank: 'R', kind: 'E' },
 ];
-const VALVE_DZ = 17;
+export const VALVE_DZ = 17;
 
 /** Cam lobe pointing along local +x. */
 function lobe(z0: number, z1: number): THREE.BufferGeometry {
@@ -375,7 +389,7 @@ export interface Room {
 export function topEndRooms(): Room[] {
   const rooms: Room[] = [];
   for (const c of CYLS) {
-    const u = axis(c.bank);
+    const u = boreAxis(c.bank);
     const at = V(0, 0, c.z);
     rooms.push({ at, dir: u, t0: 30, t1: DECK - 6, r: BORE_R + 2 }, { at, dir: u, t0: DECK - 6, t1: DECK + 1, r: BORE_R + 10 });
     for (const kind of ['I', 'E'] as Kind[])
@@ -455,7 +469,7 @@ export function valvetrain(k: MaterialKit): THREE.Group {
       }
     }
     // Spark plug in the middle of the chamber, along the bore.
-    const u = axis(c.bank);
+    const u = boreAxis(c.bank);
     plugMetal.push(
       along(
         mergeList([

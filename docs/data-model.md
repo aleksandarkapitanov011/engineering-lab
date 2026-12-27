@@ -18,6 +18,9 @@
 | `forces` | Forces and strength: values, checks, 3D force arrows; `still` stops the model at its home pose while it is open (arrows on a part that turns) |
 | `closeUp` | Camera flies into the working zone; a live overlay; `button` and `countLabel` name the tool and its live count (default: the gear mesh) |
 | `stress` | Colours parts by stress (FEM / beam theory / Hertz); optional `note` explains its plots and `plotsTitle` heads them (default: the gear tooth models). Points of a body part come in the body frame turned with the body: a field that follows the material turns them back by `bodyAngles` |
+| `flow` | CFD: the calculated air round the mechanism at a chosen speed; `load` fetches its file, `createOverlay` draws it and gives the material the parts wear meanwhile |
+| `heat` | How parts warm up and cool down, one or more `cases` to choose from, each with its own `params`; `run(values)` gives the temperatures over time as a small map, where each point of a part sits on it (`fields[].place`), numbers, plots that follow the time and strength checks; `prepare` does the slow part once, in small steps |
+| `setup` | Setup tool: settings of the finished machine in `groups` shown one at a time, plus shared `params`; `run(values, group)` gives a verdict in words, numbers and plots, and the tool’s own `motion` shows the last `run` while the section is open (plots get the motion’s time) |
 | `mounting` | Mounting errors: body poses, a plot, live markers; `button`, `patternTitle`, `patternNote` and `patternLegend` describe a plot that is not a gear contact pattern |
 | `measure` | Measuring exercise with a micrometer; `piece` names the workpiece (“Gear” by default), `inside` makes it an inside micrometer that opens onto a bore |
 | `overload`, `fatigue` | Extra studies (`StudyDef`, one panel kind): parameters and presets, warnings, plots, checks, numbers, and `marks` that colour parts in 3D (the rest fades); `view` turns the camera, `section` opens the model cut. `mechanisms/common/study.ts` builds a whole overload study from failure modes (`overloadStudy`: a load slider, the ladder of failures, a check each, parts coloured by what happened to them) and draws a Wöhler curve (`wohlerPlot`) |
@@ -25,6 +28,7 @@
 | `toggles` | Buttons that hide groups of parts (e.g. fairings) |
 | `paint` | Colour panel that repaints the named materials |
 | `preload`, `loadingTips` | Download a model before building; tips while it loads |
+| `closer` | Detailed models of assemblies (e.g. an engine, a cockpit), each opened by a button in the Model tab |
 | `credit` | Author of a model taken from elsewhere, with a link |
 | `pro`, `featured` | Paid entry; big card on the home screen |
 | `preview`, `cover`, `coverSketch` | Catalogue picture; notebook cover photo or hand-drawn sketch |

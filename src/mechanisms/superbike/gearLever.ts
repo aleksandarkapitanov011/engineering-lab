@@ -143,6 +143,7 @@ export function splitGearLever(part: THREE.Object3D, k: MaterialKit): void {
   ];
   const free = new THREE.Mesh(new THREE.BufferGeometry(), rubber(k));
   free.name = 'quickshifter:free-lead';
+  free.userData.solo = true; // bends with the lever
   part.add(shaft, seal, rod, ...fixed, free);
   setGearLever(part, 0);
 }

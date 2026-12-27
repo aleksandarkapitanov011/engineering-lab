@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Mechanism } from '../core/types';
-import { createMaterialKit } from './materials';
+import { shippedPicture, viewPicture } from './shipped';
 import { MechanismScene } from './mechanismScene';
 import { buildInk, type InkScene } from './inkView';
 import { ORTHO_AXES, type OrthoSpec } from './orthoAxes';
@@ -28,7 +28,7 @@ interface Job {
 export function renderOrthoViews(mech: Mechanism, scaleMm: number, jobs: Job[]): void {
   const todo: Job[] = [];
   for (const j of jobs) {
-    const m = memory.get(j.key);
+    const m = memory.get(j.key) ?? shippedPicture(viewPicture(j.key));
     if (m) j.done(m);
     else todo.push(j);
   }
@@ -37,6 +37,7 @@ export function renderOrthoViews(mech: Mechanism, scaleMm: number, jobs: Job[]):
   void (mech.preload?.() ?? Promise.resolve()).then(() => requestAnimationFrame(() => {
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.debug.checkShaderErrors = import.meta.env.DEV;
     renderer.setPixelRatio(1);
     renderer.setClearColor(0x000000, 0);
     renderer.localClippingEnabled = true;
@@ -52,8 +53,7 @@ export function renderOrthoViews(mech: Mechanism, scaleMm: number, jobs: Job[]):
     const key = new THREE.DirectionalLight('#ffffff', 2.0);
     const fill = new THREE.DirectionalLight('#dfe8ff', 0.7);
     scene.add(key, fill, key.target, fill.target);
-    const kit = createMaterialKit();
-    const ms = new MechanismScene(mech, kit, true, true);
+    const ms = MechanismScene.light(mech);
     ms.update(0);
     // Model millimetres as they are: no lift onto the floor.
     ms.root.position.set(0, 0, 0);
@@ -79,9 +79,11 @@ export function renderOrthoViews(mech: Mechanism, scaleMm: number, jobs: Job[]):
       const eye = new THREE.Vector3(...ax.eye);
       const w = spec.w * S;
       const h = spec.h * S;
-      const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.1, 2000 * S * 3);
+      // Everything within `reach` of the centre is drawn: 3 m, or more for a machine larger than that (a whole jet).
+      const reach = Math.max(3000, 1.2 * Math.max(spec.w, spec.h)) * S;
+      const cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.1, 2 * reach);
       cam.up.set(...ax.up);
-      cam.position.copy(c).addScaledVector(eye, 3000 * S);
+      cam.position.copy(c).addScaledVector(eye, reach);
       cam.lookAt(c);
       cam.updateProjectionMatrix();
       // Light from above, in front and to the viewer's left, as on a hand-shaded drawing.

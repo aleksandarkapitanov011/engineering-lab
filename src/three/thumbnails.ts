@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Mechanism } from '../core/types';
 import { createMaterialKit } from './materials';
+import { picturePart } from './partCopies';
+import { shippedPicture, trayPicture } from './shipped';
 
 const cache = new Map<string, string>();
 
@@ -19,6 +21,10 @@ export async function renderThumbnails(
   partIds: string[],
   onEach: (partId: string, url: string) => void,
 ): Promise<void> {
+  for (const id of partIds) {
+    const file = shippedPicture(trayPicture(mech.id, id));
+    if (file) cache.set(`${mech.id}:${id}`, file);
+  }
   const todo = partIds.filter((id) => !cache.has(`${mech.id}:${id}`));
   for (const id of partIds) {
     const url = cache.get(`${mech.id}:${id}`);
@@ -34,6 +40,7 @@ export async function renderThumbnails(
     return;
   }
   renderer.setSize(W, H, false);
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setPixelRatio(1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -51,7 +58,7 @@ export async function renderThumbnails(
   for (const id of todo) {
     const def = mech.parts.find((p) => p.id === id);
     if (!def) continue;
-    const obj = def.build({ materials: kit });
+    const obj = picturePart(mech, def, kit);
     // Show axial parts lying horizontally (axis left-right), like on a workbench.
     if (def.body) obj.rotation.y = Math.PI / 2;
     const holder = new THREE.Group();

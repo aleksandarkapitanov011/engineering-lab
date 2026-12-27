@@ -15,10 +15,9 @@ import { playback } from '../../three/playback';
 import { aluminium, anodised, plastic, rubber, smoke } from './look';
 import { type Finish, LEVER_PIVOT, barFrame, brakeLine, clipOnBar, clipOnRing } from './clipOn';
 import { braidedHose } from './brakes';
+import { buttonScrew, place } from './fasteners';
 import { steeringDamper } from './damper';
 
-const zCyl = (r: number, z0: number, z1: number, x = 0, y = 0, seg = 28): THREE.BufferGeometry =>
-  new THREE.CylinderGeometry(r, r, Math.abs(z1 - z0), seg).rotateX(Math.PI / 2).translate(x, y, (z0 + z1) / 2);
 const xCyl = (r: number, x0: number, x1: number, y = 0, z = 0, seg = 24): THREE.BufferGeometry =>
   new THREE.CylinderGeometry(r, r, Math.abs(x1 - x0), seg).rotateZ(Math.PI / 2).translate((x0 + x1) / 2, y, z);
 const box = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry =>
@@ -133,7 +132,48 @@ function drawDash(c: HTMLCanvasElement, rpm: number, speed: number, gear: string
   g.fillText('QS', 47, 202);
 }
 
-/** The dash: housing, screen and the bracket to the fairing stay. */
+/**
+ * The stay that carries the dash, in the dash's frame (x forward out of its back, y up along it): a plate
+ * `STAY.x` mm in front of the dash's middle, bolted at its foot to a boss on top of the frame's steering head.
+ * The dash sits on it on four rubber mounts, and two arms go on forward to hold the rear rim of the air duct,
+ * which lies `STAY.duct` mm out, parallel to the dash.
+ */
+const STAY = { x: 37, t: 5, duct: 68, foot: -80 };
+const DASH_MOUNTS: [number, number][] = [[-52, 8], [52, 8], [-30, -34], [30, -34]];
+const DUCT_ARMS: [number, number][] = [[-52, -10], [52, -10]];
+
+function dashStay(k: MaterialKit): THREE.Mesh[] {
+  // The plate, drawn from the front as (z, y): two ears at the top, a waist down to the foot, a lightening window.
+  const half: [number, number][] = [[20, STAY.foot + 8], [20, -56], [41, -38], [62, -16], [62, 14], [56, 20], [42, 20], [30, 4]];
+  const plate = new THREE.Shape([...half, ...half.map(([z, y]): [number, number] => [-z, y]).reverse()].map(([z, y]) => new THREE.Vector2(z, y)));
+  plate.holes.push(new THREE.Path([[-24, -8], [24, -8], [18, -28], [10, -48], [-10, -48], [-18, -28]].map(([z, y]) => new THREE.Vector2(z, y))));
+  const front = STAY.x + STAY.t / 2;
+  const back = STAY.x - STAY.t / 2;
+  const dashBack = DASH.d / 2;
+  const ahead = new THREE.Vector3(1, 0, 0);
+  // The boss it is bolted to, let 3…8 mm into the casting so that it stands on its curved top all along.
+  const boss = box(12, 28, 44, back - 6, STAY.foot + 14, 0);
+  const metal = [extrudeCentered(plate, STAY.t, { bevel: 0.8 }).rotateY(Math.PI / 2).translate(STAY.x, 0, 0), boss];
+  const mounts: THREE.BufferGeometry[] = [];
+  const screws: THREE.BufferGeometry[] = [];
+  const screw = (d: number, x: number, y: number, z: number): void => {
+    screws.push(...buttonScrew(d).map((b) => place(b, new THREE.Vector3(x, y, z), ahead)));
+  };
+  for (const [z, y] of DASH_MOUNTS) {
+    mounts.push(xCyl(7.5, dashBack - 0.5, back, y, z, 20));
+    screw(5, front, y, z);
+  }
+  for (const [z, y] of DUCT_ARMS) {
+    metal.push(xCyl(5, front - 0.5, STAY.duct - 7, y, z, 16));
+    mounts.push(xCyl(8, STAY.duct - 7, STAY.duct + 1, y, z, 20)); // a rubber foot on the duct's rim
+  }
+  for (const z of [-11, 11]) screw(6, front, STAY.foot + 21, z);
+  const out = [new THREE.Mesh(merge(metal), aluminium(k)), new THREE.Mesh(merge(mounts), rubber(k)), new THREE.Mesh(merge(screws), k.darkSteel())];
+  out.forEach((m, i) => (m.name = ['dash-stay', 'dash-mounts', 'dash-screws'][i]));
+  return out;
+}
+
+/** The dash: housing, screen and the stay that holds it on the frame. */
 function dash(k: MaterialKit): THREE.Group {
   const g = new THREE.Group();
   g.name = 'dash';
@@ -156,8 +196,7 @@ function dash(k: MaterialKit): THREE.Group {
   const caseGeo = extrudeCentered(shape, DASH.d, { bevel: 5, curveSegments: 8 }).rotateY(Math.PI / 2);
   const hood = box(18, 6, DASH.w - 8, -DASH.d / 2 - 8, DASH.h / 2 - 2, 0);
   const bezel = box(3, SCREEN.h + 10, SCREEN.w + 10, -DASH.d / 2 - 1, -2, 0);
-  const bracket = [zCyl(6, -60, 60, DASH.d / 2 + 6, -DASH.h / 2 + 18, 12), xCyl(5, DASH.d / 2, DASH.d / 2 + 30, -DASH.h / 2 + 18, -46, 10), xCyl(5, DASH.d / 2, DASH.d / 2 + 30, -DASH.h / 2 + 18, 46, 10)];
-  g.add(new THREE.Mesh(merge([caseGeo, hood, bezel]), plastic(k)), new THREE.Mesh(merge(bracket), aluminium(k)));
+  g.add(new THREE.Mesh(merge([caseGeo, hood, bezel]), plastic(k)), ...dashStay(k));
   // Screen: lit, so not shaded; in the assembly game's ghost kit it is a ghost like the rest.
   const ghost = k.steel() === k.steel() ? k.steel() : null;
   const canvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;

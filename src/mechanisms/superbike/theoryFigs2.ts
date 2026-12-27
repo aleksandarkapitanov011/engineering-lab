@@ -43,10 +43,10 @@ import {
 import { PIVOT } from './swingarm';
 import { BLUE, INK, ORANGE, P, PENCIL, RED, STROKES, T, bike, cycleDeg, deg, halo, line, pathOf, pin, setLine, smooth, text, turn } from './theoryFigs';
 
-const BG = '#fffdf6';
+export const BG = '#fffdf6';
 
 /** A paper panel behind overlay graphics, so they read over the 3D picture. */
-const panel = (o: SVGSVGElement, x: number, y: number, w: number, h: number): SVGRectElement =>
+export const panel = (o: SVGSVGElement, x: number, y: number, w: number, h: number): SVGRectElement =>
   svg('rect', { x, y, width: w, height: h, rx: 5, fill: BG, opacity: 0.9, stroke: PENCIL, 'stroke-width': 0.6 }, o);
 
 /** Flat ring (mm) between radii r0 and r1, from z0 to z1. */
@@ -60,7 +60,7 @@ function ringGeo(r0: number, r1: number, z0: number, z1: number): THREE.BufferGe
 }
 
 /** The part's own group (in mm) inside its wrapper. */
-const partGroup = (w: THREE.Object3D): THREE.Object3D => w.children[0].children[0];
+export const partGroup = (w: THREE.Object3D): THREE.Object3D => w.children[0].children[0];
 
 // ------------------------------------------------------------------ Fig. 7 – the clutch
 

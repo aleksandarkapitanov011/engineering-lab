@@ -2,7 +2,8 @@
  * Linear 2D finite element solver: plane stress, constant-strain triangles (CST).
  *
  *   K·u = f,  K = Σ t·A·Bᵀ·D·B      (sparse, assembled in CSR form)
- *   solved with Jacobi-preconditioned conjugate gradients;
+ *   solved with Jacobi-preconditioned conjugate gradients (`solvePlaneStress`), or directly by K = L·D·Lᵀ
+ *   (`holdPlate`: worked out once, then every load on the same part takes a few milliseconds);
  *   fixed degrees of freedom are handled by projection (u = 0 there).
  *
  * Units: mm, N, MPa.
@@ -13,6 +14,8 @@ export interface Mesh2D {
   y: Float64Array;
   /** Node indices, 3 per triangle. */
   tri: Int32Array;
+  /** Thickness of each triangle (mm), where the part is not equally thick all over; none: the material's `t`. */
+  depth?: Float64Array;
 }
 
 export interface Material2D {
@@ -92,7 +95,7 @@ function assemble(mesh: Mesh2D, mat: Material2D): Csr {
       for (let j = 0; j < 6; j++) {
         let kij = 0;
         for (let k = 0; k < 3; k++) kij += B[k * 6 + i] * DB[k * 6 + j];
-        kij *= mat.t * a;
+        kij *= (mesh.depth?.[e] ?? mat.t) * a;
         row.set(dofs[j], (row.get(dofs[j]) ?? 0) + kij);
       }
     }
@@ -190,6 +193,12 @@ export function solvePlaneStress(mesh: Mesh2D, mat: Material2D, fixedDofs: Itera
     for (let i = 0; i < nDof; i++) p[i] = z[i] + beta * p[i];
   }
 
+  return { u, ...stresses(mesh, mat, u), iterations: it, converged };
+}
+
+/** The stresses that go with the displacements u. */
+export function stresses(mesh: Mesh2D, mat: Material2D, u: Float64Array): Omit<FemResult, 'u' | 'iterations' | 'converged'> {
+  const nNode = mesh.x.length;
   // Element stresses.
   const nEl = mesh.tri.length / 3;
   const D = dMatrix(mat);
@@ -218,7 +227,210 @@ export function solvePlaneStress(mesh: Mesh2D, mat: Material2D, fixedDofs: Itera
     }
   }
   for (let i = 0; i < nNode; i++) if (weight[i] > 0) nodalVm[i] /= weight[i];
-  return { u, sx, sy, txy, vm, nodalVm, iterations: it, converged };
+  return { sx, sy, txy, vm, nodalVm };
+}
+
+/**
+ * Stresses of a plate whose places want to grow by different amounts (e.g. it is warmer here than there): `free` is
+ * the strain each node would have on its own (α·ΔT). Held as in `held`; the held displacements should only keep it from
+ * drifting if it is free. `loads`: forces on its nodes besides.
+ */
+export function solveSwollen(held: HeldPlate, mesh: Mesh2D, mat: Material2D, free: ArrayLike<number>, loads: { node: number; fx: number; fy: number }[] = []): FemResult {
+  const f = new Float64Array(mesh.x.length * 2);
+  for (const l of loads) {
+    f[2 * l.node] += l.fx;
+    f[2 * l.node + 1] += l.fy;
+  }
+  const nEl = mesh.tri.length / 3;
+  const push = new Float64Array(nEl);
+  for (let e = 0; e < nEl; e++) {
+    const { b, c, n } = elementGeometry(mesh, e);
+    // The stress that would keep the element from growing.
+    push[e] = (mat.E / (1 - mat.nu)) * ((free[n[0]] + free[n[1]] + free[n[2]]) / 3);
+    const t = mesh.depth ? mesh.depth[e] : mat.t;
+    for (let i = 0; i < 3; i++) {
+      f[2 * n[i]] += (push[e] * t * b[i]) / 2;
+      f[2 * n[i] + 1] += (push[e] * t * c[i]) / 2;
+    }
+  }
+  const r = held.solve(f);
+  const weight = new Float64Array(mesh.x.length);
+  r.nodalVm.fill(0);
+  for (let e = 0; e < nEl; e++) {
+    const { a, n } = elementGeometry(mesh, e);
+    const [x, y, xy] = [(r.sx[e] -= push[e]), (r.sy[e] -= push[e]), r.txy[e]];
+    r.vm[e] = Math.sqrt(x * x - x * y + y * y + 3 * xy * xy);
+    for (const i of n) {
+      r.nodalVm[i] += r.vm[e] * a;
+      weight[i] += a;
+    }
+  }
+  for (let i = 0; i < weight.length; i++) if (weight[i] > 0) r.nodalVm[i] /= weight[i];
+  return r;
+}
+
+/** Order of the nodes that keeps neighbours close to each other (reverse Cuthill–McKee): a slim matrix. */
+function slimOrder(mesh: Mesh2D): Int32Array {
+  const n = mesh.x.length;
+  const { tri } = mesh;
+  const start = new Int32Array(n + 1);
+  for (let k = 0; k < tri.length; k++) start[tri[k] + 1] += 2;
+  for (let i = 0; i < n; i++) start[i + 1] += start[i];
+  const next = start.slice(0, n);
+  const near = new Int32Array(start[n]);
+  for (let e = 0; e < tri.length; e += 3)
+    for (let k = 0; k < 3; k++) {
+      const c = tri[e + k];
+      near[next[c]++] = tri[e + ((k + 1) % 3)];
+      near[next[c]++] = tri[e + ((k + 2) % 3)];
+    }
+  const order = new Int32Array(n);
+  const seen = new Uint8Array(n);
+  /** Lists what hangs together with `from`, nearest first, from place `at` of the order on; returns its end. */
+  const spread = (from: number, at: number): number => {
+    let end = at;
+    order[end++] = from;
+    seen[from] = 1;
+    for (let q = at; q < end; q++) {
+      const c = order[q];
+      const first = end;
+      for (let k = start[c]; k < start[c + 1]; k++)
+        if (!seen[near[k]]) {
+          seen[near[k]] = 1;
+          order[end++] = near[k];
+        }
+      order.subarray(first, end).sort((a, b) => start[a + 1] - start[a] - (start[b + 1] - start[b]));
+    }
+    return end;
+  };
+  for (let i = 0, at = 0; i < n; i++) {
+    if (seen[i]) continue;
+    // Twice from the far end: starting at a tip of the part keeps the fronts short.
+    let from = i;
+    for (let pass = 0; pass < 2; pass++) {
+      const end = spread(from, at);
+      from = order[end - 1];
+      for (let q = at; q < end; q++) seen[order[q]] = 0;
+    }
+    at = spread(from, at);
+  }
+  return order.reverse();
+}
+
+/** A meshed, held part, ready to be loaded: `solve` takes a few milliseconds a load. */
+export interface HeldPlate {
+  solve(load: Float64Array): FemResult;
+}
+
+/**
+ * The direct way to the same solution: K = L·D·Lᵀ is worked out once and every load after that is quick. A generator,
+ * so that a page can do it bit by bit; `holdPlate` does it at once. The rows are kept from their first number to the
+ * diagonal (the rest stays zero in L too).
+ */
+export function* holdPlateInSteps(mesh: Mesh2D, mat: Material2D, fixedDofs: Iterable<number>): Generator<void, HeldPlate> {
+  const nNode = mesh.x.length;
+  const nDof = nNode * 2;
+  const nEl = mesh.tri.length / 3;
+  const place = new Int32Array(nNode);
+  slimOrder(mesh).forEach((node, i) => (place[node] = i));
+  yield;
+  const row = (dof: number): number => 2 * place[dof >> 1] + (dof & 1);
+  const fixed = new Uint8Array(nDof);
+  for (const d of fixedDofs) fixed[row(d)] = 1;
+  // Where each row begins, and where its numbers lie: value (i, j) at at[i] + j.
+  const first = Int32Array.from({ length: nDof }, (_, i) => i & ~1);
+  for (let e = 0; e < nEl; e++) {
+    const low = 2 * Math.min(place[mesh.tri[3 * e]], place[mesh.tri[3 * e + 1]], place[mesh.tri[3 * e + 2]]);
+    for (let k = 0; k < 3; k++) {
+      const r = 2 * place[mesh.tri[3 * e + k]];
+      if (low < first[r]) first[r] = first[r + 1] = low;
+    }
+  }
+  const at = new Int32Array(nDof);
+  let size = 0;
+  for (let i = 0; i < nDof; i++) {
+    at[i] = size - first[i];
+    size += i - first[i] + 1;
+  }
+  const A = new Float64Array(size);
+  const D = dMatrix(mat);
+  const g = new Float64Array(6);
+  const dofs = new Int32Array(6);
+  for (let e = 0; e < nEl; e++) {
+    const { a, b, c, n } = elementGeometry(mesh, e);
+    if (a <= 1e-12) continue;
+    const s = (mesh.depth?.[e] ?? mat.t) / (4 * a);
+    for (let k = 0; k < 3; k++) {
+      g[2 * k] = b[k];
+      g[2 * k + 1] = c[k];
+      dofs[2 * k] = 2 * place[n[k]];
+      dofs[2 * k + 1] = 2 * place[n[k]] + 1;
+    }
+    for (let p = 0; p < 3; p++)
+      for (let q = 0; q < 3; q++) {
+        const [bp, cp, bq, cq] = [g[2 * p], g[2 * p + 1], g[2 * q], g[2 * q + 1]];
+        const add = (i: number, j: number, v: number): void => {
+          if (j <= i && !fixed[i] && !fixed[j]) A[at[i] + j] += v * s;
+        };
+        add(dofs[2 * p], dofs[2 * q], D[0] * bp * bq + D[8] * cp * cq);
+        add(dofs[2 * p], dofs[2 * q + 1], D[1] * bp * cq + D[8] * cp * bq);
+        add(dofs[2 * p + 1], dofs[2 * q], D[1] * cp * bq + D[8] * bp * cq);
+        add(dofs[2 * p + 1], dofs[2 * q + 1], D[4] * cp * cq + D[8] * bp * bq);
+      }
+  }
+  for (let i = 0; i < nDof; i++) if (fixed[i] || !(A[at[i] + i] > 0)) A[at[i] + i] = 1;
+  yield;
+  // L (with ones on the diagonal, not kept) under the diagonal, D on it.
+  for (let i = 0; i < nDof; i++) {
+    const ai = at[i];
+    const fi = first[i];
+    for (let j = fi + 1; j < i; j++) {
+      const aj = at[j];
+      let sum = A[ai + j];
+      for (let k = Math.max(fi, first[j]); k < j; k++) sum -= A[ai + k] * A[aj + k];
+      A[ai + j] = sum;
+    }
+    let d = A[ai + i];
+    for (let k = fi; k < i; k++) {
+      const v = A[ai + k];
+      const l = v / A[at[k] + k];
+      A[ai + k] = l;
+      d -= v * l;
+    }
+    A[ai + i] = d;
+    if (i % 64 === 63) yield;
+  }
+  return {
+    solve(load) {
+      const x = new Float64Array(nDof);
+      for (let i = 0; i < nDof; i++) x[row(i)] = load[i];
+      for (let i = 0; i < nDof; i++) {
+        if (fixed[i]) {
+          x[i] = 0;
+          continue;
+        }
+        let sum = x[i];
+        for (let k = first[i]; k < i; k++) sum -= A[at[i] + k] * x[k];
+        x[i] = sum;
+      }
+      for (let i = 0; i < nDof; i++) x[i] /= A[at[i] + i];
+      for (let i = nDof - 1; i > 0; i--) {
+        const v = x[i];
+        if (v) for (let k = first[i]; k < i; k++) x[k] -= A[at[i] + k] * v;
+      }
+      const u = new Float64Array(nDof);
+      for (let i = 0; i < nDof; i++) u[i] = x[row(i)];
+      return { u, ...stresses(mesh, mat, u), iterations: 1, converged: u.every(Number.isFinite) };
+    },
+  };
+}
+
+export function holdPlate(mesh: Mesh2D, mat: Material2D, fixedDofs: Iterable<number>): HeldPlate {
+  const steps = holdPlateInSteps(mesh, mat, fixedDofs);
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
 }
 
 /** Structured mesh of a rectangle [0, w] × [0, h] with nx × ny cells, two triangles per cell. */

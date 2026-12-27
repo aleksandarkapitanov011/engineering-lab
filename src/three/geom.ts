@@ -28,6 +28,71 @@ export function creased(geo: THREE.BufferGeometry, angleDeg = 35): THREE.BufferG
 }
 
 /**
+ * The same surface with every vertex stored once: corners that are equal in all their attributes (position,
+ * normal, uv, colour – bit for bit) are shared through an index. Nothing moves and no edge is softened; the
+ * graphics card has about a third of the vertices to store and to work through. Returns the geometry itself
+ * when it is indexed already or not made of plain float attributes.
+ */
+export function weld(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const attrs = Object.entries(geo.attributes) as [string, THREE.BufferAttribute][];
+  const count = geo.attributes.position?.count ?? 0;
+  const plain = attrs.every(([, a]) => a.isBufferAttribute && a.array instanceof Float32Array && a.count === count);
+  if (geo.index || !count || !plain || Object.keys(geo.morphAttributes).length) return geo;
+  // The attributes' bits, to compare numbers exactly.
+  const bits = attrs.map(([, a]) => ({ size: a.itemSize, u: new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length) }));
+  let slots = 1;
+  while (slots < count * 2) slots *= 2;
+  const table = new Int32Array(slots).fill(-1); // slot → number of the kept vertex
+  const kept = new Uint32Array(count); // number of the kept vertex → its corner in `geo`
+  const index = new Uint32Array(count);
+  let n = 0;
+  for (let i = 0; i < count; i++) {
+    let hash = 2166136261;
+    for (const { size, u } of bits)
+      for (let c = i * size; c < (i + 1) * size; c++) {
+        hash = Math.imul(hash ^ u[c], 16777619);
+        hash ^= hash >>> 15;
+      }
+    let slot = hash & (slots - 1);
+    for (;;) {
+      const v = table[slot];
+      if (v < 0) {
+        table[slot] = n;
+        kept[n] = i;
+        index[i] = n++;
+        break;
+      }
+      const j = kept[v];
+      let same = true;
+      for (let b = 0; same && b < bits.length; b++) {
+        const { size, u } = bits[b];
+        for (let c = 0; same && c < size; c++) same = u[j * size + c] === u[i * size + c];
+      }
+      if (same) {
+        index[i] = v;
+        break;
+      }
+      slot = (slot + 1) & (slots - 1);
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.name = geo.name;
+  for (const [name, a] of attrs) {
+    const size = a.itemSize;
+    const arr = new Float32Array(n * size);
+    for (let v = 0; v < n; v++) for (let c = 0; c < size; c++) arr[v * size + c] = a.array[kept[v] * size + c];
+    out.setAttribute(name, new THREE.BufferAttribute(arr, size, a.normalized));
+  }
+  // (65535 is not a vertex but the "restart" mark in a 16 bit index.)
+  out.setIndex(new THREE.BufferAttribute(n < 65535 ? new Uint16Array(index) : index, 1));
+  for (const g of geo.groups) out.addGroup(g.start, g.count, g.materialIndex);
+  out.setDrawRange(geo.drawRange.start, geo.drawRange.count);
+  out.userData = { ...geo.userData };
+  geo.dispose();
+  return out;
+}
+
+/**
  * Solid of revolution from a profile of [radius, z] points, traversed counter-clockwise in the (r, z)
  * plane (solid on the left). Each edge becomes its own lathe so steps and shoulders keep hard edges.
  * `skip(i)` lets the caller leave out edge i (e.g. where a keyway extrusion replaces it).

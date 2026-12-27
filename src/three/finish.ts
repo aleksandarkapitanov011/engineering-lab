@@ -7,6 +7,7 @@
  * Cheap on purpose: two or three value-noise lookups per pixel, no textures, no post-processing.
  */
 import type * as THREE from 'three';
+import { Vector3, Vector4 } from 'three';
 
 export interface Finish {
   /** Wavelength of the grain (mm) and its strength in the normal (0…1). */
@@ -104,40 +105,47 @@ vec3 finBump(vec3 n, float h, float k) {
  * geometry's own coordinates (1 for parts built in mm; an imported model has its own units).
  */
 export function withFinish<M extends THREE.MeshStandardMaterial>(mat: M, f: Finish, scale = 1): M {
-  const num = (v: number): string => v.toFixed(4);
+  // The numbers are uniforms, not part of the text: all the finishes of one kind share a shader, and a phone has a
+  // fraction of them to compile.
+  const uniforms = {
+    finScale: { value: scale },
+    finSize: { value: new Vector3(f.grain, f.blotch, f.weave ?? 1) },
+    finAmount: { value: new Vector4(f.bump, f.rough, f.tint, f.peel ?? 0) },
+  };
   mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFinishPos;\nvarying vec3 vFinishNormal;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvFinishPos = position * ${num(scale)};\nvFinishNormal = objectNormal;`);
+      .replace('#include <common>', '#include <common>\nuniform float finScale;\nvarying vec3 vFinishPos;\nvarying vec3 vFinishNormal;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvFinishPos = position * finScale;\nvFinishNormal = objectNormal;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vFinishNormal;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nuniform vec3 finSize;\nuniform vec4 finAmount;\nvarying vec3 vFinishNormal;\n${NOISE}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        float finB = finNoise(vFinishPos / ${num(f.blotch)}) * 0.65 + finNoise(vFinishPos / ${num(f.blotch * 0.37)}) * 0.35;
-        diffuseColor.rgb *= 1.0 + (finB - 0.5) * ${num(2 * f.tint)};`,
+        float finB = finNoise(vFinishPos / finSize.y) * 0.65 + finNoise(vFinishPos / (finSize.y * 0.37)) * 0.35;
+        diffuseColor.rgb *= 1.0 + (finB - 0.5) * 2.0 * finAmount.z;`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor + (finB - 0.5) * ${num(2 * f.rough)}, 0.03, 1.0);`,
+        roughnessFactor = clamp(roughnessFactor + (finB - 0.5) * 2.0 * finAmount.y, 0.03, 1.0);`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
         {
-          vec3 gp = vFinishPos / ${num(f.grain)};
+          vec3 gp = vFinishPos / finSize.x;
           // Fade the grain out where one wavelength is smaller than about two pixels (no shimmer at a distance).
           float px = length(fwidth(gp));
           float fade = 1.0 - smoothstep(0.25, 0.6, px);
           if (fade > 0.0) {
             float g = finNoise(gp) * 0.7 + finNoise(gp * 2.3) * 0.3;
-            normal = finBump(normal, g * ${num(f.grain)}, ${num(f.bump)} * fade);
+            normal = finBump(normal, g * finSize.x, finAmount.x * fade);
           }
         }`,
       );
     if (f.weave) {
-      const w = num(f.weave);
+      const w = 'finSize.z';
       sh.fragmentShader = sh.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -167,16 +175,17 @@ export function withFinish<M extends THREE.MeshStandardMaterial>(mat: M, f: Fini
         `#include <clearcoat_normal_fragment_maps>
         #ifdef USE_CLEARCOAT
         {
-          vec3 cp = vFinishPos / ${num(f.grain * 1.6)};
+          vec3 cp = vFinishPos / (finSize.x * 1.6);
           float cfade = 1.0 - smoothstep(0.25, 0.6, length(fwidth(cp)));
-          if (cfade > 0.0) clearcoatNormal = finBump(clearcoatNormal, finNoise(cp) * ${num(f.grain * 1.6)}, ${num(f.peel)} * cfade);
+          if (cfade > 0.0) clearcoatNormal = finBump(clearcoatNormal, finNoise(cp) * finSize.x * 1.6, finAmount.w * cfade);
         }
         #endif`,
       );
     }
   };
-  // A woven surface keeps its pattern in the light view too (lite.ts): the weave is what the part is made of.
-  if (f.weave) mat.userData.finish = { finish: f, scale };
-  mat.customProgramCacheKey = () => `finish:${num(scale)}:${f.grain}:${f.bump}:${f.blotch}:${f.rough}:${f.tint}:${f.peel ?? 0}:${f.weave ?? 0}`;
+  // (For the light look, lite.ts, and to write the material to a file, partsPack.ts.)
+  mat.userData.finish = { finish: f, scale };
+  const key = `finish:${f.peel ? 1 : 0}${f.weave ? 1 : 0}`;
+  mat.customProgramCacheKey = () => key;
   return mat;
 }

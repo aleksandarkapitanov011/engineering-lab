@@ -16,11 +16,7 @@ import type { Mechanism, Preview3D } from '../core/types';
 import { createMaterialKit } from './materials';
 import { createCinematicKit, studioEnvironment } from './cinematic';
 import { MechanismScene } from './mechanismScene';
-import shipped from './pictures.json';
-
-const PICTURES = shipped as Record<string, string>;
-/** Dev: render every picture again and send it to the picture studio (see above). */
-const REGEN = import.meta.env.DEV && typeof location !== 'undefined' && /[?&]pictures=regen\b/.test(location.search);
+import { REGEN, shippedPicture } from './shipped';
 
 /**
  * Bump when the way pictures are drawn changes. Changes to the models themselves need no bump: the key also
@@ -92,6 +88,7 @@ function setup(): { renderer: THREE.WebGLRenderer; scene: THREE.Scene } {
   if (renderer && scene) return { renderer, scene };
   const canvas = document.createElement('canvas');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setPixelRatio(1);
   renderer.setSize(W, H, false);
   renderer.setClearColor(0x000000, 0);
@@ -265,9 +262,9 @@ function pump(): void {
  */
 export function thumbnail(id: string, preview: Preview3D, done: (url: string) => void, size: ThumbSize = { w: W, h: H }): boolean {
   if (size.studio) id = `studio:${id}`;
-  const file = REGEN ? undefined : PICTURES[id];
+  const file = shippedPicture(id);
   if (file) {
-    done(`${import.meta.env.BASE_URL}pictures/${file}`);
+    done(file);
     return true;
   }
   const url = REGEN ? null : cached(id);

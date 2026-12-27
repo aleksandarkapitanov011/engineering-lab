@@ -25,7 +25,7 @@ import { topEndRooms } from './engine';
 
 export const CREDIT = {
   author: 'ROY',
-  authorUrl: 'https://sketchfab.com/roy.gearloft.in',
+  source: 'https://sketchfab.com/3d-models/ducati-panigale-v4-47f87e3d70f644289e34cbff91255d0c',
   license: 'CC BY 4.0',
   licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
 };
@@ -321,6 +321,8 @@ const PART_LOOKS: Record<string, Record<string, Look>> = {
     'glass.005': { color: '#eef4ff', opacity: 0.14 },
     'Material.027': { color: '#3b4048', metalness: 1, roughness: 0.14 },
     hard_plastic_black: { color: '#08090b', metalness: 0.4, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05 },
+    // The ram-air duct seen through the screen: matt black moulding (bare gold metal in the file).
+    'Material.028': { color: '#141518', metalness: 0, roughness: 0.58, clearcoat: 0 },
   },
 };
 
@@ -355,40 +357,6 @@ function half(mesh: THREE.Mesh, left: boolean): THREE.BufferGeometry {
 
 /** Parts in carbon fibre: their file colour gives way to a 2×2 twill under a clear coat (look.ts, FINISHES.carbon). */
 const CARBON_PARTS = new Set(['fender']);
-
-/** Parts seen from outside: what the card picture and the cover photo show. */
-const OUTSIDE = ['frame', 'engine', 'exhaust', 'radiator', 'swingarm', 'shock', 'wheelR', 'fork', 'wheelF', 'fender', 'bars', 'rearsets', 'tank', 'tail', 'seat', 'nose', 'screen', 'sideL', 'sideR', 'belly'];
-
-/**
- * Light build of the whole bike for still pictures: the outside parts only, in their own materials without the
- * surface finish (a handful of shaders to compile in the picture renderer, not the scene's dozens).
- */
-export function bikePreview(): THREE.Group {
-  if (!meshes) throw new Error('Superbike model is not loaded (call loadBike first)');
-  const g = new THREE.Group();
-  for (const id of OUTSIDE) {
-    const part = new THREE.Group();
-    part.name = id;
-    for (const { geometry, material: src } of mergedPart(id)) {
-      const material = src.clone();
-      const look = PART_LOOKS[id]?.[src.name];
-      if (look) material.setValues(look);
-      if (CARBON_PARTS.has(id)) material.setValues(CARBON_LOOK);
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.name = `${id}:${src.name}`; // as in bikePart
-      part.add(mesh);
-    }
-    // The wheels sit on their tyres' middle across the bike, as in the scene (see bikePart).
-    const tyres = part.children.filter((m) => ((m as THREE.Mesh).material as THREE.Material).name === 'rubber_tyre');
-    if (tyres.length) {
-      const box = new THREE.Box3();
-      for (const m of tyres) box.expandByObject(m);
-      part.position.z = -box.getCenter(new THREE.Vector3()).z;
-    }
-    g.add(part);
-  }
-  return g;
-}
 
 /** A geometry with plain float position / normal / uv (the file's are quantised), moved by `mtx`. */
 function baked(geo: THREE.BufferGeometry, mtx: THREE.Matrix4, withUv: boolean): THREE.BufferGeometry {
@@ -537,6 +505,9 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
       dropWhere(geometry, (c) => THROAT_FLOORS.some((f) => Math.abs(c.y - f.y) < 1.2 && BORE_Z.some((z) => Math.hypot(c.x - f.x, c.z - z) < 31)));
     if (id === 'tail' && material.name !== 'body_red_paint' && material.name !== 'Material.034') dropPlateHanger(geometry);
     if (id === 'tail' && material.name === 'body_black_paint') underTail(geometry);
+    if (id === 'tail' && material.name === 'hard_plastic_black') insideSeatRim(geometry);
+    if (id === 'tail' && material.name === 'body_red_paint') clearSeatTabs(geometry);
+    if (id === 'seat' && material.name === 'body_black_paint') fitSeatBase(geometry);
     for (const n of NUDGES) if (n.part === id && n.material === material.name && nudge(geometry, n)) placed.add(n);
     // Last, once the pieces are in place: what still runs into the engine (see dropIntoEngine).
     if (id === 'belly' || id === 'exhaust') dropIntoEngine(geometry, id === 'exhaust' ? 'below-ports' : 'all');
@@ -934,6 +905,65 @@ function underTail(geo: THREE.BufferGeometry): void {
   dropWhere(geo, (c) => c.x > 555 && c.y < 720);
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
+}
+
+/** Moves every vertex of `geo` by `fn`, which changes the point it is given (mm). */
+function reshape(geo: THREE.BufferGeometry, fn: (q: THREE.Vector3) => void): void {
+  const p = geo.attributes.position;
+  const q = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    fn(q.fromBufferAttribute(p, i).divideScalar(S));
+    p.setXYZ(i, q.x * S, q.y * S, q.z * S);
+  }
+  p.needsUpdate = true;
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+}
+
+/** Takes a point in to at most `limit` mm from the bike's middle plane. */
+const within = (q: THREE.Vector3, limit: number): void => {
+  if (Math.abs(q.z) > limit) q.z = Math.sign(q.z) * limit;
+};
+
+/**
+ * The seat's base is a rim standing on the tail (its inner side 98 mm out at the back, 107 mm by 300 mm forward).
+ * The tail's inner tray came up inside it but 3…8 mm too wide, through the rim, and its front end ran through the
+ * seat's catch on the left: the tray is narrowed to lie inside the rim and clear of the catch.
+ */
+function insideSeatRim(geo: THREE.BufferGeometry): void {
+  reshape(geo, (q) => {
+    if (q.x > 200 && q.x < 350) {
+      within(q, q.x < 270 ? 97 : 103);
+      q.y += q.z > 0 ? 1.8 : 0.8; // up onto the seat, which it carries
+    }
+    if (q.x > 480 && q.x < 545) within(q, 50);
+  });
+}
+
+/**
+ * The seat's base between the tail's parts: the top of its two back tabs is brought down under the tail's inner tray
+ * (160…200 mm forward), and its rim, which stood through the red panels' inner edges 255…310 mm forward, is taken in
+ * below the cushion there, back to its own width by 315 mm. (The tabs' sides: see clearSeatTabs.)
+ */
+function fitSeatBase(geo: THREE.BufferGeometry): void {
+  reshape(geo, (q) => {
+    if (q.x > 160 && q.x < 200) q.y = Math.min(q.y, Math.max(1024 - q.x, 852));
+    if (q.x > 180 && q.x < 250 && Math.abs(q.z) < 101) q.z = Math.sign(q.z) * 101;
+    if (q.x > 245 && q.x < 315 && q.y < 838) within(q, 106 + Math.max(0, q.x - 285) * 0.5);
+  });
+}
+
+/**
+ * The red panels' floor reached in over the seat's back tabs (145…168 mm forward) and through their sides: its inner
+ * edge now ends beside them (the seat sits 2.5 mm to the right in the model, so further out there). One corner of
+ * each panel (275 mm forward, 843 mm up) stood 1 mm up into the seat's cushion: it is brought 3 mm down.
+ */
+function clearSeatTabs(geo: THREE.BufferGeometry): void {
+  reshape(geo, (q) => {
+    const edge = q.z > 0 ? 114 : 109;
+    if (q.x > 145 && q.x < 168 && q.y > 858 && q.y < 883 && Math.abs(q.z) < edge) q.z = Math.sign(q.z) * edge;
+    if (Math.abs(q.x - 275) < 2.5 && q.y > 841 && q.y < 846 && Math.abs(q.z) < 129) q.y -= 3;
+  });
 }
 
 /**
@@ -1493,6 +1523,7 @@ export function bikePart(id: string, ctx: PartBuildContext, centre?: THREE.Vecto
     }
     const m = new THREE.Mesh(geometry, material);
     m.name = `${id}:${src.name}`;
+    if (src.name === 'glass.004') m.userData.solo = true; // the brake light, found by its name (motion.ts)
     m.matrixAutoUpdate = false;
     g.add(m);
   }

@@ -26,7 +26,7 @@ for (const m of catalogue()) {
       const parts = nonBlankIds(m.parts);
       const bodies = nonBlankIds(m.kinematics.bodies);
       expect(parts.size).toBeGreaterThan(0);
-      for (const motion of m.motions ?? []) {
+      for (const motion of [...(m.motions ?? []), ...(m.setup ? [m.setup.motion] : [])]) {
         expect(nonBlankIds(motion.rigs).size).toBe(motion.rigs.length);
         for (const rig of motion.rigs) {
           for (const id of rig.parts) expect(parts.has(id), id).toBe(true);
@@ -38,6 +38,21 @@ for (const m of catalogue()) {
         for (const id of bodies) expect(Number.isFinite(speeds.get(id)), id).toBe(true);
       }
     });
+
+    if (m.setup) {
+      it('offers settings with ids of their own, defaults inside the limits, and presets that name them', () => {
+        const s = m.setup!;
+        const all = [...s.groups.flatMap((g) => g.params), ...s.params];
+        expect(nonBlankIds(all).size).toBe(all.length);
+        expect(nonBlankIds(s.groups).size).toBe(s.groups.length);
+        const allowed = (id: string, v: number): boolean => {
+          const p = all.find((q) => q.id === id);
+          return !!p && (p.kind === 'choice' ? p.options!.includes(v) : v >= p.min! && v <= p.max!);
+        };
+        for (const p of all) expect(allowed(p.id, p.default), p.id).toBe(true);
+        for (const pr of s.presets) for (const [id, v] of Object.entries(pr.values)) expect(allowed(id, v), id).toBe(true);
+      });
+    }
 
     it('assembles each removable part exactly once', () => {
       const removable = m.parts.filter((p) => !p.fixed).map((p) => p.id);

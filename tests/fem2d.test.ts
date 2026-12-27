@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rectangleMesh, solvePlaneStress } from '../src/core/fem2d';
+import { holdPlate, rectangleMesh, solvePlaneStress } from '../src/core/fem2d';
 
 const steel = { E: 210000, nu: 0.3, t: 1 };
 
@@ -32,6 +32,32 @@ describe('2D plane-stress FEM (CST)', () => {
     }
     // Elongation u = σ·L/E at the loaded edge.
     expect(r.u[2 * nx]).toBeCloseTo((sigma * w) / steel.E, 9);
+  });
+
+  it('the direct solution (LDLᵀ) is that of the conjugate gradients, for every load on the held part', () => {
+    const [nx, ny] = [14, 6];
+    const mesh = rectangleMesh(30, 10, nx, ny);
+    const fixed = Array.from({ length: ny + 1 }, (_, j) => j * (nx + 1)).flatMap((n) => [2 * n, 2 * n + 1]);
+    const held = holdPlate(mesh, steel, fixed);
+    for (const [node, fx, fy] of [[nx, 0, -50], [(ny + 1) * (nx + 1) - 1, 80, 20], [3 * (nx + 1) + 7, -10, 30]]) {
+      const load = new Float64Array(mesh.x.length * 2);
+      load[2 * node] = fx;
+      load[2 * node + 1] = fy;
+      const [a, b] = [held.solve(load), solvePlaneStress(mesh, steel, fixed, load)];
+      expect(a.converged).toBe(true);
+      const most = Math.max(...b.u.map(Math.abs));
+      a.u.forEach((u, i) => expect(Math.abs(u - b.u[i]) / most).toBeLessThan(1e-8));
+      const vm = Math.max(...b.vm);
+      a.vm.forEach((v, e) => expect(Math.abs(v - b.vm[e]) / vm).toBeLessThan(1e-7));
+    }
+  });
+
+  it('a part that nothing holds is not taken for solved', () => {
+    const mesh = rectangleMesh(4, 2, 4, 2);
+    const load = new Float64Array(mesh.x.length * 2);
+    load[1] = 1;
+    const r = holdPlate(mesh, steel, []).solve(load);
+    expect(r.converged && Math.max(...r.u.map(Math.abs)) < 1).toBe(false);
   });
 
   it('cantilever beam: bending stress and tip deflection match beam theory', () => {

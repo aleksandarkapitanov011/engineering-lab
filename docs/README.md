@@ -11,6 +11,7 @@ installing, running and building for Android.
 | [three-engine.md](three-engine.md) | `src/three`: viewer, scene, materials, looks, performance |
 | [tabs.md](tabs.md) | Model, Assemble, Drawing and Theory tabs |
 | [i18n.md](i18n.md) | Bulgarian / English |
+| [cloud-work.md](cloud-work.md) | Working from cloud sessions: branches, pushing, showing results on a phone |
 | [deploy.md](deploy.md) | PWA and offline cache, GitHub Pages, Android |
 | [lab-tools.md](lab-tools.md) | Offline browser tests, surface clearance, licensed imports and texture compression |
 | [model-factory.md](model-factory.md) | Generate and check teaching drives, CAD solids and visual references |
@@ -24,7 +25,10 @@ installing, running and building for Android.
 | [superbike.md](superbike.md) | The superbike: source model, frame, dimensions, kinematics, parts |
 | [superbike-parts.md](superbike-parts.md) | Every part built in code on top of the model |
 | [superbike-motions.md](superbike-motions.md) | Bump, braking, gear change, steering |
-| [superbike-rear-brake-and-gear-lever.md](superbike-rear-brake-and-gear-lever.md) | Rear hydraulics, pedal, gear lever, wiring |
+| [superbike-rear-brake-and-gear-lever.md](superbike-rear-brake-and-gear-lever.md) | Rear hydraulics, pedal, gear lever, gear sensor wires |
+| [superbike-wiring.md](superbike-wiring.md) | The wiring: boxes, looms, cables, the leads that bend |
+| [fighter-jet.md](fighter-jet.md) | The fighter jet: roadmap, source model, rules |
+| [formula-car.md](formula-car.md) | The formula car: roadmap, source model, figures and where they come from |
 | [model-workflow.md](model-workflow.md) | From one model request to a tested bilingual mechanism |
 | [adding-a-mechanism.md](adding-a-mechanism.md) | Step by step |
 | [browser-debugging.md](browser-debugging.md) | Inspecting the scene and checking collisions |

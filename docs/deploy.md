@@ -26,4 +26,16 @@ APK: `android/app/build/outputs/apk/debug/app-debug.apk`. iOS can be added later
 
 `npm run model:superbike` runs `scripts/compress-model.mjs`: the source GLB in `assets-src/` (not in git) →
 `public/models/superbike.glb` (meshopt, simplified to about a third of the triangles, node names kept because
-the app finds its parts by them).
+the app finds its parts by them). Then `node scripts/bake-model.mjs superbike` builds the parts from it into
+`public/models/superbike.pack`, the file phones download.
+
+The fighter jet goes the same way: `node scripts/compress-jet.mjs` (source `assets-src/fighter_jet.glb`; it also cuts the
+parts, leaves the weapons out and paints the insignia over), then `node scripts/bake-model.mjs fighter-jet`.
+The script also writes `jet-cockpit.glb`, the cockpit shown alone: `node scripts/bake-model.mjs jet-cockpit`.
+Its engine alone is built in code only: `node scripts/bake-model.mjs jet-engine`.
+
+The formula car: `node scripts/compress-formula.mjs <source.glb>` (the source stays outside the repository; it also cuts the
+one skin into panels, `scripts/cut-formula.mjs`), then `node scripts/bake-model.mjs formula-car`.
+
+`node scripts/bake-turbo.mjs` (about 16 s, Node only) cuts the castings of the turbocharger out of
+`assets-src/car_turbocharger.glb` into `public/models/turbocharger.glb`, and writes the outlines of its drawings.

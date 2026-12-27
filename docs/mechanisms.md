@@ -518,6 +518,72 @@ with the parts list, the spring at 2:1 with its F–L diagram and data table, th
 against the turns, the p–Q curve and the valve, spring, stress and stability tables). The extra Model-tab tools
 come later, as with the other models.
 
+## Belt-driven supercharger – `roots-blower/` (Learn basics → Car parts)
+
+A lobe (Roots type) blower for a V8, the first model of the car parts. All geometry is our own code; the general look
+(scoop with three throttles, long snout, toothed pulley) follows the usual drag-racing layout and no file of another
+author is used. Two three-lobe rotors 200 mm long, twisted by 60°, on centres 90 mm apart in bores of 120.1 mm, 0.2 mm
+between them; equal spur timing gears (m 3, z 30) keep them apart and the input shaft drives the gear by three pins.
+Both bodies have their axis towards the back, so a positive speed is clockwise seen from the pulley, as the crankshaft.
+
+What the numbers rest on: published – the bearings 6204 and 6205 (sizes and load ratings), the HTD 8M belt pitch and
+the properties of air; calculated – the volume per turn (1.86 l, from the profile), the working point, temperature,
+power, forces and bearing lives; estimated – every other size, the 4.6 l engine that fills to 90 %, the leakage
+(the speed that covers the slip, with the root of the pressure), the mechanical efficiency 0.9 and the belt's shaft
+pull of 1.5 times the turning force. The model is a representative, unbranded unit.
+
+`core/engineering/blowers.ts`: `lobeProfile` with its radii, `lobeBlowerDisplacement`, `blowerFlowM3Min`,
+`blowerPowerKw`, `lobeOutletK` (the constant-volume work of a lobe blower), `isentropicOutletK`, `boostBalance` and
+`matchBoost` – the pressure at which the engine takes exactly what the blower delivers. At 5000 min⁻¹ of the engine with
+the 60/36 pulleys: 8333 min⁻¹, 0.57 bar, 73 °C (60 °C for perfect compression), 32 % more air, 16.3 kW and 18.7 N·m at
+the pulley, 40 m/s belt speed, 1364 N of pressure under each rotor; the bearing behind the pulley lasts 5765 h.
+
+- `params.ts` holds every size and `analyse(config)`; `shapes.ts` the castings' building blocks; `common/metals.ts` the
+  surfaces. `makeParts(pulleyZ)` draws the pulley of the lab with 32 to 44 teeth.
+- `assembly.ts`: 22 steps from the bare casing with its finished rear end. The seats open towards the side a part comes
+  from, and a spacer sleeve parts the two bearings of the snout. The snout's seal can be forgotten.
+- `lab.ts` (pulley, engine volume and speed, gap; warnings for boost, temperature, belt and rotor speed, bearing life),
+  `forces.ts` (pressure, belt, gears, the driven rotor), `closeup.ts` (the pockets coloured by what they are open to).
+- 6 theory pages drawn with the model itself, a lesson at three levels, 3 drawings (section with parts list, the rotor
+  with its profile, the calculation sheet with boost and power against the engine speed).
+- `tests/roots-blower.test.ts` measures the surface gap of every pair of parts whose boxes meet, at five angles; the
+  pairs that touch on purpose are listed there. 56 meshes, under 120 000 triangles.
+
+Stress, mounting, measuring, overload and fatigue tools come later, as with the other models. A bypass valve is
+explained but not drawn: it sits in the manifold.
+
+## Turbocharger – `turbocharger/` (Learn basics → Car parts)
+
+A turbocharger for a two-litre petrol engine: compressor wheel ø60 (6 + 6 blades), turbine wheel ø54 (10 blades) on an
+ø8 shaft, floating bronze bushes, thrust bearing, heat shield, V-band clamp, built-in wastegate with its actuator. The
+outside of the two housings, the actuator with its bracket and the hose fitting come from a CC BY model by another author (credit under
+Licences and in `CREDITS.txt`); everything inside and all other parts are ours.
+
+What the numbers rest on: published – the properties of air and of exhaust gas; calculated – speed, boost, temperatures,
+power, gas pressure, wastegate share, torque, stresses, axial forces; estimated – every size, the efficiencies (compressor
+0.74, turbine 0.68, bearings 0.95), the work coefficient 0.7, 900 °C before the turbine, the throat of 450 mm², the intercooler (70 %),
+the bush speed (a quarter of the shaft's), the share 0.6 of a flat disc's stress and all limits. The model is a representative, unbranded unit.
+
+`core/engineering/turbos.ts`: `tipSpeed`, `wheelPressureRatio` and its inverse, `compressorOutletK`, `turbineOutletK`, the
+two powers, `nozzleFlowKgS` (choked above the critical ratio), `engineAirKgS` and `matchTurbo` – where the turbine's power
+equals the compressor's, with the wastegate closed below its setting and just open enough above it. At 5000 min⁻¹ of the engine
+and 1 bar: 113 300 min⁻¹, 356 m/s at the rim, 113 °C (51 °C after the intercooler), 14.6 kW, 1.23 N·m, 37 % of the gas past the
+wheel, 84 % more air; full boost from 2350 min⁻¹. Without the valve there is no balance above that speed: the shaft runs away.
+
+- **The castings** are cut by `scripts/bake-turbo.mjs` with `manifold-3d` (a dev dependency): the source's shells are closed,
+  the scrolls, the wheel contours with their gap, ports and bolt holes subtracted, each part is one closed body. `sizes.json`
+  is shared by the script and `params.ts`; the script also writes `outlines.json`, the section the drawings use.
+- **Speed on screen**: the slider sets the true speed of a body without parts (`shaft`); the parts belong to `rotor`, turned 20
+  times slower through a link, or the blades would only flicker. Every number uses the true speed (`model.ts`).
+- `wheels.ts`: the blades. Their feet stand open 0.08 mm inside the hub, because the section fills cut faces and would show any
+  buried face as a slit.
+- `motion.ts`: the wastegate opening at its setting; `closeup.ts` + `flow.ts`: the two streams; `forces.ts`: axial pull, torque,
+  the pull of the blades; `lab.ts`: engine, wastegate, throat, intercooler. The heat shield can be forgotten in the assembly.
+- 6 theory pages drawn with the model itself, a lesson at three levels, 3 drawings (section 1:1 with the parts list, the shaft and the
+  wheels 2:1, the calculation sheet with three turbine housings).
+- `tests/turbocharger.test.ts` intersects every pair of parts as solids (the wheels as the bodies they sweep), also with the
+  wastegate open.
+
 ## Screw jack – `screw-jack/` (Learn basics → Bolts and threads)
 
 A hand screw jack for 30 kN with a lift of 150 mm, built to teach the power screw. A cast-iron body EN-GJL-250
@@ -621,7 +687,7 @@ The featured model and current focus: [superbike.md](superbike.md).
 
 `discMicrometer.ts` (3D disc micrometer), `sketch.ts` (hand-drawn sketch pen), `tools.ts` (standard ways to mount
 and remove parts), `drafting.ts` (shared drawing helpers: bilingual notes, balloons, parts list, data tables, extra
-hatch patterns), `plot.ts` (axes and curves for the notebook graphs), `pedestal.ts` (a bearing pedestal, whole or split into a
+hatch patterns, `chart` for the curves of a calculation sheet), `plot.ts` (axes and curves for the notebook graphs), `pedestal.ts` (a bearing pedestal, whole or split into a
 lower half and a cap, for the shaft models), `machines.ts` (the detailed IEC 132 motor, on feet or with the FF265 flange, and the plate, rod and bolt
 helpers the drives share).
 

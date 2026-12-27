@@ -18,8 +18,11 @@ import { assembleTab } from '../tabs/assemble';
 import { drawingTab } from '../tabs/drawing';
 import { gearLogo } from '../ui/logo';
 import { createBackdrop } from '../ui/backdrop';
+import { downloadButton } from './download';
+import { packKept } from '../three/keep';
+import { Viewer } from '../three/viewer';
 import { createLoadingScreen } from './loading';
-import { theoryTab } from '../tabs/theory';
+import { loadHandwriting, theoryTab } from '../tabs/theory';
 
 const TABS: TabSpec[] = [modelTab, assembleTab, drawingTab, theoryTab];
 
@@ -70,7 +73,7 @@ export class Shell {
       }
       const tab = (TABS.find((x) => x.id === parts[2])?.id ?? 'model') as TabId;
       if (mech.preload && !this.loaded.has(mech.id)) {
-        this.loadMechanism(mech);
+        this.loadMechanism(mech, tab);
         return;
       }
       this.showMechanism(mech, tab);
@@ -145,9 +148,18 @@ export class Shell {
       h('div', { class: 'grid-lines folders' }, ...open.map(({ cat, ready }) => this.folderCard(cat, ready))),
       inDev.length ? this.sectionHead(t('inDevTitle'), String(inDev.length)) : null,
       inDev.length ? h('div', { class: 'dev-list' }, ...inDev.map(({ cat }) => this.devFolder(cat))) : null,
-      h('footer', { class: 'app-version' }, h('span', null, t('appName')), h('span', null, __APP_VERSION__)),
+      h('footer', { class: 'app-version' }, h('span', null, t('appName')), h('button', { class: 'licences', onclick: () => this.showLicences() }, t('licences')), h('span', null, __APP_VERSION__)),
     );
     this.root.replaceChildren(page);
+  }
+
+  /** Whose work the app uses: a CC BY licence asks for the author's name in the app itself. */
+  private showLicences(): void {
+    const link = (text: string, href: string): HTMLElement => h('a', { href, target: '_blank', rel: 'noopener' }, text);
+    const rows = catalogue()
+      .filter((e): e is Mechanism => e.kind === 'mechanism' && !!e.credit)
+      .map((m) => h('p', null, `${lt(m.title)}: `, link(lt(m.credit!.text), m.credit!.href)));
+    showDialog(t('licences'), h('div', null, ...rows, h('p', null, link(t('licencesAll'), `${import.meta.env.BASE_URL}models/CREDITS.txt`))), [{ label: t('ok'), primary: true }]);
   }
 
   /** The two parts of the home screen, side by side: the complex models and the basics. */
@@ -242,6 +254,7 @@ export class Shell {
 
   /** The featured model: big headline, its numbers and the picture on the black stage. */
   private hero(mech: Mechanism): HTMLElement {
+    this.warmUp(mech);
     const cat = getCategory(mech.category);
     const plural = (n: number, one: StringKey, many: StringKey): string => (n === 1 ? t(one) : t(many));
     const stats = [
@@ -274,7 +287,7 @@ export class Shell {
         this.headline(lt(mech.title)),
         h('p', { class: 'hero-sub' }, lt(mech.subtitle)),
         stats.length ? h('div', { class: 'stats' }, ...stats.map(([n, l]) => this.stat(n, l))) : null,
-        h('div', { class: 'hero-btns' }, openBtn, allBtn),
+        h('div', { class: 'hero-btns' }, openBtn, downloadButton(mech), allBtn),
       ),
       pic,
     );
@@ -381,6 +394,7 @@ export class Shell {
   /** A model that can be opened. */
   /** A model that can be opened. */
   private card(entry: CatalogEntry): HTMLElement {
+    if (entry.kind === 'mechanism') this.warmUp(entry);
     const card = h(
       'button',
       { class: 'cell', 'aria-label': lt(entry.title) },
@@ -421,24 +435,45 @@ export class Shell {
     showDialog(t('lockedTitle'), h('p', null, t('lockedBody')), [{ label: t('ok'), primary: true }]);
   }
 
+  /**
+   * A big model that is on the device already is read while the home screen stands idle: a tap then opens it at once.
+   * One that is not is left alone (it may be somebody's mobile data).
+   */
+  private warmUp(mech: Mechanism): void {
+    if (!import.meta.env.PROD || !mech.preload || this.loaded.has(mech.id)) return;
+    window.setTimeout(() => {
+      void packKept(mech)
+        .then((kept) => {
+          if (!kept) return;
+          if (!this.current) void Viewer.prepare(this.theme);
+          return mech.preload!().then(() => void this.loaded.add(mech.id));
+        })
+        .catch(() => undefined); // (opening it will say what is wrong)
+    }, 700);
+  }
+
   /** Mechanisms whose assets are loaded (see Mechanism.preload). */
   private readonly loaded = new Set<string>();
 
-  private loadMechanism(mech: Mechanism): void {
+  private loadMechanism(mech: Mechanism, tab: TabId): void {
     this.leaveMechanism();
     const screen = createLoadingScreen(mech);
     this.root.replaceChildren(screen.el);
     const hash = location.hash;
+    // The view is made while the model comes.
+    if (tab === 'model' || tab === 'assemble') void Viewer.prepare(this.theme);
     mech.preload!((loaded, total) => screen.progress(loaded, total)).then(
       () => {
         this.loaded.add(mech.id);
         screen.finish(() => {
           // Still on this mechanism (the user may have gone back meanwhile).
           if (location.hash === hash) this.route();
+          else Viewer.drop();
         });
       },
       (e) => {
         console.warn('model failed to load', mech.id, e);
+        Viewer.drop();
         screen.fail(t('loadFailed'), h('a', { class: 'btn', href: '#/c/' + mech.category }, t('back')));
       },
     );
@@ -506,6 +541,7 @@ export class Shell {
       const root = h('div', { class: 'mech' }, header, content, tabbar);
       this.root.replaceChildren(root);
       this.current = { mechId: mech.id, views: new Map(), active: null, root };
+      window.setTimeout(loadHandwriting, tab === 'theory' ? 0 : 1000);
     }
     const cur = this.current!;
     if (cur.active === tab) return;

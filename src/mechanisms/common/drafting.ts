@@ -5,7 +5,7 @@
  */
 import type { DrawingNote, LText } from '../../core/types';
 import { lt } from '../../i18n';
-import { dim, f, line, note, text, ts, wrapText } from '../../ui/svgdraw';
+import { arrowHead, dim, f, line, note, text, ts, wrapText } from '../../ui/svgdraw';
 
 /** Bilingual text for a sheet, resolved when the sheet is drawn. */
 export const T = (bg: string, en: string): string => lt({ bg, en });
@@ -129,3 +129,21 @@ export function moreHatches(): string {
 
 /** Closed path through points. */
 export const pd = (pts: [number, number][]): string => pts.map((p, i) => `${i ? 'L' : 'M'}${f(p[0])} ${f(p[1])}`).join('') + 'Z';
+
+export interface Chart {
+  X(v: number): number;
+  Y(v: number): number;
+  s: string;
+}
+
+/** Axes with ticks for a small chart on the sheet (mm). */
+export function chart(x: number, y: number, w: number, h: number, xr: [number, number], yr: [number, number], xt: number[], yt: number[], xn: string, yn: string): Chart {
+  const X = (v: number): number => x + ((v - xr[0]) / (xr[1] - xr[0])) * w;
+  const Y = (v: number): number => y + h - ((v - yr[0]) / (yr[1] - yr[0])) * h;
+  let s = line(x, y + h, x + w + 4, y + h, 'thick') + arrowHead(x + w + 4, y + h, 0, 3);
+  s += line(x, y + h, x, y - 4, 'thick') + arrowHead(x, y - 4, -Math.PI / 2, 3);
+  for (const v of xt) s += line(X(v), y + h, X(v), y + h + 1.5, 'thin') + text(X(v), y + h + 5, comma(v, Number.isInteger(v) ? 0 : 1), { size: 2.6 });
+  for (const v of yt) s += line(x - 1.5, Y(v), x, Y(v), 'thin') + line(x, Y(v), x + w, Y(v), 'hidden-line') + text(x - 2.5, Y(v) + 1, comma(v, Number.isInteger(v) ? 0 : 1), { size: 2.6, anchor: 'end' });
+  s += text(x + w + 4, y + h + 9, xn, { size: 2.9, anchor: 'end' }) + text(x + 2, y - 5, yn, { size: 2.9, anchor: 'start' });
+  return { X, Y, s };
+}
