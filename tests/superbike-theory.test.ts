@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as current from '../src/mechanisms/superbike/physicsCurrent';
 import { theory } from '../src/mechanisms/superbike/theory';
 import {
   DISPLACEMENT,
@@ -240,6 +241,18 @@ describe('superbike physics, pages 18–23', () => {
     expect(ride.joint(0, 10000)).toEqual({ bolt: 10000, clamp: 0 });
     expect(ride.USEFUL).toBeGreaterThan(0.1);
     expect(ride.USEFUL).toBeLessThan(0.2);
+  });
+});
+
+describe('superbike physics, page 24', () => {
+  it('current: the starter, the sparks and the turns of the generator’s current', () => {
+    expect(current.electricPower(current.ELECTRIC.battery, current.ELECTRIC.starter)).toBe(1440);
+    // Four cylinders, one spark each every two turns: 14 000 min⁻¹ is 233.3 turns a second.
+    expect(current.sparks(14000)).toBeCloseTo(466.7, 1);
+    expect(current.reversals(1200)).toBe(240); // “hundreds of times a second” already at idle
+    // The starter pulls the voltage down; charging needs more than the battery's own.
+    expect(current.ELECTRIC.cranking).toBeLessThan(current.ELECTRIC.battery);
+    expect(current.ELECTRIC.regulated).toBeGreaterThan(current.ELECTRIC.battery);
   });
 });
 
