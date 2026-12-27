@@ -26,6 +26,8 @@ describe('mechanics', () => {
   it('torque and power', () => {
     // T = 1000 W / (2π·1000/60 rad/s) = 9.5493 N·m
     expect(E.torqueFromPower(1, 1000)).toBeCloseTo(9.5493, 4);
+    expect(E.thermalElongation(11.5e-6, 100, 30)).toBeCloseTo(0.0345, 12);
+    expect(E.thermalElongation(11.5e-6, 100, -10)).toBeCloseTo(-0.0115, 12); // cooling shrinks
     // P = 100 N·m · 314.159 rad/s = 31.416 kW
     expect(E.powerFromTorque(100, 3000)).toBeCloseTo(31.416, 3);
     expect(E.powerFromTorque(E.torqueFromPower(7.5, 1450), 1450)).toBeCloseTo(7.5, 10);
@@ -55,6 +57,41 @@ describe('shafts', () => {
     expect(E.shaftTwistAngle(100, 1000, 20, 81000)).toBeCloseTo(0.0786, 4);
     expect(E.safetyFactor(300, 100)).toBe(3);
     expect(E.safetyFactor(300, 0)).toBe(Infinity);
+  });
+});
+
+describe('interference fits', () => {
+  it('pressure of a ring on a solid shaft and the force to press it on', () => {
+    // Thin ring, D = 2d: p = E·δ/(2d)·(3/4).
+    expect(E.shrinkFitPressure(0.02, 40, 80)).toBeCloseTo(((210000 * 0.02) / 80) * 0.75, 9);
+    expect(E.shrinkFitPressure(-0.01, 40, 50)).toBe(0);
+    // A thicker ring presses harder for the same interference.
+    expect(E.shrinkFitPressure(0.01, 40, 60)).toBeGreaterThan(E.shrinkFitPressure(0.01, 40, 48));
+    expect(() => E.shrinkFitPressure(0.01, 40, 40)).toThrow();
+    expect(E.pressFitForce(10, 40, 18, 0.15)).toBeCloseTo(0.15 * 10 * Math.PI * 40 * 18, 9);
+  });
+});
+
+describe('keyed shaft', () => {
+  it('loses torsion section modulus to its keyway', () => {
+    expect(E.keyedShaftWt(30, 8, 4)).toBeCloseTo(4940.9, 1);
+  });
+});
+
+describe('fatigue', () => {
+  it('reads the life and the amplitude off a Wöhler curve', () => {
+    expect(E.wohlerLife(100, 50, 2e6, 3)).toBeCloseTo(2.5e5, 0);
+    expect(E.wohlerLife(50, 50, 2e6, 3)).toBe(Infinity);
+    expect(E.wohlerAmplitude(2.5e5, 50, 2e6, 3)).toBeCloseTo(100, 6);
+    expect(E.wohlerAmplitude(1e8, 50, 2e6, 3)).toBe(50);
+    expect(E.wohlerAmplitude(10, 50, 2e6, 3, 400)).toBe(400);
+  });
+  it('lowers the endurance limit for size, surface and notch (DIN 743)', () => {
+    expect(E.sizeFactor(5)).toBe(1);
+    expect(E.sizeFactor(40)).toBeCloseTo(0.888, 3);
+    expect(E.surfaceFactor(16, 600)).toBeCloseTo(0.874, 3);
+    expect(E.partEnduranceLimit(275, 2, E.sizeFactor(40), E.surfaceFactor(16, 600))).toBeCloseTo(114.8, 1);
+    expect(E.goodmanAmplitude(100, 300, 600)).toBe(50);
   });
 });
 
@@ -103,6 +140,99 @@ describe('bearings', () => {
     expect(E.equivalentLoad(1000, 500, 0.56, 1.8)).toBeCloseTo(1460, 9);
     expect(E.staticSafety(5000, 2500)).toBe(2);
   });
+  it('deep groove ball bearing under radial and axial load', () => {
+    // Fa/Fr below e: the axial load does not count.
+    expect(E.deepGrooveLoad(2000, 300, 19000)).toMatchObject({ X: 1, Y: 0, P: 2000 });
+    expect(E.deepGrooveLoad(2000, 0, 19000).P).toBe(2000);
+    // Fa/C0 = 0.0453 lies between 0.028 and 0.056: e and Y interpolated.
+    const r = E.deepGrooveLoad(2000, 860, 19000);
+    const u = (860 / 19000 - 0.028) / 0.028;
+    expect(r.e).toBeCloseTo(0.22 + u * 0.04, 9);
+    expect(r.Y).toBeCloseTo(1.99 - u * 0.28, 9);
+    expect(r.P).toBeCloseTo(0.56 * 2000 + r.Y * 860, 9);
+    // Outside the table the ends hold.
+    expect(E.deepGrooveLoad(100, 5000, 1000).Y).toBe(1);
+    expect(E.deepGrooveStaticLoad(2000, 860)).toBe(2000);
+    expect(E.deepGrooveStaticLoad(1000, 2000)).toBe(1600);
+  });
+  it('load of the rolling elements', () => {
+    // 14 rollers, one on the load line: the balance holds and the top roller carries about 4·Fr/Z (no clearance).
+    const psi = Array.from({ length: 14 }, (_, i) => (2 * Math.PI * i) / 14);
+    const q = E.rollingElementLoads(5000, psi, 'roller');
+    expect(q.reduce((s, x, i) => s + x * Math.cos(psi[i]), 0)).toBeCloseTo(5000, 6);
+    expect((q[0] * 14) / 5000).toBeGreaterThan(3.9);
+    expect((q[0] * 14) / 5000).toBeLessThan(4.3);
+    expect(q[7]).toBe(0); // the side away from the load is free
+    expect(Math.max(...q)).toBe(q[0]);
+    // Balls carry the load on fewer, more loaded elements: a larger share for the top one.
+    const b = E.rollingElementLoads(5000, psi, 'ball');
+    expect(b[0]).toBeGreaterThan(q[0]);
+    expect(E.rollingElementLoads(0, psi, 'ball').every((x) => x === 0)).toBe(true);
+    expect(E.stribeckMaxLoad(5000, 14, 'roller')).toBeCloseTo(1642.857, 3);
+    expect(E.stribeckMaxLoad(1800, 9, 'ball')).toBe(1000);
+  });
+  it('jaw couplings: rating, spider legs, stiffness, twist and misalignment force', () => {
+    expect(E.elastomerTemperatureFactor(20)).toBe(1);
+    expect(E.elastomerTemperatureFactor(40)).toBeCloseTo(1.2, 12);
+    expect(E.elastomerTemperatureFactor(50)).toBeCloseTo(1.3, 12);
+    expect(E.elastomerTemperatureFactor(80)).toBeCloseTo(1.8, 12);
+    expect(() => E.elastomerTemperatureFactor(90)).toThrow();
+    expect(E.requiredCouplingTorque(49.4, 1.25, 1.2)).toBeCloseTo(74.1, 9);
+    expect(() => E.requiredCouplingTorque(49.4, 0.9)).toThrow();
+    // Three loaded legs on a mean radius of 33 mm.
+    expect(E.spiderLegForce(49.4, 3, 33)).toBeCloseTo(49400 / 99, 9);
+    expect(E.spiderPressure(49.4, 3, 33, 14, 20)).toBeCloseTo(49400 / 99 / 280, 9);
+    const CT = E.legTorsionalStiffness(35, 14, 20, 13.8, 3, 33);
+    expect(CT).toBeCloseTo((3 * ((35 * 280) / 13.8) * 33 * 33) / 1000, 6);
+    // The twist times the stiffness is the torque again, and the leg squeeze φ·Rm is F / k.
+    const phi = E.couplingTwist(49.4, CT);
+    expect(phi * CT).toBeCloseTo(49.4, 9);
+    expect(phi * 33).toBeCloseTo(E.spiderLegForce(49.4, 3, 33) / ((35 * 280) / 13.8), 9);
+    expect(E.misalignmentForce(1500, -0.2)).toBeCloseTo(300, 9);
+  });
+  it('frequency factor of an elastomer (DIN 740-2)', () => {
+    expect(E.vibrationFrequencyFactor(0)).toBe(1);
+    expect(E.vibrationFrequencyFactor(10)).toBe(1);
+    expect(E.vibrationFrequencyFactor(40)).toBeCloseTo(2, 12);
+    expect(() => E.vibrationFrequencyFactor(-1)).toThrow(RangeError);
+  });
+  it('life factor for reliability (ISO 281)', () => {
+    expect(E.reliabilityFactor(90)).toBeCloseTo(1, 12);
+    // The ISO 281 table: 95 % → 0.64, 97 % → 0.47, 99 % → 0.25.
+    expect(E.reliabilityFactor(95)).toBeCloseTo(0.64, 2);
+    expect(E.reliabilityFactor(97)).toBeCloseTo(0.47, 2);
+    expect(E.reliabilityFactor(99)).toBeCloseTo(0.25, 2);
+    expect(() => E.reliabilityFactor(80)).toThrow();
+  });
+  it('Hertz contact of rollers and balls', () => {
+    // Two steel cylinders: b = √(8QR / (π·l·E′)), p0 = 2Q / (π·b·l).
+    const Ep = 210000 / 0.91;
+    const line = E.hertzLineContact(1570, 10, 5.5, 25);
+    const R = 1 / (1 / 5.5 + 1 / 25);
+    expect(line.b).toBeCloseTo(Math.sqrt((8 * 1570 * R) / (Math.PI * 10 * Ep)), 9);
+    expect(line.p0).toBeCloseTo(Math.sqrt((1570 * Ep) / (2 * Math.PI * 10 * R)), 6);
+    // The pressure grows with the square root of the load on a line, the cube root on a point.
+    expect(E.hertzLineContact(4 * 1570, 10, 5.5, 25).p0 / line.p0).toBeCloseTo(2, 9);
+    const ball = E.hertzPointContact(960, 5, 160);
+    expect(E.hertzPointContact(8 * 960, 5, 160).p0 / ball.p0).toBeCloseTo(2, 9);
+    // Two equal balls: the exact circle a = (3QR / (2E′))^(1/3) with 1/R = 2/r; the approximation is within 3 %.
+    const r = 10;
+    const exact = ((3 * 1000 * (r / 2)) / (2 * Ep)) ** (1 / 3);
+    const sphere = E.hertzPointContact(1000, r / 2, r / 2);
+    expect(Math.abs(sphere.a / exact - 1)).toBeLessThan(0.03);
+    expect(Math.abs(sphere.b / exact - 1)).toBeLessThan(0.03);
+    expect(sphere.p0).toBeCloseTo((3 * 1000) / (2 * Math.PI * sphere.a * sphere.b), 9);
+    expect(() => E.hertzLineContact(100, 10, 5, -5)).toThrow();
+  });
+  it('rating for a life, cage speed and the outer race pass frequency', () => {
+    expect(E.requiredDynamicRating(1000, 16666.667, 'ball', 1000)).toBeCloseTo(10000, 1);
+    const C = E.requiredDynamicRating(5000, 20000, 'roller', 960);
+    expect(E.bearingL10h(C, 5000, 'roller', 960)).toBeCloseTo(20000, 6);
+    expect(E.cageSpeedRatio(12.7, 60)).toBeCloseTo(0.39417, 5);
+    expect(E.cageSpeedRatio(10, 50, 40)).toBeCloseTo(0.5 * (1 - 0.2 * Math.cos(Math.PI * 40 / 180)), 12);
+    expect(() => E.cageSpeedRatio(60, 60)).toThrow();
+    expect(E.outerRacePassFrequency(9, 12.7, 60, 960)).toBeCloseTo((9 * 16 * 0.39417), 2);
+  });
 });
 
 describe('springs', () => {
@@ -115,6 +245,29 @@ describe('springs', () => {
     expect(E.springStress(s, 50, false)).toBeCloseTo(254.65, 2);
     expect(E.springForce(s, 10)).toBeCloseTo(39.79, 2);
     expect(() => E.springForce(s, 40)).toThrow(/solid length/); // 60 − 40 < 24
+  });
+  it('solid length, gaps, buckling and surge (EN 13906-1)', () => {
+    const v = { d: 4, D: 25, nActive: 7, nTotal: 9, L0: 70, G: 81500 };
+    expect(E.springSolidLength(v)).toBe(36);
+    expect(E.springMinGaps(v)).toBeCloseTo((0.0015 * 625 / 4 + 0.4) * 7, 12); // 4.44 mm
+    expect(E.springStaticAllowable(1740)).toBe(870);
+    // Both ends square (ν = 0.5): π·25/35 = 2.244, 2.244²·0.6044/0.8956 = 3.40 > 1 – it cannot buckle.
+    expect(E.springBucklingDeflection(v, 206000, 0.5)).toBe(Infinity);
+    // Both ends on balls (ν = 1): 70·0.5/0.6044·(1 − √(1 − 0.6749·1.122²)) = 35.5 mm.
+    expect(E.springBucklingDeflection(v, 206000, 1)).toBeCloseTo(35.46, 1);
+    // 0.004/(2π·7·0.025²) = 0.1455 1/m · √(81.5e9/15 700) = 2278 m/s → 331.5 Hz.
+    expect(E.springSurgeFrequency(v)).toBeCloseTo(331.5, 0);
+    expect(() => E.springBucklingDeflection(v, 206000, 0)).toThrow();
+  });
+});
+
+describe('poppet valve', () => {
+  it('flow through the gap and the lift it needs', () => {
+    // 0.7·π·8·0.25·sin45°·1e-6 m² · √(2·1e7/870) m/s = 3.110e-6 · 151.6 = 4.716e-4 m³/s = 28.3 L/min
+    expect(E.poppetFlow(8, 0.25, 45, 10)).toBeCloseTo(28.29, 1);
+    expect(E.poppetLift(8, E.poppetFlow(8, 0.3, 45, 9), 45, 9)).toBeCloseTo(0.3, 12);
+    expect(E.poppetFlow(8, 0, 45, 10)).toBe(0);
+    expect(() => E.poppetLift(8, 10, 45, 0)).toThrow();
   });
 });
 
@@ -140,6 +293,64 @@ describe('transmission', () => {
     expect(E.chainRatio(15, 45)).toBe(3);
     // 2·500/15.875 + 30 + (30/2π)²·15.875/500 = 63.0 + 30 + 0.72 = 93.7 → 94
     expect(E.chainLinks(15.875, 15, 45, 500)).toBe(94);
+  });
+  it('roller chain: centre distance, rating, polygon effect, forces and wear', () => {
+    // 88 links of 16A on 19 and 38 teeth: 6.35·(59.5 + √(59.5² − 8·3.024²)) = 751.7 mm.
+    const a = E.chainCentreDistance(25.4, 19, 38, 88);
+    expect(a).toBeCloseTo(751.73, 1);
+    // chainLinks rounds up to an even number: at a it is exactly 88.
+    expect(E.chainLinks(25.4, 19, 38, a - 0.01)).toBe(88);
+    expect(E.chainLinks(15.875, 15, 45, E.chainCentreDistance(15.875, 15, 45, 94))).toBe(94);
+    expect(() => E.chainCentreDistance(25.4, 19, 38, 28)).toThrow(RangeError);
+    // ACA: No. 80 on 19 teeth at 207.1 min⁻¹ – link plates 11.69 hp = 8.72 kW; the rollers are far from their limit.
+    const r = E.chainRating(25.4, 19, 207.14);
+    expect(r.linkPlate).toBeCloseTo(8.716, 3);
+    expect(r.rollerBush).toBeGreaterThan(100);
+    expect(r.rated).toBe(r.linkPlate);
+    // No. 40 on 17 teeth at 1000 min⁻¹: 0.004·17^1.08·1000^0.9·0.5^2.965 = 5.48 hp.
+    expect(E.chainRating(12.7, 17, 1000).linkPlate / 0.7457).toBeCloseTo(5.48, 1);
+    // At high speed the rollers and bushes govern.
+    const fast = E.chainRating(25.4, 19, 3000);
+    expect(fast.rated).toBe(fast.rollerBush);
+    expect(E.polygonVariation(19)).toBeCloseTo(0.01364, 5);
+    expect(E.polygonVariation(11)).toBeCloseTo(0.0405, 4);
+    expect(E.chordalRise(25.4, 19)).toBeCloseTo(1.052, 3);
+    const f = E.chainForces(7.2, 1.666, 2.6);
+    expect(f.F).toBeCloseTo(4321.7, 1);
+    expect(f.Fc).toBeCloseTo(7.22, 2);
+    expect(f.shaft).toBeCloseTo(1.15 * f.F, 9);
+    expect(E.chainWearLimit(38)).toBe(0.03);
+    expect(E.chainWearLimit(100)).toBeCloseTo(0.02, 12);
+  });
+  it('V-belt drive: length, centre distance and arc of contact', () => {
+    expect(E.beltDatumLength(140, 200, 450)).toBeCloseTo(1436.07, 1);
+    const a = E.beltCentreDistance(1400, 140, 200);
+    expect(a).toBeCloseTo(431.96, 1);
+    expect(E.beltDatumLength(140, 200, a)).toBeCloseTo(1400, 9);
+    expect(E.radToDeg(E.wrapAngle(140, 200, a))).toBeCloseTo(172.03, 2);
+    expect(E.wrapAngle(150, 150, 300)).toBeCloseTo(Math.PI, 12);
+    expect(() => E.beltCentreDistance(500, 140, 200)).toThrow(RangeError);
+  });
+  it('V-belt drive: correction factor and number of belts', () => {
+    expect(E.arcCorrectionFactor(100, 100, 400)).toBe(1);
+    expect(E.arcCorrectionFactor(100, 140, 200)).toBeCloseTo(0.97, 12);
+    expect(E.arcCorrectionFactor(140, 200, 431.96)).toBeCloseTo(0.9822, 4);
+    expect(E.beltsNeeded(9, 6, 0.9822, 0.91)).toBe(2);
+    expect(E.beltsNeeded(9, 4.5, 1, 1)).toBe(2);
+    expect(E.beltsNeeded(9.0001, 4.5, 1, 1)).toBe(3);
+  });
+  it('V-belt drive: forces, tension and the slip limit', () => {
+    const f = E.beltForces(9, 2, 10.629, 0.9822, 0.13, E.degToRad(172.04));
+    expect(f.Fu).toBeCloseTo(423.4, 1);
+    expect(f.F1 - f.F2).toBeCloseTo(f.Fu, 9);
+    expect(f.T0).toBeCloseTo(307.6, 0);
+    expect(f.shaftMin).toBeCloseTo(1227.4, 0);
+    expect(f.shaftMax / f.shaftMin).toBeCloseTo(1.5, 12);
+    // At 180° the catalogue method works with F1/F2 = 5 (centrifugal force left out).
+    const g = E.beltForces(9, 2, 10, 1, 0, Math.PI);
+    expect(g.F1 / g.F2).toBeCloseTo(5, 12);
+    expect(E.eulerLimit(Math.log(5) / Math.PI, Math.PI)).toBeCloseTo(5, 12);
+    expect(E.wedgeFriction(0.3, 38)).toBeCloseTo(0.9215, 3);
   });
 });
 
@@ -198,6 +409,141 @@ describe('optional component geometry', () => {
     expect(bad.join('\n')).toMatch(/socket 12 does not fit in dk 13/); // 12 / cos 30° = 13.9 mm across corners
     expect(bad.join('\n')).toMatch(/socket depth 9 must be less than the head height 8/);
     expect(E.boltHeadProblems({ ...base, head: 'hex', headDims: { k: 5, source: 'x' } })).toEqual(['M8 hex head: needs the width across flats s']);
+  });
+
+  it('thread diameters, lead and friction angles match ISO 724 and the handbook values', () => {
+    const t = E.threadDiameters(10, 1.5); // ISO 724: d2 9.026, D1 8.376; ISO 898-1: d3 8.160
+    expect(t.d2).toBeCloseTo(9.026, 3);
+    expect(t.D1).toBeCloseTo(8.376, 3);
+    expect(t.d3).toBeCloseTo(8.160, 3);
+    expect(t.H).toBeCloseTo(1.299, 3);
+    expect(E.leadAngle(1.5, t.d2)).toBeCloseTo(3.03, 2);
+    expect(E.threadFrictionAngle(0.12)).toBeCloseTo(7.89, 2); // atan(0.12 / cos 30°)
+    expect(E.threadFrictionAngle(0.1, 0)).toBeCloseTo(5.71, 2); // flat thread: plain friction angle
+  });
+
+  it('tightening stresses, fatigue limit, surface pressure, embedding and tilt bending', () => {
+    // Preload from a torque is the inverse of the VDI torque.
+    const T = E.tighteningTorqueVdi(25000, 1.5, 9.026, 0.12, 0.12, 13.25);
+    expect(E.preloadFromTorque(T, 1.5, 9.026, 0.12, 0.12, 13.25)).toBeCloseTo(25000, 6);
+    // M10 at 70 % of Re of 8.8: σM = 25984 / 57.99, MG = 25984·(0.24 + 0.58·0.12·9.026), Wp = π·8.5927³/16.
+    const s = E.tighteningStresses(25984, 10, 1.5, 9.026, 0.12);
+    expect(s.sigma).toBeCloseTo(448.08, 1);
+    expect(s.tau).toBeCloseTo(181.1, 1);
+    expect(s.sigmaRed).toBeCloseTo(546.96, 1);
+    expect(E.threadFatigueLimit(10)).toBeCloseTo(51, 6); // 0.85·(15 + 45)
+    expect(E.threadFatigueLimit(12)).toBeCloseTo(48.875, 6);
+    expect(E.bearingPressure(26000, 20, 11)).toBeCloseTo(118.65, 2);
+    expect(() => E.bearingPressure(1000, 10, 11)).toThrow();
+    expect(E.preloadLossFromEmbedding(0.011, 400000, 2000000)).toBeCloseTo(3666.67, 1);
+    expect(E.tiltBendingStress(210000, 10, 0.5, 34)).toBeCloseTo(269.5, 1);
+    expect(E.tiltBendingStress(210000, 10, 0, 34)).toBe(0);
+  });
+
+  it('preload scatter of a tightening method', () => {
+    const s = E.preloadScatter(26000, 1.6);
+    expect(s.min).toBeCloseTo(20000, 6);
+    expect(s.max).toBeCloseTo(32000, 6);
+    expect(s.max / s.min).toBeCloseTo(1.6, 12);
+    expect(E.preloadScatter(26000, 1)).toEqual({ min: 26000, max: 26000 });
+  });
+
+  it('thread load shares and flank pressure', () => {
+    const q = E.threadLoadShares(5.6);
+    expect(q).toHaveLength(6);
+    expect(q.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 12);
+    expect(q[0]).toBeGreaterThan(0.3); // the first turn carries about a third
+    expect(q[0]).toBeLessThan(0.38);
+    for (let i = 1; i < q.length; i++) expect(q[i]).toBeLessThan(q[i - 1]);
+    expect(E.threadLoadShares(4, 0)).toEqual([0.25, 0.25, 0.25, 0.25]); // a perfectly even share without λ
+    expect(E.flankPressure(25984, 9.026, 1.5, 8.4)).toBeCloseTo(25984 / (Math.PI * 9.026 * 0.541266 * 1.5 * 5.6), 6);
+    expect(E.flankPressure(25984, 9.026, 1.5, 8.4)).toBeCloseTo(201.5, 0);
+  });
+
+  it('preload, VDI tightening torque and the joint diagram', () => {
+    const As = E.stressArea(10, 1.5);
+    const Fv = E.preloadFromYield(640, As);
+    expect(Fv).toBeCloseTo(0.7 * 640 * As, 6);
+    // M10 – 8.8, μ = 0.12, DKm = 13.5 mm: about 44 N·m (handbook tables give 44–46 N·m for 0.7·Re).
+    const { d2 } = E.threadDiameters(10, 1.5);
+    const T = E.tighteningTorqueVdi(Fv, 1.5, d2, 0.12, 0.12, 13.5);
+    expect(T).toBeGreaterThan(42);
+    expect(T).toBeLessThan(46);
+    // The thread part grows with friction, the head part is μK·DKm/2.
+    expect(E.tighteningTorqueVdi(Fv, 1.5, d2, 0.12, 0.2, 13.5) - T).toBeCloseTo((Fv * 0.08 * 13.5) / 2 / 1000, 6);
+    expect(E.axialStiffness(210000, 100, 50)).toBe(420000);
+    expect(E.loadFactor(1, 3)).toBe(0.25);
+    const j = E.boltedJointForces(20000, 8000, 0.25);
+    expect(j).toEqual({ FSA: 2000, FS: 22000, FK: 14000, opens: false });
+    expect(E.boltedJointForces(20000, 30000, 0.25).opens).toBe(true); // 0.75 · 30 kN > 20 kN
+    expect(() => E.preloadFromYield(640, As, 1.2)).toThrow();
+    expect(() => E.loadFactor(0, 1)).toThrow();
+  });
+
+  it('parallel keys: the ISO/R 773 row for a shaft, effective length, pressure, shear and length', () => {
+    expect(E.parallelKeyFor(30)).toMatchObject({ b: 8, h: 7, t1: 4, t2: 3.3 }); // 22 < d ≤ 30
+    expect(E.parallelKeyFor(30.5).b).toBe(10);
+    expect(E.parallelKeyFor(45)).toMatchObject({ b: 14, h: 9, t1: 5.5 });
+    expect(() => E.parallelKeyFor(100)).toThrow(/no parallel key/);
+    // The rows join without gaps and every key sits deeper in the shaft than in the hub.
+    for (let i = 1; i < E.PARALLEL_KEYS.length; i++) expect(E.PARALLEL_KEYS[i].over).toBe(E.PARALLEL_KEYS[i - 1].upTo);
+    for (const k of E.PARALLEL_KEYS) expect(k.t1 + k.t2).toBeGreaterThan(k.h * 0.9);
+    expect(E.keyEffectiveLength(56, 14, 'A')).toBe(42);
+    expect(E.keyEffectiveLength(40, 8, 'B')).toBe(40);
+    expect(E.keyEffectiveLength(40, 8, 'C')).toBe(36);
+    // 2 · 149 200 N·mm / (30 · 3 · 40) = 82.9 MPa; / (30 · 8 · 40) = 31.1 MPa
+    expect(E.keyBearingPressure(149.2, 30, 7, 4, 40)).toBeCloseTo(82.89, 2);
+    expect(E.keyShearStress(149.2, 30, 8, 40)).toBeCloseTo(31.08, 2);
+    expect(E.keyBearingPressure(149.2, 30, 7, 4, 40, 2)).toBeCloseTo(82.89 / 1.5, 2); // two keys: 1.5 × not 2 ×
+    expect(E.requiredKeyLength(149.2, 30, 7, 4, 100)).toBeCloseTo(33.16, 2);
+    expect(() => E.keyBearingPressure(100, 30, 4, 4, 40)).toThrow(/more than the shaft depth/);
+    expect(() => E.keyBearingPressure(100, 30, 7, 4, 40, 3)).toThrow(/1 or 2/);
+  });
+
+  it('shaft on two supports: reactions, moment, deflection, critical speed and diameter', () => {
+    const r = E.simplySupportedPointLoad(2000, 40, 120); // RA = 2000·80/120, Mmax = 2000·40·80/120 N·mm
+    expect(r.RA).toBeCloseTo(1333.33, 2);
+    expect(r.RB).toBeCloseTo(666.67, 2);
+    expect(r.Mmax).toBeCloseTo(53.333, 3);
+    expect(r.RA + r.RB).toBeCloseTo(2000, 9);
+    expect(E.simplySupportedPointLoad(1000, 60, 120).Mmax).toBeCloseTo(30, 9); // F·L/4 in the middle
+    // Overhung force: the near support carries more than the force, the far one is pulled the other way.
+    const o = E.overhungPointLoad(3000, 60, 100);
+    expect(o).toEqual({ RA: 1800, RB: 4800, Mmax: 180 });
+    expect(o.RB - o.RA).toBeCloseTo(3000, 9);
+    // 3000 · 60² · 160 / (3 · 210 000 · π·40⁴/64 = 7.9168e10) = 0.021827 mm; the slope at B twice that at A.
+    const oy = E.overhangDeflection(3000, 60, 100, 210000, 40);
+    expect(oy.y).toBeCloseTo(0.021827, 5);
+    expect(oy.slopeB).toBeCloseTo(2 * oy.slopeA, 12);
+    expect(oy.slopeB).toBeCloseTo((3000 * 60 * 100) / (3 * 210000 * Math.PI * 40 ** 4 / 64), 12);
+    // 2.048e10 / (3 · 210 000 · π·35⁴/64 · 120 = 5.5688e12) = 0.0036776 mm
+    expect(E.pointLoadDeflection(2000, 40, 120, 210000, 35)).toBeCloseTo(0.0036776, 6);
+    expect(E.criticalSpeed(0.01)).toBeCloseTo(9458.1, 1); // 30/π · √(9810/0.01)
+    // The elastic line: the deflection under the force, its mirror image, straight overhangs, and the slopes.
+    const y0 = E.pointLoadDeflection(2000, 40, 120, 210000, 35);
+    expect(E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, 40)).toBeCloseTo(y0, 12);
+    expect(E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, 0)).toBe(0);
+    expect(E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, 120)).toBeCloseTo(0, 12);
+    expect(E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, 100)).toBeCloseTo(E.pointLoadDeflectionAt(2000, 80, 120, 210000, 35, 20), 12);
+    const sl = E.pointLoadSlopes(2000, 40, 120, 210000, 35);
+    expect(sl.A).toBeCloseTo(1.1493e-4, 7); // 2000·80·(120² − 80²) / (6·E·I·120)
+    expect(sl.B).toBeCloseTo(0.9194e-4, 7);
+    const h = 1e-4;
+    expect((E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, h) - 0) / h).toBeCloseTo(sl.A, 7);
+    expect(E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, -10)).toBeCloseTo(-10 * sl.A, 12);
+    expect(E.pointLoadDeflectionAt(2000, 40, 120, 210000, 35, 130)).toBeCloseTo(-10 * sl.B, 12);
+    // ∛(32 · √(56 450² + 0.75 · 99 470²) / (π · 60)) = 25.95 mm
+    expect(E.minShaftDiameterBendingTorsion(56.45, 99.47, 60)).toBeCloseTo(25.955, 2);
+    expect(E.minShaftDiameterBendingTorsion(0, 100, 40 * Math.sqrt(3))).toBeCloseTo(E.minShaftDiameterTorsion(100, 40), 6); // pure torsion: same as τ = σ/√3
+    expect(() => E.simplySupportedPointLoad(100, 130, 120)).toThrow();
+    expect(() => E.criticalSpeed(0)).toThrow();
+  });
+
+  it('straight-sided spline: bearing pressure on the teeth', () => {
+    // 6 × 26 × 30, c = 0.3: dm = 28, h′ = 1.4; 298 400 / (28 · 1.4 · 40 · 6 · 0.75) = 42.3 MPa
+    expect(E.splineBearingPressure(149.2, 26, 30, 40, 6, 0.3)).toBeCloseTo(42.29, 2);
+    expect(() => E.splineBearingPressure(100, 30, 26, 40, 6)).toThrow();
+    expect(() => E.splineBearingPressure(100, 26, 30, 40, 6, 1)).toThrow(/no bearing height/);
   });
 
   it('bearing balls: consistent geometry passes, impossible geometry is reported', () => {
