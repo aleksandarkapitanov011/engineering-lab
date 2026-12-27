@@ -92,4 +92,15 @@ export const quiz: QuizQuestion[] = [
     correct: 0,
     explain: L(`Болтът е пружина, която вече притиска частите. Тук той усеща около ${Math.round(PHI * 100)} % от товара, а останалото само намалява притискането. Хлабавият болт поема всичко.`, `The bolt is a spring that already presses the parts together. Here it feels about ${Math.round(PHI * 100)} % of the load, and the rest only eases the squeeze. A loose bolt takes it all.`),
   },
+  {
+    q: L('Защо токът от генератора минава през регулатора, преди да стигне до акумулатора?', 'Why does the generator’s current go through the regulator before it reaches the battery?'),
+    options: [
+      L('За да стане прав и напрежението да остане около 14 V', 'To become direct and to keep the voltage at about 14 V'),
+      L('За да започне да сменя посоката си', 'To start changing its direction'),
+      L('За да стигне 30 000 V за искрата', 'To reach 30 000 V for the spark'),
+      L('За да изстине, преди да влезе в акумулатора', 'To cool down before it enters the battery'),
+    ],
+    correct: 0,
+    explain: L('Генераторът прави променлив ток, а акумулаторът се пълни само с прав. Без регулатора напрежението щеше да расте с оборотите и да го повреди.', 'The generator makes alternating current, but a battery charges only on direct current. Without the regulator the voltage would rise with the revs and damage it.'),
+  },
 ];

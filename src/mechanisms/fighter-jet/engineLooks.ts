@@ -30,6 +30,9 @@ export const LOOKS = {
   wire: [{ color: '#3a6a94', metalness: 0, roughness: 0.6 }, null],
   // Primer on the frames under the skin.
   primer: [{ color: '#565f40', metalness: 0.15, roughness: 0.66 }, null],
+  // Enamel on the legs of the landing gear, and the paint of its bays.
+  gear: [{ color: '#949aa1', metalness: 0.15, roughness: 0.5 }, null],
+  bay: [{ color: '#70767b', metalness: 0.1, roughness: 0.65 }, null],
   // Glass of the navigation lights: red on the left, green on the right, white at the tail.
   red: [{ color: '#c0231c', metalness: 0, roughness: 0.12, clearcoat: 1 }, null],
   green: [{ color: '#1f8f4a', metalness: 0, roughness: 0.12, clearcoat: 1 }, null],

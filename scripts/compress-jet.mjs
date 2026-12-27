@@ -32,12 +32,13 @@ const NOSE_AXLE = [6320, 305];
 const GROUPS = new Set(['Fuselage', 'Nozzle', 'Fasteners', 'Cockpit', 'Wing', 'Flaps', 'Keel', 'Cabin', 'Niche', 'Chassis']);
 /** Weapons and what they hang on: left out. */
 const ARMS = new Set(['Pylons', 'Rockets']);
-const PAIRED = new Set(['intake', 'wing', 'slat', 'flap', 'aileron', 'stab', 'fin', 'rudder', 'nozzle', 'mainLeg', 'wheel', 'bay', 'mainDoor']);
+const PAIRED = new Set(['intake', 'wing', 'slat', 'flap', 'aileron', 'stab', 'fin', 'rudder', 'nozzle', 'wheel', 'frontDoor', 'legDoor', 'jackDoor', 'doorLamp', 'noseDoor', 'petals', 'intakeDoor']);
 /** Largest shift of the surface (mm), by part; and what a turned normal counts for (mm). */
 const TOLERANCE = {
-  ...{ fuselage: 5, intake: 4, wing: 4, slat: 4, flap: 4, aileron: 4, stab: 4, fin: 4, rudder: 4, mainDoor: 5, noseDoors: 5 },
-  ...{ nozzle: 5, canopy: 4, windscreen: 4, sensor: 3, cockpit: 3, seat: 3, sight: 3 },
-  ...{ wheel: 3, noseWheels: 3, mainLeg: 8, noseLeg: 8, bay: 16, noseBay: 16, lights: 12 },
+  ...{ fuselage: 5, intake: 4, wing: 4, slat: 4, flap: 4, aileron: 4, stab: 4, fin: 4, rudder: 4, frontDoor: 5, legDoor: 5, jackDoor: 5, noseDoor: 5 },
+  ...{ nozzle: 5, petals: 5, intakeDoor: 3, ...Object.fromEntries([0, 1, 2, 3, 4].flatMap((i) => [[`louvre${i}R`, 3], [`louvre${i}L`, 3]])) },
+  ...{ canopy: 4, windscreen: 4, sensor: 3, cockpit: 3, stick: 3, seat: 3, sight: 3 },
+  ...{ wheel: 3, noseWheels: 3, doorLamp: 4, brakeTopR: 3, brakeTopL: 3, brakeLowR: 3, brakeLowL: 3 },
 };
 const SHADING = { fuselage: 2.2, intake: 2.2, wing: 2.2, slat: 1.5, stab: 2.5, fin: 2.5, rudder: 2.5, flap: 2, aileron: 2, canopy: 2, windscreen: 2, wheel: 1, noseWheels: 1 };
 
@@ -59,6 +60,7 @@ function cabinPart(b) {
     case 'canopy':
     case 'windscreen':
     case 'sight':
+    case 'stick':
       return b.part;
     case 'seat':
       if (b.lo[1] > 2860 && b.tris > 130 && Math.abs(z) < 100) return 'headrest';
@@ -86,13 +88,14 @@ function owner(group, material, c) {
   switch (group) {
     case 'Fuselage':
       if (material === 'Air_intake') return 'intake';
-      if (z > 900 && x > 1500 && x < 4600) return 'mainDoor';
-      if (z > 200 && z < 400 && x > 5000 && y < 1900) return 'noseDoors';
+      // Doors of the main gear: the big one in front, the one beside the leg, the strip under the jack.
+      if (z > 900 && x > 1500 && x < 4600) return x < 2300 ? 'jackDoor' : y > 1700 ? 'legDoor' : 'frontDoor';
+      if (z > 200 && z < 400 && x > 5000 && y < 1900) return 'noseDoor';
       return 'fuselage';
     case 'Nozzle':
       return x > 3000 ? 'fan' : 'nozzle'; // (the fan is left out below)
     case 'Fasteners':
-      return '?';
+      return y < 1900 && c.lo[0] > 5640 && c.hi[0] < 6580 && z > 350 && z < 1030 ? 'intakeDoor' : '?';
     case 'Cockpit':
       if (c.lo[0] > 9200) return 'sensor';
       return c.hi[0] < 8700 ? 'canopy' : 'windscreen';
@@ -108,11 +111,12 @@ function owner(group, material, c) {
       if (material === 'Seat') return 'seat';
       return material === 'ASP-17ML' || material === 'Glass.002' ? 'sight' : 'cockpit';
     case 'Niche':
-      if (x > 4400 && z > 1100) return 'lights';
-      return z < 500 && x > 4600 ? 'noseBay' : 'bay';
+      // The bays are built in src/mechanisms/fighter-jet/gear.ts; of the source's only the lamps on the doors stay.
+      return x > 4390 && z > 1100 && c.hi[1] < 1190 ? 'doorLamp' : null;
     case 'Chassis':
-      if (x > 5000) return dist(c, NOSE_AXLE) < 15 || (z > 95 && dist(c, NOSE_AXLE) < 200) ? 'noseWheels' : 'noseLeg';
-      return dist(c, MAIN_AXLE) < 420 && z > 1520 ? 'wheel' : 'mainLeg';
+      // So are the legs, which have to move in pieces.
+      if (x > 5000) return dist(c, NOSE_AXLE) < 15 || (z > 95 && dist(c, NOSE_AXLE) < 200) ? 'noseWheels' : null;
+      return dist(c, MAIN_AXLE) < 420 && z > 1520 ? 'wheel' : null;
   }
   throw new Error(`no rule for ${group}`);
 }
@@ -208,6 +212,8 @@ for (const b of bodies) {
   b.t = keep;
   b.tris = keep.length / 3;
 }
+// The plates of the nozzle move (nozzles.ts); the shroud round their front ends stands still.
+for (const b of bodies) if (b.part === 'nozzle' && b.lo[0] < -1800) b.part = 'petals';
 
 // The deck behind the seat and the bulkhead under it are built in src/mechanisms/fighter-jet/deck.ts; here they are a
 // smooth sheet with the holes painted on. The box's sides stay.
@@ -318,34 +324,374 @@ function paintOut(px, w, h) {
 const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const srgb = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
-/** The triangles of a body inside SECTION, cut where they cross its sides; the new corners are added to the body. */
-function clipped(b) {
-  const pos = Array.from(b.pos);
-  const nor = Array.from(b.nor);
-  const uv = Array.from(b.uv ?? []);
+/** The triangles of a body on the inner side of planes [nx, ny, nz, d] (n · p ≤ d), cut where they cross them. */
+function clip(b, planes, t = b.t) {
+  const { pos, nor, uv } = Object.assign(b, { pos: Array.from(b.pos), nor: Array.from(b.nor), uv: b.uv && Array.from(b.uv) });
   const between = (i, j, f) => {
-    for (const [a, n] of [[pos, 3], [nor, 3], [uv, 2]]) if (a.length) for (let c = 0; c < n; c++) a.push(a[n * i + c] + (a[n * j + c] - a[n * i + c]) * f);
+    for (const [a, n] of [[pos, 3], [nor, 3], [uv ?? [], 2]]) if (a.length) for (let c = 0; c < n; c++) a.push(a[n * i + c] + (a[n * j + c] - a[n * i + c]) * f);
     return pos.length / 3 - 1;
   };
-  const sides = [(i) => pos[3 * i] - SECTION[0], (i) => SECTION[1] - pos[3 * i], (i) => pos[3 * i + 2] + SECTION[2], (i) => SECTION[2] - pos[3 * i + 2]];
   const out = [];
-  for (let i = 0; i < b.t.length; i += 3) {
-    let loop = [b.t[i], b.t[i + 1], b.t[i + 2]];
-    for (const inside of sides) {
+  for (let i = 0; i < t.length; i += 3) {
+    let loop = [t[i], t[i + 1], t[i + 2]];
+    for (const [nx, ny, nz, d] of planes) {
+      const inside = (k) => d - nx * pos[3 * k] - ny * pos[3 * k + 1] - nz * pos[3 * k + 2];
       const next = [];
       loop.forEach((p, k) => {
         const q = loop[(k + 1) % loop.length];
-        const [d, e] = [inside(p), inside(q)];
-        if (d >= 0) next.push(p);
-        if (d >= 0 !== e >= 0) next.push(between(p, q, d / (d - e)));
+        const [e, f] = [inside(p), inside(q)];
+        if (e >= 0) next.push(p);
+        if (e >= 0 !== f >= 0) next.push(between(p, q, e / (e - f)));
       });
       loop = next;
     }
     for (let k = 1; k + 1 < loop.length; k++) out.push(loop[0], loop[k], loop[k + 1]);
   }
-  Object.assign(b, { pos, nor, uv: b.uv ? uv : b.uv });
   return out;
 }
+const turned = ([x, y, z, d], gap = 0) => [-x, -y, -z, -d - gap];
+/** Closes a cut: between the two lines that `t` has on a plane, crosswise at every corner of them, with their paint. */
+function lid(b, t, [nx, ny, nz, d], way) {
+  const { pos, nor, uv } = b;
+  const on = (k) => Math.abs(nx * pos[3 * k] + ny * pos[3 * k + 1] + nz * pos[3 * k + 2] - d) < 0.02;
+  const edges = [];
+  for (let i = 0; i < t.length; i += 3) for (const [m, n] of [[0, 1], [1, 2], [2, 0]]) if (on(t[i + m]) && on(t[i + n])) edges.push([t[i + m], t[i + n]]);
+  if (!edges.length) return []; // (the plane misses this body)
+  const ends = [...new Set(edges.flat())];
+  const size = [0, 1, 2].map((c) => Math.max(...ends.map((k) => pos[3 * k + c])) - Math.min(...ends.map((k) => pos[3 * k + c])));
+  const [along, over] = [0, 1, 2].sort((i, j) => size[j] - size[i]);
+  const stops = ends.map((k) => pos[3 * k + along]).sort((i, j) => i - j).filter((v, i, all) => i === 0 || v - all[i - 1] > 0.5);
+  const corner = ([p, q], v) => {
+    const [u0, u1] = [pos[3 * p + along], pos[3 * q + along]];
+    const f = Math.min(1, Math.max(0, (v - u0) / (u1 - u0)));
+    for (const [list, n] of [[pos, 3], [uv ?? [], 2]]) if (list.length) for (let c = 0; c < n; c++) list.push(list[n * p + c] + (list[n * q + c] - list[n * p + c]) * f);
+    nor.push(way * nx, way * ny, way * nz);
+    return pos.length / 3 - 1;
+  };
+  const out = [];
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const mid = (stops[i] + stops[i + 1]) / 2;
+    const height = ([p, q]) => pos[3 * p + over] + ((pos[3 * q + over] - pos[3 * p + over]) * (mid - pos[3 * p + along])) / (pos[3 * q + along] - pos[3 * p + along]);
+    const here = edges.filter(([p, q]) => pos[3 * p + along] < mid !== pos[3 * q + along] < mid).sort((e, f) => height(e) - height(f));
+    if (here.length < 2) continue;
+    const [low, high] = [here[0], here[here.length - 1]];
+    const [k0, k1, k2, k3] = [corner(low, stops[i]), corner(low, stops[i + 1]), corner(high, stops[i + 1]), corner(high, stops[i])];
+    out.push(k0, k1, k2, k0, k2, k3);
+  }
+  return out;
+}
+/** A new body of the given triangles. */
+const body = (b, part, t) => ({ ...b, part, t, tris: t.length / 3 });
+
+/** Gives a sheet a back side, `dy` higher, and edges between the two. */
+function slab(b, dy) {
+  const { pos, nor, uv } = Object.assign(b, { pos: Array.from(b.pos), nor: Array.from(b.nor), uv: Array.from(b.uv) });
+  const copy = (k, d, n) => {
+    pos.push(pos[3 * k], pos[3 * k + 1] + d, pos[3 * k + 2]);
+    nor.push(...n);
+    uv.push(uv[2 * k], uv[2 * k + 1]);
+    return pos.length / 3 - 1;
+  };
+  const key = (k) => [0, 1, 2].map((i) => Math.round(10 * pos[3 * k + i])).join();
+  const rim = new Map();
+  for (let i = 0; i < b.t.length; i += 3) for (const [m, n] of [[0, 1], [1, 2], [2, 0]]) {
+    const [p, q] = [b.t[i + m], b.t[i + n]];
+    if (key(p) === key(q)) continue;
+    const k = [key(p), key(q)].sort().join('|');
+    rim.set(k, rim.has(k) ? null : [p, q]);
+  }
+  const back = new Map([...new Set(b.t)].map((k) => [k, copy(k, dy, [0, 1, 2].map((i) => -nor[3 * k + i]))]));
+  const out = [];
+  for (let i = 0; i < b.t.length; i += 3) out.push(back.get(b.t[i]), back.get(b.t[i + 2]), back.get(b.t[i + 1]));
+  for (const e of rim.values()) if (e) {
+    const [p, q] = e;
+    const n = [(pos[3 * q + 2] - pos[3 * p + 2]) * Math.sign(dy), 0, -(pos[3 * q] - pos[3 * p]) * Math.sign(dy)];
+    const l = Math.hypot(...n) || 1;
+    // (Outwards: away from the middle of the plate; the loops of the sheet run round it the same way.)
+    const m = n.map((v) => v / l);
+    const [a, d] = [copy(p, 0, m), copy(q, 0, m)];
+    const [f, g] = [copy(p, dy, m), copy(q, dy, m)];
+    out.push(a, f, g, a, g, d);
+  }
+  b.t = [...b.t, ...out];
+  b.tris = b.t.length / 3;
+  return b;
+}
+
+// ------------------------------------------------------------------------------------ Control surfaces cut to move
+/**
+ * Hinges of the aileron and the rudder (right side): inner end, outer end, and the radius of the nose there. The strip of
+ * skin in front of the hinge goes to the wing or the fin, where it covers the round nose that
+ * src/mechanisms/fighter-jet/surfaces.ts builds; a test compares the numbers.
+ */
+const HINGES = {
+  aileron: { a: [946.6, 1976.3, 3480], b: [606.8, 1893.2, 4730], to: 'wing' },
+  rudder: { a: [-1236.8, 2480, 1679.2], b: [-1536.6, 3715, 1799.8], to: 'fin' },
+};
+/** Is it the body whose rear end is at x and whose outer end is at z? */
+const at = (b, x, z) => Math.abs(b.lo[0] - x) < 4 && Math.abs(b.hi[2] - z) < 4;
+/** The fins lean outwards, so the rudder's lower edge dips when it turns: cut higher towards its rear end. */
+const RUDDER_END = [-0.035, -1, 0, -2470 + 0.035 * 1236];
+const right = bodies.filter((b) => b.lo[2] + b.hi[2] > 0);
+for (const [part, { a, b, to }] of Object.entries(HINGES)) {
+  const h = b.map((v, i) => v - a[i]);
+  const l2 = h[0] ** 2 + h[1] ** 2 + h[2] ** 2;
+  const n = [1 - (h[0] * h[0]) / l2, (-h[0] * h[1]) / l2, (-h[0] * h[2]) / l2];
+  const l = Math.hypot(...n);
+  const plane = [...n.map((v) => v / l), 0];
+  plane[3] = plane[0] * a[0] + plane[1] * a[1] + plane[2] * a[2];
+  /** The rear piece of a body cut at the hinge: 3 mm behind it, and 4 mm thinner there, to go under the strip as it turns. */
+  const behind = (c) => {
+    const t = clip(c, [[...plane.slice(0, 3), plane[3] - 3]]);
+    for (const k of new Set(t)) {
+      const q = [0, 1, 2].map((i) => c.pos[3 * k + i] - a[i]);
+      const far = -(q[0] * plane[0] + q[1] * plane[1] + q[2] * plane[2]) - 3;
+      if (far > 45) continue;
+      const u = (q[0] * h[0] + q[1] * h[1] + q[2] * h[2]) / l2;
+      const v = q.map((x, i) => x - u * h[i]);
+      const across = v.map((x, i) => x + (far + 3) * plane[i]);
+      const f = (4 * (1 - far / 45)) / (Math.hypot(...across) || 1);
+      for (const i of [0, 1, 2]) c.pos[3 * k + i] -= f * across[i];
+    }
+    return t;
+  };
+  // The bracket in the middle of the aileron is shared out in the same way.
+  if (part === 'aileron')
+    for (const c of right.filter((x) => x.part === 'wing' && at(x, 726, 4137))) {
+      bodies.push(body(c, 'aileron', behind(c)));
+      c.t = clip(c, [turned(plane, 1)]);
+    }
+  for (const c of right.filter((x) => x.part === part && x.tris > 200)) {
+    // The seam is 4 mm wide; the front face lies against the wing's own rear face and is left out.
+    const strip = clip(c, [turned(plane, 1)]);
+    if (part === 'rudder') {
+      c.t = clip(c, [RUDDER_END]);
+      c.t.push(...lid(c, c.t, RUDDER_END, 1));
+      // Room round the corner of the fin that stands in the rudder's front edge.
+      const [x, y0, y1] = [[1, 0, 0, -1398], [0, 1, 0, 2640], [0, -1, 0, -2742]];
+      const upper = clip(c, [turned(x), y1]);
+      c.t = [...clip(c, [x]), ...clip(c, [turned(x), y0]), ...upper, ...lid(c, clip(c, [turned(x), turned(y0), turned(y1)]), turned(x), -1), ...lid(c, upper, y1, 1)];
+    } else {
+      c.t = clip(c, [[0, 0, 1, 4725]]);
+      c.t.push(...lid(c, c.t, [0, 0, 1, 4725], 1));
+    }
+    const keep = [];
+    for (let i = 0; i < strip.length; i += 3) if (![0, 1, 2].every((k) => c.nor.slice(3 * strip[i + k], 3 * strip[i + k] + 3).reduce((s, v, m) => s + v * plane[m], 0) > 0.8)) keep.push(strip[i], strip[i + 1], strip[i + 2]);
+    // (The rudder's notch: the strip ends short of it.)
+    if (part === 'rudder') bodies.push(body(c, to, [...clip(c, [[0, 1, 0, 2630]], keep), ...clip(c, [[0, -1, 0, -2740]], keep)]));
+    else bodies.push(body(c, to, keep));
+    c.t = behind(c);
+  }
+}
+/** The slat moves square to the leading edge: its outer end is cut that way, and the wedge stays on the wing. */
+const SLAT_END = [-0.6736, 0, 0.7391, -0.6736 * 2036 + 0.7391 * 4740];
+for (const c of right.filter((x) => x.part === 'slat' && x.tris > 200)) {
+  const [inner, outer] = [[...SLAT_END.slice(0, 3), SLAT_END[3] - 3], turned(SLAT_END)];
+  const [t, wedge] = [clip(c, [inner]), clip(c, [outer])];
+  bodies.push(body(c, 'wing', [...wedge, ...lid(c, wedge, SLAT_END, -1)]));
+  c.t = [...t, ...lid(c, t, inner, 1)];
+}
+/**
+ * The stabiliser turns about a shaft square to the middle plane (surfaces.ts). Its root stands in the side of the body in
+ * places: cut back along that side. The bulge under the shaft is shared out: the inner half stays on the body.
+ */
+const ROOT = [-0.075, 0, 1, 1722 + 0.075 * 763];
+const [REAR, FRONT] = [[1, 0, 0, -600], [0, 0, 1, 1734]];
+for (const c of right.filter((x) => x.part === 'stab' && x.tris > 1000)) {
+  const [rear, front] = [clip(c, [REAR, turned(ROOT)]), clip(c, [turned(REAR), turned(FRONT)])];
+  c.t = [...rear, ...front, ...lid(c, rear, turned(ROOT), 1), ...lid(c, front, turned(FRONT), 1)];
+}
+const BULGE = [0, 0, 1, 1684];
+for (const c of right.filter((x) => x.part === 'fuselage' && x.tris > 200 && x.lo[0] > -870 && x.hi[0] < -660 && x.lo[2] > 1600)) {
+  const outer = clip(c, [turned(BULGE, 6)]);
+  bodies.push(body(c, 'stab', [...outer, ...lid(c, outer, turned(BULGE, 6), 1)]));
+  const inner = clip(c, [BULGE]);
+  c.t = [...inner, ...lid(c, inner, BULGE, 1)];
+}
+/**
+ * The flap stood in the side of the body at its inner end, and the bracket round its outer end in the wing and the aileron:
+ * both cut back. Of the block in its front edge the front half stays in the wing.
+ */
+const BLOCK = [1, 0, 0.278, 1930];
+for (const c of right.filter((b) => b.part === 'wing' && at(b, 1198, 2476))) {
+  const front = clip(c, [turned(BLOCK, 5)]);
+  bodies.push(body(c, 'wing', [...front, ...lid(c, front, turned(BLOCK, 5), 1)]));
+}
+for (const [part, x, z, planes] of [['flap', 432, 3469, [[0.02, 0, -1, -1729 + 0.02 * 735]]], ['wing', 701, 3487, [[0, 0, 1, 3470], [1, 0, 0.2715, 1916]]], ['wing', 1198, 2476, [BLOCK]]])
+  for (const c of right.filter((b) => b.part === part && at(b, x, z))) {
+    c.part = 'flap';
+    for (const plane of planes) {
+      c.t = clip(c, [plane]);
+      c.t.push(...lid(c, c.t, plane, 1));
+    }
+  }
+// ------------------------------------------------------------------------------------------------ The landing gear
+/**
+ * The nose tyres are 194 mm wide in the source, too wide for the bay: narrowed about their inner faces to the 140 mm of
+ * the published size (570 × 140), and set evenly on both sides of the middle plane; the hub caps are flattened.
+ */
+for (const b of bodies.filter((c) => c.part === 'noseWheels')) {
+  const s = b.lo[2] + b.hi[2] > 29 ? 1 : -1;
+  const to = (z) => {
+    let u = (z - 14.5) * s;
+    if (u > 80.5) u = 80.5 + (u - 80.5) * 0.722;
+    if (u > 232) u = 232 + (u - 232) * 0.35;
+    // (Nearer the leg, too: folded they lie between the doors.)
+    return (u - 12) * s;
+  };
+  for (const i of new Set(b.t)) b.pos[3 * i + 2] = to(b.pos[3 * i + 2]);
+  [b.lo[2], b.hi[2]] = [to(b.lo[2]), to(b.hi[2])];
+}
+/** The doors of the nose gear overlapped when closed: cut where they meet at the middle plane, 1.5 mm from it (NOSE_DOOR in gear.ts). */
+const NOSE_DOOR = { y: 1888, z: 262, deg: 72 };
+for (const c of right.filter((b) => b.part === 'noseDoor')) {
+  const [sn, cs] = [Math.sin((NOSE_DOOR.deg * Math.PI) / 180), Math.cos((NOSE_DOOR.deg * Math.PI) / 180)];
+  for (const plane of [[0, -sn, -cs, NOSE_DOOR.z - 1.5 - NOSE_DOOR.y * sn - NOSE_DOOR.z * cs], [-1, 0, 0, -4537], [1, 0, 0, 6546]]) {
+    c.t = clip(c, [plane]);
+    c.t.push(...lid(c, c.t, plane, 1));
+  }
+}
+/**
+ * The big door reached into the skin round its opening when closed: its inner edge behind the step and the edge of the
+ * step itself are pressed in until they lie beside the rim of the air duct (the hinge is DOORS.frontDoor in gear.ts).
+ */
+const BIG_DOOR = { p: [3663, 1541, 1196], d: [850, -1, -41], deg: -150 };
+for (const c of right.filter((b) => b.part === 'frontDoor')) {
+  const long = Math.hypot(...BIG_DOOR.d);
+  const k = BIG_DOOR.d.map((v) => v / long);
+  const turn = (p, deg) => {
+    const [s, o] = [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
+    const r = p.map((v, i) => v - BIG_DOOR.p[i]);
+    const along = (1 - o) * (k[0] * r[0] + k[1] * r[1] + k[2] * r[2]);
+    const cross = [k[1] * r[2] - k[2] * r[1], k[2] * r[0] - k[0] * r[2], k[0] * r[1] - k[1] * r[0]];
+    return r.map((v, i) => BIG_DOOR.p[i] + v * o + cross[i] * s + k[i] * along);
+  };
+  for (const i of new Set(c.t)) {
+    const q = turn([0, 1, 2].map((n) => c.pos[3 * i + n]), BIG_DOOR.deg);
+    const rim = 1295 - 0.0737 * (q[0] - 3310);
+    if (q[0] < 3668 && q[1] < 1778 && q[2] < 1262) q[0] = 3668;
+    else if (q[0] < 3660 && q[2] < rim) [q[1], q[2]] = [q[1] + 0.55 * (rim - q[2]), rim];
+    else continue;
+    turn(q, -BIG_DOOR.deg).forEach((v, n) => (c.pos[3 * i + n] = v));
+  }
+}
+/** The strip under the main gear's jack is made narrower on the inner side: closed it stood in the cowling of the air duct;
+ * and shorter at its front end, where it reached over the next door. */
+const STRIP = [[-0.0418, 0, -1, -1473 - 0.0418 * 1491], [0.9328, -0.3605, 0, 1683.7]];
+for (const c of right.filter((b) => b.part === 'jackDoor')) for (const plane of STRIP) {
+  c.t = clip(c, [plane]);
+  c.t.push(...lid(c, c.t, plane, 1));
+}
+/**
+ * The air brakes: four plates cut out of the tail between the engines, beside the box of the parachute (BRAKE in brakes.ts;
+ * a test compares the numbers). The skin is a single sheet, so the plates get a back side and edges.
+ */
+const BRAKE = { x0: -1200, x1: -700, z0: 122, z1: 345, thick: 8 };
+const SEAM = 2;
+/** Cuts a rectangle (x0…x1 along the jet, z0…z1 out from its middle on side s) out of a sheet, with a narrow gap round it: gives the triangles inside. */
+function cutOut(c, { x0, x1, z0, z1 }, s, above = -Infinity) {
+  const inner = [0, 0, -s];
+  const touched = [];
+  const rest = [];
+  for (let i = 0; i < c.t.length; i += 3) {
+    const t = [c.t[i], c.t[i + 1], c.t[i + 2]];
+    const [xs, ys, zs] = [t.map((k) => c.pos[3 * k]), t.map((k) => c.pos[3 * k + 1]), t.map((k) => s * c.pos[3 * k + 2])];
+    (Math.max(...xs) > x0 - SEAM && Math.min(...xs) < x1 + SEAM && Math.max(...zs) > z0 - SEAM && Math.min(...zs) < z1 + SEAM && Math.min(...ys) > above ? touched : rest).push(...t);
+  }
+  if (!touched.length) return [];
+  const plate = clip(c, [[1, 0, 0, x1], [-1, 0, 0, -x0], [0, 0, s, z1], [...inner, -z0]], touched);
+  const long = [[1, 0, 0, x1 + SEAM], [-1, 0, 0, SEAM - x0]];
+  c.t = [...rest, ...clip(c, [[-1, 0, 0, -x1 - SEAM]], touched), ...clip(c, [[1, 0, 0, x0 - SEAM]], touched), ...clip(c, [...long, [...inner, -z1 - SEAM]], touched), ...clip(c, [...long, [0, 0, s, z0 - SEAM]], touched)];
+  c.tris = c.t.length / 3;
+  return plate;
+}
+for (const c of bodies.filter((b) => b.part === 'fuselage' && b.lo[0] < BRAKE.x0 && b.hi[0] > BRAKE.x1))
+  for (const [s, w] of [[1, 'R'], [-1, 'L']]) {
+    const plate = cutOut(c, BRAKE, s);
+    for (const [name, way] of [['brakeTop', 1], ['brakeLow', -1]]) {
+      const t = [];
+      for (let i = 0; i < plate.length; i += 3) {
+        const k = plate.slice(i, i + 3);
+        const mid = k.reduce((sum, v) => sum + c.pos[3 * v + 1] - 2005 - 0.056 * (c.pos[3 * v] + 700), 0);
+        if (mid * way > 0) t.push(...k);
+      }
+      if (t.length) bodies.push(slab(body(c, name + w, t), -way * BRAKE.thick));
+    }
+  }
+/**
+ * The louvres over the air ducts, five on each side (LOUVRE in intake.ts; a test compares the numbers). The source has them
+ * twice, shut and, right below, open: the lower sheets are left out, the upper ones become plates that move.
+ */
+const LOUVRE = { x: [5523, 5740, 5942, 6155, 6405, 6608], z0: 560, z1: 1000, thick: 4 };
+for (const c of bodies.filter((b) => b.part === 'fuselage' && b.lo[0] < LOUVRE.x[0] && b.hi[0] > LOUVRE.x[5])) {
+  const P = (k) => [c.pos[3 * k], c.pos[3 * k + 1], c.pos[3 * k + 2]];
+  for (const [s, w] of [[1, 'R'], [-1, 'L']]) {
+    const near = [];
+    for (let i = 0; i < c.t.length; i += 3) {
+      const q = [0, 1, 2].map((k) => P(c.t[i + k]));
+      if (q.every(([x, y, z]) => x > 5480 && x < 6700 && y > 2200 && s * z > 500 && s * z < 1060)) near.push([i, q]);
+    }
+    if (!near.length) continue;
+    /** Whether something of the skin lies over the middle of a triangle. */
+    const covered = ([, q]) => {
+      const [x, y, z] = [0, 1, 2].map((a) => (q[0][a] + q[1][a] + q[2][a]) / 3);
+      return near.some(([, [a, b, d]]) => {
+        const n = (b[2] - d[2]) * (a[0] - d[0]) + (d[0] - b[0]) * (a[2] - d[2]);
+        if (Math.abs(n) < 1) return false;
+        const u = ((b[2] - d[2]) * (x - d[0]) + (d[0] - b[0]) * (z - d[2])) / n;
+        const v = ((d[2] - a[2]) * (x - d[0]) + (a[0] - d[0]) * (z - d[2])) / n;
+        return u >= 0 && v >= 0 && u + v <= 1 && u * a[1] + v * b[1] + (1 - u - v) * d[1] > y + 2;
+      });
+    };
+    const drop = new Set(near.filter(covered).map(([i]) => i));
+    c.t = c.t.filter((_, k) => !drop.has(k - (k % 3)));
+    const { x, z0, z1, thick } = LOUVRE;
+    const plate = cutOut(c, { x0: x[0], x1: x[5], z0, z1 }, s, 2200);
+    for (let i = 0; i < 5; i++) bodies.push(slab(body(c, `louvre${i}${w}`, clip(c, [[-1, 0, 0, -x[i] - (i ? 2 : 0)], [1, 0, 0, x[i + 1] - (i < 4 ? 2 : 0)]], plate)), -thick));
+  }
+}
+/** The door of the intake is a little wider than the duct behind it: made narrower, so that it can swing up. */
+for (const c of bodies.filter((b) => b.part === 'intakeDoor' && b.tris > 50))
+  for (const k of new Set(c.t)) {
+    const z = c.pos[3 * k + 2];
+    const s = Math.sign(z);
+    const u = Math.min(1, Math.max(0, (6565 - c.pos[3 * k]) / 915));
+    const [a, b] = [360 + 102 * u, 905 + 121 * u];
+    const v = Math.min(1, Math.max(0, (s * z - a) / (b - a)));
+    c.pos[3 * k + 2] += s * ((1 - v) * 10 - v * (14 + 20 * u));
+  }
+/** The slot in front of the nose gear's bay, through which the source's jack passed: closed. */
+for (const c of bodies.filter((b) => b.part === 'fuselage' && b.tris > 5000 && b.lo[0] < 6600 && b.hi[0] > 7500)) {
+  Object.assign(c, { pos: Array.from(c.pos), nor: Array.from(c.nor), uv: Array.from(c.uv) });
+  const key = (i) => [0, 1, 2].map((k) => Math.round(c.pos[3 * i + k])).join();
+  const count = new Map();
+  for (let i = 0; i < c.t.length; i += 3) for (const [m, n] of [[0, 1], [1, 2], [2, 0]]) {
+    const [a, b] = [c.t[i + m], c.t[i + n]];
+    const k = [key(a), key(b)].sort().join('|');
+    count.set(k, count.has(k) ? null : [a, b]);
+  }
+  const P = (i) => [c.pos[3 * i], c.pos[3 * i + 1], c.pos[3 * i + 2]];
+  const rim = [...count.values()].filter((e) => e && e.every((i) => { const [x, y, z] = P(i); return x > 6545 && x < 7546 && y < 1800 && z > -6 && z < 94; }));
+  if (!rim.length) continue;
+  const edge = (keep) => rim.filter(([a, b]) => keep((P(a)[2] + P(b)[2]) / 2) && Math.abs(P(a)[0] - P(b)[0]) > 2).map(([a, b]) => (P(a)[0] < P(b)[0] ? [a, b] : [b, a])).sort((e, f) => P(e[0])[0] - P(f[0])[0]);
+  const [low, high] = [edge((z) => z < 40), edge((z) => z > 50)];
+  const stops = [...new Set([...low, ...high].flat().map((i) => Math.round(P(i)[0])))].sort((a, b) => a - b).filter((x, i, all) => i === 0 || x - all[i - 1] > 3);
+  const on = (list, x) => {
+    const [a, b] = list.find(([p, q]) => P(p)[0] <= x + 1e-3 && P(q)[0] >= x - 1e-3) ?? (x < P(list[0][0])[0] ? list[0] : list[list.length - 1]);
+    const f = Math.min(1, Math.max(0, (x - P(a)[0]) / (P(b)[0] - P(a)[0])));
+    for (const [l, n] of [[c.pos, 3], [c.nor, 3], [c.uv, 2]]) for (let k = 0; k < n; k++) l.push(l[n * a + k] + (l[n * b + k] - l[n * a + k]) * f);
+    return c.pos.length / 3 - 1;
+  };
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const [a, b, d, e] = [on(low, stops[i]), on(low, stops[i + 1]), on(high, stops[i + 1]), on(high, stops[i])];
+    // (The two edges lie on different pictures of the texture: the paint of the left one goes across.)
+    for (const k of [0, 1]) [c.uv[2 * d + k], c.uv[2 * e + k]] = [c.uv[2 * b + k], c.uv[2 * a + k]];
+    c.t.push(a, b, d, a, d, e);
+  }
+}
+
+// The stick turns on its own.
+for (const b of bodies) if (b.part === 'cockpit' && cabinPart(b) === 'stick') b.part = 'stick';
 
 // ------------------------------------------------------------------------------------------------- Writing a file
 /** One mesh per part and material of the bodies, simplified, with their textures. */
@@ -460,6 +806,6 @@ for (const b of bodies) b.part = cabinPart(b);
 for (const b of bodies) {
   // The tub's shelves reach out to the skin of the wing roots, which is cut away here.
   if (b.part === 'tub') b.t = b.t.filter((_, i) => [0, 1, 2].every((k) => Math.abs(b.pos[3 * b.t[i - (i % 3) + k] + 2]) < 590));
-  if (b.part === 'skin' || b.part === 'tub') b.t = clipped(b);
+  if (b.part === 'skin' || b.part === 'tub') b.t = clip(b, [[-1, 0, 0, -SECTION[0]], [1, 0, 0, SECTION[1]], [0, 0, -1, SECTION[2]], [0, 0, 1, SECTION[2]]]);
 }
 await write(cabin, bodies, { tolerance: FINE, screw: {}, sizes: { Cabin: 2048, Seat: 1024, 'ASP-17ML': 1024, Fuselage: 1024 } });

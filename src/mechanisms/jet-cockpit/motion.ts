@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { MotionDef } from '../../core/types';
 import type { V3 } from '../fighter-jet/engineShapes';
 import { S, scene } from './params';
-import { PEDALS } from './parts';
+import { PEDALS } from '../fighter-jet/parts';
 
 const L = (bg: string, en: string) => ({ bg, en });
 const rad = Math.PI / 180;

@@ -8,7 +8,7 @@ import { getMechanism } from '../src/core/registry';
 import { fighterJet } from '../src/mechanisms/fighter-jet';
 import { HOLE, HOLES, onDeck, rearDeck } from '../src/mechanisms/fighter-jet/deck';
 import { OPEN, SWING, motions, opened, stick } from '../src/mechanisms/jet-cockpit/motion';
-import { PEDALS } from '../src/mechanisms/jet-cockpit/parts';
+import { PEDALS } from '../src/mechanisms/fighter-jet/parts';
 import { SECTION } from '../src/mechanisms/jet-cockpit/section';
 import { readHeader, unzip } from '../src/three/partsPack';
 
