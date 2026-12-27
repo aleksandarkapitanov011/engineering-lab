@@ -1,15 +1,15 @@
 /**
- * Makes the light trial of the formula car's bodywork: the source (63 MB, 2.17 million triangles, not in the
- * repository) → docs/formula-car/formula-car-trial.glb (outside public/, so it
- * does not ship with the app).
+ * Makes the app's file of the formula car's bodywork: the source (63 MB, 2.17 million triangles, not in the
+ * repository) → public/models/formula-car.glb.
  *   node scripts/compress-formula.mjs [source.glb] [out.glb]
  *
  * 1. Every body goes to one of our parts by its number in the source (`PARTS`). Tyres, rims, wheel drums: left out.
  * 2. Bodies that come in pairs are kept on the right only; the left one is the same mesh, mirrored by its node.
  * 3. Moved into the app's frame (mm; x forward, y up, z to the right, ground at y = 0) and simplified to a tolerance
  *    in mm, with the shading watched too.
- * 4. The source's names, its texture coordinates (it has no textures) and its materials are dropped for our own few.
- * 5. The distance between the source's surface and the light one is measured both ways and printed.
+ * 4. The one skin of nose, chassis, side pods, engine cover and halo is cut into panels (cut-formula.mjs).
+ * 5. The source's names, its texture coordinates (it has no textures) and its materials are dropped for our own few.
+ * 6. The distance between the source's surface and the light one is measured both ways and printed.
  */
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -18,8 +18,9 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { statSync } from 'node:fs';
+import { cutShell } from './cut-formula.mjs';
 
-const [src = 'assets-src/formula_car.glb', out = 'docs/formula-car/formula-car-trial.glb'] = process.argv.slice(2);
+const [src = 'assets-src/formula_car.glb', out = 'public/models/formula-car.glb'] = process.argv.slice(2);
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 
@@ -34,12 +35,16 @@ const PARTS = {
   engineFin: [524],
   cockpit: [81, 286],
   windscreen: [442],
-  roofIntake: [398, 590, 591, 592],
+  hoop: [398],
+  camera: [591, 592],
   bodyWinglets: [593, 529],
   mirrors: [185, 186, 187],
   frontWing: [377, 464, 465, 466, 594, 589, 472, 473, 474, 588, 595, 596, 418, 586, 384],
-  noseSensors: [455, 486, 516],
-  floor: [572, 573, 574, 575, 576, 577, 578, 278, 279, 280, 281, 282, 133, 517],
+  noseCameras: [486],
+  probe: [455],
+  stay: [516],
+  floor: [572, 573, 574, 575, 576, 577, 578, 278, 279, 280, 281, 282, 133],
+  plank: [517],
   diffuser: [491, 581, 582],
   rearWing: [467, 476, 477, 478, 522, 585, 205, 447, 448, 479, 480, 481, 482, 483],
   crashBox: [17, 260, 131],
@@ -49,9 +54,20 @@ const PARTS = {
   rearLinks: [555, 556, 557, 558],
   rearDucts: [550, 551, 552, 559, 560, 561, 563, 568, 569, 570],
 };
-/** Tyres, rims, wheel drums: built from code later. */
+/** Parts with a right and a left one that are not mirror images: both are kept, under names of their own. */
+const TWO_SIDED = new Set(['mirrors', 'bodyWinglets']);
+/** Tyres, rims, wheel drums: built from code (src/mechanisms/formula-car/wheels.ts). */
 const WHEELS = [391, 433, 579, 580, 537, 538];
+/** A box that stands on one side of the engine cover only. */
+const DROPPED = [590];
 const OWNER = new Map(Object.entries(PARTS).flatMap(([part, list]) => list.map((n) => [String(n), part])));
+
+/**
+ * The ends of the brake ducts that would stand in our wheels: beyond the radius `r` they go no further out than `z`.
+ * (In the source a corner of the rear scoop and two vanes run through the tyre and the rim.)
+ */
+const CLEAR = { frontDucts: { x: 1470.5, r: 205, z: 586 }, rearDucts: { x: -1848.8, r: 204, z: 503 } };
+const AXLE_Y = 342.1;
 
 /** Largest shift of the surface (mm), and what a turned normal counts for (mm). */
 const TOLERANCE = { shell: 0.9, floor: 0.9, frontWing: 0.5, rearWing: 0.5, engineFin: 0.5, mirrors: 0.4, cockpit: 0.4, windscreen: 0.1, frontDucts: 0.9, rearDucts: 0.9 };
@@ -64,12 +80,14 @@ const LOOK = {
   metal: [[0.45, 0.45, 0.46, 1], 0.35, 0.9],
   lamp: [[0.75, 0.02, 0.02, 1], 0.4, 0],
   padding: [[0.03, 0.03, 0.035, 1], 0.9, 0],
+  wood: [[0.22, 0.12, 0.05, 1], 0.7, 0],
 };
 const PAINTED = new Set(['FRONT NOSE', 524, 466, 467, 186, 593].map(String));
 const material = (id, name) => {
   if (PAINTED.has(id)) return 'paint';
   if (id === '260' || id === '585') return 'lamp';
   if (id === '81' || id === '286') return 'padding';
+  if (id === '517') return 'wood';
   return /^Steel/.test(name) ? 'metal' : 'carbon';
 };
 
@@ -106,7 +124,7 @@ for (const node of file.getRoot().listNodes()) {
   }
 }
 for (const [id, b] of nodesOf) {
-  if (WHEELS.includes(Number(id))) continue;
+  if (WHEELS.includes(Number(id)) || DROPPED.includes(Number(id))) continue;
   const part = OWNER.get(id);
   if (!part) {
     unknown.add(id);
@@ -114,6 +132,13 @@ for (const [id, b] of nodesOf) {
   }
   const { ix, nor } = b;
   const pos = new Float32Array(b.pos);
+  const clear = CLEAR[part];
+  if (clear)
+    for (let i = 0; i < pos.length; i += 3) {
+      const over = Math.abs(pos[i + 2]) - clear.z;
+      const f = Math.min(1, Math.max(0, (Math.hypot(pos[i] - clear.x, pos[i + 1] - AXLE_Y) - clear.r) / 20));
+      if (over > 0) pos[i + 2] -= Math.sign(pos[i + 2]) * over * f * f * (3 - 2 * f);
+    }
   // Connected bodies, to tell the pairs from what lies across the middle.
   const at = MeshoptSimplifier.generatePositionRemap(pos, 3);
   const parent = Uint32Array.from({ length: pos.length / 3 }, (_, i) => i);
@@ -135,12 +160,13 @@ for (const [id, b] of nodesOf) {
   }
   const sides = [...box.values()];
   // One side is enough where the two are mirror images; the author moved some parts a few millimetres to one side.
-  const paired = sides.length === 2 && sides.some(([a]) => a > -1) && sides.some(([, z]) => z < 1) && Math.max(Math.abs(sides[0][0] + sides[1][1]), Math.abs(sides[0][1] + sides[1][0])) < 2;
+  const paired = !TWO_SIDED.has(part) && sides.length === 2 && sides.some(([a]) => a > -1) && sides.some(([, z]) => z < 1) && Math.max(Math.abs(sides[0][0] + sides[1][1]), Math.abs(sides[0][1] + sides[1][0])) < 2;
   for (let i = 0; i < ix.length; i += 3) {
     const own = find(at[ix[i]]);
-    const k = `${part}|${b.look[i / 3]}|${paired ? 'R' : ''}`;
-    const bodies = groups.get(k) ?? groups.set(k, new Map()).get(k);
     const [z0, z1] = box.get(own);
+    const of = TWO_SIDED.has(part) ? part + (z0 + z1 > 0 ? 'R' : 'L') : part;
+    const k = `${of}|${b.look[i / 3]}|${paired ? 'R' : ''}`;
+    const bodies = groups.get(k) ?? groups.set(k, new Map()).get(k);
     const key = `${id} ${paired ? '' : own}`;
     const g = bodies.get(key) ?? bodies.set(key, { pos: [], nor: [], left: 0 }).get(key);
     if (paired && z0 + z1 < 0) {
@@ -229,17 +255,16 @@ const scene = doc.createScene();
 const looks = new Map(Object.entries(LOOK).map(([name, [c, r, m]]) => [name, doc.createMaterial(name).setBaseColorFactor(c).setRoughnessFactor(r).setMetallicFactor(m).setDoubleSided(true)]));
 const meshes = new Map();
 const report = {};
+const panels = {};
 let [stored, drawn, calls] = [0, 0, 0];
-for (const [k, bodies] of [...groups].sort()) {
-  const [part, look, side] = k.split('|');
-  const name = part + side;
-  const done = [...bodies.values()].map((g) => lighten(g, part));
-  const corners = done.reduce((s, b) => s + b.p.length, 0);
-  const [p2, n2, I] = [new Float32Array(corners), new Float32Array(corners), new Uint32Array(done.reduce((s, b) => s + b.I.length, 0))];
+/** Bodies of one material joined into a mesh of the part; a part kept on the right only gets a mirrored node, too. */
+function store(name, look, side, bodies) {
+  const corners = bodies.reduce((s, b) => s + b.p.length, 0);
+  const [P, N, I] = [new Float32Array(corners), new Float32Array(corners), new Uint32Array(bodies.reduce((s, b) => s + b.I.length, 0))];
   let [v, t] = [0, 0];
-  for (const b of done) {
-    p2.set(b.p, v);
-    n2.set(b.n, v);
+  for (const b of bodies) {
+    P.set(b.p, v);
+    N.set(b.n, v);
     I.set(b.I.map((x) => x + v / 3), t);
     v += b.p.length;
     t += b.I.length;
@@ -248,20 +273,32 @@ for (const [k, bodies] of [...groups].sort()) {
     const mesh = doc.createMesh(name);
     meshes.set(name, mesh);
     scene.addChild(doc.createNode(name).setMesh(mesh));
-    if (side) scene.addChild(doc.createNode(`${part}L`).setMesh(mesh).setScale([1, 1, -1]));
+    if (side) scene.addChild(doc.createNode(name.replace(/R$/, 'L')).setMesh(mesh).setScale([1, 1, -1]));
   }
   const accessor = (type, a) => doc.createAccessor().setType(type).setArray(a).setBuffer(buffer);
-  meshes.get(name).addPrimitive(doc.createPrimitive().setMaterial(looks.get(look)).setAttribute('POSITION', accessor('VEC3', p2)).setAttribute('NORMAL', accessor('VEC3', n2)).setIndices(accessor('SCALAR', I)));
+  meshes.get(name).addPrimitive(doc.createPrimitive().setMaterial(looks.get(look)).setAttribute('POSITION', accessor('VEC3', P)).setAttribute('NORMAL', accessor('VEC3', N)).setIndices(accessor('SCALAR', I)));
   const times = side ? 2 : 1;
   stored += I.length / 3;
   drawn += (times * I.length) / 3;
   calls += times;
-  report[k] = { before: done.reduce((s, b) => s + b.before, 0), after: (times * I.length) / 3, 'max mm': +Math.max(...done.map((b) => Math.max(b.far[0], b.back[0]))).toFixed(2), 'mean mm': +(done.reduce((s, b) => s + b.far[1] * b.I.length, 0) / I.length).toFixed(3) };
+  panels[name] = (panels[name] ?? 0) + I.length / 3;
+}
+
+for (const [k, bodies] of [...groups].sort()) {
+  const [part, look, side] = k.split('|');
+  const name = part + side;
+  const done = [...bodies.values()].map((g) => lighten(g, part.replace(/[RL]$/, '')));
+  if (part === 'shell') for (const [panel, b] of Object.entries(cutShell(done[0]))) store(panel, look, '', [b]);
+  else store(name, look, side, done);
+  const times = side ? 2 : 1;
+  const size = done.reduce((s, b) => s + b.I.length, 0);
+  report[k] = { before: done.reduce((s, b) => s + b.before, 0), after: (times * size) / 3, 'max mm': +Math.max(...done.map((b) => Math.max(b.far[0], b.back[0]))).toFixed(2), 'mean mm': +(done.reduce((s, b) => s + b.far[1] * b.I.length, 0) / size).toFixed(3) };
 }
 for (const m of looks.values()) if (!m.listParents().some((p) => p.propertyType === 'Primitive')) m.dispose();
 
 await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 16, quantizeNormal: 10 }));
 await io.write(out, doc);
 console.table(report);
+console.log(panels);
 console.log(`source ${whole} triangles, bodywork ${Object.values(report).reduce((s, r) => s + r.before, 0)}`);
 console.log(`light ${drawn} triangles on screen (${stored} stored), ${calls} draw calls, ${(statSync(out).size / 1e6).toFixed(2)} MB`);

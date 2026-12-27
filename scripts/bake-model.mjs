@@ -3,7 +3,7 @@
  *   - public/models/<id>.pack: the finished parts;
  *   - public/pictures: the part pictures of the Assemble tab and the model views on the drawing sheets.
  * Run it after any change to the model's code or its drawings (tests/parts-pack.test.ts says when).
- *   node scripts/bake-model.mjs [superbike | fighter-jet | jet-engine | jet-cockpit]
+ *   node scripts/bake-model.mjs [superbike | fighter-jet | formula-car | jet-engine | jet-cockpit]
  * It all happens in a hidden browser (the parts draw textures on canvases): Edge, or CHROMIUM_BIN.
  */
 import { chromium } from 'playwright';

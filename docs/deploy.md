@@ -34,5 +34,8 @@ parts, leaves the weapons out and paints the insignia over), then `node scripts/
 The script also writes `jet-cockpit.glb`, the cockpit shown alone: `node scripts/bake-model.mjs jet-cockpit`.
 Its engine alone is built in code only: `node scripts/bake-model.mjs jet-engine`.
 
+The formula car: `node scripts/compress-formula.mjs <source.glb>` (the source stays outside the repository; it also cuts the
+one skin into panels, `scripts/cut-formula.mjs`), then `node scripts/bake-model.mjs formula-car`.
+
 `node scripts/bake-turbo.mjs` (about 16 s, Node only) cuts the castings of the turbocharger out of
 `assets-src/car_turbocharger.glb` into `public/models/turbocharger.glb`, and writes the outlines of its drawings.

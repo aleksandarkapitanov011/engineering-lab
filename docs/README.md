@@ -28,7 +28,7 @@ installing, running and building for Android.
 | [superbike-rear-brake-and-gear-lever.md](superbike-rear-brake-and-gear-lever.md) | Rear hydraulics, pedal, gear lever, gear sensor wires |
 | [superbike-wiring.md](superbike-wiring.md) | The wiring: boxes, looms, cables, the leads that bend |
 | [fighter-jet.md](fighter-jet.md) | The fighter jet: roadmap, source model, rules |
-| [formula-car.md](formula-car.md) | The formula car: trial of the bodywork, source, credit, results |
+| [formula-car.md](formula-car.md) | The formula car: roadmap, source model, figures and where they come from |
 | [model-workflow.md](model-workflow.md) | From one model request to a tested bilingual mechanism |
 | [adding-a-mechanism.md](adding-a-mechanism.md) | Step by step |
 | [browser-debugging.md](browser-debugging.md) | Inspecting the scene and checking collisions |
