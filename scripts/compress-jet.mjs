@@ -32,12 +32,12 @@ const NOSE_AXLE = [6320, 305];
 const GROUPS = new Set(['Fuselage', 'Nozzle', 'Fasteners', 'Cockpit', 'Wing', 'Flaps', 'Keel', 'Cabin', 'Niche', 'Chassis']);
 /** Weapons and what they hang on: left out. */
 const ARMS = new Set(['Pylons', 'Rockets']);
-const PAIRED = new Set(['intake', 'wing', 'slat', 'flap', 'aileron', 'stab', 'fin', 'rudder', 'nozzle', 'mainLeg', 'wheel', 'bay', 'mainDoor']);
+const PAIRED = new Set(['intake', 'wing', 'slat', 'flap', 'aileron', 'stab', 'fin', 'rudder', 'nozzle', 'wheel', 'frontDoor', 'legDoor', 'jackDoor', 'doorLamp', 'noseDoor']);
 /** Largest shift of the surface (mm), by part; and what a turned normal counts for (mm). */
 const TOLERANCE = {
-  ...{ fuselage: 5, intake: 4, wing: 4, slat: 4, flap: 4, aileron: 4, stab: 4, fin: 4, rudder: 4, mainDoor: 5, noseDoors: 5 },
+  ...{ fuselage: 5, intake: 4, wing: 4, slat: 4, flap: 4, aileron: 4, stab: 4, fin: 4, rudder: 4, frontDoor: 5, legDoor: 5, jackDoor: 5, noseDoor: 5 },
   ...{ nozzle: 5, canopy: 4, windscreen: 4, sensor: 3, cockpit: 3, stick: 3, seat: 3, sight: 3 },
-  ...{ wheel: 3, noseWheels: 3, mainLeg: 8, noseLeg: 8, bay: 16, noseBay: 16, lights: 12 },
+  ...{ wheel: 3, noseWheels: 3, doorLamp: 4 },
 };
 const SHADING = { fuselage: 2.2, intake: 2.2, wing: 2.2, slat: 1.5, stab: 2.5, fin: 2.5, rudder: 2.5, flap: 2, aileron: 2, canopy: 2, windscreen: 2, wheel: 1, noseWheels: 1 };
 
@@ -87,8 +87,9 @@ function owner(group, material, c) {
   switch (group) {
     case 'Fuselage':
       if (material === 'Air_intake') return 'intake';
-      if (z > 900 && x > 1500 && x < 4600) return 'mainDoor';
-      if (z > 200 && z < 400 && x > 5000 && y < 1900) return 'noseDoors';
+      // Doors of the main gear: the big one in front, the one beside the leg, the strip under the jack.
+      if (z > 900 && x > 1500 && x < 4600) return x < 2300 ? 'jackDoor' : y > 1700 ? 'legDoor' : 'frontDoor';
+      if (z > 200 && z < 400 && x > 5000 && y < 1900) return 'noseDoor';
       return 'fuselage';
     case 'Nozzle':
       return x > 3000 ? 'fan' : 'nozzle'; // (the fan is left out below)
@@ -109,11 +110,12 @@ function owner(group, material, c) {
       if (material === 'Seat') return 'seat';
       return material === 'ASP-17ML' || material === 'Glass.002' ? 'sight' : 'cockpit';
     case 'Niche':
-      if (x > 4400 && z > 1100) return 'lights';
-      return z < 500 && x > 4600 ? 'noseBay' : 'bay';
+      // The bays are built in src/mechanisms/fighter-jet/gear.ts; of the source's only the lamps on the doors stay.
+      return x > 4390 && z > 1100 && c.hi[1] < 1190 ? 'doorLamp' : null;
     case 'Chassis':
-      if (x > 5000) return dist(c, NOSE_AXLE) < 15 || (z > 95 && dist(c, NOSE_AXLE) < 200) ? 'noseWheels' : 'noseLeg';
-      return dist(c, MAIN_AXLE) < 420 && z > 1520 ? 'wheel' : 'mainLeg';
+      // So are the legs, which have to move in pieces.
+      if (x > 5000) return dist(c, NOSE_AXLE) < 15 || (z > 95 && dist(c, NOSE_AXLE) < 200) ? 'noseWheels' : null;
+      return dist(c, MAIN_AXLE) < 420 && z > 1520 ? 'wheel' : null;
   }
   throw new Error(`no rule for ${group}`);
 }
@@ -485,6 +487,93 @@ for (const [part, x, z, planes] of [['flap', 432, 3469, [[0.02, 0, -1, -1729 + 0
       c.t.push(...lid(c, c.t, plane, 1));
     }
   }
+// ------------------------------------------------------------------------------------------------ The landing gear
+/**
+ * The nose tyres are 194 mm wide in the source, too wide for the bay: narrowed about their inner faces to the 140 mm of
+ * the published size (570 × 140), and set evenly on both sides of the middle plane; the hub caps are flattened.
+ */
+for (const b of bodies.filter((c) => c.part === 'noseWheels')) {
+  const s = b.lo[2] + b.hi[2] > 29 ? 1 : -1;
+  const to = (z) => {
+    let u = (z - 14.5) * s;
+    if (u > 80.5) u = 80.5 + (u - 80.5) * 0.722;
+    if (u > 232) u = 232 + (u - 232) * 0.35;
+    // (Nearer the leg, too: folded they lie between the doors.)
+    return (u - 12) * s;
+  };
+  for (const i of new Set(b.t)) b.pos[3 * i + 2] = to(b.pos[3 * i + 2]);
+  [b.lo[2], b.hi[2]] = [to(b.lo[2]), to(b.hi[2])];
+}
+/** The doors of the nose gear overlapped when closed: cut where they meet at the middle plane, 1.5 mm from it (NOSE_DOOR in gear.ts). */
+const NOSE_DOOR = { y: 1888, z: 262, deg: 72 };
+for (const c of right.filter((b) => b.part === 'noseDoor')) {
+  const [sn, cs] = [Math.sin((NOSE_DOOR.deg * Math.PI) / 180), Math.cos((NOSE_DOOR.deg * Math.PI) / 180)];
+  for (const plane of [[0, -sn, -cs, NOSE_DOOR.z - 1.5 - NOSE_DOOR.y * sn - NOSE_DOOR.z * cs], [-1, 0, 0, -4537], [1, 0, 0, 6546]]) {
+    c.t = clip(c, [plane]);
+    c.t.push(...lid(c, c.t, plane, 1));
+  }
+}
+/**
+ * The big door reached into the skin round its opening when closed: its inner edge behind the step and the edge of the
+ * step itself are pressed in until they lie beside the rim of the air duct (the hinge is DOORS.frontDoor in gear.ts).
+ */
+const BIG_DOOR = { p: [3663, 1541, 1196], d: [850, -1, -41], deg: -150 };
+for (const c of right.filter((b) => b.part === 'frontDoor')) {
+  const long = Math.hypot(...BIG_DOOR.d);
+  const k = BIG_DOOR.d.map((v) => v / long);
+  const turn = (p, deg) => {
+    const [s, o] = [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
+    const r = p.map((v, i) => v - BIG_DOOR.p[i]);
+    const along = (1 - o) * (k[0] * r[0] + k[1] * r[1] + k[2] * r[2]);
+    const cross = [k[1] * r[2] - k[2] * r[1], k[2] * r[0] - k[0] * r[2], k[0] * r[1] - k[1] * r[0]];
+    return r.map((v, i) => BIG_DOOR.p[i] + v * o + cross[i] * s + k[i] * along);
+  };
+  for (const i of new Set(c.t)) {
+    const q = turn([0, 1, 2].map((n) => c.pos[3 * i + n]), BIG_DOOR.deg);
+    const rim = 1295 - 0.0737 * (q[0] - 3310);
+    if (q[0] < 3668 && q[1] < 1778 && q[2] < 1262) q[0] = 3668;
+    else if (q[0] < 3660 && q[2] < rim) [q[1], q[2]] = [q[1] + 0.55 * (rim - q[2]), rim];
+    else continue;
+    turn(q, -BIG_DOOR.deg).forEach((v, n) => (c.pos[3 * i + n] = v));
+  }
+}
+/** The strip under the main gear's jack is made narrower on the inner side: closed it stood in the cowling of the air duct;
+ * and shorter at its front end, where it reached over the next door. */
+const STRIP = [[-0.0418, 0, -1, -1473 - 0.0418 * 1491], [0.9328, -0.3605, 0, 1683.7]];
+for (const c of right.filter((b) => b.part === 'jackDoor')) for (const plane of STRIP) {
+  c.t = clip(c, [plane]);
+  c.t.push(...lid(c, c.t, plane, 1));
+}
+/** The slot in front of the nose gear's bay, through which the source's jack passed: closed. */
+for (const c of bodies.filter((b) => b.part === 'fuselage' && b.tris > 5000 && b.lo[0] < 6600 && b.hi[0] > 7500)) {
+  Object.assign(c, { pos: Array.from(c.pos), nor: Array.from(c.nor), uv: Array.from(c.uv) });
+  const key = (i) => [0, 1, 2].map((k) => Math.round(c.pos[3 * i + k])).join();
+  const count = new Map();
+  for (let i = 0; i < c.t.length; i += 3) for (const [m, n] of [[0, 1], [1, 2], [2, 0]]) {
+    const [a, b] = [c.t[i + m], c.t[i + n]];
+    const k = [key(a), key(b)].sort().join('|');
+    count.set(k, count.has(k) ? null : [a, b]);
+  }
+  const P = (i) => [c.pos[3 * i], c.pos[3 * i + 1], c.pos[3 * i + 2]];
+  const rim = [...count.values()].filter((e) => e && e.every((i) => { const [x, y, z] = P(i); return x > 6545 && x < 7546 && y < 1800 && z > -6 && z < 94; }));
+  if (!rim.length) continue;
+  const edge = (keep) => rim.filter(([a, b]) => keep((P(a)[2] + P(b)[2]) / 2) && Math.abs(P(a)[0] - P(b)[0]) > 2).map(([a, b]) => (P(a)[0] < P(b)[0] ? [a, b] : [b, a])).sort((e, f) => P(e[0])[0] - P(f[0])[0]);
+  const [low, high] = [edge((z) => z < 40), edge((z) => z > 50)];
+  const stops = [...new Set([...low, ...high].flat().map((i) => Math.round(P(i)[0])))].sort((a, b) => a - b).filter((x, i, all) => i === 0 || x - all[i - 1] > 3);
+  const on = (list, x) => {
+    const [a, b] = list.find(([p, q]) => P(p)[0] <= x + 1e-3 && P(q)[0] >= x - 1e-3) ?? (x < P(list[0][0])[0] ? list[0] : list[list.length - 1]);
+    const f = Math.min(1, Math.max(0, (x - P(a)[0]) / (P(b)[0] - P(a)[0])));
+    for (const [l, n] of [[c.pos, 3], [c.nor, 3], [c.uv, 2]]) for (let k = 0; k < n; k++) l.push(l[n * a + k] + (l[n * b + k] - l[n * a + k]) * f);
+    return c.pos.length / 3 - 1;
+  };
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const [a, b, d, e] = [on(low, stops[i]), on(low, stops[i + 1]), on(high, stops[i + 1]), on(high, stops[i])];
+    // (The two edges lie on different pictures of the texture: the paint of the left one goes across.)
+    for (const k of [0, 1]) [c.uv[2 * d + k], c.uv[2 * e + k]] = [c.uv[2 * b + k], c.uv[2 * a + k]];
+    c.t.push(a, b, d, a, d, e);
+  }
+}
+
 // The stick turns on its own.
 for (const b of bodies) if (b.part === 'cockpit' && cabinPart(b) === 'stick') b.part = 'stick';
 

@@ -9,6 +9,7 @@ import { BEAM, WING_RIBS, floor, roof, side } from './airframe';
 import { GEN_X, SHAFT_Y, engineFrame } from './engine';
 import type { Look, Piece } from './engineLooks';
 import { rod, type V3 } from './engineShapes';
+import { BAY_WALL } from './gear';
 import { cut, reach } from './glb';
 import { HINGES, TRACK, TRACKS, roundSlat } from './surfaces';
 import { boot, clip, crate, girth, join, leave, link, loom, plug, plus, sleeve, track, tube, wire, type Track } from './wires';
@@ -386,51 +387,26 @@ export function navLights(): Piece {
   return { steel: [r[0], l[0], rod([-1392, 1958, 0], [-1372, 1958, 0], 26, 12)], green: [r[1]], red: [l[1]], white: [dome([-1393, 1958, 0], 20, BACK)] };
 }
 
-/** The front of the main leg, from the bay down to the brake. */
-const LEG: V3[] = [[2790, 1770, 1480], [2824, 1500, 1480], [2868, 1296, 1480], [2890, 1200, 1480], [2938, 1060, 1480], [2944, 900, 1480], [2985, 805, 1480], [3036, 765, 1480]];
+/** From the looms to the bay of the main gear, where the leg's own wire takes over (gear.ts), and to the landing light. */
 export function gearWiring(w: Side): Piece {
   const s = sign(w);
   const [stub, from] = branch(s, 2900);
-  const bay = `bay${w}`;
-  const wall = s * (1200 - reach(cut(bay, 'x', 2950), s * 1200, 1840, -s, 0));
-  const outer: V3 = [2950, 1840, wall - s];
-  const inner: V3 = [2950, 1840, wall + s];
-  const brake: V3 = [2968, 700, s * 1480];
-  const B: V3 = [0.9, 0.43, 0];
-  const leg = track([...leave(inner, out(s), 0.9), ...flip(s, [[2940, 1838, 1150], [2905, 1832, 1320], [2845, 1818, 1440], ...LEG]), ...leave(brake, B, 0.8).reverse()]);
+  const outer: V3 = [2950, 1950, s * (BAY_WALL.inner - 1)];
   // To the landing light, in front of the bay.
   const [stub2, from2] = branch(s, 4700);
-  const front: V3 = [4300 + reach(cut(bay, 'z', s * 1200), 4300, 2050, 1, 0) + 2, 2050, s * 1200];
+  const front: V3 = [BAY_WALL.front + 1, 2050, s * 1060];
   return join(
-    stub, plug(outer, out(-s), 0.9), plug(inner, out(s), 0.9), plug(brake, B, 0.8),
-    { cable: [wire([from, ...flip(s, [[2900, 2400, 290], [2905, 2310, 345], [2920, 2262, 480], [2940, 2225, 720], [2950, 2110, 880], [2950, 1950, 905]]), ...leave(outer, out(-s), 0.9).reverse()], 8), tube(leg.curve, 7)] },
-    ...[1500, 1200, 900].map((y) => {
-      const i = find(leg, y, 1);
-      const [x, , z] = leg.points[i];
-      return { steel: [sleeve(leg.points[i], leg.at(i).d, 11, 16), rod([x, y, z], [x - 22, y, z], 7, 6)] };
-    }),
+    stub, plug(outer, out(-s), 0.9),
+    { cable: [wire([from, ...flip(s, [[2900, 2400, 290], [2905, 2310, 345], [2920, 2262, 480], [2940, 2225, 720], [2950, 2110, 880], [2950, 1990, 900]]), ...leave(outer, out(-s), 0.9).reverse()], 8)] },
     stub2, plug(front, AHEAD, 0.9),
-    { sleeve: [wire([from2, ...flip(s, [[4700, 2455, 322], [4700, 2378, 382], [4694, 2330, 700], [4690, 2230, 1000], [4690, 2110, 1160]]), ...leave(front, AHEAD, 0.9).reverse()], 8)] },
+    { sleeve: [wire([from2, ...flip(s, [[4700, 2455, 322], [4700, 2378, 382], [4694, 2330, 700], [4690, 2230, 900], [4690, 2110, 1025]]), ...leave(front, AHEAD, 0.9).reverse()], 8)] },
   );
 }
-/** Steering and wheel sensors of the nose gear. */
+/** To the bay of the nose gear: steering and wheel sensors. */
 export function noseGearWiring(): Piece {
   const [stub, from] = branch(-1, 6480);
-  const wall = -400 + reach(cut('noseBay', 'x', 6330), -400, 2300, 1, 0);
-  const outer: V3 = [6330, 2300, wall];
-  const sheet = 1700 + reach(cut('noseBay', 'x', 6330), -100, 1700, 0, 1);
-  const inner: V3 = [6330, sheet, -100];
-  const low: V3 = [6402, 800, -20];
-  const leg = track([...leave(inner, DOWN, 0.9), [6340, 1740, -70], [6370, 1600, -30], [6374, 1480, -22], [6340, 1330, -20], [6322, 1250, -20], [6326, 1178, -20], [6350, 1135, -20], [6372, 1100, -20], [6364, 1030, -20], [6356, 940, -20], [6334, 860, -20], ...leave(low, BACK, 0.8).reverse()]);
-  return join(
-    stub, plug(outer, out(-1), 0.9), plug(inner, DOWN, 0.9), plug(low, BACK, 0.8),
-    { wire: [wire([from, [6460, 2430, -318], [6400, 2350, -378], ...leave(outer, out(-1), 0.9).reverse()], 8), tube(leg.curve, 7)] },
-    ...[1480, 1100].map((y) => {
-      const i = find(leg, y, 1);
-      const [x, , z] = leg.points[i];
-      return { steel: [sleeve(leg.points[i], leg.at(i).d, 11, 16), rod([x, y, z], [x + 24, y, z], 7, 6)] };
-    }),
-  );
+  const outer: V3 = [6330, 2300, -BAY_WALL.nose - 1];
+  return join(stub, plug(outer, out(-1), 0.9), { wire: [wire([from, [6460, 2430, -318], [6400, 2350, -378], ...leave(outer, out(-1), 0.9).reverse()], 8)] });
 }
 
 /** From the main looms to the boxes on the shelves: control units, panel, computers. */

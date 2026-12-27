@@ -4,6 +4,7 @@ import { BEAM, KEEL, WING_RIBS, floor, roof } from './airframe';
 import { SHAFT_Y, engineFrame } from './engine';
 import type { Piece } from './engineLooks';
 import { rod, type V3 } from './engineShapes';
+import { BAY_WALL } from './gear';
 import { cut, reach } from './glb';
 import { box, each, flip, hangers, lid, line, shaped, sign, strap, tank, type Side, type TankShape } from './lines';
 import { join } from './wires';
@@ -15,18 +16,20 @@ const steps = (a: number, b: number, n: number): number[] => Array.from({ length
 /** A tank across the body, above the engines' air ducts and down between them. `y`: at most this high. */
 const CORE = 285;
 const WIDE = [150, CORE, 302, 480, 690, 860, 880];
-const bodyTank = (x0: number, x1: number, y: number): TankShape => ({
+/** Beside the bay where the main wheel lies when it is folded, the front one is narrower. */
+const NARROW = [150, CORE, 302, 400, 480, 552, 572];
+const bodyTank = (x0: number, x1: number, y: number, wide = WIDE): TankShape => ({
   stations: steps(x0, x1, 4),
-  across: () => [...WIDE.map((z) => -z).reverse(), 0, ...WIDE],
+  across: () => [...wide.map((z) => -z).reverse(), 0, ...wide],
   top: (x, z) => Math.min(y, roof(x, 2120, z) - 76),
   bottom: (x, z) => (Math.abs(z) > CORE ? 1972 : floor(x, 2050, z) + 36),
   at: (x, z, v) => [x, v, z],
   edge: 18,
 });
-export const TANKS = { tank1: [3790, 4440, 2270], tank2: [3090, 3730, 2270], tank3: [2330, 2830, 2245] } as const;
+export const TANKS = { tank1: [3790, 4440, 2270], tank2: [3090, 3550, 2270], tank3: [2330, 2830, 2245] } as const;
 export function bodyTankPiece(id: keyof typeof TANKS): Piece {
   const [x0, x1, y] = TANKS[id];
-  const t = bodyTank(x0, x1, y);
+  const t = bodyTank(x0, x1, y, id === 'tank1' ? NARROW : WIDE);
   const m = (x0 + x1) / 2;
   // It lies on the beams along the belly.
   const foot = (x: number, z: number): THREE.BufferGeometry => box(x - 25, x + 25, floor(x, 2050, z) + KEEL.top - 4, t.bottom(x, z) + 8, z - 14, z + 14);
@@ -48,7 +51,7 @@ export function frontTank(w: Side): Piece {
     at: (x, z, v) => [x, v, s * z],
     edge: 20,
   };
-  return join({ fuel: [tank(t)], steel: [4990, 5560].flatMap((x) => [strap(t, x), ...[2010, 2200].map((y) => rod([x, y, s * (FRONT.z0 + 2)], [x, y, s * (600 - reach(cut('noseBay', 'x', x), s * 600, y, -s, 0) + 1)], 14, 8))]) }, lid([5275, t.top(5275, 610), s * 610], 55));
+  return join({ fuel: [tank(t)], steel: [4990, 5560].flatMap((x) => [strap(t, x), ...[2010, 2200].map((y) => rod([x, y, s * (FRONT.z0 + 2)], [x, y, s * (BAY_WALL.nose + 1)], 14, 8))]) }, lid([5275, t.top(5275, 610), s * 610], 55));
 }
 
 /** The cells of a wing, between its ribs and in front of its wires; they follow the skin. */
@@ -88,21 +91,23 @@ export function wingTank(w: Side): Piece {
 
 // -------------------------------------------------------------------------------------------------------- the pipes
 
+/** The pipe from the wing passes between the wheel bay and the end of the rear tank. */
+const CROSS = 2342;
 /** From tank to tank, and from the wings into the rear one. */
 export function transferPipes(): Piece {
   return each((s, w) => {
-    const root = cut(`wing${w}`, 'x', 2500);
-    const [a, b] = wingAt(w, 2500, 1760);
+    const root = cut(`wing${w}`, 'x', CROSS);
+    const [a, b] = wingAt(w, CROSS, 1760);
     const y = (a + b) / 2;
-    const wall = reach(cut('fuselage', 'x', 2500), s * 1300, 2110, s, 0) + 1300;
+    const wall = reach(cut('fuselage', 'x', CROSS), s * 1300, 2110, s, 0) + 1300;
     const inside = 1750 - reach(root, s * 1750, y, -s, 0);
     return join(
       line(flip(s, [[2830, 2110, 150], [2960, 2110, 150], [3090, 2110, 150]]), 22, 'fuel'),
-      line(flip(s, [[3730, 2110, 420], [3760, 2110, 420], [3790, 2110, 420]]), 22, 'fuel', { ends: [false, false] }),
-      line(flip(s, [[4440, 2090, 520], [4640, 2085, 530], [4850, 2080, 540]]), 22, 'fuel'),
-      // Through the wing's root and over the wheel bay.
-      line([[2500, y, s * 1760], [2500, y, s * inside]], 15, 'fuel', { ends: [true, true] }),
-      line(flip(s, [[2500, 2112, wall], [2500, 2118, 1600], [2500, 2140, 1430], [2500, 2172, 1200], [2500, 2172, 1000], [2500, 2140, 940], [2500, 2120, 880]]), 15, 'fuel', { held: [[4, [2500, roof(2500, 2172, s * 1000) - BEAM, s * 1000]]] }),
+      line(flip(s, [[3550, 2110, 420], [3670, 2110, 420], [3790, 2110, 420]]), 22, 'fuel', { ends: [false, false] }),
+      line(flip(s, [[4440, 2090, 480], [4640, 2085, 510], [4850, 2080, 540]]), 22, 'fuel'),
+      // Through the wing's root and behind the wheel bay.
+      line([[CROSS, y, s * 1760], [CROSS, y, s * inside]], 15, 'fuel', { ends: [true, true] }),
+      line(flip(s, [[CROSS, 2112, wall], [CROSS, 2118, 1600], [CROSS, 2140, 1430], [CROSS, 2172, 1200], [CROSS, 2172, 1000], [2352, 2160, 945], [2380, 2132, 905], [2390, 2120, 880]]), 15, 'fuel', { held: [[4, [CROSS, roof(CROSS, 2172, s * 1000) - BEAM, s * 1000]]] }),
     );
   });
 }

@@ -1,8 +1,9 @@
-/** The jet's motions: taxiing, the control surfaces, flaps with slats. */
+/** The jet's motions: taxiing, the landing gear, the control surfaces, flaps with slats. */
 import * as THREE from 'three';
 import type { MotionDef } from '../../core/types';
 import { PIVOT, SWING } from '../jet-cockpit/motion';
 import type { V3 } from './engineShapes';
+import { REST, mainGear, mirrored, noseGear, smooth, type Stance } from './gear';
 import type { Side } from './lines';
 import { R_MAIN, R_NOSE, S } from './params';
 import { PEDALS } from './parts';
@@ -19,10 +20,6 @@ const DURATION = (TURNS.main * 2 * Math.PI * R_MAIN) / 1000 / (TAXI / 3.6);
 /** Angle of a wheel (rad) at time t. */
 export const wheelTurn = (kind: keyof typeof TURNS, t: number): number => (t / DURATION) * TURNS[kind] * 2 * Math.PI;
 
-const smooth = (u: number): number => {
-  const k = Math.min(1, Math.max(0, u));
-  return k * k * (3 - 2 * k);
-};
 const SIDES: Side[] = ['R', 'L'];
 type Find = (id: string) => THREE.Object3D | undefined;
 
@@ -46,6 +43,35 @@ function pushRod(part: Find, id: RodId, w: Side, deg: number): void {
   o.position.set(at[0] * S, at[1] * S, at[2] * S);
   o.quaternion.copy(q);
 }
+
+/** Puts a named group where the movement `m` (mm) takes what was built on the spot. */
+function place(o: THREE.Object3D | undefined, m: THREE.Matrix4): void {
+  if (!o) return;
+  m.decompose(o.position, o.quaternion, o.scale);
+  o.position.multiplyScalar(S);
+}
+/** Moves both legs, their wheels and doors, and the lamps on the doors. */
+export function poseGear(part: Find, stance: Stance, right = mainGear(stance)): void {
+  for (const w of SIDES) {
+    const group = (id: string, name: string): THREE.Object3D | undefined => part(id)?.getObjectByName(name);
+    const at = (m: THREE.Matrix4): THREE.Matrix4 => (w === 'R' ? m : mirrored(m));
+    for (const name of ['swing', 'strut', 'upperLink', 'lowerLink', 'jackBarrel', 'jackRod'] as const) place(group(`mainLeg${w}`, name), at(right[name]));
+    for (const name of ['frontDoor', 'legDoor', 'jackDoor'] as const) place(group(`mainDoor${w}`, name), at(right[name]));
+    place(group(`wheel${w}`, 'ride'), at(right.strut));
+    place(group('lights', `lamp${w}`), at(right.frontDoor));
+  }
+  const nose = noseGear(stance);
+  for (const name of ['noseBarrel', 'noseTurn', 'noseLever', 'nosePiston', 'noseJackBarrel', 'noseJackRod'] as const) place(part('noseLeg')?.getObjectByName(name), nose[name]);
+  for (const w of SIDES) place(part('noseDoors')?.getObjectByName(`noseDoor${w}`), w === 'R' ? nose.noseDoor : mirrored(nose.noseDoor));
+  place(part('noseWheels')?.getObjectByName('ride'), nose.noseLever);
+}
+/** The gear on its way up, `q` from 0 to FOLDING seconds: the leg's door swings aside, the legs fold, the doors close. */
+export const FOLDING = 6;
+export const folding = (q: number): Stance => ({ ...REST, wide: smooth(q / 0.9) - smooth((q - 4.5) / 0.9), up: smooth((q - 0.8) / 3.8), closed: smooth((q - 4.5) / 1.5) });
+/** The motion "gear": up, a rest in between, and down again the same way. */
+const GEAR = { wait: 0.6, rest: 2 };
+export const gearTime = 2 * GEAR.wait + 2 * FOLDING + GEAR.rest;
+export const gearAt = (t: number): Stance => folding(Math.max(0, Math.min(FOLDING, t - GEAR.wait, gearTime - GEAR.wait - t)));
 
 /** What the pilot does in the motion "controls", each −1…1: stick to the right, stick back, right pedal forward. */
 export interface Command {
@@ -86,6 +112,24 @@ export const motions: MotionDef[] = [
         const axle = part(id)?.getObjectByName('axle');
         if (axle) axle.rotation.z = -wheelTurn(kind, t);
       }
+    },
+  },
+  {
+    id: 'gear',
+    label: L('Колесник', 'Landing gear'),
+    icon: 'mount',
+    captionAt(t) {
+      const down = t > gearTime / 2;
+      const { up, closed } = gearAt(t);
+      if (closed > 0.98) return L('Прибран: трите врати на всяка страна и двете отпред затварят нишите и тялото е гладко', 'Folded: three doors on each side and two in front close the bays, and the body is smooth');
+      if (down) return L('Спускане: вратите се отварят, краката слизат и цилиндрите се заключват в края', 'Going down: the doors open, the legs come down and the jacks lock at the end');
+      if (up < 0.02) return L('Прибиране след излитане: вратата до крака се отдръпва, за да му направи място', 'Folding after take-off: the door beside the leg swings aside to make room for it');
+      return L('Основният крак тръгва напред и навътре около един наклонен вал, а буталото се скъсява. Предният се прибира назад', 'The main leg goes forwards and inwards about one slanting shaft, and its strut shortens. The nose leg folds back');
+    },
+    duration: gearTime,
+    rigs: [],
+    pose(t, _rig, part) {
+      poseGear(part, gearAt(t));
     },
   },
   {

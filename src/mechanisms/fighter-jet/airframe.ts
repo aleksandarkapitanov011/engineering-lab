@@ -73,6 +73,8 @@ export const FRAMES: [x: number, y: number, zMax: number, yMin: number][] = [
   ...[4100, 3450, 2800].map((x): [number, number, number, number] => [x, 2150, 1500, 2100]),
   [2150, 2130, 1540, 2080], [1500, 2120, 1540, 2080], [850, 2080, 1520, 2060], [560, 2070, 1520, 2050], [200, 2055, 1500, 2050], [-350, 2025, 320, 2040],
 ];
+/** This frame is shallower: the main wheels lie under it when they are folded. */
+const OVER_WHEELS = 4100;
 /** Ribs of a wing (z, a height inside it there) and of a fin (y, a place inside across the jet, rear and front end). */
 export const WING_RIBS: [z: number, y: number, x: number][] = [[2300, 2069, 2106], [3100, 2023, 2000], [3900, 1976, 1880], [4700, 1920, 1500]];
 const FIN_RIBS: [y: number, z: number, x: number][] = [[2500, 1695, -300], [3200, 1765, -800], [3900, 1832, -1150]];
@@ -112,7 +114,7 @@ export const KEEL = { z: 120, x0: 900, x1: 4508, top: 27, cross: [[960, 150], [1
 export const DECK = { x0: 5940, x1: 6780, z0: 306, z1: 1002, y: 1956 };
 
 /** Beams along the body that join its frames: across the jet, from, to. */
-const BEAMS: [z: number, x0: number, x1: number][] = [[0, 6800, -350], ...[1, -1].flatMap((s): [number, number, number][] => [[s * 1000, 4100, 200], [s * 1485, 3450, -640]])];
+const BEAMS: [z: number, x0: number, x1: number][] = [[0, 6800, -350], ...[1, -1].flatMap((s): [number, number, number][] => [[s * 1000, 3450, 200], [s * 1485, 3450, -640]])];
 /** How far a beam's middle is under the skin. */
 export const BEAM = 26;
 const beam = (points: V3[], r = 10): THREE.BufferGeometry => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), points.length, r, 6);
@@ -129,7 +131,7 @@ export function frames(): Piece {
   const both = [1, -1];
   return {
     primer: [
-      ...FRAMES.map(([x, y, zMax, yMin]) => strip('x', x, seen(skin(x), [0, y], -100, 100, ([z, h]) => Math.abs(z) < zMax && h > yMin), [0, y], 45)),
+      ...FRAMES.map(([x, y, zMax, yMin]) => strip('x', x, seen(skin(x), [0, y], -100, 100, ([z, h]) => Math.abs(z) < zMax && h > yMin), [0, y], x === OVER_WHEELS ? 11 : 45)),
       // The nose: whole rings; under the front of the cockpit only the lower part of one.
       ...([[10250, 2150, 45], [10900, 2070, 80], [11850, 2010, 12], [12300, 1960, 10]] as const).map(([x, y, deep]) => strip('x', x, seen(skin(x), [0, y], 0, 359.3), [0, y], deep, true)),
       strip('x', 9500, seen(skin(9500), [0, 2100], 70, 290), [0, 2100], 45),

@@ -2,8 +2,9 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { command, deflections, extended, motions } from '../src/mechanisms/fighter-jet/motion';
-import { S } from '../src/mechanisms/fighter-jet/params';
+import { BAY_WALL, DOORS, JACK, LOCK, MAIN, NOSE, NOSE_JACK, REST, knee, locked, mainGear, mirrored, noseGear, onLeg } from '../src/mechanisms/fighter-jet/gear';
+import { command, deflections, extended, folding, FOLDING, gearAt, gearTime, motions } from '../src/mechanisms/fighter-jet/motion';
+import { R_MAIN, R_NOSE, S } from '../src/mechanisms/fighter-jet/params';
 import { HINGES, NOSES, RODS, TRACK, TRAVEL, onHinge, rodPose, roundSlat, turned, type RodId, type Surface } from '../src/mechanisms/fighter-jet/surfaces';
 
 const dist = (a: number[], b: number[]): number => Math.hypot(...a.map((v, i) => v - b[i]));
@@ -87,5 +88,88 @@ describe('motions of the fighter jet', () => {
     const d = new THREE.Vector3(...HINGES.slat[1]).sub(new THREE.Vector3(...HINGES.slat[0])).normalize();
     const away = (p: number[]): number => new THREE.Vector3(...p).sub(new THREE.Vector3(...onHinge('slat', z))).cross(d).length();
     expect(away(turned('slat', 'R', -13, roundSlat('R', z, TRACK.r, -20)))).toBeCloseTo(TRACK.r, 6);
+  });
+});
+
+const linkPin = knee(0);
+/** Where a movement of the gear takes a point. */
+const go = (m: THREE.Matrix4, p: readonly number[]): number[] => new THREE.Vector3(...(p as [number, number, number])).applyMatrix4(m).toArray();
+
+describe('the landing gear', () => {
+  const up = { ...REST, up: 1, closed: 1 };
+  const steps = Array.from({ length: 41 }, (_, i) => folding((i / 40) * FOLDING));
+
+  it('stands still at the start and at the end, and is folded with the doors closed in between', () => {
+    for (const t of [0, gearTime]) expect(gearAt(t)).toEqual(REST);
+    expect(gearAt(gearTime / 2)).toEqual(up);
+    for (const m of [...Object.values(mainGear(REST)), ...Object.values(noseGear(REST))]) for (const p of [[2500, 900, 1400], [6400, 300, -200]]) expect(dist(go(m, p), p)).toBeLessThan(1e-6);
+  });
+
+  it('turns the doors about the lines at which the script cuts them', () => {
+    const script = readFileSync('scripts/compress-jet.mjs', 'utf8');
+    const { frontDoor: f, noseDoor: n } = DOORS;
+    expect(script).toContain(`BIG_DOOR = { p: [${f.p.join(', ')}], d: [${f.d.join(', ')}], deg: ${f.close} }`);
+    expect(script).toContain(`NOSE_DOOR = { y: ${n.p[1]}, z: ${n.p[2]}, deg: ${n.close} }`);
+  });
+
+  it('keeps the rods inside their jacks and the balls on their eyes', () => {
+    for (const s of steps) {
+      const [main, nose] = [mainGear(s), noseGear(s)];
+      for (const [jack, eye, barrel, rod] of [[JACK, go(main.swing, JACK.eye), main.jackBarrel, main.jackRod], [NOSE_JACK, go(nose.noseBarrel, NOSE_JACK.eye), nose.noseJackBarrel, nose.noseJackRod]] as const) {
+        const now = dist(eye, [...jack.foot]);
+        const drawn = dist([...jack.eye], [...jack.foot]);
+        expect(dist(go(barrel, jack.foot), [...jack.foot])).toBeLessThan(1e-6);
+        expect(dist(go(rod, jack.eye), eye)).toBeLessThan(1e-6);
+        // The rod is as long as it was built: its end stays between the bottom of the barrel and the mouth.
+        const inside = now - (drawn - Math.max(60, drawn - jack.barrel + 50));
+        expect(inside).toBeGreaterThan(20);
+        expect(inside).toBeLessThan(jack.barrel - 40);
+      }
+    }
+  });
+
+  it('folds the wheels into the bays: over the doors, under the roof, behind the wall', () => {
+    const wheel = go(mainGear(up).strut, onLeg(402));
+    const axis = new THREE.Vector3(0, 0, 1).transformDirection(mainGear(up).strut);
+    // The wheel lies nearly flat; its foremost point is behind the front wall.
+    expect(Math.abs(axis.y)).toBeGreaterThan(0.95);
+    expect(wheel[0] + axis.x * 199 + R_MAIN * Math.sqrt(1 - axis.x ** 2)).toBeLessThan(BAY_WALL.front - 10);
+    const nose = go(noseGear(up).noseLever, NOSE.axle);
+    expect(nose[1]).toBeCloseTo(NOSE.up, 6);
+    expect(nose[1] - R_NOSE).toBeGreaterThan(1800);
+    expect(nose[1] + R_NOSE).toBeLessThan(2462);
+    expect(nose[0] - R_NOSE).toBeGreaterThan(4531);
+  });
+
+  it('puts the rollers into the up-locks along the open side of the fork', () => {
+    for (const leg of ['main', 'nose'] as const) {
+      const { p, way, axis } = locked(leg);
+      const at = (u: number): number[] => go(leg === 'main' ? mainGear({ ...REST, up: u }).swing : noseGear({ ...REST, up: u }).noseBarrel, LOCK[leg].p);
+      expect(dist(at(1), p)).toBeLessThan(1e-6);
+      // Over the depth of the fork the roller leaves the straight way by less than the play, 2 mm.
+      const before = at(leg === 'main' ? 0.988 : 0.99);
+      const d = new THREE.Vector3(...p).sub(new THREE.Vector3(...(before as [number, number, number])));
+      expect(d.dot(new THREE.Vector3(...way))).toBeGreaterThan(15);
+      const side = new THREE.Vector3(...axis).cross(new THREE.Vector3(...way));
+      expect(Math.abs(d.dot(side))).toBeLessThan(2);
+    }
+  });
+
+  it('shortens the main strut on the way and never beyond its room', () => {
+    for (const s of steps) {
+      const m = mainGear(s);
+      const drawn = dist(go(m.strut, onLeg(402)), go(m.swing, onLeg(402)));
+      expect(drawn).toBeLessThanOrEqual(MAIN.drawn + 1e-6);
+      if (s.up > 0.6) expect(drawn).toBeCloseTo(MAIN.drawn, 6);
+      // The torque links hold together: both halves meet at the same pin.
+      const pin = (name: 'upperLink' | 'lowerLink'): number[] => go(m[name], linkPin);
+      expect(dist(pin('upperLink'), pin('lowerLink'))).toBeLessThan(1e-6);
+    }
+  });
+
+  it('moves the left side as the mirror image of the right one', () => {
+    const m = mainGear(folding(3)).strut;
+    const [x, y, z] = go(m, [2969, 402, 1661]);
+    expect(dist(go(mirrored(m), [2969, 402, -1661]), [x, y, -z])).toBeLessThan(1e-6);
   });
 });
