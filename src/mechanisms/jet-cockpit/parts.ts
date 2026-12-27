@@ -5,7 +5,7 @@ import { PEDAL_AXLE, harness, pads, pedal, pedalAxle } from '../fighter-jet/cock
 import { rearDeck } from '../fighter-jet/deck';
 import { mesher, type Piece } from '../fighter-jet/engineLooks';
 import type { V3 } from '../fighter-jet/engineShapes';
-import { REAR_DECK } from '../fighter-jet/parts';
+import { PEDALS, REAR_DECK, STICK } from '../fighter-jet/parts';
 import { cabin } from './glb';
 import { ORIGIN, S, scene } from './params';
 import { bulkheads } from './section';
@@ -34,8 +34,6 @@ const ALU: Pair = ['Алуминиева сплав', 'Aluminium alloy'];
 const INSTRUMENT: Pair = ['Алуминиева сплав, стъкло', 'Aluminium alloy, glass'];
 const SWITCHES: Pair = ['Алуминиева сплав, пластмаса', 'Aluminium alloy, plastic'];
 
-/** Names of the groups that the motion "controls" turns (motion.ts). */
-export const PEDALS = { R: 'pedalR', L: 'pedalL' } as const;
 
 export function makeParts(): PartDef[] {
   return [
@@ -50,7 +48,7 @@ export function makeParts(): PartDef[] {
     { ...part('cushions', ['Възглавници', 'Cushions'], ['Плат върху твърда пяна', 'Cloth over firm foam'], ['Твърди са нарочно: мека възглавница би се свила при катапултиране и креслото би ударило пилота отдолу.', 'They are firm on purpose: a soft cushion would squash in an ejection, and the seat would hit the pilot from below.'], [['Дебелина', 'Thickness', '34 mm']], [150, 900, 0], 3), build: (c) => new THREE.Group().add(...built(c, 'cushions', pads)) },
     { ...part('harness', ['Ремъци с катарама', 'Harness with its buckle'], ['Полиестерна лента, стоманена катарама', 'Polyester webbing, steel buckle'], ['Два ремъка за раменете и два за кръста се събират в една катарама. Едно завъртане ги пуска всичките наведнъж.', 'Two shoulder straps and two lap straps meet in one buckle. One turn lets them all go at once.'], [['Ширина на ремъка', 'Width of a strap', '44 mm']], [350, 1000, 0], 2), build: (c) => new THREE.Group().add(...built(c, 'harness', harness)) },
     part('handles', ['Ръкохватки за катапултиране', 'Ejection handles'], ['Стомана, червен гумиран плат', 'Steel, red rubberised cloth'], ['Пилотът ги дърпа нагоре с двете ръце. Останалото става само: ремъците се стягат, капакът излита и креслото тръгва.', 'The pilot pulls them up with both hands. The rest happens by itself: the straps tighten, the canopy flies off and the seat goes.'], size(88, 348, 110), [500, 800, 0], 2),
-    part('stick', ['Лост за управление', 'Control stick'], ['Алуминиева сплав, пластмаса', 'Aluminium alloy, plastic'], ['Напред и назад движи стабилизаторите и носа, наляво и надясно – елероните и наклона. Бутоните са на ръкохватката, за да не се пуска лостът.', 'Forward and back it moves the stabilisers and the nose, left and right the ailerons and the roll. The buttons are on the grip, so that the hand never leaves it.'], size(164, 450, 115), [300, 500, 0], 3),
+    part('stick', ...STICK, size(164, 450, 115), [300, 500, 0], 3),
     part('throttle', ['Лост за газта', 'Throttle'], SWITCHES, ['Върви напред-назад по релсата до лявата ръка: напред е повече тяга, а след упор в края се включва форсажът.', 'Runs along the rail at the left hand: forward means more thrust, and past a stop at the end the afterburner lights.'], [['Дължина на релсата', 'Length of the rail', '330 mm']], [0, 500, -500], 2),
     {
       ...part('pedals', ['Педали', 'Pedals'], ['Стомана, гума', 'Steel, rubber'], ['Свързани са: когато единият отива напред, другият се връща. Движат кормилата за посока, а на земята завиват предния колесник.', 'They are linked: as one goes forward, the other comes back. They move the rudders, and on the ground they steer the nose gear.'], [['Разстояние между педалите', 'Between the pedals', '300 mm']], [600, -300, 0], 3),

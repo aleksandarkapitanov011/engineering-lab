@@ -4,6 +4,7 @@ import { DECK, KEEL, floor, roof, side } from './airframe';
 import { PUMP_X, SHAFT_Y, engineFrame } from './engine';
 import type { Piece } from './engineLooks';
 import { rod, type V3 } from './engineShapes';
+import { BAY_WALL } from './gear';
 import { cut, reach } from './glb';
 import { bottle, box, each, flip, hangers, line, shaped, sign, type Side } from './lines';
 import { join, sleeve } from './wires';
@@ -60,7 +61,7 @@ export function trunk(w: Side): Piece {
   const s = sign(w);
   const way = flip(s, TRUNK);
   const last = way[way.length - 1];
-  const wall = 600 - reach(cut('noseBay', 'x', 5880), s * 600, 2210, -s, 0);
+  const wall = BAY_WALL.nose + 1;
   return join(
     line([...way, ...flip(s, [[5830, 2262, 560], [5880, 2190, 760], [5905, 2100, 940], [5930, 2076, 985], [5970, 2075, 985]])], RP, 'pressure', { held: hangers(way, [5, 6, 7]) }),
     line([...shift(way.slice(0, -1), [0, -2, s * 30]), [last[0] + 20, 2310, s * 425], [5850, 2240, s * 420], [5880, 2210, s * 370], [5880, 2210, s * wall]], RR, 'bolt', { held: hangers(shift(way, [0, -2, s * 30]), [5, 6, 7]) }),
@@ -108,13 +109,15 @@ export function tailPipes(w: Side): Piece {
     line(flip(s, fin), RP, 'pressure', { ends: [false, true] }),
     line(flip(s, [[-34, 1955, 1436], ...up.slice(1)]), RP + 1, 'bolt', { ends: [false, true] }),
     collar(fin, RP), collar(up, RP + 1),
+    // A branch to the front wall of the air brakes' wells.
+    line(flip(s, [[850, 2022, 314], [780, 2016, 312], [400, 2012, 292], [-100, 2008, 268], [-600, 2004, 236], [-694, 2004, 234]]), 6, 'pressure', { ends: [false, true] }),
   );
 }
 
 /** Down between two tanks to the bay of the main gear: for its cylinder, its locks and the brake. */
 export function gearPipes(w: Side): Piece {
   const s = sign(w);
-  const wall = 1200 - reach(cut(`bay${w}`, 'x', 3030), s * 1200, 1850, -s, 0);
+  const wall = BAY_WALL.inner - 1;
   const way = (x: number, z: number, y: number): V3[] => flip(s, [[x, y, z], [x, 2322, z + 40], [x, 2300, 460], [x, 2262, 700], [x, 2170, 860], [x, 2030, 912], [x, 1890, 905], [x, 1852, 930], [x, 1850, wall]]);
   return join(line(way(3012, 254, 2323), RP, 'pressure', { ends: [false, true] }), line(way(3048, 284, 2321), RR, 'bolt', { ends: [false, true] }));
 }
