@@ -1,8 +1,9 @@
 /**
  * Lesson on power screws at three levels (docs/education-framework.md), told through a hand screw jack: what a
  * power screw does, the thread as a wedge, the torque of the thread and of the collar, self-locking and the
- * efficiency, the flank pressure of the nut, the stress in the screw, buckling, and what goes wrong in service.
- * Every worked problem is recomputed with src/core/engineering by the tests.
+ * efficiency, the flank pressure of the nut, the stress in the screw, buckling, and what goes wrong in service; then
+ * the lever as a beam on the edges of its hole, the path of the load through the nut and what gives way first under
+ * overload. Every worked problem is recomputed with src/core/engineering by the tests.
  */
 import type { LessonDef, Level, Paragraph } from '../../core/education';
 import type { LText } from '../../core/types';
@@ -18,7 +19,9 @@ import {
   TETMAJER,
   vonMisesBendingTorsion,
 } from '../../core/engineering';
-import { ARM, BRG_51105, CAP, CFG0, D0, E_STEEL, HAND_MAX, LEVER, LIFT, LOAD, MU_COLLAR, NUT_H, NUT_Z, P_NUT, SK_REQUIRED, THREAD, screwJack } from './params';
+import { ARM, BRG_51105, CAP, CFG0, D0, E_STEEL, HAND_MAX, LEVER, LEVER_STEEL, LIFT, LOAD, MU_COLLAR, NUT_H, NUT_Z, P_NUT, SCREW, SK_REQUIRED, THREAD, screwJack } from './params';
+import { jackForces } from './forces';
+import { failureLoads } from './overload';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const p = (bg: string, en: string, level: Level = 'beginner'): Paragraph => ({ text: L(bg, en), level });
@@ -28,6 +31,8 @@ const kN = LOAD / 1000;
 const BRG = screwJack({ ...CFG0, collar: 'bearing' });
 const TWO = screwJack({ ...CFG0, starts: 2 });
 const DRY = screwJack({ ...CFG0, muThread: 0.18 });
+const UP = jackForces(D0, 1);
+const FL = failureLoads(D0);
 
 export const lesson: LessonDef = {
   sections: {
@@ -84,6 +89,16 @@ export const lesson: LessonDef = {
         'Once φ < ρ′ the load cannot turn the screw back: the thread is self-locking. The price is an efficiency below 50 % – more than half the work of the hand becomes heat in the thread and the collar.',
         'engineer',
       ),
+      p(
+        `Лостът минава свободно през отвора на главата ø${2 * SCREW.headR} и опира в двата му ръба: това е греда на две опори с конзола. При ${nb(D0.hand, 0)} N на ${ARM} mm близкият ръб натиска обратно с ${nb(UP.R1, 0)} N, а далечният – с ${nb(UP.R2, 0)} N, ${nb(UP.R1 / UP.hand, 0)} пъти ръката. Огъващият момент е най-голям при челото на главата: ${nb(D0.Mlever, 1)} N·m.`,
+        `The lever runs loose through the ø${2 * SCREW.headR} hole of the head and bears on its two edges: it is a beam on two supports with an overhang. With ${ne(D0.hand, 0)} N at ${ARM} mm the near edge pushes back with ${ne(UP.R1, 0)} N and the far one with ${ne(UP.R2, 0)} N, ${ne(UP.R1 / UP.hand, 0)} times the hand. The bending moment is largest at the face of the head: ${ne(D0.Mlever, 1)} N·m.`,
+        'intermediate',
+      ),
+      p(
+        `Товарът минава от капачката надолу по винта непроменен – σv = ${nb(D0.sigmaV, 1)} MPa по цялата дължина над гайката. В гайката навивките го предават една по една на бронза и под нея винтът не носи нищо. Усукването добавя към натиска само ${nb(100 * (D0.sigmaV / D0.sigma - 1), 0)} %.`,
+        `The load goes from the cap down the screw unchanged – σv = ${ne(D0.sigmaV, 1)} MPa along the whole length above the nut. In the nut the threads hand it to the bronze one by one, and below it the screw carries nothing. The torsion adds only ${ne(100 * (D0.sigmaV / D0.sigma - 1), 0)} % to the compression.`,
+        'engineer',
+      ),
     ],
     sequence: [
       p(
@@ -138,6 +153,11 @@ export const lesson: LessonDef = {
         'Galling of the thread (steel on steel with no oil), a crack in the cast body from a knock, rust on the screw that scrapes the bronze.',
         'engineer',
       ),
+      p(
+        `При претоварване първа стига границата си гайката: ${P_NUT} MPa още при ${nb(FL.nut, 1)} kN – ходовият винт се оразмерява от износването. При ${nb(FL.hand, 1)} kN един човек вече не го върти. С тръба на лоста се продължава: лостът се огъва при ${nb(FL.lever, 1)} kN, винтът се провлича при ${nb(FL.screw, 1)} kN и при пълен ход се изкълчва при ${nb(FL.buckling, 1)} kN. Бронзовите фланкове биха се смачкали чак при ${nb(FL.flanks, 0)} kN.`,
+        `Under overload the nut reaches its limit first: ${P_NUT} MPa already at ${ne(FL.nut, 1)} kN – a power screw is sized by wear. At ${ne(FL.hand, 1)} kN one man can no longer turn it. With a pipe on the lever it goes on: the lever bends at ${ne(FL.lever, 1)} kN, the screw yields at ${ne(FL.screw, 1)} kN and at full lift buckles at ${ne(FL.buckling, 1)} kN. The bronze flanks would be crushed only at ${ne(FL.flanks, 0)} kN.`,
+        'intermediate',
+      ),
     ],
     diagnostics: [
       p(
@@ -147,6 +167,11 @@ export const lesson: LessonDef = {
       p(
         'Винтът се проверява за права с линия и за следи от задиране по фланковете. Крик, който слиза сам под товар, е с износена или омазнена с неподходящо масло резба.',
         'The screw is checked for straightness with a straight edge and for galling marks on the flanks. A jack that comes down by itself under load has a worn thread or one oiled with the wrong oil.',
+        'intermediate',
+      ),
+      p(
+        'Огънат лост значи, че крикът е бил претоварен с тръба: лостът поддава около два пъти над номиналния товар, много преди винта. Лостът се сменя, а винтът се проверява за права и гайката – за хлабина. Ръбовете на отвора в главата не трябва да са смачкани или с наслояване.',
+        'A bent lever means the jack was overloaded with a pipe: the lever gives way at about twice the rated load, long before the screw. The lever is replaced, the screw checked for straightness and the nut for play. The edges of the hole in the head must not be crushed or built up.',
         'intermediate',
       ),
     ],
@@ -245,6 +270,28 @@ export const lesson: LessonDef = {
         { symbol: 'K', meaning: L('коефициент на дължината (2 – запънат и свободен)', 'length factor (2 – fixed and free)'), unit: '–' },
         { symbol: 'λ', meaning: L('стройност', 'slenderness'), unit: '–' },
         { symbol: 'a, b', meaning: L('правата на Тетмайер за стоманата', 'the Tetmajer line of the steel'), unit: 'MPa' },
+      ],
+      level: 'engineer',
+    },
+    {
+      id: 'lever-edges',
+      name: L('Лостът в отвора на главата', 'The lever in the hole of the head'),
+      expression: 'R₁,₂ = F_р · (a/r ± 1) / 2;  M = F_р · (a − r);  σ = 32 · M / (π · d³)',
+      symbols: [
+        { symbol: 'a', meaning: L('рамо на ръката от оста', 'arm of the hand from the axis'), unit: 'mm' },
+        { symbol: 'r', meaning: L('радиус на главата (половината от отвора)', 'radius of the head (half the hole)'), unit: 'mm' },
+        { symbol: 'R₁, R₂', meaning: L('сили на близкия и далечния ръб', 'forces of the near and the far edge'), unit: 'N' },
+        { symbol: 'd', meaning: L('диаметър на лоста', 'diameter of the lever'), unit: 'mm' },
+      ],
+      level: 'intermediate',
+    },
+    {
+      id: 'fail-load',
+      name: L('Товар, при който поддава гайката', 'Load at which the nut gives way'),
+      expression: 'F_пред = p_доп · z · π · d₂ · H₁;  всяка проверка: F_пред = F · граница / стойност',
+      symbols: [
+        { symbol: 'p_доп', meaning: L('допустимо налягане по фланковете', 'allowed pressure on the flanks'), unit: 'MPa' },
+        { symbol: 'F_пред', meaning: L('товар, при който проверката стига границата си', 'load at which the check reaches its limit'), unit: 'N' },
       ],
       level: 'engineer',
     },
@@ -377,6 +424,40 @@ export const lesson: LessonDef = {
       answer: { symbol: 'σ_k', value: 282.4, unit: 'MPa' },
       compute: (g) => columnBuckling(g.L, g['d₃'], g.K, E_STEEL, TETMAJER.E335).sigmaK,
     },
+    {
+      id: 'lever-model',
+      title: L('Силата на ръба на отвора', 'The force on the edge of the hole'),
+      level: 'intermediate',
+      given: [
+        { symbol: 'F_р', value: 239.8, unit: 'N' },
+        { symbol: 'a', value: ARM, unit: 'mm' },
+        { symbol: 'r', value: SCREW.headR, unit: 'mm' },
+      ],
+      steps: [
+        L('Моментите около далечния ръб: R₁ · 2r = F_р · (a + r), значи R₁ = F_р · (a/r + 1) / 2.', 'Moments about the far edge: R₁ · 2r = F_h · (a + r), so R₁ = F_h · (a/r + 1) / 2.'),
+        L('R₁ = 239,8 · (550 / 26 + 1) / 2 = 239,8 · 11,08 = 2657 N; далечният ръб R₂ = R₁ − F_р = 2417 N.', 'R₁ = 239.8 · (550 / 26 + 1) / 2 = 239.8 · 11.08 = 2657 N; the far edge R₂ = R₁ − F_h = 2417 N.'),
+        L('Ръбът носи 11 пъти ръката – затова отворът се прави гладък и с фаски.', 'The edge carries 11 times the hand – that is why the hole is made smooth and chamfered.'),
+      ],
+      answer: { symbol: 'R₁', value: 2657, unit: 'N' },
+      compute: (g) => (g['F_р'] * (g.a / g.r + 1)) / 2,
+    },
+    {
+      id: 'nut-limit',
+      title: L('Кога гайката стига 10 MPa', 'When the nut reaches 10 MPa'),
+      level: 'engineer',
+      given: [
+        { symbol: 'p_доп', value: P_NUT, unit: 'MPa' },
+        { symbol: 'z', value: NUT_Z, unit: '–' },
+        { symbol: 'd₂', value: THREAD.d2, unit: 'mm' },
+        { symbol: 'H₁', value: THREAD.H1, unit: 'mm' },
+      ],
+      steps: [
+        L('Площта на всички фланкове е z · π · d₂ · H₁ = 11 · π · 29 · 3 = 3007 mm².', 'The area of all the flanks is z · π · d₂ · H₁ = 11 · π · 29 · 3 = 3007 mm².'),
+        L('F_пред = 10 · 3007 = 30 070 N = 30,1 kN – точно номиналът. Гайката е оразмерена от износването, а винтът издържа до 123 kN.', 'F_lim = 10 · 3007 = 30 070 N = 30.1 kN – exactly the rating. The nut is sized by wear, while the screw holds up to 123 kN.'),
+      ],
+      answer: { symbol: 'F_пред', value: 30065, unit: 'N' },
+      compute: (g) => g['p_доп'] * g.z * Math.PI * g['d₂'] * g['H₁'],
+    },
   ],
   exercises: [
     {
@@ -457,6 +538,46 @@ export const lesson: LessonDef = {
       explain: L('π² · 210 000 / 14 400 = 143,9 MPa.', 'π² · 210 000 / 14 400 = 143.9 MPa.'),
       solve: (g) => (Math.PI ** 2 * g.E) / g['λ'] ** 2,
     },
+    {
+      id: 'pipe-load',
+      level: 'intermediate',
+      prompt: L(
+        `Човек бута с ${HAND_MAX} N тръба, надяната на лоста, на 1,2 m от оста. Крикът иска ${nb(D0.Traise / kN, 2)} N·m на всеки kN товар. Колко може да вдигне?`,
+        `A man pushes with ${HAND_MAX} N on a pipe over the lever, 1.2 m from the axis. The jack needs ${ne(D0.Traise / kN, 2)} N·m for every kN of load. How much can he lift?`,
+      ),
+      given: [
+        { symbol: 'F_р', value: HAND_MAX, unit: 'N' },
+        { symbol: 'L', value: 1.2, unit: 'm' },
+        { symbol: 't', value: Number((D0.Traise / kN).toFixed(2)), unit: 'N·m/kN' },
+      ],
+      answer: { symbol: 'F', unit: 'kN' },
+      hint: L('T = F_р · L, после F = T / t', 'T = F_h · L, then F = T / t'),
+      explain: L(
+        `T = 250 · 1,2 = 300 N·m; F = 300 / ${nb(D0.Traise / kN, 2)} = 68 kN – над два пъти номинала. Гайката е на 23 MPa, а лостът вече е огънат (поддава при ${nb(FL.lever, 1)} kN).`,
+        `T = 250 · 1.2 = 300 N·m; F = 300 / ${ne(D0.Traise / kN, 2)} = 68 kN – over twice the rating. The nut is at 23 MPa, and the lever is already bent (it gives way at ${ne(FL.lever, 1)} kN).`,
+      ),
+      solve: (g) => (g['F_р'] * g.L) / g.t,
+    },
+    {
+      id: 'lever-yield',
+      level: 'engineer',
+      prompt: L(
+        `С каква сила на ръката се огъва трайно лост ø${2 * LEVER.r} от S235 (Re = ${LEVER_STEEL.Re} MPa), ако ръката е на ${ARM} mm от оста, а главата е с радиус ${SCREW.headR} mm?`,
+        `What force of the hand bends a ø${2 * LEVER.r} S235 lever (Re = ${LEVER_STEEL.Re} MPa) for good, with the hand ${ARM} mm from the axis and a head of radius ${SCREW.headR} mm?`,
+      ),
+      given: [
+        { symbol: 'Re', value: LEVER_STEEL.Re, unit: 'MPa' },
+        { symbol: 'd', value: 2 * LEVER.r, unit: 'mm' },
+        { symbol: 'a − r', value: ARM - SCREW.headR, unit: 'mm' },
+      ],
+      answer: { symbol: 'F_р', unit: 'N' },
+      hint: L('σ = 32 · F_р · (a − r) / (π · d³) = Re', 'σ = 32 · F_h · (a − r) / (π · d³) = Re'),
+      explain: L(
+        `F_р = 235 · π · 22³ / (32 · 524) = 469 N – почти два пъти ${nb(D0.hand, 0)} N при номинала. Затова лостът се огъва около ${nb(FL.lever, 0)} kN.`,
+        `F_h = 235 · π · 22³ / (32 · 524) = 469 N – almost twice the ${ne(D0.hand, 0)} N at the rating. That is why the lever bends at about ${ne(FL.lever, 0)} kN.`,
+      ),
+      solve: (g) => (g.Re * Math.PI * g.d ** 3) / (32 * g['a − r']),
+    },
   ],
   quiz: [
     {
@@ -533,6 +654,41 @@ export const lesson: LessonDef = {
       options: [L('Само моментът в резбата', 'Only the torque in the thread'), L('Целият момент на лоста', 'The whole torque of the lever'), L('Само моментът на пръстена', 'Only the torque of the collar')],
       correct: 0,
       explain: L(`Моментът на пръстена (${nb(D0.Tcollar, 1)} N·m) отива от главата направо в капачката; през винта минава само T_р = ${nb(D0.thread.raise, 1)} N·m.`, `The collar torque (${ne(D0.Tcollar, 1)} N·m) goes from the head straight into the cap; only T_t = ${ne(D0.thread.raise, 1)} N·m passes through the screw.`),
+    },
+    {
+      level: 'beginner',
+      q: L('Кое поддава първо, ако крикът се претовари?', 'What gives way first when the jack is overloaded?'),
+      options: [L('Гайката започва да се износва бързо', 'The nut starts to wear fast'), L('Винтът се чупи', 'The screw breaks'), L('Корпусът се пука', 'The body cracks')],
+      correct: 0,
+      explain: L(`Налягането по фланковете стига ${P_NUT} MPa още при ${nb(FL.nut, 1)} kN – ходовият винт се оразмерява от износването. Винтът се провлича чак при ${nb(FL.screw, 0)} kN.`, `The pressure on the flanks reaches ${P_NUT} MPa already at ${ne(FL.nut, 1)} kN – a power screw is sized by wear. The screw yields only at ${ne(FL.screw, 0)} kN.`),
+    },
+    {
+      level: 'beginner',
+      q: L('Защо е добре, че лостът се огъва преди винта?', 'Why is it good that the lever bends before the screw?'),
+      options: [L('Огънатият лост предупреждава, а се сменя евтино', 'A bent lever is a warning, and it is cheap to replace'), L('Така крикът вдига повече', 'So the jack lifts more'), L('Не е добре – лостът трябва да е най-здрав', 'It is not – the lever should be the strongest')],
+      correct: 0,
+      explain: L(`Лостът поддава при ${nb(FL.lever, 0)} kN, винтът – при ${nb(FL.screw, 0)} kN. Огъването се вижда, преди товарът да е в опасност.`, `The lever gives way at ${ne(FL.lever, 0)} kN, the screw at ${ne(FL.screw, 0)} kN. The bend is seen before the load is in danger.`),
+    },
+    {
+      level: 'intermediate',
+      q: L('С колко натискат ръбовете на отвора в главата лоста?', 'How hard do the edges of the hole in the head push on the lever?'),
+      options: [L(`Около ${nb(UP.R1 / UP.hand, 0)} пъти колкото ръката`, `About ${ne(UP.R1 / UP.hand, 0)} times the hand`), L('Колкото ръката', 'As hard as the hand'), L('Наполовина на ръката', 'Half the hand')],
+      correct: 0,
+      explain: L(`Рамото на ръката е ${ARM} mm, а ръбовете са на ${SCREW.headR} mm от оста: R₁ = F_р·(a/r + 1)/2 = ${nb(UP.R1, 0)} N.`, `The arm of the hand is ${ARM} mm and the edges are ${SCREW.headR} mm from the axis: R₁ = F_h·(a/r + 1)/2 = ${ne(UP.R1, 0)} N.`),
+    },
+    {
+      level: 'intermediate',
+      q: L('Къде винтът не носи никакъв товар?', 'Where does the screw carry no load at all?'),
+      options: [L('Под гайката', 'Below the nut'), L('Над гайката', 'Above the nut'), L('Никъде – навсякъде е еднакво', 'Nowhere – it is the same all along')],
+      correct: 0,
+      explain: L('Навивките в гайката предават товара на бронза една по една; под нея остава само ограничителната шайба.', 'The threads in the nut hand the load to the bronze one by one; below it there is only the stop washer.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Къде лостът е огънат най-много?', 'Where is the lever bent most?'),
+      options: [L('При челото на главата', 'At the face of the head'), L('По средата между главата и ръката', 'Halfway between the head and the hand'), L('Под ръката', 'Under the hand')],
+      correct: 0,
+      explain: L(`M = F_р·(a − r) = ${nb(D0.Mlever, 1)} N·m при главата, σ = ${nb(D0.sigmaLever, 0)} MPa; навътре в отвора моментът пада до нула между двата ръба.`, `M = F_h·(a − r) = ${ne(D0.Mlever, 1)} N·m at the head, σ = ${ne(D0.sigmaLever, 0)} MPa; inside the hole the moment falls to nothing between the two edges.`),
     },
   ],
 };

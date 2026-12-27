@@ -98,6 +98,8 @@ describe('screw jack: the model', () => {
     expect(ex('eta-model').answer.value).toBeCloseTo(D0.eff.eta, 3);
     expect(ex('stress-model').answer.value).toBeCloseTo(D0.sigmaV, 1);
     expect(ex('buckling-model').answer.value).toBeCloseTo(D0.column.sigmaK, 0);
+    expect(ex('lever-model').answer.value).toBeCloseTo(jackForces(D0, 1).R1, 0);
+    expect(ex('nut-limit').answer.value / 1000).toBeCloseTo(failureLoads(D0).nut, 2);
   });
 });
 
