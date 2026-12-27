@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as current from '../src/mechanisms/superbike/physicsCurrent';
 import { theory } from '../src/mechanisms/superbike/theory';
 import {
   DISPLACEMENT,
@@ -243,10 +244,22 @@ describe('superbike physics, pages 18–23', () => {
   });
 });
 
+describe('superbike physics, page 24', () => {
+  it('current: the starter, the sparks and the turns of the generator’s current', () => {
+    expect(current.electricPower(current.ELECTRIC.battery, current.ELECTRIC.starter)).toBe(1440);
+    // Four cylinders, one spark each every two turns: 14 000 min⁻¹ is 233.3 turns a second.
+    expect(current.sparks(14000)).toBeCloseTo(466.7, 1);
+    expect(current.reversals(1200)).toBe(240); // “hundreds of times a second” already at idle
+    // The starter pulls the voltage down; charging needs more than the battery's own.
+    expect(current.ELECTRIC.cranking).toBeLessThan(current.ELECTRIC.battery);
+    expect(current.ELECTRIC.regulated).toBeGreaterThan(current.ELECTRIC.battery);
+  });
+});
+
 describe('superbike theory notebook', () => {
-  it('has twenty-three pages, each with 3–5 sentences in both languages', () => {
-    expect(theory).toHaveLength(23);
-    expect(new Set(theory.map((p) => p.id)).size).toBe(23);
+  it('has twenty-four pages, each with 3–5 sentences in both languages', () => {
+    expect(theory).toHaveLength(24);
+    expect(new Set(theory.map((p) => p.id)).size).toBe(24);
     for (const p of theory) {
       expect(p.sentences.length).toBeGreaterThanOrEqual(3);
       expect(p.sentences.length).toBeLessThanOrEqual(5);

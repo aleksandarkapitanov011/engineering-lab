@@ -25,3 +25,11 @@ export const blackSteel = (k: MaterialKit): THREE.Material => make(k, '#1f2124',
 export const anodisedAluminium = (k: MaterialKit, color: string): THREE.Material => make(k, color, 0.9, 0.3, FINISHES.ground);
 /** Gasket paper and rubber. */
 export const gasket = (k: MaterialKit): THREE.Material => make(k, '#17181a', 0, 0.85, FINISHES.rubber);
+/** Grey or ductile iron as cast, browned by the heat of the exhaust. */
+export const castIron = (k: MaterialKit): THREE.Material => make(k, '#6d635b', 0.55, 0.68, FINISHES.cast);
+/** Nickel alloy of turbine wheels, cast to shape. */
+export const nickelAlloy = (k: MaterialKit): THREE.Material => make(k, '#8d857c', 0.85, 0.46, FINISHES.cast);
+/** Bearing bronze. */
+export const bronze = (k: MaterialKit): THREE.Material => make(k, '#b8894a', 0.95, 0.3, FINISHES.gear);
+/** Thin stainless sheet. */
+export const stainless = (k: MaterialKit): THREE.Material => make(k, '#c4c5c3', 0.95, 0.3, FINISHES.ground);

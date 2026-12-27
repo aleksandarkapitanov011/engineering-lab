@@ -28,7 +28,7 @@ describe('catalogue folders', () => {
     expect(entriesIn('couplings').map((e) => e.id)).toEqual(['jaw-coupling']);
     expect(entriesIn('belt-chain').map((e) => e.id)).toEqual(['v-belt-drive', 'chain-drive']);
     expect(entriesIn('springs').map((e) => e.id)).toEqual(['relief-valve']);
-    expect(entriesIn('car-parts').map((e) => e.id)).toEqual(['roots-blower']);
+    expect(entriesIn('car-parts').map((e) => e.id)).toEqual(['roots-blower', 'turbocharger']);
     expect(sectionOf('gears')).toBe('basics');
   });
 

@@ -83,10 +83,10 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 - [x] Fuel, hydraulics, air and oxygen, auxiliary turbine, fire bottles, braking parachute, antennas (asked for before stage 3)
 
 ### 3. The motions – XL
-- [ ] Landing gear: folding worked out from the bays, struts, actuators, locks, doors; clearance through the whole travel
-- [ ] Flaps, ailerons, rudders, stabilisers with their actuators; stick and pedals follow
-- [ ] Touch-down, wheel brakes, air brake, nose wheel steering
-- [ ] Nozzles, canopy, intake doors
+- [x] Landing gear: folding worked out from the bays, struts, actuators, locks, doors; clearance through the whole travel
+- [x] Flaps, slats, ailerons, rudders, stabilisers with their actuators; stick and pedals follow
+- [x] Touch-down, wheel brakes, air brake, nose wheel steering
+- [x] Nozzles, canopy, intake doors
 
 ### 4. Assemble – M
 - [ ] About 40 steps with order, tool choices and reasons, for example torque on the wheel nut, engine on its mounts
@@ -243,8 +243,7 @@ the skin.
   engines, `DECK` (a shelf on each side of the nose gear's bay), both part of `frames`. Pipes hang on frames and beams.
 - **Assumed.** Which parts there are, their sizes, places and ways: a typical layout, not that of a real aircraft. 21 MPa is
   the usual pressure of this class. The sizes shown in the texts are measured on this model.
-- **Left out.** Cylinders of the landing gear and of the canopy, and the pipes down the legs: they move, so they belong to
-  stage 3. The pipes end at the walls of the bays. Pumps, valves and the auxiliary turbine have no wires of their own yet.
+- **Left out.** Cylinders of the canopy. The pipes to the gear go on in `gear.ts`. Pumps, valves and the auxiliary turbine have no wires of their own yet.
 - **Contacts.** The collision audit lists only parts that are joined: nuts on their faces, stands on frames and beams, straps,
   pins of the wing cells in the ribs, grommets where the pipes go up into the fins.
 - **Weight.** 2.67 MB to download (2.52 before), about 303,000 triangles in 404 meshes (260,000 in 271 before): 42,000 are these
@@ -287,6 +286,82 @@ The button "Cockpit" in the Model tab opens it, "Aircraft" leads back, as with t
 
 After a change to the script, `cockpit.ts` or `deck.ts` bake `jet-cockpit` and `fighter-jet`; after one to `engineLooks.ts` also
 `jet-engine`.
+
+## The motions
+
+`motion.ts` holds what happens when, `surfaces.ts` the hinges, angles, rods and what is built for them.
+
+- **Seven buttons** besides "Taxiing". "Landing gear": up and down again. "Landing", "Intakes", "Nozzles" and "Open canopy": see below. "Controls": roll, pitch, yaw, one after another, with the stick and the pedals. "Flaps": flaps and slats out and
+  in again.
+- **Hinges** are taken from the source model: the flap's from the eye under the wing, the stabiliser's from the boss on the
+  body. The aileron's and the rudder's are assumed at half the thickness of their front edges; the slat's is 250 mm below its
+  rear edge, so that it goes 80 mm forwards while it turns.
+- **Angles are assumed**, within what is usual for the class: ailerons ±20°, rudders ±20°, stabilisers 15° up and 8° down
+  (±5° in roll), flaps 25°, slats 20°.
+- **Cuts in the model** (`compress-jet.mjs`). The source has all surfaces drawn shut, touching or inside their neighbours. The
+  aileron and the rudder are cut at the hinge: the strip in front stays on the wing or the fin, and a round nose built by us
+  turns under it. Their edge is 4 mm thinner there, the seam 4 mm wide. The inner end of the flap, the root of the
+  stabiliser and the lower edge of the rudder are cut back, the outer end of the slat square to the leading edge.
+- **Servos.** Each rod follows the eye on its surface and slides in its cylinder; the cylinder itself stands still, because it
+  would tilt by about 1° only. Between the servo and the stabiliser there is a lever on the shaft. The slats run on curved
+  tracks over pinions on the common shaft. All of it is assumed.
+- **Clearance.** Checked with the collision audit at several places of every travel: only joints touch – eyes, brackets with
+  their bolts, tracks in their slots, rods through the rear wall of the wing.
+
+### The landing gear (`gear.ts`)
+
+The source shows the gear down only and its legs and bays cannot fold. Wheels, doors and lamps are still the source's; legs,
+jacks, links and bays are built by us. **Everything below is worked out or assumed, not data of a real aircraft**, except the
+size of the nose tyres.
+
+- **Main leg.** It turns by 123° about one slanting shaft and goes forwards and inwards; the wheel ends up lying flat over the air duct.
+  Shaft, angle and shortening were found by a search for the most room between leg, wheel, doors, duct and frames over the
+  whole way: about 6 mm at the narrowest place. The strut is drawn in by 121 mm in the first 60 % of the way.
+- **Nose leg.** It folds straight back by 91°. The wheels hang on a lever, which goes up by 9° on the way.
+- **Jacks.** The main one pushes the leg up and grows longer, the nose one pulls and grows shorter. The main one is thin (40 mm),
+  because the slot in the skin is 85 mm wide and the jack swings sideways in it.
+- **Doors.** Three on each side, two in front. The one beside the leg first swings further out to let the leg pass, then all
+  close. The strip under the jack hangs on the jack and goes up with it.
+- **Up-locks.** A roller on each leg goes into a fork under the roof of the bay. The forks do not move: a latch is left out.
+- **Changes to the source** (`compress-jet.mjs`): its legs and bays are left out; the nose tyres are narrowed to the published
+  570 × 140 mm and moved nearer the leg; the nose doors are cut where they met in the middle; the strip under the jack is
+  narrower and shorter; two edges of the big door are pressed in beside the rim of the air duct; the slot in front of the nose bay, where the
+  source's jack went through, is closed.
+- **Moved to make room:** tanks 1 and 2 are smaller, a fuel pipe and the hot air duct go round the bays, one frame is thinner.
+- **Clearance.** Checked with the collision audit at 20 places of the way: only joints, hinges and the edges of the closed doors touch.
+
+### Touch-down (`landing.ts`, `brakes.ts`)
+
+One run of 16 s: a short lift-off, the way down, main wheels, nose wheels, brakes, a turn to each side, back to rest. The jet moves
+as one group (`rigs`), the flaps and slats as groups of their own on top of it; the runway stays where it is.
+
+- **The place of the jet** follows from the wheels: the main ones stand at one spot, the pitch angle turns the jet about them,
+  and the lever of the nose leg goes up as far as the runway pushes it.
+- **Assumed:** 12.5 t at landing, 235 km/h, sinking at 1.8 m/s, 90 % of the weight on the main legs, nose up 7°, wheels
+  steered by 30°, the wing letting go of the jet within 0.9 s after touch-down.
+- **Calculated:** the travel of a main strut from its gas (exponent 1.1, it carries the standing jet) and its oil (force
+  with the square of the speed, much more on the way out): 117 mm in all, at most 95 kN. It is shown at half speed. The brakes
+  and the air have to take ½mv² = 27 MJ. The nose's dip while braking is drawn, not calculated.
+- **Air brakes.** Four plates of 500 × 223 mm, two above and two below, between the engines beside the parachute's box. They are cut
+  out of the source's skin by `compress-jet.mjs`, which gives them a back side and edges; ribs, hinges, jacks and wells are
+  ours. Place, size and the 50° are assumed.
+- **Clearance.** Checked with the collision audit at six moments: only joints and the seams of the plates touch.
+
+### Intakes, nozzles, canopy (`intake.ts`, `nozzles.ts`)
+
+- **Two ways for the air.** On the ground the door in the mouth of the intake is shut against stones and the engine breathes
+  through five louvres on top; in flight it is the other way round. The jet at rest stands on the ground, so its louvres are
+  open. "Landing" and "Landing gear" move both, too.
+- **The door** is the source's own plate; behind it the source has a real duct. It turns by 24° about the slanting line of its upper edge.
+  At that angle it just clears the round corners of the duct; for it the script makes the plate 24–44 mm narrower.
+- **The louvres.** The source has them twice, shut and open one under the other. The script leaves the open ones out and makes
+  the shut ones into plates. They open by 13° (assumed). Shafts, levers, links, one jack on each side and the box under them are ours; the
+  way from the box down to the duct is left out.
+- **The nozzles** stand wide open at rest, as the source draws them. They are drawn in until their opening is as much smaller
+  as the throat in the gas cycle without the afterburner (calculated). Every point only comes nearer to the axis, so the plates slide over each
+  other without crossing; the links and jacks are in the engine shown alone.
+- **The canopy** moves as in the cockpit shown alone: 15 mm up, then 38° back.
+- **Clearance.** Checked with the collision audit: only seams, shafts and seals touch.
 
 ## Risks
 

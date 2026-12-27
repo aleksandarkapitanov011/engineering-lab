@@ -33,3 +33,6 @@ The fighter jet goes the same way: `node scripts/compress-jet.mjs` (source `asse
 parts, leaves the weapons out and paints the insignia over), then `node scripts/bake-model.mjs fighter-jet`.
 The script also writes `jet-cockpit.glb`, the cockpit shown alone: `node scripts/bake-model.mjs jet-cockpit`.
 Its engine alone is built in code only: `node scripts/bake-model.mjs jet-engine`.
+
+`node scripts/bake-turbo.mjs` (about 16 s, Node only) cuts the castings of the turbocharger out of
+`assets-src/car_turbocharger.glb` into `public/models/turbocharger.glb`, and writes the outlines of its drawings.

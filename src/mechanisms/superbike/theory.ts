@@ -53,6 +53,7 @@ import { aeroFig, brakingFig, driveFig, engineFig, steeringFig, tractionFig } fr
 import { chainFig, clutchFig, leanFig, suspensionFig, valveFig } from './theoryFigs2';
 import { theoryMore } from './theoryMore';
 import { theoryRide } from './theoryRide';
+import { theoryCurrent } from './theoryCurrent';
 
 /** Bulgarian text uses a decimal comma: numbers formatted with a point are converted here. */
 const L = (bg: string, en: string): LText => ({ bg: bg.replace(/(\d)\.(\d)/g, '$1,$2'), en });
@@ -421,4 +422,5 @@ export const theory: TheoryPage[] = [
   },
   ...theoryMore,
   ...theoryRide,
+  ...theoryCurrent,
 ];
