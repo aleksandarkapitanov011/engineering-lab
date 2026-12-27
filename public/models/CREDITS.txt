@@ -37,3 +37,10 @@ jet-cockpit.glb, jet-cockpit.pack (the cockpit of the same model, shown on its o
 jet-engine.pack (the engine shown on its own)
   Built in code by the app (src/mechanisms/jet-engine): nothing in it comes from another model.
   Licence: own work.
+
+turbocharger.glb
+  "Car Turbocharger" by Kappa_3D
+  Source: https://sketchfab.com/3d-models/car-turbocharger-d6b04f7d370c444792c312db95684cdd
+  Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: the outside of the two housings, the actuator, its bracket and the hose fitting kept, scaled and simplified;
+  the passages inside cut by the app, all other parts (bearing housing, back plate, bearings, wheels, shaft) its own.

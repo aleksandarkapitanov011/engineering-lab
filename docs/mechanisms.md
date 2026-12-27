@@ -497,6 +497,38 @@ the pulley, 40 m/s belt speed, 1364 N of pressure under each rotor; the bearing 
 Stress, mounting, measuring, overload and fatigue tools come later, as with the other models. A bypass valve is
 explained but not drawn: it sits in the manifold.
 
+## Turbocharger – `turbocharger/` (Learn basics → Car parts)
+
+A turbocharger for a two-litre petrol engine: compressor wheel ø60 (6 + 6 blades), turbine wheel ø54 (10 blades) on an
+ø8 shaft, floating bronze bushes, thrust bearing, heat shield, V-band clamp, built-in wastegate with its actuator. The
+outside of the two housings, the actuator with its bracket and the hose fitting come from a CC BY model by another author (credit under
+Licences and in `CREDITS.txt`); everything inside and all other parts are ours.
+
+What the numbers rest on: published – the properties of air and of exhaust gas; calculated – speed, boost, temperatures,
+power, gas pressure, wastegate share, torque, stresses, axial forces; estimated – every size, the efficiencies (compressor
+0.74, turbine 0.68, bearings 0.95), the work coefficient 0.7, 900 °C before the turbine, the throat of 450 mm², the intercooler (70 %),
+the bush speed (a quarter of the shaft's), the share 0.6 of a flat disc's stress and all limits. The model is a representative, unbranded unit.
+
+`core/engineering/turbos.ts`: `tipSpeed`, `wheelPressureRatio` and its inverse, `compressorOutletK`, `turbineOutletK`, the
+two powers, `nozzleFlowKgS` (choked above the critical ratio), `engineAirKgS` and `matchTurbo` – where the turbine's power
+equals the compressor's, with the wastegate closed below its setting and just open enough above it. At 5000 min⁻¹ of the engine
+and 1 bar: 113 300 min⁻¹, 356 m/s at the rim, 113 °C (51 °C after the intercooler), 14.6 kW, 1.23 N·m, 37 % of the gas past the
+wheel, 84 % more air; full boost from 2350 min⁻¹. Without the valve there is no balance above that speed: the shaft runs away.
+
+- **The castings** are cut by `scripts/bake-turbo.mjs` with `manifold-3d` (a dev dependency): the source's shells are closed,
+  the scrolls, the wheel contours with their gap, ports and bolt holes subtracted, each part is one closed body. `sizes.json`
+  is shared by the script and `params.ts`; the script also writes `outlines.json`, the section the drawings use.
+- **Speed on screen**: the slider sets the true speed of a body without parts (`shaft`); the parts belong to `rotor`, turned 20
+  times slower through a link, or the blades would only flicker. Every number uses the true speed (`model.ts`).
+- `wheels.ts`: the blades. Their feet stand open 0.08 mm inside the hub, because the section fills cut faces and would show any
+  buried face as a slit.
+- `motion.ts`: the wastegate opening at its setting; `closeup.ts` + `flow.ts`: the two streams; `forces.ts`: axial pull, torque,
+  the pull of the blades; `lab.ts`: engine, wastegate, throat, intercooler. The heat shield can be forgotten in the assembly.
+- 6 theory pages drawn with the model itself, a lesson at three levels, 3 drawings (section 1:1 with the parts list, the shaft and the
+  wheels 2:1, the calculation sheet with three turbine housings).
+- `tests/turbocharger.test.ts` intersects every pair of parts as solids (the wheels as the bodies they sweep), also with the
+  wastegate open.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
