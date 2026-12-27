@@ -115,14 +115,14 @@ export const DECK = { x0: 5940, x1: 6780, z0: 306, z1: 1002, y: 1956 };
 const BEAMS: [z: number, x0: number, x1: number][] = [[0, 6800, -350], ...[1, -1].flatMap((s): [number, number, number][] => [[s * 1000, 4100, 200], [s * 1485, 3450, -640]])];
 /** How far a beam's middle is under the skin. */
 export const BEAM = 26;
-const beam = (points: V3[]): THREE.BufferGeometry => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), points.length, 10, 6);
+const beam = (points: V3[], r = 10): THREE.BufferGeometry => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), points.length, r, 6);
 const along = (from: number, to: number, pace: number): number[] => {
   const n = Math.max(2, Math.round(Math.abs(to - from) / pace));
   return Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
 };
-/** The rear spar of a wing (z → x, y) and of a fin (y → x, z), just in front of the flaps and the rudder. */
-export const rearSpar = (z: number): V3 => [1370 - 0.27 * (z - 2050) + 67, 2086 - 0.0655 * (z - 1850), z];
-export const finSpar = (y: number): V3 => [-1194 - 0.2557 * (y - 2500) + 34, y, 1682 + 0.0965 * (y - 2500)];
+/** The rear spar of a wing (z → x, y) and of a fin (y → x, z), just in front of the flaps and the rudder; the servos' rods pass it. */
+export const rearSpar = (z: number): V3 => [1370 - 0.27 * (z - 2050) + 67, 2051.8 - 0.0539 * (z - 1850), z];
+export const finSpar = (y: number): V3 => [-1194 - 0.2557 * (y - 2500) + 34, y, 1664 + 0.0965 * (y - 2500)];
 
 export function frames(): Piece {
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): THREE.BufferGeometry => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
@@ -145,7 +145,7 @@ export function frames(): Piece {
         const r = reach(skin(x), 0, h, u, v) - (x > 11500 ? 12 + (12300 - x) * 0.0175 : BEAM);
         return [x, h + v * r, u * r];
       }))),
-      ...both.flatMap((s) => [beam(along(1790, 4720, 700).map((z) => { const [x, y] = rearSpar(z); return [x, y, s * z]; })), beam(along(1790, 4650, 700).map((z): V3 => [4270 - 0.9065 * (z - 2050) - 24, 2093 - 0.0705 * (z - 2200), s * z])), beam(along(2080, 3225, 400).map((y) => { const [x, , z] = finSpar(y); return [x, y, s * z]; }))]),
+      ...both.flatMap((s) => [beam(along(1790, 4720, 700).map((z) => { const [x, y] = rearSpar(z); return [x, y, s * z]; }), 5.5), beam(along(1790, 4650, 700).map((z): V3 => [4270 - 0.9065 * (z - 2050) - 24, 2087 - 0.0705 * (z - 2200), s * z])), beam(along(2080, 3225, 400).map((y) => { const [x, , z] = finSpar(y); return [x, y, s * z]; }))]),
       // Shelves with the bars that hold them.
       ...Object.values(SHELVES).map(([x0, x1, y, w]) => box(x0, x1, y - 8, y, -w, w)),
       ...both.flatMap((s) => [

@@ -84,7 +84,7 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 
 ### 3. The motions – XL
 - [ ] Landing gear: folding worked out from the bays, struts, actuators, locks, doors; clearance through the whole travel
-- [ ] Flaps, ailerons, rudders, stabilisers with their actuators; stick and pedals follow
+- [x] Flaps, slats, ailerons, rudders, stabilisers with their actuators; stick and pedals follow
 - [ ] Touch-down, wheel brakes, air brake, nose wheel steering
 - [ ] Nozzles, canopy, intake doors
 
@@ -287,6 +287,27 @@ The button "Cockpit" in the Model tab opens it, "Aircraft" leads back, as with t
 
 After a change to the script, `cockpit.ts` or `deck.ts` bake `jet-cockpit` and `fighter-jet`; after one to `engineLooks.ts` also
 `jet-engine`.
+
+## The motions
+
+`motion.ts` holds what happens when, `surfaces.ts` the hinges, angles, rods and what is built for them.
+
+- **Two buttons.** "Controls": roll, pitch, yaw, one after another, with the stick and the pedals. "Flaps": flaps and slats out and
+  in again.
+- **Hinges** are taken from the source model: the flap's from the eye under the wing, the stabiliser's from the boss on the
+  body. The aileron's and the rudder's are assumed at half the thickness of their front edges; the slat's is 250 mm below its
+  rear edge, so that it goes 80 mm forwards while it turns.
+- **Angles are assumed**, within what is usual for the class: ailerons ±20°, rudders ±20°, stabilisers 15° up and 8° down
+  (±5° in roll), flaps 25°, slats 20°.
+- **Cuts in the model** (`compress-jet.mjs`). The source has all surfaces drawn shut, touching or inside their neighbours. The
+  aileron and the rudder are cut at the hinge: the strip in front stays on the wing or the fin, and a round nose built by us
+  turns under it. Their edge is 4 mm thinner there, the seam 4 mm wide. The inner end of the flap, the root of the
+  stabiliser and the lower edge of the rudder are cut back, the outer end of the slat square to the leading edge.
+- **Servos.** Each rod follows the eye on its surface and slides in its cylinder; the cylinder itself stands still, because it
+  would tilt by about 1° only. Between the servo and the stabiliser there is a lever on the shaft. The slats run on curved
+  tracks over pinions on the common shaft. All of it is assumed.
+- **Clearance.** Checked with the collision audit at several places of every travel: only joints touch – eyes, brackets with
+  their bolts, tracks in their slots, rods through the rear wall of the wing.
 
 ## Risks
 

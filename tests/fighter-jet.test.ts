@@ -9,7 +9,7 @@ import { motions, TAXI, TURNS, wheelTurn } from '../src/mechanisms/fighter-jet/m
 import { V_BEST, WEIGHT, level, RHO, WING } from '../src/mechanisms/fighter-jet/physics';
 import { ELECTRICS, electricParts } from '../src/mechanisms/fighter-jet/electrics';
 import { AIR_PARTS, FUEL_PARTS, HYDRAULIC_PARTS, ON_SKIN, systemParts } from '../src/mechanisms/fighter-jet/systems';
-import { cushions, pedals } from '../src/mechanisms/fighter-jet/cockpit';
+import { cushions, pedal, pedalAxle } from '../src/mechanisms/fighter-jet/cockpit';
 import { CANOPY, ENGINE_COVERS, GEAR_DOORS, SKIN } from '../src/mechanisms/fighter-jet/parts';
 
 const jet = getMechanism('fighter-jet')!;
@@ -83,7 +83,7 @@ describe('fighter jet', () => {
     };
     // Measured on the model (mm): between the sides of the seat; between the floor and the wall ahead of the feet.
     inside(cushions(), [7925, 2145, -199], [8380, 2815, 199]);
-    inside(pedals(), [8850, 1895, -250], [9000, 2060, 250]);
+    for (const piece of [pedalAxle(), pedal(1), pedal(-1)]) inside(piece, [8850, 1895, -250], [9000, 2060, 250]);
   });
 
   it('names no maker or type in what the user reads', () => {

@@ -36,7 +36,7 @@ const PAIRED = new Set(['intake', 'wing', 'slat', 'flap', 'aileron', 'stab', 'fi
 /** Largest shift of the surface (mm), by part; and what a turned normal counts for (mm). */
 const TOLERANCE = {
   ...{ fuselage: 5, intake: 4, wing: 4, slat: 4, flap: 4, aileron: 4, stab: 4, fin: 4, rudder: 4, mainDoor: 5, noseDoors: 5 },
-  ...{ nozzle: 5, canopy: 4, windscreen: 4, sensor: 3, cockpit: 3, seat: 3, sight: 3 },
+  ...{ nozzle: 5, canopy: 4, windscreen: 4, sensor: 3, cockpit: 3, stick: 3, seat: 3, sight: 3 },
   ...{ wheel: 3, noseWheels: 3, mainLeg: 8, noseLeg: 8, bay: 16, noseBay: 16, lights: 12 },
 };
 const SHADING = { fuselage: 2.2, intake: 2.2, wing: 2.2, slat: 1.5, stab: 2.5, fin: 2.5, rudder: 2.5, flap: 2, aileron: 2, canopy: 2, windscreen: 2, wheel: 1, noseWheels: 1 };
@@ -59,6 +59,7 @@ function cabinPart(b) {
     case 'canopy':
     case 'windscreen':
     case 'sight':
+    case 'stick':
       return b.part;
     case 'seat':
       if (b.lo[1] > 2860 && b.tris > 130 && Math.abs(z) < 100) return 'headrest';
@@ -318,34 +319,174 @@ function paintOut(px, w, h) {
 const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const srgb = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
-/** The triangles of a body inside SECTION, cut where they cross its sides; the new corners are added to the body. */
-function clipped(b) {
-  const pos = Array.from(b.pos);
-  const nor = Array.from(b.nor);
-  const uv = Array.from(b.uv ?? []);
+/** The triangles of a body on the inner side of planes [nx, ny, nz, d] (n · p ≤ d), cut where they cross them. */
+function clip(b, planes, t = b.t) {
+  const { pos, nor, uv } = Object.assign(b, { pos: Array.from(b.pos), nor: Array.from(b.nor), uv: b.uv && Array.from(b.uv) });
   const between = (i, j, f) => {
-    for (const [a, n] of [[pos, 3], [nor, 3], [uv, 2]]) if (a.length) for (let c = 0; c < n; c++) a.push(a[n * i + c] + (a[n * j + c] - a[n * i + c]) * f);
+    for (const [a, n] of [[pos, 3], [nor, 3], [uv ?? [], 2]]) if (a.length) for (let c = 0; c < n; c++) a.push(a[n * i + c] + (a[n * j + c] - a[n * i + c]) * f);
     return pos.length / 3 - 1;
   };
-  const sides = [(i) => pos[3 * i] - SECTION[0], (i) => SECTION[1] - pos[3 * i], (i) => pos[3 * i + 2] + SECTION[2], (i) => SECTION[2] - pos[3 * i + 2]];
   const out = [];
-  for (let i = 0; i < b.t.length; i += 3) {
-    let loop = [b.t[i], b.t[i + 1], b.t[i + 2]];
-    for (const inside of sides) {
+  for (let i = 0; i < t.length; i += 3) {
+    let loop = [t[i], t[i + 1], t[i + 2]];
+    for (const [nx, ny, nz, d] of planes) {
+      const inside = (k) => d - nx * pos[3 * k] - ny * pos[3 * k + 1] - nz * pos[3 * k + 2];
       const next = [];
       loop.forEach((p, k) => {
         const q = loop[(k + 1) % loop.length];
-        const [d, e] = [inside(p), inside(q)];
-        if (d >= 0) next.push(p);
-        if (d >= 0 !== e >= 0) next.push(between(p, q, d / (d - e)));
+        const [e, f] = [inside(p), inside(q)];
+        if (e >= 0) next.push(p);
+        if (e >= 0 !== f >= 0) next.push(between(p, q, e / (e - f)));
       });
       loop = next;
     }
     for (let k = 1; k + 1 < loop.length; k++) out.push(loop[0], loop[k], loop[k + 1]);
   }
-  Object.assign(b, { pos, nor, uv: b.uv ? uv : b.uv });
   return out;
 }
+const turned = ([x, y, z, d], gap = 0) => [-x, -y, -z, -d - gap];
+/** Closes a cut: between the two lines that `t` has on a plane, crosswise at every corner of them, with their paint. */
+function lid(b, t, [nx, ny, nz, d], way) {
+  const { pos, nor, uv } = b;
+  const on = (k) => Math.abs(nx * pos[3 * k] + ny * pos[3 * k + 1] + nz * pos[3 * k + 2] - d) < 0.02;
+  const edges = [];
+  for (let i = 0; i < t.length; i += 3) for (const [m, n] of [[0, 1], [1, 2], [2, 0]]) if (on(t[i + m]) && on(t[i + n])) edges.push([t[i + m], t[i + n]]);
+  if (!edges.length) return []; // (the plane misses this body)
+  const ends = [...new Set(edges.flat())];
+  const size = [0, 1, 2].map((c) => Math.max(...ends.map((k) => pos[3 * k + c])) - Math.min(...ends.map((k) => pos[3 * k + c])));
+  const [along, over] = [0, 1, 2].sort((i, j) => size[j] - size[i]);
+  const stops = ends.map((k) => pos[3 * k + along]).sort((i, j) => i - j).filter((v, i, all) => i === 0 || v - all[i - 1] > 0.5);
+  const corner = ([p, q], v) => {
+    const [u0, u1] = [pos[3 * p + along], pos[3 * q + along]];
+    const f = Math.min(1, Math.max(0, (v - u0) / (u1 - u0)));
+    for (const [list, n] of [[pos, 3], [uv ?? [], 2]]) if (list.length) for (let c = 0; c < n; c++) list.push(list[n * p + c] + (list[n * q + c] - list[n * p + c]) * f);
+    nor.push(way * nx, way * ny, way * nz);
+    return pos.length / 3 - 1;
+  };
+  const out = [];
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const mid = (stops[i] + stops[i + 1]) / 2;
+    const height = ([p, q]) => pos[3 * p + over] + ((pos[3 * q + over] - pos[3 * p + over]) * (mid - pos[3 * p + along])) / (pos[3 * q + along] - pos[3 * p + along]);
+    const here = edges.filter(([p, q]) => pos[3 * p + along] < mid !== pos[3 * q + along] < mid).sort((e, f) => height(e) - height(f));
+    if (here.length < 2) continue;
+    const [low, high] = [here[0], here[here.length - 1]];
+    const [k0, k1, k2, k3] = [corner(low, stops[i]), corner(low, stops[i + 1]), corner(high, stops[i + 1]), corner(high, stops[i])];
+    out.push(k0, k1, k2, k0, k2, k3);
+  }
+  return out;
+}
+/** A new body of the given triangles. */
+const body = (b, part, t) => ({ ...b, part, t, tris: t.length / 3 });
+
+// ------------------------------------------------------------------------------------ Control surfaces cut to move
+/**
+ * Hinges of the aileron and the rudder (right side): inner end, outer end, and the radius of the nose there. The strip of
+ * skin in front of the hinge goes to the wing or the fin, where it covers the round nose that
+ * src/mechanisms/fighter-jet/surfaces.ts builds; a test compares the numbers.
+ */
+const HINGES = {
+  aileron: { a: [946.6, 1976.3, 3480], b: [606.8, 1893.2, 4730], to: 'wing' },
+  rudder: { a: [-1236.8, 2480, 1679.2], b: [-1536.6, 3715, 1799.8], to: 'fin' },
+};
+/** Is it the body whose rear end is at x and whose outer end is at z? */
+const at = (b, x, z) => Math.abs(b.lo[0] - x) < 4 && Math.abs(b.hi[2] - z) < 4;
+/** The fins lean outwards, so the rudder's lower edge dips when it turns: cut higher towards its rear end. */
+const RUDDER_END = [-0.035, -1, 0, -2470 + 0.035 * 1236];
+const right = bodies.filter((b) => b.lo[2] + b.hi[2] > 0);
+for (const [part, { a, b, to }] of Object.entries(HINGES)) {
+  const h = b.map((v, i) => v - a[i]);
+  const l2 = h[0] ** 2 + h[1] ** 2 + h[2] ** 2;
+  const n = [1 - (h[0] * h[0]) / l2, (-h[0] * h[1]) / l2, (-h[0] * h[2]) / l2];
+  const l = Math.hypot(...n);
+  const plane = [...n.map((v) => v / l), 0];
+  plane[3] = plane[0] * a[0] + plane[1] * a[1] + plane[2] * a[2];
+  /** The rear piece of a body cut at the hinge: 3 mm behind it, and 4 mm thinner there, to go under the strip as it turns. */
+  const behind = (c) => {
+    const t = clip(c, [[...plane.slice(0, 3), plane[3] - 3]]);
+    for (const k of new Set(t)) {
+      const q = [0, 1, 2].map((i) => c.pos[3 * k + i] - a[i]);
+      const far = -(q[0] * plane[0] + q[1] * plane[1] + q[2] * plane[2]) - 3;
+      if (far > 45) continue;
+      const u = (q[0] * h[0] + q[1] * h[1] + q[2] * h[2]) / l2;
+      const v = q.map((x, i) => x - u * h[i]);
+      const across = v.map((x, i) => x + (far + 3) * plane[i]);
+      const f = (4 * (1 - far / 45)) / (Math.hypot(...across) || 1);
+      for (const i of [0, 1, 2]) c.pos[3 * k + i] -= f * across[i];
+    }
+    return t;
+  };
+  // The bracket in the middle of the aileron is shared out in the same way.
+  if (part === 'aileron')
+    for (const c of right.filter((x) => x.part === 'wing' && at(x, 726, 4137))) {
+      bodies.push(body(c, 'aileron', behind(c)));
+      c.t = clip(c, [turned(plane, 1)]);
+    }
+  for (const c of right.filter((x) => x.part === part && x.tris > 200)) {
+    // The seam is 4 mm wide; the front face lies against the wing's own rear face and is left out.
+    const strip = clip(c, [turned(plane, 1)]);
+    if (part === 'rudder') {
+      c.t = clip(c, [RUDDER_END]);
+      c.t.push(...lid(c, c.t, RUDDER_END, 1));
+      // Room round the corner of the fin that stands in the rudder's front edge.
+      const [x, y0, y1] = [[1, 0, 0, -1398], [0, 1, 0, 2640], [0, -1, 0, -2742]];
+      const upper = clip(c, [turned(x), y1]);
+      c.t = [...clip(c, [x]), ...clip(c, [turned(x), y0]), ...upper, ...lid(c, clip(c, [turned(x), turned(y0), turned(y1)]), turned(x), -1), ...lid(c, upper, y1, 1)];
+    } else {
+      c.t = clip(c, [[0, 0, 1, 4725]]);
+      c.t.push(...lid(c, c.t, [0, 0, 1, 4725], 1));
+    }
+    const keep = [];
+    for (let i = 0; i < strip.length; i += 3) if (![0, 1, 2].every((k) => c.nor.slice(3 * strip[i + k], 3 * strip[i + k] + 3).reduce((s, v, m) => s + v * plane[m], 0) > 0.8)) keep.push(strip[i], strip[i + 1], strip[i + 2]);
+    // (The rudder's notch: the strip ends short of it.)
+    if (part === 'rudder') bodies.push(body(c, to, [...clip(c, [[0, 1, 0, 2630]], keep), ...clip(c, [[0, -1, 0, -2740]], keep)]));
+    else bodies.push(body(c, to, keep));
+    c.t = behind(c);
+  }
+}
+/** The slat moves square to the leading edge: its outer end is cut that way, and the wedge stays on the wing. */
+const SLAT_END = [-0.6736, 0, 0.7391, -0.6736 * 2036 + 0.7391 * 4740];
+for (const c of right.filter((x) => x.part === 'slat' && x.tris > 200)) {
+  const [inner, outer] = [[...SLAT_END.slice(0, 3), SLAT_END[3] - 3], turned(SLAT_END)];
+  const [t, wedge] = [clip(c, [inner]), clip(c, [outer])];
+  bodies.push(body(c, 'wing', [...wedge, ...lid(c, wedge, SLAT_END, -1)]));
+  c.t = [...t, ...lid(c, t, inner, 1)];
+}
+/**
+ * The stabiliser turns about a shaft square to the middle plane (surfaces.ts). Its root stands in the side of the body in
+ * places: cut back along that side. The bulge under the shaft is shared out: the inner half stays on the body.
+ */
+const ROOT = [-0.075, 0, 1, 1722 + 0.075 * 763];
+const [REAR, FRONT] = [[1, 0, 0, -600], [0, 0, 1, 1734]];
+for (const c of right.filter((x) => x.part === 'stab' && x.tris > 1000)) {
+  const [rear, front] = [clip(c, [REAR, turned(ROOT)]), clip(c, [turned(REAR), turned(FRONT)])];
+  c.t = [...rear, ...front, ...lid(c, rear, turned(ROOT), 1), ...lid(c, front, turned(FRONT), 1)];
+}
+const BULGE = [0, 0, 1, 1684];
+for (const c of right.filter((x) => x.part === 'fuselage' && x.tris > 200 && x.lo[0] > -870 && x.hi[0] < -660 && x.lo[2] > 1600)) {
+  const outer = clip(c, [turned(BULGE, 6)]);
+  bodies.push(body(c, 'stab', [...outer, ...lid(c, outer, turned(BULGE, 6), 1)]));
+  const inner = clip(c, [BULGE]);
+  c.t = [...inner, ...lid(c, inner, BULGE, 1)];
+}
+/**
+ * The flap stood in the side of the body at its inner end, and the bracket round its outer end in the wing and the aileron:
+ * both cut back. Of the block in its front edge the front half stays in the wing.
+ */
+const BLOCK = [1, 0, 0.278, 1930];
+for (const c of right.filter((b) => b.part === 'wing' && at(b, 1198, 2476))) {
+  const front = clip(c, [turned(BLOCK, 5)]);
+  bodies.push(body(c, 'wing', [...front, ...lid(c, front, turned(BLOCK, 5), 1)]));
+}
+for (const [part, x, z, planes] of [['flap', 432, 3469, [[0.02, 0, -1, -1729 + 0.02 * 735]]], ['wing', 701, 3487, [[0, 0, 1, 3470], [1, 0, 0.2715, 1916]]], ['wing', 1198, 2476, [BLOCK]]])
+  for (const c of right.filter((b) => b.part === part && at(b, x, z))) {
+    c.part = 'flap';
+    for (const plane of planes) {
+      c.t = clip(c, [plane]);
+      c.t.push(...lid(c, c.t, plane, 1));
+    }
+  }
+// The stick turns on its own.
+for (const b of bodies) if (b.part === 'cockpit' && cabinPart(b) === 'stick') b.part = 'stick';
 
 // ------------------------------------------------------------------------------------------------- Writing a file
 /** One mesh per part and material of the bodies, simplified, with their textures. */
@@ -460,6 +601,6 @@ for (const b of bodies) b.part = cabinPart(b);
 for (const b of bodies) {
   // The tub's shelves reach out to the skin of the wing roots, which is cut away here.
   if (b.part === 'tub') b.t = b.t.filter((_, i) => [0, 1, 2].every((k) => Math.abs(b.pos[3 * b.t[i - (i % 3) + k] + 2]) < 590));
-  if (b.part === 'skin' || b.part === 'tub') b.t = clipped(b);
+  if (b.part === 'skin' || b.part === 'tub') b.t = clip(b, [[-1, 0, 0, -SECTION[0]], [1, 0, 0, SECTION[1]], [0, 0, -1, SECTION[2]], [0, 0, 1, SECTION[2]]]);
 }
 await write(cabin, bodies, { tolerance: FINE, screw: {}, sizes: { Cabin: 2048, Seat: 1024, 'ASP-17ML': 1024, Fuselage: 1024 } });

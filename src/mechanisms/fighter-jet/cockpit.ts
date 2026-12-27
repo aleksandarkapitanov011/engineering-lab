@@ -99,7 +99,6 @@ export function harness(): Piece {
 export const PEDAL_FLOOR = 1895;
 /** Middle of their axle: x, y. */
 export const PEDAL_AXLE: P = [8905, PEDAL_FLOOR + 32];
-export const pedals = (): Piece => join(pedalAxle(), each(pedal));
 export const pedalAxle = (): Piece => ({
   steel: [rod([...PEDAL_AXLE, -232], [...PEDAL_AXLE, 232], 9, 12)],
   unit: [-222, -78, 78, 222].map((z) => box(PEDAL_AXLE[0] - 22, PEDAL_AXLE[0] + 22, PEDAL_FLOOR + 1, PEDAL_FLOOR + 48, z - 6, z + 6)),

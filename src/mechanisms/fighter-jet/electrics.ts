@@ -1,22 +1,31 @@
 /** The parts of the jet's electrical system: names, explanations, place in the exploded view. Shapes: wiring.ts, airframe.ts. */
 import * as THREE from 'three';
-import type { PartDef } from '../../core/types';
+import type { PartBuildContext, PartDef } from '../../core/types';
 import { FRAMES, KEEL, frames } from './airframe';
 import { mesher, type Piece } from './engineLooks';
 import { S } from './params';
+import { rodDetail, stabLever, type Detail } from './surfaces';
 import * as W from './wiring';
 
 const L = (bg: string, en: string) => ({ bg, en });
 type Pair = [string, string];
 type Dim = [string, string, string];
 const meshes = mesher(S);
+/** The group of a moving detail (motion.ts finds it by its name). */
+export function detail(make: ReturnType<typeof mesher>, c: PartBuildContext, id: string, { name, at, shape }: Detail): THREE.Group {
+  const back = (piece: Piece): Piece => Object.fromEntries(Object.entries(piece).map(([look, list]) => [look, list.map((g) => g.translate(-at[0], -at[1], -at[2]))]));
+  const g = new THREE.Group().add(...make(c, `${id}-${name}`, () => back(shape())));
+  g.name = name;
+  g.position.set(at[0] * S, at[1] * S, at[2] * S);
+  return g;
+}
 
 /** One part of a system, made of the pieces `shape` gives. */
-export function part(id: string, name: Pair, material: Pair, func: Pair, dims: Dim[], [x, y, z]: [number, number, number], order: number, shape: () => Piece): PartDef {
+export function part(id: string, name: Pair, material: Pair, func: Pair, dims: Dim[], [x, y, z]: [number, number, number], order: number, shape: () => Piece, details: Detail[] = []): PartDef {
   return {
     id,
     meta: { name: L(...name), material: L(...material), func: L(...func), dims: dims.map(([bg, en, value]) => ({ label: L(bg, en), value })) },
-    build: (c) => new THREE.Group().add(...meshes(c, id, shape)),
+    build: (c) => new THREE.Group().add(...meshes(c, id, shape), ...details.map((d) => detail(meshes, c, id, d))),
     position: [0, 0, 0],
     explode: { offset: [x * S, y * S, z * S], order },
     fixed: true,
@@ -24,8 +33,8 @@ export function part(id: string, name: Pair, material: Pair, func: Pair, dims: D
   };
 }
 /** The same on both sides; z of the offset is for the right one. */
-export const pair = (id: string, right: Pair, left: Pair, material: Pair, func: Pair, dims: Dim[], [x, y, z]: [number, number, number], order: number, shape: (w: 'R' | 'L') => Piece): PartDef[] =>
-  (['R', 'L'] as const).map((w) => part(id + w, w === 'R' ? right : left, material, func, dims, [x, y, w === 'R' ? z : -z], order, () => shape(w)));
+export const pair = (id: string, right: Pair, left: Pair, material: Pair, func: Pair, dims: Dim[], [x, y, z]: [number, number, number], order: number, shape: (w: 'R' | 'L') => Piece, details: (w: 'R' | 'L') => Detail[] = () => []): PartDef[] =>
+  (['R', 'L'] as const).map((w) => part(id + w, w === 'R' ? right : left, material, func, dims, [x, y, w === 'R' ? z : -z], order, () => shape(w), details(w)));
 
 const BOX: Pair = ['Електроника в алуминиева кутия', 'Electronics in an aluminium box'];
 const WIRES: Pair = ['Посребрена мед с полимерна изолация, куплунги от алуминиева сплав', 'Silver-plated copper with polymer insulation, aluminium alloy plugs'];
@@ -65,9 +74,9 @@ export function electricParts(): PartDef[] {
 
     // Wings and tail.
     ...pair('wingWiring', ['Кабели в дясното крило', 'Right wing wiring'], ['Кабели в лявото крило', 'Left wing wiring'], WIRES, ['Минават през ребрата на крилото до сервоусилвателите, мотора на предкрилника и светлината на върха. В корена има куплунг, за да се сваля крилото.', 'Pass through the wing’s ribs to the servos, the slat motor and the light at the tip. A plug at the root lets the wing be taken off.'], [['Проводници, показани', 'Wires shown', '3']], [0, 1000, 1900], 7, W.wingWiring),
-    ...pair('wingServos', ['Сервоусилватели в дясното крило', 'Right wing servos'], ['Сервоусилватели в лявото крило', 'Left wing servos'], SERVO, ['Слаб ток отваря клапан, а маслото под налягане движи буталото: така елеронът и задкрилката се местят срещу вятъра. Предкрилникът има мотор с дълъг вал.', 'A weak current opens a valve, and oil under pressure moves the piston: so the aileron and the flap move against the wind. The slat has a motor with a long shaft.'], [['Цилиндри', 'Cylinders', '2'], ['Мотори', 'Motors', '1']], [0, 1700, 1900], 6, W.wingServos),
+    ...pair('wingServos', ['Сервоусилватели в дясното крило', 'Right wing servos'], ['Сервоусилватели в лявото крило', 'Left wing servos'], SERVO, ['Слаб ток отваря клапан, а маслото под налягане движи буталото: така елеронът и задкрилката се местят срещу вятъра. Предкрилникът има мотор с дълъг вал.', 'A weak current opens a valve, and oil under pressure moves the piston: so the aileron and the flap move against the wind. The slat has a motor with a long shaft.'], [['Цилиндри', 'Cylinders', '2'], ['Мотори', 'Motors', '1']], [0, 1700, 1900], 6, W.wingServos, (w) => [rodDetail('flapRod', w), rodDetail('aileronRod', w)]),
     ...pair('tailWiring', ['Кабели в дясната опашка', 'Right tail wiring'], ['Кабели в лявата опашка', 'Left tail wiring'], WIRES, ['Минават над двигателя, където е горещо, към стабилизатора и нагоре през кила до кормилото и антената.', 'Pass over the engine, where it is hot, to the stabiliser and up through the fin to the rudder and the antenna.'], [['Проводници, показани', 'Wires shown', '4']], [-200, 1500, 1500], 7, W.tailWiring),
-    ...pair('tailServos', ['Сервоусилватели в дясната опашка', 'Right tail servos'], ['Сервоусилватели в лявата опашка', 'Left tail servos'], SERVO, ['По-големият върти целия стабилизатор, по-малкият е в кила и движи кормилото за посока.', 'The larger one turns the whole stabiliser; the smaller one is in the fin and moves the rudder.'], [['Цилиндри', 'Cylinders', '2']], [-700, 1500, 1900], 6, W.tailServos),
+    ...pair('tailServos', ['Сервоусилватели в дясната опашка', 'Right tail servos'], ['Сервоусилватели в лявата опашка', 'Left tail servos'], SERVO, ['По-големият върти целия стабилизатор, по-малкият е в кила и движи кормилото за посока.', 'The larger one turns the whole stabiliser; the smaller one is in the fin and moves the rudder.'], [['Цилиндри', 'Cylinders', '2']], [-700, 1500, 1900], 6, W.tailServos, (w) => [rodDetail('stabRod', w), rodDetail('rudderRod', w), stabLever(w)]),
     ...pair('finAntenna', ['Антена в десния кил', 'Right fin antenna'], ['Антена в левия кил', 'Left fin antenna'], ['Медни пръстени върху стъклопласт', 'Copper rings on glass fibre'], ['Стои високо, където нищо не я закрива, и слуша дали друг радар не търси самолета.', 'Stands high up, where nothing hides it, and listens whether another radar is looking for the jet.'], [['Дължина', 'Length', '260 mm']], [-900, 1900, 1500], 6, W.finAntenna),
     part('navLights', ['Навигационни светлини', 'Navigation lights'], ['Цветно стъкло, стоманено гнездо', 'Coloured glass, steel socket'], ['Червена на лявото крило, зелена на дясното, бяла отзад. По цветовете другите пилоти виждат накъде лети самолетът нощем.', 'Red on the left wing, green on the right, white at the tail. The colours show other pilots at night which way the jet is flying.'], [['Брой', 'Number', '3']], [0, 0, 0], 6, W.navLights),
 

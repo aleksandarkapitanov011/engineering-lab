@@ -5,11 +5,12 @@
  */
 import * as THREE from 'three';
 import { cyl } from '../jet-engine/shapes';
-import { BEAM, WING_RIBS, finSpar, floor, rearSpar, roof, side } from './airframe';
+import { BEAM, WING_RIBS, floor, roof, side } from './airframe';
 import { GEN_X, SHAFT_Y, engineFrame } from './engine';
 import type { Look, Piece } from './engineLooks';
 import { rod, type V3 } from './engineShapes';
 import { cut, reach } from './glb';
+import { HINGES, TRACK, TRACKS, roundSlat } from './surfaces';
 import { boot, clip, crate, girth, join, leave, link, loom, plug, plus, sleeve, track, tube, wire, type Track } from './wires';
 
 type Side = 'R' | 'L';
@@ -239,10 +240,15 @@ const G3 = girth(3, 6);
 /** Way through a wing, past its ribs to the light at the tip. */
 const WING: V3[] = [[2145, 2096, 1810], [2126, 2087, 1980], ...WING_RIBS.slice(0, 1).map(([z, y, x]): V3 => [x, y, z]), [2085, 2061, 2430], ...WING_RIBS.slice(1).flatMap(([z, y, x]): V3[] => (z === 3900 ? [[x, y, z], [1846, 1970, 4000]] : [[x, y, z]])), [1220, 1886, 5150], [1095, 1872, 5270]];
 const TIP: V3 = [1050, 1863, 5388];
-const FLAP = { z: 2050, y: 2072, x: [1760, 1520, rearSpar(2050)[0]] };
-const AILERON = { z: 3980, y: 1950, x: [1300, 1070, rearSpar(3980)[0]] };
-/** The shaft that drives the slats runs along the front spar. */
-const slatShaft = (z: number): V3 => [4270 - 0.9065 * (z - 2050) - 95, 2093 - 0.0705 * (z - 2200), z];
+const FLAP = { z: 2050, y: 2072, x: [1760, 1520] };
+const AILERON = { z: 3980, y: 1950, x: [1300, 1070] };
+/** The shaft that drives the slats runs along the front spar, under their tracks. */
+const slatShaft = (z: number): V3 => {
+  const at = (zf: number): V3 => roundSlat('R', zf, TRACK.shaft.r, TRACK.shaft.deg);
+  const [a, b] = [at(2000), at(4000)];
+  const f = (z - a[2]) / (b[2] - a[2]);
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, z];
+};
 
 export function wingWiring(w: Side): Piece {
   const s = sign(w);
@@ -253,7 +259,7 @@ export function wingWiring(w: Side): Piece {
   const wing = `wing${w}`;
   const root = s * (1650 + reach(cut(wing, 'x', 2150), s * 1650, 2100, s, 0));
   const servo = (i: number, [x, y, z]: V3, look: Look): Piece => join(boot(t, i, G3, 50), plug([x, y, z], AHEAD, 0.8), { [look]: [wire([t.points[i], [(t.points[i][0] + x + 90) / 2, y + 3, z], ...leave([x, y, z], AHEAD, 0.8).reverse()], 6)] });
-  const motor = plus(flip(s, [slatShaft(2600)])[0], BACK, 30);
+  const motor = plus(flip(s, [slatShaft(2560)])[0], BACK, 26);
   const tip = flip(s, [TIP])[0];
   const end = t.points[t.points.length - 1];
   return join(
@@ -280,11 +286,11 @@ export function wingWiring(w: Side): Piece {
   );
 }
 
-/** A servo: its cylinder along x with the valve on it, its rod to the hinge, the straps that hold it. */
-function servoUnit([x0, x1, x2]: number[], y: number, z: number, r: number, hold: (x: number) => [V3, V3]): Piece {
+/** A servo: its cylinder along x with the valve on it, and the straps that hold it. Its rod moves (surfaces.ts). */
+function servoUnit([x0, x1]: number[], y: number, z: number, r: number, hold: (x: number) => [V3, V3]): Piece {
   return {
     alu: [rod([x0, y, z], [x1, y, z], r, 14), block(x1 + 40, x1 + 130, y - r * 0.62, y + r * 0.62, z - r - 10, z + r + 10)],
-    steel: [rod([x1, y, z], [x2, y, z], r * 0.42, 10), rod([x1 + 14, y, z], [x1 - 6, y, z], r * 1.12, 14), rod([x2 + 14, y, z], [x2, y, z], r * 0.8, 10), ...[x0 - 25, x1 + 20].map((x) => rod(...hold(x), 9, 6))],
+    steel: [rod([x1 + 14, y, z], [x1 - 6, y, z], r * 1.12, 14), ...[x0 - 25, x1 + 20].map((x) => rod(...hold(x), 9, 6))],
   };
 }
 /** Straps from skin to skin through a servo. `up`: along y, otherwise across. */
@@ -297,12 +303,15 @@ const between = (id: string, y: number, z: number, up: boolean) => (x: number): 
 export function wingServos(w: Side): Piece {
   const s = sign(w);
   const at = (z: number): V3 => flip(s, [slatShaft(z)])[0];
+  const pinions = TRACKS.map((z) => roundSlat('R', z, TRACK.shaft.r, TRACK.shaft.deg)[2]);
   return join(
     servoUnit(FLAP.x, FLAP.y, s * FLAP.z, 29, between(`wing${w}`, FLAP.y, s * FLAP.z, true)),
     servoUnit(AILERON.x, AILERON.y, s * AILERON.z, 22, between(`wing${w}`, AILERON.y, s * AILERON.z, true)),
     {
-      alu: [rod(at(2520), at(2680), 31, 14), ...[2000, 2750, 3450, 4020].map((z) => rod(at(z - 22), at(z + 22), 20, 12))],
-      steel: [rod(at(1950), at(4060), 9, 8), ...[2000, 2750, 3450, 4020].map((z) => rod(at(z), plus(at(z), AHEAD, 80), 8, 6))],
+      alu: [rod(at(2480), at(2640), 27, 14)],
+      steel: [rod(at(1930), at(3990), 8, 8)],
+      // A pinion under each track.
+      brass: pinions.map((z) => rod(at(z - 9), at(z + 9), 14.5, 14)),
     },
   );
 }
@@ -310,8 +319,8 @@ export function wingServos(w: Side): Piece {
 /** Across the engine bay to the tail, down to the stabiliser's servo and up through the fin. */
 const TAIL: V3[] = [[760, 2105, 210], [670, 2112, 340], [590, 2145, 520], [560, 2165, 720], [560, 2160, 950], [540, 2115, 1200], [440, 2060, 1370], [320, 2018, 1475], [200, 2003, 1500], [60, 1995, 1508], [-40, 1990, 1512]];
 const FIN: V3[] = [[200, 2003, 1500], [178, 1975, 1560], [166, 1967, 1618], [150, 1985, 1650], [110, 2060, 1655], [100, 2097, 1658], [50, 2200, 1666], [-300, 2500, 1695], [-560, 2800, 1725], [-800, 3200, 1765], [-950, 3600, 1804], [-1150, 3900, 1831], [-1230, 4060, 1848]];
-const STAB = { z: 1500, y: 1985, x: [-170, -430, -560] };
-const RUDDER = { z: 1728, y: 2880, x: [-760, -1040, finSpar(2880)[0]] };
+const STAB = { z: 1500, y: 1985, x: [-170, -460] };
+const RUDDER = { z: 1728, y: 2880, x: [-760, -1040] };
 /** The antenna at the top of the fin leans with it. */
 const ANTENNA: [V3, V3] = [[-1262, 4170, 1859], [-1330, 4420, 1882]];
 
@@ -352,11 +361,11 @@ export function tailWiring(w: Side): Piece {
 export function tailServos(w: Side): Piece {
   const s = sign(w);
   const { x, y, z } = STAB;
-  const wall = side(-552, 1932, s * 1500);
+  const [sx, sy] = HINGES.stab[0];
   return join(
     servoUnit(x, y, s * z, 34, (at) => [[at, y, s * z], [at, roof(at, y, s * z) - BEAM, s * 1485]]),
-    // The lever on the stabiliser's shaft.
-    { steel: [rod([x[2] + 8, y, s * z], [x[2] + 8, 1932, s * z + s * 60], 11, 8), rod([x[2] + 8, 1932, s * z + s * 40], [x[2] + 8, 1932, wall - s * 3], 15, 12)] },
+    // Bearings of the stabiliser's shaft, on the floor of the beam beside the engine.
+    { alu: [1585, 1645].map((at) => rod([sx, sy, s * at - 9], [sx, sy, s * at + 9], 21, 16)) },
     servoUnit(RUDDER.x, RUDDER.y, s * RUDDER.z, 21, between(`fin${w}`, RUDDER.y, s * RUDDER.z, false)),
   );
 }
