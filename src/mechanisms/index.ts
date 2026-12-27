@@ -1,6 +1,6 @@
 /**
  * Catalogue: folders and the entries in them, in the two parts of the home screen – the complex models (the
- * track bike) and the basics (the gear drives and the machine element library). Only models that can be opened are listed. To add a mechanism:
+ * track bike and the fighter jet) and the basics (the gear drives and the machine element library). Only models that can be opened are listed. To add a mechanism:
  * create a folder next to `spur-gear/` that exports a `Mechanism` (with its `category`), import it here and
  * register it. The app shell never needs to change.
  */
@@ -9,6 +9,7 @@ import { spurGear } from './spur-gear';
 import { helicalBevel } from './helical-bevel';
 import { bevelGearPair } from './bevel-gear';
 import { superbike } from './superbike';
+import { fighterJet } from './fighter-jet';
 import { gearLibraryPreview } from './libraryPreviews';
 import { boltedJoint } from './bolted-joint';
 import { fastenersPreview } from './bolted-joint/preview';
@@ -212,3 +213,4 @@ registerEntry(chainDrive);
 registerEntry(reliefValve);
 registerEntry(rootsBlower);
 registerEntry(superbike);
+registerEntry(fighterJet);

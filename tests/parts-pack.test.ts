@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import '../src/mechanisms';
-import { getMechanism } from '../src/core/registry';
+import { catalogue } from '../src/core/registry';
+import type { Mechanism } from '../src/core/types';
 import { PACKS, modulesOf, sourcesHash } from '../scripts/model-sources.mjs';
 import { writePack } from '../scripts/packWriter';
 import { setLang } from '../src/i18n';
@@ -14,6 +15,11 @@ import { streamPack, type FromPackWorker } from '../src/three/packWorker';
 import { readHeader, readPack, unzip } from '../src/three/partsPack';
 import { onPicture, pictureReady } from '../src/three/pictures';
 
+/** A mechanism of the catalogue, or the detailed model that one of them opens. */
+const packedMechanism = (id: string): Mechanism =>
+  catalogue()
+    .flatMap((m) => (m.kind === 'mechanism' ? [m, ...(m.closer ?? []).map((c) => c.mechanism)] : []))
+    .find((m) => m.id === id)!;
 const noPicture = (): never => {
   throw new Error('no textures here');
 };
@@ -109,14 +115,14 @@ describe('shipped models', () => {
   for (const id of Object.keys(PACKS)) {
     it(`${id}.pack holds every part and is made from the code as it is now`, async () => {
       const { header } = readHeader(await unzip(buffer(readFileSync(`public/models/${id}.pack`))));
-      expect(Object.keys(header.parts).sort()).toEqual(getMechanism(id)!.parts.map((p) => p.id).sort());
+      expect(Object.keys(header.parts).sort()).toEqual(packedMechanism(id).parts.map((p) => p.id).sort());
       expect(header.sources, `the model's code has changed: run "node scripts/bake-model.mjs ${id}"`).toBe(sourcesHash(id));
     });
   }
 
   it('come with the pictures of their other pages', () => {
     for (const id of Object.keys(PACKS)) {
-      const mech = getMechanism(id)!;
+      const mech = packedMechanism(id);
       const missing = mech.assembly.steps.filter((s) => !shippedPicture(trayPicture(id, s.partId))).map((s) => s.partId);
       let views = 0;
       for (const l of ['bg', 'en'] as const) {
@@ -128,7 +134,7 @@ describe('shipped models', () => {
           }
       }
       setLang('bg');
-      expect(views).toBeGreaterThan(0);
+      if (mech.drawings.length) expect(views).toBeGreaterThan(0);
       expect(missing, `run "node scripts/bake-model.mjs ${id}"`).toEqual([]);
     }
   });

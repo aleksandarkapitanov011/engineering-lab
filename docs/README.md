@@ -27,6 +27,7 @@ installing, running and building for Android.
 | [superbike-motions.md](superbike-motions.md) | Bump, braking, gear change, steering |
 | [superbike-rear-brake-and-gear-lever.md](superbike-rear-brake-and-gear-lever.md) | Rear hydraulics, pedal, gear lever, gear sensor wires |
 | [superbike-wiring.md](superbike-wiring.md) | The wiring: boxes, looms, cables, the leads that bend |
+| [fighter-jet.md](fighter-jet.md) | The fighter jet: roadmap, source model, rules |
 | [model-workflow.md](model-workflow.md) | From one model request to a tested bilingual mechanism |
 | [adding-a-mechanism.md](adding-a-mechanism.md) | Step by step |
 | [browser-debugging.md](browser-debugging.md) | Inspecting the scene and checking collisions |
