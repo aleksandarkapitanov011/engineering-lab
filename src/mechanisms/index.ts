@@ -28,6 +28,7 @@ import { reliefValve } from './relief-valve';
 import { springsPreview } from './relief-valve/preview';
 import { rootsBlower } from './roots-blower';
 import { carPartsPreview } from './roots-blower/preview';
+import { turbocharger } from './turbocharger';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
 const thin = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
@@ -187,8 +188,8 @@ registerCategory({
   id: 'car-parts',
   title: { bg: 'Части за коли', en: 'Car parts' },
   subtitle: {
-    bg: 'Компресор, който двигателят върти с ремък: ротори, свръхналягане, температура на въздуха, мощност',
-    en: 'A supercharger that the engine turns with a belt: rotors, boost, air temperature, power',
+    bg: 'Компресор с ремък и турбокомпресор: как двигателят получава повече въздух, налягане, температура, мощност',
+    en: 'A belt-driven supercharger and a turbocharger: how an engine gets more air, boost, temperature, power',
   },
   thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
     <path ${line} d="M12 50 V40 L30 36 L44 20 H76 L92 36 L108 40 V50 H98 M80 50 H40 M22 50 H12"/>
@@ -212,5 +213,6 @@ registerEntry(vBeltDrive);
 registerEntry(chainDrive);
 registerEntry(reliefValve);
 registerEntry(rootsBlower);
+registerEntry(turbocharger);
 registerEntry(superbike);
 registerEntry(fighterJet);
