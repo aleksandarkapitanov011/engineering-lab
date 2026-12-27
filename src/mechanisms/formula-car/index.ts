@@ -7,10 +7,12 @@ import { packed } from '../../three/partsPack';
 import { assembly } from './assembly';
 import { drawings } from './drawing';
 import { CREDIT, FACTORY_BLUE, PAINT, loadCar } from './glb';
+import { motions } from './motion';
 import { AXLES, R_TYRE, S, type Axle, type Side } from './params';
 import { SKIN, WHEEL_PARTS, WINGS, makeParts } from './parts';
 import { TOP_SPEED, downforce, kmh, wheelRpm } from './physics';
 import { quiz } from './quiz';
+import { SHAFT } from './suspensionParts';
 import { theory } from './theory';
 
 const L = (bg: string, en: string) => ({ bg, en });
@@ -48,6 +50,18 @@ const body = (axle: Axle, side: Side, bg: string, en: string): Mechanism['kinema
   origin: [AXLES[axle].x * S, R_TYRE * S, (side === 'R' ? 1 : -1) * AXLES[axle].z * S],
   axis: [0, 0, -1],
 });
+/** A drive shaft, between its two joints; its axis points to the left too. */
+const shaft = (side: Side): Mechanism['kinematics']['bodies'][number] => {
+  const [i, o] = SHAFT.map((p) => new THREE.Vector3(...p));
+  const s = side === 'R' ? 1 : -1;
+  const d = i.clone().sub(o).normalize();
+  return {
+    id: `driveShaft${side}`,
+    label: side === 'R' ? L('Дясна полуоска', 'Right drive shaft') : L('Лява полуоска', 'Left drive shaft'),
+    origin: [((i.x + o.x) / 2) * S, ((i.y + o.y) / 2) * S, ((s * (i.z + o.z)) / 2) * S],
+    axis: [s * d.x, s * d.y, d.z],
+  };
+};
 const wheelSpeed = (s: Map<string, number>): number => s.get('rearWheelR') ?? 0;
 
 export const formulaCar: Mechanism = {
@@ -80,12 +94,16 @@ export const formulaCar: Mechanism = {
       body('rear', 'L', 'Ляво задно колело', 'Left rear wheel'),
       body('front', 'R', 'Дясно предно колело', 'Right front wheel'),
       body('front', 'L', 'Ляво предно колело', 'Left front wheel'),
+      shaft('R'),
+      shaft('L'),
     ],
     // All roll on the same road and are equally large.
     links: [
       { kind: 'coupling', from: 'rearWheelR', to: 'rearWheelL' },
       { kind: 'coupling', from: 'rearWheelR', to: 'frontWheelR' },
       { kind: 'coupling', from: 'frontWheelR', to: 'frontWheelL' },
+      { kind: 'coupling', from: 'rearWheelR', to: 'driveShaftR' },
+      { kind: 'coupling', from: 'rearWheelL', to: 'driveShaftL' },
     ],
   },
   readouts: [
@@ -93,6 +111,7 @@ export const formulaCar: Mechanism = {
     { label: L('Колела', 'Wheels'), value: (s) => `${fmt(wheelSpeed(s))} min⁻¹` },
     { label: L('Притискаща сила', 'Downforce'), value: (s) => `${fmt(downforce(kmh(wheelSpeed(s))) / 1000, 1)} kN` },
   ],
+  motions,
   assembly,
   drawings,
   theory,

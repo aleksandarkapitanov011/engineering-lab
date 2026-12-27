@@ -8,6 +8,8 @@ import type { PartBuildContext } from '../../core/types';
 import { creased, merge, revolve, weld } from '../../three/geom';
 import { look, type Look } from './glb';
 import { AXLES, RIM, R_TYRE, S, WHEELS, type Axle, type Side } from './params';
+import { POINTS } from './suspension';
+import { mirrored } from './suspensionParts';
 
 type P = [r: number, z: number];
 
@@ -40,6 +42,9 @@ function tyre(axle: Axle): THREE.BufferGeometry {
 const DEPTH = { flange: 185, panel: 80, ring: 9 };
 const BARREL = RIM.seat - 3.5;
 
+/** Pins of the hub that drive the wheel. */
+export const PINS = { n: 5, at: 43, r: 5 };
+
 function rim(axle: Axle): THREE.BufferGeometry {
   const { width, mount } = WHEELS[axle];
   const [w, b] = [width / 2, mount / 2];
@@ -47,9 +52,17 @@ function rim(axle: Axle): THREE.BufferGeometry {
   const [flange, panel] = [w - DEPTH.flange, w - DEPTH.panel];
   // The closed panel behind the spokes: no air passes through the wheel.
   const disc = turn([[60, flange], [60, flange + 26], [64, flange + 26], [120, flange + 48], [BARREL + 1, panel + 3], [BARREL + 1, panel], [120, flange + 44], [70, flange]]);
-  // The hub: its sleeve goes through the drum to the bearings.
-  const hub = turn([[24, flange - 90], [36, flange - 90], [36, flange - 4], [62, flange - 4], [62, flange + 62], [54, flange + 62], [54, flange + 30], [24, flange + 30]], 40);
-  return merge([barrel, disc, hub, ...spokes(w)]);
+  // The middle: sits on the hub (suspensionParts.ts) and is held by the nut.
+  const hub = turn([[25.5, flange + 9], [62, flange + 9], [62, flange + 62], [54, flange + 62], [54, flange + 30], [25.5, flange + 30]], 40);
+  // Its face on the hub, with the holes for the driving pins.
+  const face = new THREE.Shape().absarc(0, 0, 62, 0, 2 * Math.PI, false);
+  face.holes.push(new THREE.Path().absarc(0, 0, 25.5, 0, 2 * Math.PI, true) as THREE.Path);
+  for (let i = 0; i < PINS.n; i++) {
+    const a = (i * 2 * Math.PI) / PINS.n;
+    face.holes.push(new THREE.Path().absarc(PINS.at * Math.cos(a), PINS.at * Math.sin(a), PINS.r + 0.4, 0, 2 * Math.PI, true) as THREE.Path);
+  }
+  const seat = new THREE.ExtrudeGeometry(face, { depth: 13, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, flange - 4);
+  return merge([barrel, disc, hub, seat, ...spokes(w)]);
 }
 
 const SPOKES = 10;
@@ -83,10 +96,25 @@ function nut(axle: Axle): THREE.BufferGeometry {
 /** The drum's ends, from the car's middle plane: it takes up the brake duct inside and stops short of the wheel's panel. */
 const DRUM: Record<Axle, [number, number]> = { front: [597, 690], rear: [500, 690] };
 export const R_DRUM = 212;
-/** Round the brake: closed towards the car but for the hub, open for nothing else; it stands still. */
+/** Radii of the holes towards the car: for the drive shaft and the joints of the arms. */
+const HOLE = { hub: 43, joint: 18 };
+/** Round the brake: closed but for the drive shaft and the joints; it stands still while the wheel turns. */
 function drum(axle: Axle): THREE.BufferGeometry {
   const [z0, z1] = DRUM[axle];
-  return turn([[43, z0], [R_DRUM - 8, z0], [R_DRUM, z0 + 8], [R_DRUM, z1 - 8], [R_DRUM - 8, z1], [43, z1], [43, z1 - 3], [R_DRUM - 10, z1 - 3], [R_DRUM - 3, z1 - 10], [R_DRUM - 3, z0 + 10], [R_DRUM - 10, z0 + 3], [43, z0 + 3]], 40);
+  const shell = turn([[R_DRUM - 9, z0], [R_DRUM - 8, z0], [R_DRUM, z0 + 8], [R_DRUM, z1 - 8], [R_DRUM - 8, z1], [HOLE.hub, z1], [HOLE.hub, z1 - 3], [R_DRUM - 10, z1 - 3], [R_DRUM - 3, z1 - 10], [R_DRUM - 3, z0 + 10], [R_DRUM - 9, z0 + 3]], 40);
+  const { upperBall, lowerBall, rod, push } = POINTS[axle];
+  const face = new THREE.Shape().absarc(0, 0, R_DRUM - 8.5, 0, 2 * Math.PI, false);
+  const hole = (x: number, y: number, r: number): void => void face.holes.push(new THREE.Path().absarc(x, y, r, 0, 2 * Math.PI, true) as THREE.Path);
+  if (axle === 'rear') hole(0, 0, HOLE.hub); // the drive shaft
+  hole(upperBall[0] - AXLES[axle].x, upperBall[1] - R_TYRE, HOLE.joint);
+  if (axle === 'front') {
+    // The lower arm and the pushrod end side by side: one long hole.
+    const [a, b] = [lowerBall, push[1]].map(([x, y]) => new THREE.Vector2(x - AXLES[axle].x, y - R_TYRE));
+    const across = b.clone().sub(a).angle();
+    face.holes.push(new THREE.Path().absarc(a.x, a.y, 17, across - Math.PI / 2, across - (3 * Math.PI) / 2, true).absarc(b.x, b.y, 17, across + Math.PI / 2, across - Math.PI / 2, true) as THREE.Path);
+  } else for (const [x, y] of [lowerBall, push[1]]) hole(x - AXLES[axle].x, y - R_TYRE, HOLE.joint);
+  hole(rod[1][0] - AXLES[axle].x, rod[1][1] - R_TYRE, 13);
+  return merge([shell, new THREE.ExtrudeGeometry(face, { depth: 3, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, z0)]);
 }
 
 const made = new Map<string, THREE.BufferGeometry>();
@@ -126,6 +154,7 @@ export function brakeDrum(axle: Axle, side: Side, ctx: PartBuildContext): THREE.
   const mesh = new THREE.Mesh(shape(`drum ${axle}`, () => drum(axle)), look(ctx, 'carbon'));
   mesh.name = 'drum:carbon';
   mesh.position.set(AXLES[axle].x * S, R_TYRE * S, 0);
-  if (side === 'L') mesh.rotation.y = Math.PI;
+  // A mirror image: the holes of the left drum face the other way.
+  if (side === 'L') mesh.geometry = shape(`drum ${axle} L`, () => mirrored(drum(axle)));
   return g.add(mesh) as THREE.Group;
 }
