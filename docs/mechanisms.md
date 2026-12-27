@@ -22,6 +22,61 @@ Helical stage (mₙ = 2, z 17/51, β ≈ 13.7°, a = 70) and straight bevel stag
 90°, 3 shafts, 6 bearings, cut-away cast housing. Helical gears: the transverse involute twisted along the axis;
 bevel gears: the heel outline lofted towards the cone apex. 7 drawings, 5 theory pages.
 
+## Worm gearbox – `worm-gearbox/`
+
+Two-start worm (m = 5, q = 10, d₁ = 50, γ = 11.31°, right hand, ZI) and a bronze wheel z₂ = 40 (d₂ = 200, throat
+dₐ₂ = 210, outside d_ae2 = 215, b₂ = 34) on a = 125: i = 20 from a 5.5 kW IEC 132 motor at 1450 min⁻¹ to 72.5 min⁻¹.
+The worm runs about the world x axis (motor at −x through a lantern, a fan with its cowl at +x), the wheel about z
+through (0, a, 0); the cover with the output bearing faces the viewer (+z) and is drawn in acrylic so the mesh shows.
+The motor shaft goes into a hollow end of the worm with a key, so there is no coupling. The worm sits in tapered
+roller bearings 30211 and 30208, the wheel shaft in two 30211; the rim (CuSn12Ni2-C-GZ) is bolted with eight
+fitted bolts to a C45 hub keyed on the 42CrMo4 output shaft. The wheel teeth are the transverse involute twisted
+by tan γ / r₂ and remapped onto the throat: tips on a torus of radius a − dₐ₂/2 = 20, roots on 31, clamped at d_ae2.
+
+The design (`core/engineering/worms.ts`: `wormPair`, `wormSlidingSpeed`, `wormFriction`, `wormEfficiency`,
+`wormForces`, `reducedModulus`, `wormContactStress`, `wormDeflection`, `gearboxOilTemperature`): v_s = 3.87 m/s,
+μ = 0.029 (0.12 at rest), η = 0.859 for the mesh and 0.842 with 2 % for the bearings and the oil, T₂ = 610 N·m,
+868 W of losses. At rest ρ′ = 7.3°: the two-start worm runs back (η′ = 0.35), a single-start one (γ = 5.71°) locks.
+F_t1 = 1449 N, F_a1 = F_t2 = 6226 N, F_r = 2325 N; the worm bends 52 µm against 0.04·√m = 89 µm; σ_Hm = 309 MPa
+against σ_HG = 413 MPa (S_H = 1.34, DIN 3996 with p*ₘ = 1). The oil reaches 70 °C with the fan (k = 28 W/m²K) and
+120 °C in still air (k = 14) on a housing of 0.62 m² with its fins. Estimated, not from a standard or a catalogue:
+the friction table (a ground worm on bronze), p*ₘ, the heat transfer coefficients and the 2 % of other losses.
+3 drawings (assembly, rim, design), 12 theory pages (the eight above; then, drawn from the Model-tab tools, the
+contact print, the end play of the worm, what gives way first and what sets the life), a lesson at three levels
+(with the mounting errors adding up, the end play, the overload order and the lives of the bronze, the oil and the
+bearings) and 18 questions; `coverSketch.ts` draws the notebook cover (the wheel over the worm, n₁, n₂, F_a1, i
+and η).
+
+`index.ts` builds the mechanism from a design (`mechanismFor(d)`, and `makeParts(d)` in `parts.ts`), so the lab
+rebuilds the thread and the wheel for one, two or four starts. `loads.ts` (`wormLoads`, `startLoads`) is the
+running gearbox shared by the Model-tab tools: the mesh forces, the reactions of both shafts (the axial force r₁
+above the worm axis acts as a couple), the induced axial forces of the back-to-back tapered pairs, L10h, the
+shaft stresses, the key pressures and σ_H; forward the thrust goes to the 30211 at the motor end and to bearing B,
+reversed to the other bearing. The tools:
+
+- `lab.ts` – Parameters: the starts (1 / 2 / 4), the power, the motor speed and the fan; checks of the oil
+  temperature, S_H, the worm deflection, the bearing lives, the hub key and self-locking; six presets.
+- `forces.ts` – Forces: F_t, F_a and F_r on the worm and on the wheel, the bearing reactions and the thrust arrow
+  at the bearing that takes it, with the turning direction as a parameter.
+- `closeup.ts` – Close-up of the mesh: the velocity triangle v₁, v₂, v_s, the contact zone in the mid-plane
+  (`contactZone`, ε = 1.82) and the teeth in contact (`teethInContact`).
+- `stress.ts` – Stress: the worm shaft with its flank spot, the bronze rim at the mesh, the wheel shaft with its
+  keyways and the hub key; the stresses along the path of the power and the moment of the worm with the jump
+  r₁·F_a1. Notch factors estimated.
+- `mounting.ts` – Mounting: the wheel shifted along its axis, the centre distance and the shaft angle off (drawn
+  exaggerated), the worm end play and the breather; the contact print on a wheel tooth. Tolerances estimated after
+  DIN 3974 quality 7, the print qualitative.
+- `measure.ts` – Measuring: the end play of the worm with a dial indicator at the fan end, 0.02–0.05 mm
+  (estimated); add a shim, good or take one out.
+- `overload.ts` – Overload of the output torque: the hub keyway (C45+N) at 2.6·T₂ just before the motor stalls
+  (2.8·T₂), then the key, the bronze teeth (DIN 3996 root shear, factors estimated), the shaft keyways, the teeth
+  breaking and the shaft.
+- `fatigue.ts` – Life against the power and the fan: the bronze against pitting (the DIN 3996 life factor turned
+  round), the oil (10 000 h at 80 °C, halved per 10 K – estimated), the bearings and the wheel shaft at the hub
+  keyway (DIN 743) with its Wöhler curve.
+- `motion.ts` – Working: start, forward, stop, reverse, stop; the captions follow the thrust from one bearing to
+  the other and say why the two-start worm does not lock itself.
+
 ## Bolted joint – `bolted-joint/` (Learn basics → Bolts and threads)
 
 Two 15 mm steel plates clamped by a bolt ISO 4014 – M10 × 50 – 8.8, two washers and a nut; the nut is the one
@@ -528,6 +583,88 @@ wheel, 84 % more air; full boost from 2350 min⁻¹. Without the valve there is 
   wheels 2:1, the calculation sheet with three turbine housings).
 - `tests/turbocharger.test.ts` intersects every pair of parts as solids (the wheels as the bodies they sweep), also with the
   wastegate open.
+
+## Screw jack – `screw-jack/` (Learn basics → Bolts and threads)
+
+A hand screw jack for 30 kN with a lift of 150 mm, built to teach the power screw. A cast-iron body EN-GJL-250
+(a ø200 foot ring, a cone with four ribs up to a ø88 boss, a grease nipple) holds a bronze nut CuSn12 pressed into
+its top (ø56 H7/r6, 66 mm high, eleven threads, a collar on the boss) and locked by an M8 grub screw through the
+wall. The screw, C45+N with a single-start Tr 32 × 6 thread (ISO 2904), has a head with two ø23 cross holes for the
+ø22 × 600 lever and a spigot that carries the cap: the cap rests on a ring ø40 / ø22.5 on the head, does not turn
+with the screw and is held by an M6 grub screw in the spigot groove. A stop washer screwed under the foot of the
+screw meets the nut at the end of the travel. Published data: the thread sizes (ISO 2904), C45+N (Re 305, Rm 580,
+EN 10083-2), the Tetmajer line of E335 (used for C45) and the thrust bearing 51105; the friction (thread 0.10,
+collar 0.12), the allowed flank pressure of 10 MPa, the 250 N of the hand and the body, head and cap are estimated.
+
+Numbers from `core/engineering/screws.ts` (`trapezoidalThread`, `screwLeadAngle`, `screwFrictionAngle`,
+`screwThreadTorque`, `collarFrictionRadius`, `collarTorque`, `screwEfficiency`, `nutFlankPressure`,
+`nutThreadsNeeded`, `columnBuckling`): φ = 3.77°, ρ′ = 5.91° (self-locking), the thread 74.2 N·m and the collar
+57.7 N·m, 131.9 N·m in all, 240 N at the 550 mm arm (138 N with a thrust bearing under the cap); the thread
+efficiency 38.6 %, the jack 21.7 %; 25 turns for the lift; the nut 9.98 MPa (11 threads, 11 needed); the screw
+σ 61.1 and τ 24.2, σv 74.1 MPa (safety 4.1); at full lift L = 265 mm, L_k = 2L, λ = 84.8 in the Tetmajer range,
+σ_k = 282 MPa, safety 4.6 (3.5 asked); the lever 120 MPa (safety 1.95). Two starts would lift at φ = 7.5° and
+η = 55 % but run down by themselves; a 1.2 m pipe over the lever lifts 68 kN.
+
+The body, the nut and its grub screw are static; the screw, the stop washer and its screw and the lever are on the
+body `screw` and turn and climb through a working cycle by `drive` hooks (`params.ts`: `cycleAt(angle)` – up the
+whole lift in 25 turns (12.5 with two starts), a pause, down again; one turn of the input is one turn of the screw); the cap and its grub
+screw climb without turning. Touching faces are drawn 0.05 mm apart so that the section shows no z-fighting. The
+assembly order: nut (pressed with a mandrel), its grub screw, the greased screw from the top, the stop washer and
+its screw from underneath, the cap, its grub screw backed off in the groove, the lever; the wrong tools are worked
+out from the model (a dry thread, a washer first, a welded cap, a pipe over the lever). 6 theory pages drawn with
+the jack itself (`theoryFigs.ts`: the lever going round beside the thread rolled out as a wedge; the load, the hand
+and the torque split into thread and collar; the efficiency against the lead angle with the jack held by friction
+and, with two starts, running down; the nut cut open with the flanks that carry the load; the screw and the lever
+painted with their stresses at full lift; the screw climbing as a column beside the σ_k–λ curve), a lesson at three
+levels, 3 drawings (the assembly section at 1:2 with the head and cap at full lift in phantom and the parts list, the
+screw at 1:1 with a 5:1 detail of the thread profile, the calculation sheet with the efficiency and hand-force
+charts and the thread, torque, nut, screw, buckling and lever tables).
+
+The Model tab has four tools, all built from `mechanismFor(d)` in `index.ts`. The lab (`lab.ts`) sets the load, the
+friction of the thread (0.06–0.18), a plain ring or the 51105 bearing under the cap, one or two starts, the lift and
+where the hand pushes (up to 1.5 m, a pipe over the lever); two starts rebuild the screw and the nut with a thread of
+two helices (`helicalThread` with `starts`) and the cycle with the 12 mm lead. The forces (`forces.ts`, drawn on the
+jack wound down) show on the screw the load, the nut holding it up, the thread and the collar resisting the turn and
+the lever pushing the head round; on the lever the hand and the two edges of the cross hole (a beam on two supports:
+R₁ − R₂ = F_h, about ten times the hand); on the nut and the body the thread, the boss, the floor and its friction;
+going down they reverse. The stresses (`stress.ts`) paint the screw with σv (compression and torsion between the
+head and the nut, handed over through the nut, nothing below it), the nut with its flank pressure and the lever with
+its bending, at the pose the model stands in, with the σv along the screw and σ along the lever as plots. The
+overload (`overload.ts`): the nut reaches 10 MPa at 30.1 kN, one man can no longer turn it at 31.3 kN, the lever
+yields at 58.6 kN, the screw at 123.5 kN, it buckles at full lift at 138.6 kN, and the bronze flanks (Rp0,2 140 MPa,
+EN 1982) would be crushed only at 421 kN.
+
+## Shrink-fitted gear – `press-fit/` (Learn basics → Keys and splines)
+
+A spur gear m 3, z 60, b 40 of 42CrMo4+QT (a rim with a ø150 bore, a 14 mm web with six ø20 holes on ø118, a hub
+ø85 × 60) shrunk onto the overhung end of a C45+QT shaft ø50 H7/s6 beside a bearing 6210 in a cast-iron pedestal
+(axis height 100), with no key: the fit alone passes 420 N·m (11 kW at 250 min⁻¹). The shaft has a ø58 shoulder for
+the hub face, a lead-in chamfer, a 3 × 1 groove in the middle of the seat and an oil duct (ø6 along the axis from the
+end, ø4 out to the groove) tapped G 1/8 at the end and closed by a plug, for taking the gear off with oil. Published
+data: the ISO 286 limits for 30 < d ≤ 80 (H7 0/+25, s6 +43/+59 µm), the bearing 6210, the method of DIN 7190 and the
+steel's E 210 000 MPa, ν 0.3, α 11·10⁻⁶ 1/K; the friction (0.15 in service, 0.10 for pressing), the roughness
+(Rz 4 / 6.3), the yield strengths used (650, 430 MPa), the 250 °C limit and the oil pressure are estimated.
+
+Numbers from `core/engineering/fits.ts` (`shaftLimits`, `holeLimits`, `fitInterference`, `smoothingLoss`,
+`fitCompliance`, `fitPressure`, `hubStresses`, `hubStressAt`, `slipTorque`, `axialFitForce`,
+`interferenceForTorque`, `shrinkTemperature`, `boreGrowth`): δ 18 … 59 µm, 4.1 µm lost to the roughness, 0.728 µm
+per MPa, p 19.1 … 75.4 MPa; the torque to slip 640 N·m at the smallest fit (safety 1.52 ≥ 1.5; 2531 N·m at the
+largest), 25.6 kN held along the axis; at the largest fit the hoop stress at the bore 155 MPa, σt − σr 230 MPa
+(safety 2.82), the shaft 75 MPa (5.7); heating to 218 °C (59 µm plus 50 µm play); pressed on cold 17 … 67 kN; oil at
+100 MPa for removal. r6 holds only 225 N·m at its smallest interference, u6 would need 267 °C.
+
+The pedestal is static; the shaft and the plug are on the body `shaft`, the gear on its own body `hub` coupled to it
+(so that a tool can later show it slipping). The bore is drawn 0.1 mm over the seat. The assembly order: the
+pedestal, the shaft slid into the bearing by hand, the gear heated to 220 °C and held against the shoulder until it
+grips (a cold hammer and a gas torch are the wrong tools), the plug; removal with the oil pump and a puller. 6 theory
+pages drawn with the model (`theoryFigs.ts`: the gear held off its seat beside the tolerance zones; the section
+painted by σt − σr beside the Lamé curves as the interference sweeps the fit; the gear end on with the tooth force
+against the friction round the bore until it slips; the gear heated (a thermal picture), slid on and cooled; pressed
+on cold with the force along the seat; the oil filling the duct and the seat before the puller draws it off), a
+lesson at three levels, 3 drawings (the assembly at 1:1 with a local section of the shaft end, the detail X at 5:1
+of the seat and the parts list; the gear at 1:1 with the bore H7, its datum, cylindricity and the gear data; the
+calculation sheet with the tolerance zones, the Lamé stresses, the torque against the interference and the tables).
+No Model-tab tools yet.
 
 ## Superbike – `superbike/`
 

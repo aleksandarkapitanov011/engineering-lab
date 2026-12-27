@@ -17,6 +17,7 @@ const BUDGET: Record<string, { triangles: number; meshes: number }> = {
   'spur-gear': { triangles: 94000, meshes: 36 },
   'bevel-gear': { triangles: 104000, meshes: 26 },
   'helical-bevel-gearbox': { triangles: 186000, meshes: 44 },
+  'worm-gearbox': { triangles: 195000, meshes: 58 },
   'bolted-joint': { triangles: 25000, meshes: 10 },
   'keyed-hub': { triangles: 40000, meshes: 12 },
   'gear-shaft': { triangles: 60000, meshes: 24 },
@@ -26,6 +27,8 @@ const BUDGET: Record<string, { triangles: number; meshes: number }> = {
   'chain-drive': { triangles: 155000, meshes: 55 },
   'relief-valve': { triangles: 60000, meshes: 12 },
   'roots-blower': { triangles: 132000, meshes: 64 },
+  'screw-jack': { triangles: 61000, meshes: 18 },
+  'press-fit': { triangles: 52000, meshes: 10 },
 };
 /** Ceiling for any procedural model on a mid-range phone. */
 const MAX = { triangles: 300000, meshes: 150 };
