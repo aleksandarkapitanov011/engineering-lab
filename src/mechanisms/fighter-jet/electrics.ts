@@ -28,7 +28,6 @@ export function part(id: string, name: Pair, material: Pair, func: Pair, dims: D
     build: (c) => new THREE.Group().add(...meshes(c, id, shape), ...details.map((d) => detail(meshes, c, id, d))),
     position: [0, 0, 0],
     explode: { offset: [x * S, y * S, z * S], order },
-    fixed: true,
     castShadow: false,
   };
 }
