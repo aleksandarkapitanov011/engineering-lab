@@ -132,11 +132,11 @@ chainFin, fork, wheelF, brakeF, fender, bars, rearsets, wiring, tank, seat, tail
     stops. Left out: pitching of the bike, friction in the seals, damping in the tyre.
 - Drawings (`drawing.ts`, `drawings/`): kinematic diagram, general view 1:10, assembly drawings of the engine, the
   gearbox with the clutch, the rear suspension with the chain, and the front end – drawn in ink from the 3D model.
-- Theory (`theory.ts`, `theoryMore.ts`, `theoryRide.ts`, figures in `theoryFigs.ts` and `theoryFigs2.ts` – `theoryFigs4.ts`, numbers in
-  `physics.ts`, `physicsMore.ts`, `physicsRide.ts`): 23 pages – drive, V4 engine, gearbox and
+- Theory (`theory.ts`, `theoryMore.ts`, `theoryRide.ts`, `theoryCurrent.ts`, figures in `theoryFigs.ts` and `theoryFigs2.ts` – `theoryFigs5.ts`, numbers in
+  `physics.ts`, `physicsMore.ts`, `physicsRide.ts`, `physicsCurrent.ts`): 24 pages – drive, V4 engine, gearbox and
   tractive force, steering geometry, braking, air drag, clutch, valve train, chain, suspension, leaning, brake
   hydraulics, ABS, gear change, piston forces, cooling, oil film, the circle of grip, countersteering,
-  intake, exhaust wave, ball bearing, bolt preload – and a quiz.
+  intake, exhaust wave, ball bearing, bolt preload, the current from the generator to the spark – and a quiz.
 
 More: [superbike-parts.md](superbike-parts.md), [superbike-motions.md](superbike-motions.md),
 [superbike-rear-brake-and-gear-lever.md](superbike-rear-brake-and-gear-lever.md).
