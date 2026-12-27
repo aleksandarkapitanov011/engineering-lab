@@ -568,6 +568,38 @@ overload (`overload.ts`): the nut reaches 10 MPa at 30.1 kN, one man can no long
 yields at 58.6 kN, the screw at 123.5 kN, it buckles at full lift at 138.6 kN, and the bronze flanks (Rp0,2 140 MPa,
 EN 1982) would be crushed only at 421 kN.
 
+## Shrink-fitted gear – `press-fit/` (Learn basics → Keys and splines)
+
+A spur gear m 3, z 60, b 40 of 42CrMo4+QT (a rim with a ø150 bore, a 14 mm web with six ø20 holes on ø118, a hub
+ø85 × 60) shrunk onto the overhung end of a C45+QT shaft ø50 H7/s6 beside a bearing 6210 in a cast-iron pedestal
+(axis height 100), with no key: the fit alone passes 420 N·m (11 kW at 250 min⁻¹). The shaft has a ø58 shoulder for
+the hub face, a lead-in chamfer, a 3 × 1 groove in the middle of the seat and an oil duct (ø6 along the axis from the
+end, ø4 out to the groove) tapped G 1/8 at the end and closed by a plug, for taking the gear off with oil. Published
+data: the ISO 286 limits for 30 < d ≤ 80 (H7 0/+25, s6 +43/+59 µm), the bearing 6210, the method of DIN 7190 and the
+steel's E 210 000 MPa, ν 0.3, α 11·10⁻⁶ 1/K; the friction (0.15 in service, 0.10 for pressing), the roughness
+(Rz 4 / 6.3), the yield strengths used (650, 430 MPa), the 250 °C limit and the oil pressure are estimated.
+
+Numbers from `core/engineering/fits.ts` (`shaftLimits`, `holeLimits`, `fitInterference`, `smoothingLoss`,
+`fitCompliance`, `fitPressure`, `hubStresses`, `hubStressAt`, `slipTorque`, `axialFitForce`,
+`interferenceForTorque`, `shrinkTemperature`, `boreGrowth`): δ 18 … 59 µm, 4.1 µm lost to the roughness, 0.728 µm
+per MPa, p 19.1 … 75.4 MPa; the torque to slip 640 N·m at the smallest fit (safety 1.52 ≥ 1.5; 2531 N·m at the
+largest), 25.6 kN held along the axis; at the largest fit the hoop stress at the bore 155 MPa, σt − σr 230 MPa
+(safety 2.82), the shaft 75 MPa (5.7); heating to 218 °C (59 µm plus 50 µm play); pressed on cold 17 … 67 kN; oil at
+100 MPa for removal. r6 holds only 225 N·m at its smallest interference, u6 would need 267 °C.
+
+The pedestal is static; the shaft and the plug are on the body `shaft`, the gear on its own body `hub` coupled to it
+(so that a tool can later show it slipping). The bore is drawn 0.1 mm over the seat. The assembly order: the
+pedestal, the shaft slid into the bearing by hand, the gear heated to 220 °C and held against the shoulder until it
+grips (a cold hammer and a gas torch are the wrong tools), the plug; removal with the oil pump and a puller. 6 theory
+pages drawn with the model (`theoryFigs.ts`: the gear held off its seat beside the tolerance zones; the section
+painted by σt − σr beside the Lamé curves as the interference sweeps the fit; the gear end on with the tooth force
+against the friction round the bore until it slips; the gear heated (a thermal picture), slid on and cooled; pressed
+on cold with the force along the seat; the oil filling the duct and the seat before the puller draws it off), a
+lesson at three levels, 3 drawings (the assembly at 1:1 with a local section of the shaft end, the detail X at 5:1
+of the seat and the parts list; the gear at 1:1 with the bore H7, its datum, cylindricity and the gear data; the
+calculation sheet with the tolerance zones, the Lamé stresses, the torque against the interference and the tables).
+No Model-tab tools yet.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).

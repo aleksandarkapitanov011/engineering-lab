@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import '../src/mechanisms';
+import { checkMechanism } from '../src/core/quality';
+import { checkLesson, lessonAt } from '../src/core/education';
+import { GDT_NOTES } from '../src/ui/gdt';
+import { pressFit as pressFitModel } from '../src/mechanisms/press-fit';
 import { BEARING, D, GEAR, GROOVE, HEAT_MAX, HUB_D, HUB_L, J0, L_EFF, OIL, PEDESTAL, SHOULDER_D, S_SLIP_REQUIRED, TORQUE, Z, analyse, DEFAULT_CONFIG } from '../src/mechanisms/press-fit/params';
 
 describe('shrink-fitted gear: the design', () => {
@@ -61,5 +66,50 @@ describe('shrink-fitted gear: the design', () => {
     expect(GEAR.holePcd - GEAR.holeD).toBeGreaterThan(HUB_D + 4);
     // The gear clears the floor the pedestal stands on.
     expect(GEAR.da / 2).toBeLessThan(PEDESTAL.axisH - 4);
+  });
+});
+
+describe('shrink-fitted gear: the model and its lesson', () => {
+  it('passes the data checks', () => {
+    const r = checkMechanism(pressFitModel, { sharedNotes: Object.keys(GDT_NOTES) });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([]);
+  });
+
+  it('has a lesson whose printed answers match the engineering library', () => {
+    expect(checkLesson(pressFitModel.lesson!)).toEqual([]);
+    const at = (l: 'beginner' | 'intermediate' | 'engineer') => lessonAt(pressFitModel.lesson!, l);
+    expect(at('beginner').formulas.length).toBeLessThan(at('intermediate').formulas.length);
+    expect(at('intermediate').examples.length).toBeLessThan(at('engineer').examples.length);
+    expect(pressFitModel.quiz).toBe(pressFitModel.lesson!.quiz);
+    expect(pressFitModel.theory).toHaveLength(6);
+  });
+
+  it('the examples use the numbers of the design', () => {
+    const ex = (id: string) => pressFitModel.lesson!.examples.find((e) => e.id === id)!;
+    expect(ex('fit-model').answer.value).toBe(J0.fit.min);
+    expect(ex('torque-model').answer.value).toBeCloseTo(J0.T, 0);
+    expect(ex('loss-model').answer.value).toBeCloseTo(J0.loss, 2);
+    expect(ex('pressure-model').answer.value).toBeCloseTo(J0.pMin, 1);
+    expect(ex('slip-model').answer.value).toBeCloseTo(J0.Tslip, -1);
+    expect(ex('heat-model').answer.value).toBeCloseTo(J0.heat, 1);
+    expect(ex('hoop-model').answer.value).toBeCloseTo(J0.hub.hoopBore, 0);
+    expect(ex('needed-model').answer.value).toBeCloseTo(J0.effNeeded, 2);
+    expect(ex('press-model').answer.value).toBeCloseTo(J0.pressForce / 1000, 1);
+  });
+});
+
+describe('shrink-fitted gear: the exercises', () => {
+  it('give the answers their explanations print', () => {
+    const x = (id: string) => {
+      const e = pressFitModel.lesson!.exercises.find((q) => q.id === id)!;
+      return e.solve(Object.fromEntries(e.given.map((g) => [g.symbol, g.value])));
+    };
+    expect(x('fit-r6')).toBe(9);
+    expect(x('growth-80')).toBeCloseTo(132, 6);
+    expect(x('pressure-40')).toBeCloseTo(59.06, 1);
+    expect(x('torque-40')).toBeCloseTo(565.5, 1);
+    expect(x('heat-u6')).toBeCloseTo(267.3, 1);
+    expect(x('hoop-thin')).toBeCloseTo(233.9, 1);
   });
 });

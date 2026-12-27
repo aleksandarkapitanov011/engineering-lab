@@ -26,6 +26,7 @@ import { chainDrive } from './chain-drive';
 import { wormGearbox } from './worm-gearbox';
 import { reliefValve } from './relief-valve';
 import { screwJack } from './screw-jack';
+import { pressFit } from './press-fit';
 import { springsPreview } from './relief-valve/preview';
 
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -100,8 +101,8 @@ registerCategory({
   id: 'shaft-hub',
   title: { bg: 'Шпонки и шлицове', en: 'Keys and splines' },
   subtitle: {
-    bg: 'Как главина предава момент на вал: шпонки, шлицове, натиск и сглобки',
-    en: 'How a hub passes torque to a shaft: keys, splines, bearing pressure and fits',
+    bg: 'Как главина предава момент на вал: шпонки, шлицове, натиск и пресови сглобки',
+    en: 'How a hub passes torque to a shaft: keys, splines, bearing pressure and interference fits',
   },
   thumbnail: `<svg viewBox="0 0 120 80" aria-hidden="true">
     <circle ${line} cx="40" cy="42" r="24"/><circle ${line} cx="40" cy="42" r="12"/><path ${line} d="M36 31 V22 H44 V31"/>
@@ -198,4 +199,5 @@ registerEntry(vBeltDrive);
 registerEntry(chainDrive);
 registerEntry(reliefValve);
 registerEntry(screwJack);
+registerEntry(pressFit);
 registerEntry(superbike);
