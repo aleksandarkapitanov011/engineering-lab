@@ -19,6 +19,9 @@ Not every motion uses every rig (the gear change has none: it only moves things 
 
 The Suspension section has a motion of its own (`suspensionTool.ts`, not a button in VIEW): the bike rides over the hump
 of `suspension.ts` on the calculated travel, ten times slower than in life, the rear wheel `REAR_LATER` after the front.
+In `bump`, `brake` and `steer` the four leads of the wiring that end on moving parts bend after them (`setHarness`,
+see [superbike-wiring.md](superbike-wiring.md)); in `shift` the wiring is hidden with the engine's cases.
+
 `poseAt(t, rides)` gives the heights of the body and the wheel at each axle and `poseBike` (shared with `brake`) puts the
 rigs there. Over the last 0.15 s of the ride what still swings is laid to rest, so that the loop closes.
 
