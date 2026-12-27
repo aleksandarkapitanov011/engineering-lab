@@ -13,6 +13,7 @@ export * from './worms';
 export * from './bearings';
 export * from './springs';
 export * from './fasteners';
+export * from './screws';
 export * from './keys';
 export * from './couplings';
 export * from './transmission';
