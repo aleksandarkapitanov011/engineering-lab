@@ -1,13 +1,19 @@
 /**
  * Notebook pages of the screw jack: the thread as a wedge and its lead angle, the torque of the thread and of the
  * collar and the hand on the lever, self-locking and the efficiency, the flank pressure of the bronze nut, the
- * stress in the screw and the lever, and the screw as a column. The figures (theoryFigs.ts) are drawn with the jack
- * itself; every number comes from params.ts.
+ * stress in the screw and the lever, and the screw as a column; then the pages of the Model-tab tools: the lever as a
+ * beam on the edges of its hole (forces.ts), the path of the load through the screw and the nut (stress.ts) and what
+ * gives way first (overload.ts). The figures (theoryFigs.ts, common/studyFigs.ts) are drawn with the jack itself;
+ * every number comes from params.ts and the tools.
  */
 import type { LText, TheoryPage } from '../../core/types';
 import { fmt } from '../../i18n';
-import { ARM, BRG_51105, CAP, CFG0, D0, LEVER, LEVER_STEEL, LOAD, LIFT, MU_COLLAR, NUT_Z, P_NUT, SCREW_STEEL, SK_REQUIRED, TETMAJER_LINE, THREAD, screwJack } from './params';
-import { bucklingFig, lockingFig, nutFig, strengthFig, torqueFig, wedgeFig } from './theoryFigs';
+import { ladderFig } from '../common/studyFigs';
+import { ARM, BRG_51105, CAP, CFG0, D0, HAND_MAX, LEVER, LEVER_STEEL, LOAD, LIFT, MU_COLLAR, NUT_Z, P_NUT, SCREW, SCREW_STEEL, SK_REQUIRED, TETMAJER_LINE, THREAD, screwJack } from './params';
+import { jackForces } from './forces';
+import { BRONZE_RP, failureLoads } from './overload';
+import { screwJack as jackModel } from './index';
+import { bucklingFig, leverFig, lockingFig, nutFig, pathFig, strengthFig, torqueFig, wedgeFig } from './theoryFigs';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const pct = (x: number): string => fmt(100 * x, 1);
@@ -15,6 +21,39 @@ const TAU = Math.PI * 2;
 const kN = LOAD / 1000;
 const TWO = screwJack({ ...CFG0, starts: 2 });
 const BRG = screwJack({ ...CFG0, collar: 'bearing' });
+
+// ------------------------------------------------------------------ 7. The lever is a beam
+
+const UP = jackForces(D0, 1);
+const DOWN = jackForces(D0, -1);
+const R = SCREW.headR;
+
+// ------------------------------------------------------------------ 8. The path of the load
+
+const RING = LOAD / (Math.PI * (CAP.ringR ** 2 - CAP.boreR ** 2));
+
+// ------------------------------------------------------------------ 9. Overload
+
+const FL = failureLoads(D0);
+const kF = (F: number): string => fmt(F / kN, 1);
+const overloadPage = ladderFig({
+  model: () => jackModel,
+  name: 'F',
+  rungs: [
+    { label: L('Гайката се износва бързо', 'The nut wears fast'), at: FL.nut, kind: 'function' },
+    { label: L('Човек не може да го завърти', 'One man cannot turn it'), at: FL.hand, kind: 'function' },
+    { label: L('Лостът се огъва', 'The lever bends'), at: FL.lever, kind: 'yield' },
+    { label: L('Винтът се провлича', 'The screw yields'), at: FL.screw, kind: 'yield' },
+    { label: L('Винтът се изкълчва', 'The screw buckles'), at: FL.buckling, kind: 'yield' },
+    { label: L('Фланковете се смачкват', 'The flanks are crushed'), at: FL.flanks, kind: 'fracture' },
+  ],
+  nominal: kN,
+  max: Math.ceil((1.12 * FL.buckling) / 10) * 10,
+  unit: 'kN',
+  decimals: 1,
+  view: { target: [150, 250, 0], dir: [0.45, 0.4, 1], radius: 380 },
+  caption: L('товарът на капачката расте – лентите светват една след друга', 'the load on the cap grows – the bars light up one by one'),
+});
 
 export const theory: TheoryPage[] = [
   {
@@ -118,5 +157,56 @@ export const theory: TheoryPage[] = [
     },
     formula: 'λ = 4·L<sub>k</sub> / d<sub>3</sub>,  σ<sub>k</sub> = a − b·λ,  σ<sub>k</sub> = π²E / λ²',
     illustration: bucklingFig,
+  },
+  {
+    id: 'lever',
+    title: L('Лостът е греда', 'The lever is a beam'),
+    sentences: [
+      L(`Ръката бута края на лоста на a = ${ARM} mm с F_h = ${fmt(UP.hand, 0)} N. Лостът минава свободно през напречния отвор на главата ø${2 * R} и опира в ==двата му ръба==, на ${2 * R} mm един от друг.`, `The hand pushes the end of the lever at a = ${ARM} mm with F_h = ${fmt(UP.hand, 0)} N. The lever runs loose through the cross hole of the ø${2 * R} head and bears on ==its two edges==, ${2 * R} mm apart.`),
+      L(`Това е греда на две опори с конзола: близкият ръб натиска обратно с R₁ = ${fmt(UP.R1, 0)} N, далечният – по посока на ръката с R₂ = ${fmt(UP.R2, 0)} N. Всеки е **${fmt(UP.R1 / UP.hand, 0)} пъти ръката**, защото рамото r = ${R} mm е ${fmt(ARM / R, 0)} пъти по-късо от a.`, `It is a beam on two supports with an overhang: the near edge pushes back with R₁ = ${fmt(UP.R1, 0)} N, the far one the way of the hand with R₂ = ${fmt(UP.R2, 0)} N. Each is **${fmt(UP.R1 / UP.hand, 0)} times the hand**, since the arm r = ${R} mm is ${fmt(ARM / R, 0)} times shorter than a.`),
+      L(`Огъващият момент расте от ръката към главата: M = F_h·(a − r) = ${fmt(D0.Mlever, 1)} N·m при челото ѝ, σ = 32·M / (π·d³) = ${fmt(D0.sigmaLever, 0)} MPa. В отвора той пада до нула между двата ръба.`, `The bending moment grows from the hand to the head: M = F_h·(a − r) = ${fmt(D0.Mlever, 1)} N·m at its face, σ = 32·M / (π·d³) = ${fmt(D0.sigmaLever, 0)} MPa. In the hole it falls to nothing between the two edges.`),
+      L(`При спускане триенето сменя посоката си и товарът помага: ръката бута само с __${fmt(DOWN.hand, 0)} N__, ръбовете – с ${fmt(DOWN.R1, 0)} N.`, `Lowering, the friction turns round and the load helps: the hand pushes with only __${fmt(DOWN.hand, 0)} N__, the edges with ${fmt(DOWN.R1, 0)} N.`),
+    ],
+    annotations: {
+      caption: L('фиг. 7 – лостът в отвора на главата: ръката, двата ръба и огъващият момент', 'fig. 7 – the lever in the hole of the head: the hand, the two edges and the bending moment'),
+      formulaNote: L(`a – рамо на ръката от оста, r = ${R} mm – радиус на главата (половината от отвора)`, `a – arm of the hand from the axis, r = ${R} mm – radius of the head (half the hole)`),
+      sticky: L(`Ръбовете носят ${fmt(UP.R1 / 1000, 1)} kN по една линия – затова отворът се прави гладък и с фаски, а лостът не се заварява: така се сменя.`, `The edges carry ${fmt(UP.R1 / 1000, 1)} kN on a line – that is why the hole is made smooth and chamfered, and the lever is not welded in: so it can be replaced.`),
+    },
+    formula: 'R<sub>1,2</sub> = F<sub>h</sub>·(a/r ± 1)/2,  M = F<sub>h</sub>·(a − r)',
+    illustration: leverFig,
+  },
+  {
+    id: 'path',
+    title: L('Пътят на товара', 'The path of the load'),
+    sentences: [
+      L(`Товарът влиза през капачката: пръстенът ѝ е натиснат с ${fmt(RING, 0)} MPa. Оттам надолу по винта до горния край на гайката силата е една и съща: σ = ${fmt(D0.sigma, 1)} MPa, τ = ${fmt(D0.tau, 1)} MPa, ==σv = ${fmt(D0.sigmaV, 1)} MPa== по цялата свободна дължина.`, `The load comes in through the cap: its ring is pressed with ${fmt(RING, 0)} MPa. From there down the screw to the top of the nut the force is the same: σ = ${fmt(D0.sigma, 1)} MPa, τ = ${fmt(D0.tau, 1)} MPa, ==σv = ${fmt(D0.sigmaV, 1)} MPa== along the whole free length.`),
+      L(`В гайката всяка от ${NUT_Z}-те навивки поема своя дял: натискът и усукването във винта падат **до нула в долния ѝ край**. Под гайката винтът не носи нищо – само ограничителната шайба.`, `In the nut each of the ${NUT_Z} threads takes its share: the compression and the torsion in the screw fall **to nothing at its bottom**. Below the nut the screw carries nothing – only the stop washer.`),
+      L(`Горните навивки поемат товара първи и са малко по-натоварени – в модела около 15 % над средните ${fmt(D0.pNut, 1)} MPa (оценка). Затова гайката се износва отгоре.`, `The top threads take the load first and carry a little more – in the model about 15 % above the mean ${fmt(D0.pNut, 1)} MPa (estimated). That is why the nut wears from the top.`),
+      L(`Докато крикът се вдига, натоварената част расте до ${fmt(D0.free, 0)} mm, но напрежението в нея не се мени – расте само __опасността от изкълчване__ (фиг. 6).`, `As the jack winds up, the loaded part grows to ${fmt(D0.free, 0)} mm, but the stress in it does not change – only __the risk of buckling__ grows (fig. 6).`),
+    ],
+    annotations: {
+      caption: L('фиг. 8 – разрез: цветовете на инструмента „Напрежения“, докато винтът се качва', 'fig. 8 – section: the colours of the Stresses tool while the screw climbs'),
+      formulaNote: L('k – делът на товара, останал във винта: 1 над гайката, 0 под нея; аналитично поле (прът), не МКЕ', 'k – the share of the load still in the screw: 1 above the nut, 0 below it; an analytical field (a bar), not FEM'),
+      sticky: L(`Усукването е само ${fmt(D0.tau, 0)} MPa: σv е едва ${fmt(100 * (D0.sigmaV / D0.sigma - 1), 0)} % над чистия натиск. Винтът на крика се оразмерява от натиска и изкълчването.`, `The torsion is only ${fmt(D0.tau, 0)} MPa: σv is just ${fmt(100 * (D0.sigmaV / D0.sigma - 1), 0)} % above the plain compression. A jack screw is sized by compression and buckling.`),
+    },
+    formula: 'σ<sub>v</sub>(z) = k(z)·√(σ² + 3τ²),  k = (z − z<sub>0</sub>) / H',
+    illustration: pathFig,
+  },
+  {
+    id: 'overload',
+    title: L('Кое поддава първо', 'What gives way first'),
+    sentences: [
+      L(`Товарът на капачката расте: по-тежка машина – или тръба върху лоста. С тръба 1,2 m същият човек дава ${fmt((HAND_MAX * 1.2) / (D0.Traise / kN), 0)} kN, без да усети нищо особено. Номиналът е F = ${kN} kN.`, `The load on the cap grows: a heavier machine – or a pipe over the lever. With a 1.2 m pipe the same man gives ${fmt((HAND_MAX * 1.2) / (D0.Traise / kN), 0)} kN without feeling much. The rating is F = ${kN} kN.`),
+      L(`Първа стига границата си **гайката**: ${P_NUT} MPa по фланковете още при ${fmt(FL.nut, 1)} kN – ==ходовият винт се оразмерява от износването==. При ${fmt(FL.hand, 1)} kN един човек вече не може да го завърти с ${HAND_MAX} N.`, `First **the nut** reaches its limit: ${P_NUT} MPa on the flanks already at ${fmt(FL.nut, 1)} kN – ==a power screw is sized by wear==. At ${fmt(FL.hand, 1)} kN one man can no longer turn it with ${HAND_MAX} N.`),
+      L(`С тръба се продължава: лостът се огъва трайно при ${fmt(FL.lever, 1)} kN (${kF(FL.lever)}·F) – полезно предупреждение. Винтът се провлича при ${fmt(FL.screw, 1)} kN, а при пълен ход се изкълчва при ${fmt(FL.buckling, 1)} kN.`, `With a pipe it goes on: the lever bends for good at ${fmt(FL.lever, 1)} kN (${kF(FL.lever)}·F) – a useful warning. The screw yields at ${fmt(FL.screw, 1)} kN, and at full lift it buckles at ${fmt(FL.buckling, 1)} kN.`),
+      L(`Бронзовите фланкове (Rp0,2 = ${BRONZE_RP} MPa) биха се смачкали чак при __${fmt(FL.flanks, 0)} kN__: гайката не се чупи, тя се изтрива.`, `The bronze flanks (Rp0.2 = ${BRONZE_RP} MPa) would be crushed only at __${fmt(FL.flanks, 0)} kN__: the nut does not break, it wears away.`),
+    ],
+    annotations: {
+      caption: L('фиг. 9 – синьо: спира да работи, оранжево: провлачва се, червено: чупи се', 'fig. 9 – blue: stops working, orange: yields, red: breaks'),
+      formulaNote: L('всяка проверка расте пропорционално на товара: F_пред = F · граница / стойност', 'every check grows in proportion to the load: F_lim = F · limit / value'),
+      warning: L('Тръбата прескача предупреждението на ръката: крикът продължава да вдига чак до огънатия лост – а изкълчването при наклонен товар идва много по-рано.', 'The pipe skips the warning of the hand: the jack goes on lifting right up to the bent lever – and buckling under a tilted load comes much sooner.'),
+    },
+    formula: 'F = p·z·π·d<sub>2</sub>·H<sub>1</sub>,  p = 10 MPa',
+    illustration: overloadPage,
   },
 ];

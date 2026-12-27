@@ -3,15 +3,18 @@
  * as a wedge rolled round the screw while the lever goes round, the load and the hand with the two torques they
  * meet, the efficiency against the lead angle and what a thread that does not lock would do, the nut cut open with
  * the flanks that carry the load, the stress in the screw and the lever at full lift, and the screw as a column whose
- * slenderness grows as it climbs. Every number comes from params.ts.
+ * slenderness grows as it climbs; then the pages of the Model-tab tools: the lever as a beam on the two edges of the
+ * hole (forces.ts), the load leaving the screw through the nut (stress.ts). Every number comes from params.ts.
  */
 import * as THREE from 'three';
 import type { IllustrationHandle } from '../../core/types';
 import { columnBuckling, screwEfficiency } from '../../core/engineering';
 import { svg } from '../../ui/illus';
-import { BLUE, GREEN, INK, ORANGE, PENCIL, RED, T, V, card, fmt, frame, inkPlot, line, modelFigure, pathOf, text, type ModelFig } from '../common/notebook3d';
+import { BLUE, GREEN, INK, ORANGE, PENCIL, RED, T, V, card, fmt, frame, inkPlot, line, modelFigure, pathOf, ramp, setLine, text, toolArrows, type ModelFig } from '../common/notebook3d';
+import { jackForces } from './forces';
+import { jackFields } from './stress';
 import { screwJack as jack } from './index';
-import { ARM, CAP, CFG0, CYCLE, D0, E_STEEL, HAND_MAX, LEVER, LOAD, NUT, NUT_Z, SCREW, SCREW_STEEL, LEVER_STEEL, TETMAJER_LINE, THREAD, Y, cycleAt, screwJack } from './params';
+import { ARM, CAP, CFG0, CYCLE, D0, E_STEEL, HAND_MAX, LEVER, LIFT, LOAD, NUT, NUT_Z, SCREW, SCREW_STEEL, LEVER_STEEL, TETMAJER_LINE, THREAD, Y, cycleAt, screwJack } from './params';
 
 const model = () => jack;
 const TAU = Math.PI * 2;
@@ -271,6 +274,111 @@ export function bucklingFig(host: HTMLElement): IllustrationHandle {
       f.stage.textContent = T('6 · колкото по-високо, толкова по-строен', '6 · the higher, the more slender');
       frame(f, V(0, 260, 0), V(0.75, 0.3, 1), 260, 0.4, 0.05);
       void t;
+    };
+  });
+}
+
+// ------------------------------------------------------------------ 7. The lever is a beam
+
+/** A small ink arrow on the overlay from (x, y0) to (x, y1). */
+function inkArrow(ov: SVGSVGElement, x: number, y0: number, y1: number, color: string): void {
+  const s = Math.sign(y1 - y0);
+  line(ov, x, y0, x, y1 - 4 * s, { stroke: color, 'stroke-width': 2 });
+  svg('path', { d: pathOf([[x - 4, y1 - 7 * s], [x, y1], [x + 4, y1 - 7 * s]]), fill: color, stroke: color, 'stroke-width': 1 }, ov);
+}
+
+export function leverFig(host: HTMLElement): IllustrationHandle {
+  return modelFigure(host, model, (f) => {
+    pose(f, 0);
+    const full = jackForces(D0, 1);
+    const draw = toolArrows(f, (a) => a.group === 'lever', { maxLen: 70, width: 2.4, ref: full.R1, labels: false });
+    const ov = f.c.overlay;
+    // The lever drawn as a beam: the far edge, the near edge and the hand, with its bending moment under it.
+    card(ov, 6, 186, 388, 108);
+    const a = CFG0.arm;
+    const r = SCREW.headR;
+    const X = (x: number): number => 40 + ((x + r) / (a + r)) * 330;
+    const yb = 222;
+    svg('rect', { x: X(-r), y: yb - 3, width: X(a) - X(-r), height: 6, rx: 3, fill: '#c9ced6', stroke: INK, 'stroke-width': 1 }, ov);
+    svg('rect', { x: X(-r), y: yb - 8, width: X(r) - X(-r), height: 16, fill: 'none', stroke: PENCIL, 'stroke-width': 1, 'stroke-dasharray': '3 2' }, ov);
+    inkArrow(ov, X(-r), yb - 28, yb - 5, ORANGE);
+    inkArrow(ov, X(r), yb + 26, yb + 5, ORANGE);
+    inkArrow(ov, X(a) - 4, yb - 28, yb - 5, GREEN);
+    const mPts: [number, number][] = [[X(-r), yb + 34], [X(r), yb + 64], [X(a), yb + 34]];
+    svg('path', { d: `${pathOf(mPts)}Z`, fill: ORANGE, opacity: 0.22, stroke: ORANGE, 'stroke-width': 1.2 }, ov);
+    line(ov, X(-r), yb + 34, X(a), yb + 34, { stroke: PENCIL, 'stroke-width': 1 });
+    const r2 = text(ov, X(-r) + 7, yb - 20, '', { size: 10.5, anchor: 'start', color: ORANGE });
+    const r1 = text(ov, X(r) + 6, yb + 22, '', { size: 10.5, anchor: 'start', color: ORANGE });
+    const fh = text(ov, X(a) - 10, yb - 18, '', { size: 10.5, anchor: 'end', color: GREEN });
+    const mm = text(ov, X(r) + 10, yb + 60, '', { size: 10.5, anchor: 'start', color: ORANGE });
+    text(ov, X(r) + 5, yb - 7, T(`отвор ø${2 * r}`, `hole ø${2 * r}`), { size: 9, anchor: 'start', color: PENCIL });
+    text(ov, (X(r) + X(a)) / 2 + 20, yb - 7, `a = ${a} mm`, { size: 9, color: PENCIL });
+    text(ov, 386, 288, 'M = F_h·(a − r)', { size: 10, anchor: 'end', color: INK });
+    f.pin(() => at(f, 'lever', V(LEVER.out - 20, 0, Y.lever)), 'F_h', { size: 13, color: GREEN, anchor: 'start', dx: 6 });
+    let tick = 0;
+    return (t) => {
+      f.turn(0);
+      // The load swells to the rating and back: the hand and the two edges follow it.
+      const u = (t + 3) % 12;
+      const k = u < 5 ? ramp(0, 5, u) : u < 9 ? 1 : 1 - ramp(9, 12, u);
+      const load = 5 + 25 * k;
+      const j = screwJack({ ...CFG0, load: 1000 * load });
+      const q = jackForces(j, 1);
+      if (tick++ % 2 === 0) draw(jack.forces!.evaluate({ load, sense: 1 }, 0).arrows);
+      r2.textContent = `R₂ = ${fmt(q.R2, 0)} N`;
+      r1.textContent = `R₁ = ${fmt(q.R1, 0)} N`;
+      fh.textContent = `F_h = ${fmt(q.hand, 0)} N`;
+      mm.textContent = T(`M = ${fmt(j.Mlever, 0)} N·m при главата`, `M = ${fmt(j.Mlever, 0)} N·m at the head`);
+      f.stage.textContent = T(`7 · ${fmt(load, 0)} kN: ръбовете носят ${fmt(q.R1 / q.hand, 0)} пъти ръката`, `7 · ${fmt(load, 0)} kN: the edges carry ${fmt(q.R1 / q.hand, 0)} times the hand`);
+      frame(f, V(250, Y.lever, 0), V(0.2 + 0.04 * Math.sin(t * 0.3), 1, 0.7), 300, 0, 0.28);
+    };
+  });
+}
+
+// ------------------------------------------------------------------ 8. The path of the load through the screw
+
+export function pathFig(host: HTMLElement): IllustrationHandle {
+  return modelFigure(host, model, (f) => {
+    f.section(true);
+    f.keep(['body', 'nut', 'nutScrew', 'screw', 'cap', 'capScrew', 'stopWasher', 'stopScrew']);
+    const ov = f.c.overlay;
+    card(ov, 250, 26, 144, 236);
+    const zMin = NUT.y0 - 50;
+    const zMax = Y.collar + LIFT + 10;
+    const pl = inkPlot(ov, { x0: 278, x1: 380, y0: 240, y1: 44, xMax: 100, yMin: zMin, yMax: zMax, xTicks: [0, 50, 100], yTicks: [], xLabel: 'σv, MPa', yLabel: 'z', size: 8.5 });
+    const band = svg('rect', { x: pl.x(0), width: pl.x(100) - pl.x(0), fill: ORANGE, opacity: 0.14 }, ov);
+    band.setAttribute('y', pl.y(NUT.y1).toFixed(1));
+    band.setAttribute('height', (pl.y(NUT.y0) - pl.y(NUT.y1)).toFixed(1));
+    text(ov, pl.x(98), pl.y((NUT.y0 + NUT.y1) / 2) + 3, T('гайка', 'nut'), { size: 9, anchor: 'end', color: ORANGE });
+    const curve = svg('path', { fill: 'none', stroke: BLUE, 'stroke-width': 2.2 }, ov);
+    const headMark = line(ov, 0, 0, 0, 0, { stroke: PENCIL, 'stroke-width': 1, 'stroke-dasharray': '3 2' });
+    const headText = text(ov, pl.x(98), 0, T('глава', 'head'), { size: 9, anchor: 'end', color: PENCIL });
+    text(ov, pl.x(D0.sigmaV) + 3, pl.y(zMax) + 12, `${fmt(D0.sigmaV, 0)}`, { size: 9, anchor: 'start', color: BLUE });
+    const big = text(ov, 12, 270, '', { size: 13, anchor: 'start' });
+    const small = text(ov, 12, 288, '', { size: 10, anchor: 'start', color: PENCIL });
+    const load = f.arrow(BLUE, 5);
+    let tick = 0;
+    return (t, dt) => {
+      // Up the whole lift in 9 s, a hold, and down again.
+      const u = t % 14;
+      const k = u < 9 ? ramp(0, 9, u) : u < 11 ? 1 : 1 - ramp(11, 14, u);
+      pose(f, CYCLE.up * k);
+      const h = lift(f);
+      const m = jackFields(D0, h);
+      if (tick++ % 3 === 0 || dt === 0) f.fields(jack.stress!.evaluate({ load: LOAD / 1000 }, 0, f.s.bodyAngles()).fields.filter((q) => q.partId !== 'lever'));
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= 60; i++) {
+        const z = zMin + ((m.head0 - 0.5 - zMin) * i) / 60;
+        pts.push([pl.x(m.screwAt(z, THREAD.d3 / 2).sv), pl.y(z)]);
+      }
+      curve.setAttribute('d', pathOf(pts));
+      setLine(headMark, [pl.x(0), pl.y(m.head0)], [pl.x(100), pl.y(m.head0)]);
+      headText.setAttribute('y', (pl.y(m.head0) - 3).toFixed(1));
+      load.pushing(V(0, Y.capTop + h + 0.5, 0), V(0, -1, 0), 60);
+      big.textContent = T(`над гайката: σv = ${fmt(D0.sigmaV, 0)} MPa по ${fmt(m.head0 - NUT.y1, 0)} mm`, `above the nut: σv = ${fmt(D0.sigmaV, 0)} MPa over ${fmt(m.head0 - NUT.y1, 0)} mm`);
+      small.textContent = T('в гайката навивките го предават – под нея нищо', 'in the nut the threads hand it over – nothing below it');
+      f.stage.textContent = T('8 · товарът излиза от винта през гайката', '8 · the load leaves the screw through the nut');
+      frame(f, V(0, 330, 0), V(0.22, 0.12, 1), 270, 0.42, -0.06);
     };
   });
 }
