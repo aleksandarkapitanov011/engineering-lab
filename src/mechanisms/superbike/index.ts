@@ -172,6 +172,8 @@ export const superbike: Mechanism = {
   },
   toggles: [
     { id: 'fairings', label: L('Обтекатели', 'Fairings'), parts: FAIRINGS },
+    // What sits on the wiring: the battery, the fuses and part of the cables.
+    { id: 'tankSeat', label: L('Резервоар и седалка', 'Tank and seat'), parts: ['tank', 'seat'] },
     { id: 'chainCovers', label: L('Капаци', 'Covers'), parts: CHAIN_COVERS },
   ],
 };
