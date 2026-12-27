@@ -3,15 +3,18 @@
  * parts of the gearbox, the ratio from the starts and the teeth, the lead angle and the diameter factor, the sliding
  * speed and the friction, the efficiency both ways and self-locking, the forces on the worm and its bearings, the
  * heat and the fan, the bronze of the wheel and its contact stress, how a worm gearbox fails and how it is looked
- * after. Every worked problem is recomputed with src/core/engineering by the tests.
+ * after, the contact print and the end play of the worm in mounting, what gives way first under overload and what
+ * sets the life. Every worked problem is recomputed with src/core/engineering by the tests.
  */
 import type { LessonDef, Level, Paragraph } from '../../core/education';
 import type { LText } from '../../core/types';
-import { gearboxOilTemperature, wormEfficiency, wormForces, wormSlidingSpeed } from '../../core/engineering';
+import { gearboxOilTemperature, keyEffectiveLength, wormEfficiency, wormForces, wormSlidingSpeed } from '../../core/engineering';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const p = (bg: string, en: string, level: Level = 'beginner'): Paragraph => ({ text: L(bg, en), level });
 const rad = Math.PI / 180;
+/** Life of the oil at t °C: 10 000 h at 80 °C, halved every 10 K (estimated, as in fatigue.ts). */
+const oilHours = (t: number): number => 10000 * 2 ** ((80 - t) / 10);
 
 export const lesson: LessonDef = {
   sections: {
@@ -109,14 +112,34 @@ export const lesson: LessonDef = {
       p('**Износване** на бронзовите зъби – най-честата причина, особено при мръсно или старо масло.', '**Wear** of the bronze teeth – the most common cause, especially with dirty or old oil.'),
       p('**Ямки (питинг)** по бронза при претоварване; **заяждане (задиране)** при прегряване или грешно масло.', '**Pitting** of the bronze under overload; **scuffing** when it overheats or with the wrong oil.', 'intermediate'),
       p('**Огъване** на червяка от радиалната сила: зацепването се измества и контактът отива към ръба на зъба. Затова червякът се проверява на огъване.', '**Bending** of the worm under the radial force: the mesh shifts and the contact moves to the edge of the tooth. So the worm is checked for deflection.', 'engineer'),
+      p(
+        'При заклинване на машината моментът на изхода расте. В модела пръв се смачква каналът в нормализираната главина – при 1602 N·m, 2,6 пъти номиналния, малко преди двигателят да спре при 2,8 пъти. При рязък удар инерцията на ротора продължава, умножена по i = 20: поддават шпонката и бронзовите зъби (3,8 пъти), зъбите се чупят при 6,5 пъти, валът се усуква последен – при 14 пъти. Затова транспортьорът получава фрикционен ограничител на момента.',
+        'When the machine jams the torque at the output grows. In the model the keyway in the normalised hub crushes first – at 1602 N·m, 2.6 times the nominal, just before the motor stalls at 2.8 times. In a sudden shock the inertia of the rotor goes on, multiplied by i = 20: the key and the bronze teeth give way (3.8 times), the teeth break at 6.5 times and the shaft twists last – at 14 times. That is why a conveyor gets a friction torque limiter.',
+        'intermediate',
+      ),
+      p(
+        'Стоманата тук рядко се уморява – валът на колелото има запас 15. Животът се определя от бронза, маслото и лагерите. Бронзът получава ямки след L_h = 25 000 · (σ_Hlim·Z_v·Z_s / σ_H)⁶ h – 143 000 h при 5,5 kW, 32 500 h при 9 kW. Маслото издържа около 10 000 h при 80 °C и наполовина за всеки 10 K повече: с вентилатора (70 °C) – 20 000 h, без него (120 °C) – около 600 h. Първи свършват лагерите на червяка: 14 600 h при нужни 12 000 h.',
+        'The steel here seldom tires – the wheel shaft has a margin of 15. The life is set by the bronze, the oil and the bearings. The bronze pits after L_h = 25 000 · (σ_Hlim·Z_v·Z_s / σ_H)⁶ h – 143 000 h at 5.5 kW, 32 500 h at 9 kW. The oil lasts about 10 000 h at 80 °C and half as long for every 10 K more: with the fan (70 °C) 20 000 h, without it (120 °C) about 600 h. The first to end are the worm bearings: 14 600 h against the 12 000 h needed.',
+        'engineer',
+      ),
     ],
     diagnostics: [
       p('Температура на корпуса над 80–90 °C, тъмно масло с бронзов прах, тракане при смяна на посоката.', 'A housing hotter than 80–90 °C, dark oil with bronze dust, a knock when the direction changes.'),
       p('Хлабината на колелото (люфтът по обиколката) расте с износването – мери се на изходящия вал при застопорен червяк.', 'The backlash of the wheel grows with the wear – it is measured at the output shaft with the worm held.', 'intermediate'),
+      p(
+        'Осовата хлабина на червяка се мери с индикаторен часовник (0,01 mm) на края му, след като капакът на вентилатора се свали: червякът се натиска силно навън и навътре, а колелото се завърта леко, за да освободи зъбите. Целта е 0,02–0,05 mm (оценка). Без хлабина лагерите прегряват – подложка 0,05 mm под капака откъм вентилатора; над 0,05 mm червякът удря при всяка смяна на посоката – подложка навън.',
+        'The end play of the worm is measured with a dial indicator (0.01 mm) on its end once the fan cowl is off: the worm is pushed hard outwards and inwards, the wheel turned slightly to free the teeth. The target is 0.02–0.05 mm (estimated). With no play the bearings overheat – a shim of 0.05 mm under the cap at the fan end; above 0.05 mm the worm knocks at every reversal – a shim out.',
+        'intermediate',
+      ),
     ],
     maintenance: [
       p('Синтетично масло (PAG или PAO) с добавки, ниво до средата на червяка; първа смяна след разработването, после на около 10 000 h.', 'Synthetic oil (PAG or PAO) with additives, the level to the middle of the worm; the first change after running in, then about every 10,000 h.'),
       p('Вентилаторът и ребрата трябва да са чисти: прахът по тях вдига температурата на маслото.', 'The fan and the fins must be clean: dust on them raises the oil temperature.', 'intermediate'),
+      p(
+        'При монтажа червякът се боядисва със синя боя и се завърта: отпечатъкът по зъбите на колелото трябва да е около 55 % от ширината, към страната, където нарезката излиза. Колелото се мести по оста си с подложки под капаците – допуск около ±0,05 mm (оценка). Изместването, междуосието и ъгълът между осите се събират. Отдушникът отива най-отгоре за положението на редуктора, транспортната тапа се маха.',
+        'In mounting the worm is painted with marking blue and turned: the print on the wheel teeth should cover about 55 % of the face, towards the side where the thread leaves. The wheel is moved along its axis with shims under the covers – a limit of about ±0.05 mm (estimated). The shift, the centre distance and the shaft angle add up. The breather goes at the top for the position the gearbox stands in, and the transport plug comes out.',
+        'intermediate',
+      ),
     ],
   },
   formulas: [
@@ -209,6 +232,49 @@ export const lesson: LessonDef = {
       level: 'engineer',
       source: 'DIN 3996',
     },
+    {
+      id: 'mounting',
+      name: L('Грешки на монтажа заедно', 'Mounting errors together'),
+      expression: 'Δz / Δz_max + Δa / Δa_max + ΔΣ / ΔΣ_max ≤ 1;  ΔΣ_max = atan(0,02 / b₂)',
+      symbols: [
+        { symbol: 'Δz', meaning: L('изместване на колелото по оста му', 'shift of the wheel along its axis'), unit: 'mm' },
+        { symbol: 'Δa', meaning: L('грешка на междуосието', 'error of the centre distance'), unit: 'mm' },
+        { symbol: 'ΔΣ', meaning: L('ъгъл между осите, различен от 90°', 'shaft angle off 90°'), unit: '°' },
+      ],
+      level: 'intermediate',
+    },
+    {
+      id: 'dead-travel',
+      name: L('Мъртъв ход на изхода от осовата хлабина', 'Dead travel at the output from the end play'),
+      expression: 'Δφ₂ = s / r₂',
+      symbols: [
+        { symbol: 's', meaning: L('осова хлабина на червяка', 'end play of the worm'), unit: 'mm' },
+        { symbol: 'r₂', meaning: L('делителен радиус на колелото', 'reference radius of the wheel'), unit: 'mm' },
+      ],
+      level: 'intermediate',
+    },
+    {
+      id: 'keyway',
+      name: L('Момент, при който се смачква каналът', 'Torque at which a keyway crushes'),
+      expression: 'T = σ_lim · d · (h − t₁) · l_w / 2000;  l_w = L − b',
+      symbols: [
+        { symbol: 'σ_lim', meaning: L('граница на провлачване на главината', 'yield strength of the hub'), unit: 'MPa' },
+        { symbol: 'h − t₁', meaning: L('височина на шпонката в главината', 'height of the key in the hub'), unit: 'mm' },
+        { symbol: 'l_w', meaning: L('носеща дължина на шпонка форма A', 'bearing length of a form A key'), unit: 'mm' },
+      ],
+      level: 'engineer',
+    },
+    {
+      id: 'lives',
+      name: L('Живот на бронза и на маслото', 'Life of the bronze and of the oil'),
+      expression: 'L_h = 25 000 · (σ_Hlim · Z_v · Z_s / σ_H)⁶;  L_oil ≈ 10 000 · 2^((80 − ϑ) / 10)',
+      symbols: [
+        { symbol: 'L_h', meaning: L('часове до ямки по бронза', 'hours to pitting of the bronze'), unit: 'h' },
+        { symbol: 'ϑ', meaning: L('температура на маслото', 'oil temperature'), unit: '°C' },
+      ],
+      level: 'engineer',
+      source: 'DIN 3996',
+    },
   ],
   examples: [
     {
@@ -295,6 +361,43 @@ export const lesson: LessonDef = {
       answer: { symbol: 'ϑ', value: 70, unit: '°C' },
       compute: (g) => gearboxOilTemperature(g['P_loss'], g['A'], g['k']),
     },
+    {
+      id: 'mounting-sum',
+      title: L('Три малки грешки заедно', 'Three small errors together'),
+      level: 'intermediate',
+      given: [
+        { symbol: 'Δz', value: 0.03, unit: 'mm' },
+        { symbol: 'Δa', value: 0.03, unit: 'mm' },
+        { symbol: 'ΔΣ', value: 0.02, unit: '°' },
+        { symbol: 'b₂', value: 33.17, unit: 'mm' },
+      ],
+      steps: [
+        L('Допустимият ъгъл е atan(0,02 / 33,17) = 0,0345°.', 'The allowed angle is atan(0.02 / 33.17) = 0.0345°.'),
+        L('Изместването използва 0,03 / 0,05 = 60 %, междуосието – още 60 %, ъгълът – 0,02 / 0,0345 = 58 %.', 'The shift uses 0.03 / 0.05 = 60 %, the centre distance another 60 %, the angle 0.02 / 0.0345 = 58 %.'),
+        L('Заедно 1,78 – 178 %. Поотделно всяка минава, заедно отпечатъкът отива към ръба и се обръща диагонално.', 'Together 1.78 – 178 %. Each passes alone; together the print goes to the edge and turns diagonal.'),
+      ],
+      answer: { symbol: 'Σ', value: 1.78, unit: '–' },
+      compute: (g) => g['Δz'] / 0.05 + g['Δa'] / 0.05 + g['ΔΣ'] / (Math.atan(0.02 / g['b₂']) / rad),
+    },
+    {
+      id: 'hub-keyway',
+      title: L('Кога поддава каналът в главината', 'When the keyway in the hub gives way'),
+      level: 'engineer',
+      given: [
+        { symbol: 'σ_lim', value: 340, unit: 'MPa' },
+        { symbol: 'd', value: 62, unit: 'mm' },
+        { symbol: 'h − t₁', value: 4, unit: 'mm' },
+        { symbol: 'L', value: 56, unit: 'mm' },
+        { symbol: 'b', value: 18, unit: 'mm' },
+      ],
+      steps: [
+        L('Шпонка форма A: носещата дължина е l_w = L − b = 56 − 18 = 38 mm.', 'A form A key: the bearing length is l_w = L − b = 56 − 18 = 38 mm.'),
+        L('Главината C45+N има σ_lim = 340 MPa; в нея шпонката влиза с h − t₁ = 11 − 7 = 4 mm.', 'The hub C45+N has σ_lim = 340 MPa; the key enters it by h − t₁ = 11 − 7 = 4 mm.'),
+        L('T = 340 · 62 · 4 · 38 / 2000 = 1602 N·m – 2,6 пъти номиналните 610 N·m, преди двигателят да спре (2,8 пъти).', 'T = 340 · 62 · 4 · 38 / 2000 = 1602 N·m – 2.6 times the nominal 610 N·m, before the motor stalls (2.8 times).'),
+      ],
+      answer: { symbol: 'T', value: 1602, unit: 'N·m' },
+      compute: (g) => (g['σ_lim'] * g.d * g['h − t₁'] * keyEffectiveLength(g.L, g.b, 'A')) / 2000,
+    },
   ],
   exercises: [
     {
@@ -349,6 +452,41 @@ export const lesson: LessonDef = {
       hint: L('ϑ = 20 + P_loss / (k · A)', 'ϑ = 20 + P_loss / (k · A)'),
       explain: L('ϑ = 20 + 868 / (14 · 0,62) = 120 °C – над 90 °C: нужен е вентилатор или по-голям корпус.', 'ϑ = 20 + 868 / (14 · 0.62) = 120 °C – over 90 °C: it needs a fan or a larger housing.'),
       solve: (g) => gearboxOilTemperature(g['P_loss'], g['A'], g['k']),
+    },
+    {
+      id: 'dead-travel',
+      level: 'intermediate',
+      prompt: L(
+        'Индикаторът показва 0,25 mm осова хлабина на червяка. С колко градуса се завърта изходящият вал без да е задвижен, когато посоката се смени? Делителният диаметър на колелото е 200 mm.',
+        'The dial indicator shows 0.25 mm of end play of the worm. By how many degrees does the output shaft turn without being driven when the direction changes? The reference diameter of the wheel is 200 mm.',
+      ),
+      given: [
+        { symbol: 's', value: 0.25, unit: 'mm' },
+        { symbol: 'r₂', value: 100, unit: 'mm' },
+      ],
+      answer: { symbol: 'Δφ₂', unit: '°' },
+      hint: L('Δφ₂ = s / r₂ в радиани', 'Δφ₂ = s / r₂ in radians'),
+      explain: L(
+        '0,25 / 100 = 0,0025 rad = 0,143° – осем пъти повече от 0,017° при 0,03 mm. Изваждат се подложки под капака откъм вентилатора.',
+        '0.25 / 100 = 0.0025 rad = 0.143° – eight times the 0.017° with 0.03 mm. Shims come out from under the cap at the fan end.',
+      ),
+      solve: (g) => g.s / g['r₂'] / rad,
+    },
+    {
+      id: 'oil-100',
+      level: 'engineer',
+      prompt: L(
+        'Прахът е запушил ребрата и маслото работи на 100 °C вместо на 70 °C. Колко часа издържа маслото (10 000 h при 80 °C, наполовина за всеки 10 K)?',
+        'Dust has clogged the fins and the oil runs at 100 °C instead of 70 °C. How many hours does the oil last (10 000 h at 80 °C, half for every 10 K)?',
+      ),
+      given: [{ symbol: 'ϑ', value: 100, unit: '°C' }],
+      answer: { symbol: 'L_oil', unit: 'h' },
+      hint: L('L_oil = 10 000 · 2^((80 − ϑ) / 10)', 'L_oil = 10 000 · 2^((80 − ϑ) / 10)'),
+      explain: L(
+        '10 000 · 2⁻² = 2500 h – осем пъти по-малко от 20 000 h при 70 °C. Чистите ребра са част от поддръжката.',
+        '10 000 · 2⁻² = 2500 h – eight times less than the 20 000 h at 70 °C. Clean fins are part of the maintenance.',
+      ),
+      solve: (g) => oilHours(g['ϑ']),
     },
   ],
   quiz: [
@@ -435,6 +573,48 @@ export const lesson: LessonDef = {
       options: [L('Огънат, той измества зацепването и контактът отива към ръба на зъба', 'Bent, it shifts the mesh and the contact moves to the edge of the tooth'), L('За да не се счупи при пускане', 'So it does not break at a start'), L('Заради вентилатора', 'Because of the fan')],
       correct: 0,
       explain: L('Радиалната сила 2,3 kN огъва червяка между лагерите на 270 mm: 52 µm при граница 0,04·√m = 89 µm.', 'The radial force of 2.3 kN bends the worm between bearings 270 mm apart: 52 µm against a limit of 0.04·√m = 89 µm.'),
+    },
+    {
+      level: 'beginner',
+      q: L('С какво се проверява контактът между червяка и колелото при монтажа?', 'What is the contact between the worm and the wheel checked with in mounting?'),
+      options: [L('Със синя боя върху червяка', 'With marking blue on the worm'), L('С шублер', 'With a caliper'), L('На слух', 'By ear')],
+      correct: 0,
+      explain: L('Червякът се боядисва и завърта: боята оставя отпечатък по зъбите на колелото, който показва къде лежи контактът.', 'The worm is painted and turned: the blue leaves a print on the wheel teeth that shows where the contact lies.'),
+    },
+    {
+      level: 'beginner',
+      q: L('Машината се заклинва. Какво поддава първо в модела?', 'The machine jams. What gives way first in the model?'),
+      options: [L('Каналът в главината на колелото', 'The keyway in the hub of the wheel'), L('Бронзовите зъби', 'The bronze teeth'), L('Червякът', 'The worm')],
+      correct: 0,
+      explain: L('Нормализираната главина се смачква при 2,6 пъти номиналния момент – малко преди двигателят да спре при 2,8 пъти.', 'The normalised hub crushes at 2.6 times the nominal torque – just before the motor stalls at 2.8 times.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Към коя страна на зъба трябва да е отпечатъкът на боята?', 'Which side of the tooth should the print of the blue lie towards?'),
+      options: [L('Към страната, където нарезката излиза', 'Towards the side where the thread leaves'), L('Към страната, където нарезката влиза', 'Towards the side where the thread enters'), L('По цялата ширина', 'Over the whole face')],
+      correct: 0,
+      explain: L('Свободната страна на влизане оставя клин, през който нарезката вкарва масло в контакта.', 'The free entering side leaves a wedge through which the thread draws oil into the contact.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Индикаторът показва 0,00 mm осова хлабина на червяка. Какво се прави?', 'The dial indicator shows 0.00 mm of end play of the worm. What is done?'),
+      options: [L('Слага се подложка под капака откъм вентилатора', 'A shim goes under the cap at the fan end'), L('Нищо – колкото по-малко, толкова по-добре', 'Nothing – the less the better'), L('Сменят се лагерите', 'The bearings are replaced')],
+      correct: 0,
+      explain: L('При работа валът и вътрешните пръстени се затоплят и растат – нулата става натяг и лагерите прегряват. Целта е 0,02–0,05 mm.', 'Running, the shaft and the inner rings warm and grow – zero becomes a preload and the bearings overheat. The target is 0.02–0.05 mm.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Какво става с маслото, ако вентилаторът спре?', 'What happens to the oil if the fan stops?'),
+      options: [L('Стига 120 °C и издържа около 600 h вместо 20 000 h', 'It reaches 120 °C and lasts about 600 h instead of 20 000 h'), L('Нищо – корпусът има ребра', 'Nothing – the housing has fins'), L('Става по-гъсто', 'It gets thicker')],
+      correct: 0,
+      explain: L('Без вентилатора топлоотдаването пада наполовина. Всеки 10 K отгоре скъсяват живота на маслото наполовина: 50 K – 32 пъти.', 'Without the fan the heat transfer halves. Every 10 K more halves the life of the oil: 50 K – 32 times.'),
+    },
+    {
+      level: 'engineer',
+      q: L('Кое слага край на редуктора в модела при 5,5 kW?', 'What ends the gearbox in the model at 5.5 kW?'),
+      options: [L('Лагерите на червяка – около 14 600 h', 'The worm bearings – about 14 600 h'), L('Умората на вала на колелото', 'The fatigue of the wheel shaft'), L('Ямките по бронза – около 2000 h', 'Pitting of the bronze – about 2000 h')],
+      correct: 0,
+      explain: L('Валът има запас 15, бронзът издържа около 143 000 h. Голямата осова сила товари конусните лагери на червяка: 14 600 h при нужни 12 000 h.', 'The shaft has a margin of 15 and the bronze lasts about 143 000 h. The large axial force loads the tapered worm bearings: 14 600 h against the 12 000 h needed.'),
     },
   ],
 };
