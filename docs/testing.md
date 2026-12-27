@@ -26,6 +26,7 @@ Run `npx vitest run` for the whole suite. `npm run build` type-checks the tests 
 | `superbike-setup.test.ts` | the Suspension section: what each ready setting is told, the model moves by the same travel as the plot, stays in the room its parts have at extreme settings, everything back at rest |
 | `gearbox-mesh.test.ts` | the teeth of both gearbox stages never overlap in 3D while turning |
 | `helical-bevel`, `bevel-gear`, `drawings`, `gearbox-drawings` | models and drawings |
+| `bolted-joint`, `keyed-hub`, `gear-shaft`, `bearing-unit`, `jaw-coupling`, `lesson-view` | the machine element models (data, lesson, numbers, parts, sheets); number input and format of the lesson view |
 | `i18n.test.ts` | no Cyrillic in English mode |
 | `catalogue`, `previews`, `lab`, `cinematic` | catalogue, pictures, parameter lab, cinematic look |
 | `superbike-motion.test.ts` | bump, braking (pads, dive, brake light, caption), gear change (drum, dog rings), steering, rear brake pushrod stroke and pedal, gear lever and shift arm |

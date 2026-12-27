@@ -4,6 +4,7 @@
  */
 import type * as THREE from 'three';
 import type { MaterialKit } from '../three/materials';
+import type { LessonDef } from './education';
 
 export type Vec3 = [number, number, number];
 
@@ -85,6 +86,10 @@ export interface MotionDef {
   label: LText;
   /** Shown under the model while the motion plays. */
   caption?: LText;
+  /** Optional: a caption that changes with time t (e.g. the stage of a working cycle with its numbers); wins over `caption`. */
+  captionAt?(t: number): LText;
+  /** Optional: where the camera turns when the motion starts (radius: size of what to frame, mm). */
+  view?: { target: Vec3; dir: Vec3; radius: number };
   /** Name of the button's icon (ui/icons.ts); a bump by default. */
   icon?: string;
   /** Groups of parts (and kinematic bodies with all their parts) that move together. */
@@ -340,12 +345,17 @@ export interface ForcesDef {
   evaluate(values: Record<string, number>, inputRpm: number): ForcesResult;
   /** Size of the arrows and their labels (1 by default; more for a big model such as a whole bike). */
   arrowScale?: number;
+  /**
+   * The arrows are drawn on the model at rest (every body at angle 0), e.g. on a key that turns with its shaft:
+   * the model stops there while the panel is open.
+   */
+  still?: boolean;
 }
 
 /** Overlay drawn on top of the model in the close-up view, synced with the rotation. */
 export interface CloseUpOverlay {
   object: THREE.Object3D;
-  /** Called every frame with the current input-shaft angle (rad). Returns live facts. */
+  /** Called every frame with the current input-shaft angle (rad). Returns the live count (see CloseUpDef.countLabel). */
   update(inputAngle: number): { contacts: number };
   dispose(): void;
 }
@@ -353,7 +363,11 @@ export interface CloseUpOverlay {
 /** Optional close-up of the working zone (e.g. the gear mesh) with a live overlay. */
 export interface CloseUpDef {
   title: LText;
+  /** Name of the tool button (“Mesh” by default, for the gear drives); e.g. “Thread”. */
+  button?: LText;
   intro: LText;
+  /** What the live count of the overlay means (“tooth pairs in contact right now” by default). */
+  countLabel?: LText;
   camera: { target: Vec3; dir: Vec3; radius: number };
   /** Parts kept fully visible in the close-up; the rest is faded so it does not hide the zone. */
   focusParts?: string[];
@@ -393,6 +407,8 @@ export interface StressDef {
   params: LabParam[];
   /** What the plots show (under them); none: the default note on the tooth models of the gear drives. */
   note?: LText;
+  /** Heading over the plots (“Finite element mesh” by default, for the tooth models). */
+  plotsTitle?: LText;
   /** `bodyAngles`: current rotation of each kinematic body (rad), to find e.g. the loaded tooth. */
   evaluate(values: Record<string, number>, inputRpm: number, bodyAngles: Record<string, number>): StressResult;
 }
@@ -579,6 +595,8 @@ export interface MountingResult {
 /** Optional "mounting errors" view: wrong centre distance, inclined or skewed shafts. */
 export interface MountingDef {
   title: LText;
+  /** Name of the tool button (“Mounting” by default). */
+  button?: LText;
   intro: LText;
   params: LabParam[];
   presets: LabPreset[];
@@ -587,6 +605,8 @@ export interface MountingDef {
   /** Heading and explanation of the pattern plot; the defaults describe the spur-gear plot. */
   patternTitle?: LText;
   patternNote?: LText;
+  /** Colour key under the plot; by default the contact-pattern scale and colours of the gear drives. */
+  patternLegend?: { color: string; label: LText }[];
   evaluate(values: Record<string, number>, inputRpm: number): MountingResult;
 }
 
@@ -614,16 +634,55 @@ export interface MeasureDef {
   intro: LText;
   /** What is measured, e.g. "W₃ – размер през 3 зъба". */
   quantity: LText;
+  /** What one workpiece of the batch is called (“Gear” by default). */
+  piece?: LText;
   /** Drawing specification: nominal size with upper / lower deviation (mm). */
   spec: { nominal: number; es: number; ei: number };
   /** Instrument resolution and measuring range (mm). */
   resolution: number;
   range: [number, number];
+  /** An inside micrometer in a bore: it opens onto the part, so it touches when the reading reaches the size from below. */
+  inside?: boolean;
   verdicts: { id: string; label: LText }[];
   samples(count: number, rng: () => number): MeasureSample[];
   camera: { target: Vec3; dir: Vec3; radius: number };
   focusParts?: string[];
   createOverlay(): MeasureOverlay;
+}
+
+/** A part coloured in a study view; the parts not named fade. */
+export interface StudyMark {
+  partId: string;
+  /** CSS hex colour, e.g. '#ff5a3c'. */
+  color: string;
+}
+
+export interface StudyResult {
+  values: LabValue[];
+  warnings: LabWarning[];
+  checks: StrengthCheck[];
+  plots: StressPlot[];
+  /** Parts coloured in 3D (e.g. the one that has broken); none: the model keeps its look. */
+  marks?: StudyMark[];
+}
+
+/**
+ * An extra study of the model in the Model tab – the overload (what gives way first as the load grows) and the
+ * fatigue (the Wöhler curve and the life): parameters, plots, checks and coloured parts.
+ */
+export interface StudyDef {
+  title: LText;
+  intro: LText;
+  params: LabParam[];
+  presets?: LabPreset[];
+  /** Heading over the plots and the note under them. */
+  plotsTitle?: LText;
+  note?: LText;
+  /** The study opens with the model cut open (e.g. a bolt inside its plates). */
+  section?: boolean;
+  /** Where the camera looks while the study is open; none: the whole model. */
+  view?: { target: Vec3; dir: Vec3; radius: number };
+  evaluate(values: Record<string, number>, inputRpm: number): StudyResult;
 }
 
 export interface Mechanism {
@@ -634,6 +693,10 @@ export interface Mechanism {
   measure?: MeasureDef;
   /** Optional mounting-error view. */
   mounting?: MountingDef;
+  /** Optional overload study: the load grows until something gives way. */
+  overload?: StudyDef;
+  /** Optional fatigue study: the Wöhler curve of the critical spot and the life. */
+  fatigue?: StudyDef;
   /** Optional stress analysis that colours the parts. */
   stress?: StressDef;
   /** Optional flow analysis (CFD) of the air round it. */
@@ -678,6 +741,11 @@ export interface Mechanism {
   drawings: DrawingDef[];
   theory: TheoryPage[];
   quiz: QuizQuestion[];
+  /**
+   * Optional lesson at three levels (docs/education-framework.md): the Theory tab adds its sections, formulas,
+   * worked examples and exercises after the notebook pages, and its quiz replaces `quiz` at the chosen level.
+   */
+  lesson?: LessonDef;
   camera: CameraSpec;
   /** Section plane: keeps points where normal·p + constant >= 0. */
   section: { normal: Vec3; constant: number };

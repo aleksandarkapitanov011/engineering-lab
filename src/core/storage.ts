@@ -1,4 +1,5 @@
 import type { ScoreRecord } from './assembly';
+import { LEVELS, type Level } from './education';
 
 const PREFIX = 'engineering-lab:';
 
@@ -39,6 +40,14 @@ export const storage = {
   },
   setQuizBest(mechId: string, v: number): void {
     write(`quiz:${mechId}`, v);
+  },
+  /** Level of the lessons in the Theory tab (beginner until the user picks another). */
+  level(): Level {
+    const l = read<Level>('level');
+    return l && LEVELS.includes(l) ? l : 'beginner';
+  },
+  setLevel(l: Level): void {
+    write('level', l);
   },
   measureBest(mechId: string): number | null {
     return read<number>(`measure:${mechId}`);

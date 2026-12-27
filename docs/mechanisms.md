@@ -22,6 +22,481 @@ Helical stage (mₙ = 2, z 17/51, β ≈ 13.7°, a = 70) and straight bevel stag
 90°, 3 shafts, 6 bearings, cut-away cast housing. Helical gears: the transverse involute twisted along the axis;
 bevel gears: the heel outline lofted towards the cone apex. 7 drawings, 5 theory pages.
 
+## Bolted joint – `bolted-joint/` (Learn basics → Bolts and threads)
+
+Two 15 mm steel plates clamped by a bolt ISO 4014 – M10 × 50 – 8.8, two washers and a nut; the nut is the one
+moving body. Its numbers come from `core/engineering/fasteners.ts`: As = 58.0 mm², preload 0.7·Re·As ≈ 26 kN,
+tightening torque by VDI 2230 ≈ 44 N·m (μ = 0.12), load factor Φ ≈ 0.086. 4 theory pages (thread profile, torque
+graph, joint diagram, self-locking) and the overload and fatigue pages, drawn with the joint itself
+(`theoryFigs.ts`: the cut thread with its flank forces, the bolt stretching as the nut turns beside the torque line,
+the joint diagram with the bolt and the plates painted by the stress tool, the nut working loose on a shaking
+joint), a lesson at three levels (`lesson.ts`: formulas, worked and practice
+problems, the quiz) and 3 drawings (assembly in section with parts list, the bolt, the thread profile 20:1).
+`preview.ts` builds the folder's picture (a set of fasteners).
+
+The Model tab has the full analysis panel, every tool built from the joint of one configuration (`params.ts`:
+`geometryFor(size)` and `analyse(config)`, so M8, M10 and M12 each get their own nut, washers and holes):
+
+- `lab.ts` – Parameters: size, property class, friction and torque rebuild the model; preload from the torque,
+  tightening stresses against Re, the torque for 70 % Re, how little of the torque stretches the bolt.
+- `forces.ts` – Forces: a working load FA and a shear load FQ; the joint diagram in 3D arrows (bolt, plates) and
+  four checks (yield, fatigue of the rolled thread, crushing under the washer, slipping).
+- `closeup.ts` – Thread: a section through the nut over the model, the loaded flanks and the share of each turn.
+- `stress.ts` – FEM: an analytical stress field (stated as such) on every part with notch peaks, the stress along
+  the bolt and the joint diagram as plots.
+- `mounting.ts` – Mounting: scatter of four tightening methods, settling, a tilted bearing face (the nut tilts in
+  3D, exaggerated) and a missing washer.
+- `measure.ts` – Measuring: the preload checked by the bolt's stretch with a micrometer along its axis.
+- `overload.ts` – Overload: FA grows until the plates part (28.4 kN), the bolt yields (36) and breaks (46.4); past
+  the parting the bolt takes the whole of FA.
+- `fatigue.ts` – Fatigue: FA on and off, the bolt's amplitude on the Wöhler curve of the thread (VDI 2230); the
+  clamped bolt lasts for ever, a half-tightened one breaks, a thread rolled after hardening lies higher.
+- `motion.ts` – Working: tightened by 15.5° past the touch (the bolt stretches 59 µm), FA on and off with the
+  plates parting past 28.4 kN, loosened, run off and on; stretch and gap ×100.
+- Theory pages `overload` and `fatigue` (illustrations from `common/studyPages.ts`); the lesson has their
+  formulas, a worked example, exercises and a question per level.
+
+## Keyed shaft–hub joint – `keyed-hub/` (Learn basics → Keys and splines)
+
+A ø30 shaft in a bearing pedestal (ball bearing 6206) carries a two-groove SPZ V-belt pulley on a parallel key
+B 8 × 7 × 40, held by the shoulder, an end washer and an M8 bolt; the shaft (with key, pulley, washer, bolt) is the
+moving body, its keyway turned to the top. Numbers from `core/engineering/keys.ts`: 15 kW at 960 min⁻¹ →
+T = 149 N·m, key pressure 82.9 MPa (S = 1.21 for a steel hub), the length a cast iron hub would need (60 mm) and a
+6 × 26 × 30 spline for comparison (42 MPa). 4 theory pages drawn with the joint itself (`theoryFigs.ts`: a cut through the key
+with the shaft pushing and the hub holding it, the pressure along the key beside the p–lw line, the kinds of key and
+the spline as pieces of the model), a lesson at three levels, 3 drawings (assembly with
+section A–A, the shaft with its keyway, the key with the ISO/R 773 table and the keyway fits).
+
+The pulley, the end washer and the bolt are a body of their own (`hub`), coupled to the shaft, so that the mounting
+view can turn, tilt or move the hub on the shaft. The Model tab has the full analysis panel, each tool built from
+one configuration (`params.ts`: `analyse(config)` – power, speed, key length and form, hub material):
+
+- `lab.ts` – Parameters: rebuilds the key, its keyway and the hub; checks the key pressure in the hub against the
+  hub material and names the key length needed, or two keys, a spline or a thicker shaft.
+- `forces.ts` – Forces (`still`): the key flanks (hub above the shaft surface, shaft below) and the belt pull, with
+  the power carried and a service factor KA; pressure in the hub and the shaft, shear of the key.
+- `closeup.ts` – Key: a section across the shaft over the model, turning with it: the loaded flanks, the shear
+  plane and the gap over the key.
+- `stress.ts` – FEM: an analytical field (stated as such): the key bearing unevenly (most towards the shoulder),
+  the shaft in torsion and the bending of the belt pull with notches at the keyway end and the shoulder, the hub
+  along its keyway; plots of the pressure along the key and of the stress along the shaft.
+- `mounting.ts` – Mounting: a worn key (play, the key bearing on two edges), a loose hub, a loose end bolt, a key
+  with no gap on top.
+- `measure.ts` – Measuring: the keyway depth across the shaft, d − t1 = 26 (0 / −0.2).
+- `overload.ts` – Overload: the torque grows until the keyway flank of the hub is crushed (612 N·m; a cast iron
+  hub crumbles sooner), then the key, the shaft keyway, the shaft in torsion; the key shears last.
+- `fatigue.ts` – Fatigue: rotating bending from the belt pull – the bearing seat (S = 1.3), not the keyway end, is
+  the dangerous spot of the overhung pulley.
+- `motion.ts` – Working: start, run, stop; the belt pull tilts the turning parts over the bearing (×40) and a
+  point by the bearing turns red on top and blue below – the rotating bending.
+- Theory pages `overload` and `fatigue` (illustrations from `common/studyPages.ts`); the lesson has their
+  formulas, a worked example, exercises and a question per level.
+
+## Shaft on two bearings – `gear-shaft/` (Learn basics → Shafts)
+
+A stepped C45 shaft (ø30 / ø35 / ø44 collar / ø40 / ø35) turns in two 6207 ball bearings in two split pedestals
+120 mm apart and carries a spur gear m 3, z 27 40 mm from bearing A; a key at the left end stands for the coupling.
+The axial chain is collar → gear → sleeve → bearing B → retaining ring; pedestal A is the locating support, B the
+floating one. Numbers from `core/engineering/shafts.ts` (reactions and moment of a beam on two supports, deflection,
+critical speed, the diameter for bending and torsion together): 7.5 kW at 720 min⁻¹ → T = 99.5 N·m, tooth force
+2.6 kN, RA 1.74 kN, M = 69.7 N·m, σv = 17.6 MPa at ø40 (the strength alone would need ø26.6). The lower pedestal
+halves are fixed, the caps go on last. 4 theory pages drawn with the shaft itself (`theoryFigs.ts`: the loads and
+the reactions, the gear sliding along the shaft with the moment diagram under it and the shaft painted by σb, a cut at
+the bearing beside the σv–d plot, the shaft bowing near its critical speed), a lesson at three levels, 3 drawings (assembly with
+section A–A, the shaft with sections C–C and D–D, the design sheet with the Q, M and T diagrams and the results).
+
+The gear is a body of its own (`gear`), coupled to the shaft, so that the mounting view can slide it along its
+key. The Model tab has the full analysis panel, each tool built from one configuration (`params.ts`:
+`analyse(config)` – power, speed, the diameter of the gear seat, the gear position between the bearings):
+
+- `lab.ts` – Parameters: rebuilds the steps, the gear key and the sleeve; checks the strength at the gear, the sag
+  under it, the slopes in the bearings, the torsion-only ø30 end and the two keys. Here the end and the keys limit
+  the drive long before the bending does.
+- `forces.ts` – Forces: the mating gear sits behind the shaft, so Ft points down and Fr towards the axis; the
+  reactions RA and RB, the torque coming in at the coupling end, the nominal life of the bearings.
+- `closeup.ts` – Bending: the elastic line (`pointLoadDeflectionAt`, `pointLoadSlopes`) drawn a round number of
+  times larger, the slopes in the bearings, and a point on the seat that turns through the still bending line –
+  the live number is the bending stress in it.
+- `stress.ts` – FEM: an analytical field (beam theory with notch factors at the steps and keyway ends), the tooth
+  root of the loaded tooth, the keys; plots of the M and T diagrams and of the stress along the surface.
+- `mounting.ts` – Mounting: pedestal B set lower (the shaft and the gear tilt), a short sleeve or a forgotten
+  retaining ring (the gear walks), two locating supports (no room for the thermal growth).
+- `measure.ts` – Measuring: the bearing journal ø35 k6 – on a 0.01 scale only 35.01 is good, 35.00 is too small.
+- `overload.ts` – Overload: the keys go first (706 N·m), then the shaft keyways, bearing A (C0), the ø30 end in
+  torsion and a tooth; the shaft bends under the gear only at about 2400 N·m.
+- `fatigue.ts` – Fatigue: rotating bending at the gear seat with its keyway, endurance limit after DIN 743
+  (`core/engineering/fatigue.ts`), the power and the surface as parameters.
+- `motion.ts` – Working: start, warm-up by 40 K, the shaft grows 55 µm from the locating bearing A and the
+  floating bearing B slides out (×100), stop, cool-down.
+- Theory pages `overload` and `fatigue` (illustrations from `common/studyPages.ts`); the lesson has their
+  formulas, a worked example, exercises and a question per level.
+
+## Bearing arrangement – `bearing-unit/` (Learn basics → Bearings)
+
+A cast-iron housing with two bores ø80 H7 holds a C45 shaft on a 6208 deep groove ball bearing (A, the locating
+support: retaining ring in front, collar behind, cover A clamps the outer ring) and an NU 208 cylindrical roller
+bearing (B, the floating support: lips on the outer ring only, the plain inner ring slides under the rollers). The
+helical pinion mn 3, z 22, β 15° sits on an overhang 60 mm beyond B, behind a sleeve and an end plate; the span is
+100 mm, a key at the other end stands for the coupling. Numbers from `core/engineering/bearings.ts`
+(`deepGrooveLoad` with the ISO 281 Fa/C0 table, `deepGrooveStaticLoad`, `requiredDynamicRating`, `cageSpeedRatio`)
+and `shafts.ts` (`overhungPointLoad`, `overhangDeflection`) plus `mechanics.ts` (`thermalElongation`): 11 kW at
+960 min⁻¹ → T = 109.4 N·m, Ft 3.2 kN, Fa 858 N; RB = 5.38 kN, RA = 1.97 kN; bearing A P = 2.66 kN → 31 500 h,
+bearing B 60 000 h – a 6208 at B would last only 3 800 h, which is why a roller bearing sits there. The tangential
+and radial planes are solved apart (the couple Fa·d/2 lightens B in the radial plane) and added geometrically.
+
+The housing is fixed; the covers and seals are static parts placed in world coordinates, everything else turns with
+the shaft body. The rolling elements spin at the cage speed through `PartDef.spin` (`balls`/`rollers` at
+`CAGE_A`/`CAGE_B`, outer rings at 0). The assembly order: NU 208 outer ring with its rollers into the housing,
+cover B and seal B, the shaft, the NU inner ring (warmed), the 6208 (warmed), the retaining ring, cover A and seal
+A, the keys, the sleeve, the pinion and the end plate. 7 theory pages (overhung loads, equivalent load, life against
+load for both bearings, locating and floating supports with the thermal growth, what gives way first, raceway
+fatigue and reliability, fatigue of the shaft step), drawn with the arrangement itself (`theoryFigs.ts`: the
+Forces tool's reactions on the shaft with the housing ghosted, the locating bearing under a growing axial force, both
+bearings green or red against the target life, the warm-up cycle with the floating ring, the life bars as the
+reliability rises), a lesson at three levels, 3
+drawings (assembly section with the simplified bearings of ISO 8826 and the parts list, the housing with the datum
+axis A–B, coaxiality and cylindricity of the bores, the design sheet with both planes, the moment diagram and the
+bearing table).
+
+The pinion is a body of its own (`pinion`), coupled to the shaft. The Model tab has the analysis panel, each tool
+built from one configuration (`params.ts`: `analyse(config)` – power, speed, the overhang c of the pinion, and
+bearing B as the NU 208 or a second 6208; `zFor(c)` moves the sleeve, the pinion and the shaft end):
+
+- `lab.ts` – Parameters: the lives of both bearings against 20 000 h, their static safety, the slope in B, the
+  shaft, its ø30 end and the keys; a 6208 at B both falls short of the life and makes both supports locate.
+- `forces.ts` – Forces: Ft, Fr and Fa at the bottom of the pinion, the reactions in both planes, the path of Fa
+  through the collar, bearing A and cover A, the torque at the coupling end; each bearing's load against the load
+  for exactly 20 000 h (`loadForLife`).
+- `closeup.ts` – Rolling elements: a bar at every ball and roller shows its load (`rollingElementLoads`, Stribeck
+  and Palmgren: Q = Qmax·cos^e ψ, only the half on the load side carries); the bars run round with the cage and the
+  marked roller of B shows its load rising and falling. Facts against `stribeckMaxLoad`, the cage speed and the
+  outer race pass frequency.
+- `stress.ts` – FEM: the shaft from beam theory with notch factors (the moment of the overhang is largest over B,
+  the ø40/ø35 step behind B is the critical section), the bearings with the Hertz pressure of the most loaded
+  element (`hertzPointContact`, after Hamrock and Brewe, and `hertzLineContact`) – 1870 MPa on the balls of A,
+  1130 MPa on the rollers of B, 2610 MPa for a 6208 there; plots of M and T, of σv along the surface and of p0
+  round the inner ring against Pu = 1500 MPa (ISO 281); the checks against 4200 / 4000 MPa at C0 (ISO 76).
+- `mounting.ts` – Mounting: bore B out of line (the NU 208 reaches its 1 mrad at about 0.07 mm), the inner rings on
+  g6 (they creep), pressed on through the outer ring (the k5 force through the balls, `shrinkFitPressure` and
+  `pressFitForce`), a gap under cover A, a forgotten retaining ring (only the friction of the fit holds the shaft).
+- `measure.ts` – Measuring: the housing bore ø80 H7 with an inside micrometer (`MeasureDef.inside`) – the hole
+  basis, so 80.00 itself is good.
+- `overload.ts` – Overload: the torque grows and every load with it; the keys go first (643 N·m, ×5.9), then the
+  keyways, the ø40/ø35 step behind B yields (nominal σv), bearings A and B dent at C0, the ø30 end twists, the
+  case-hardened tooth breaks last. A 6208 at B or a long overhang puts a bearing first.
+- `fatigue.ts` – Fatigue: the raceways with no endurance limit (a log–log plot of L10h against P for both bearings)
+  and the life at a reliability of 90 / 95 / 99 % with `reliabilityFactor` (ISO 281 a1) – at 99 % neither bearing
+  reaches 20 000 h; the step behind B in rotating bending after DIN 743 (S = 4 at 11 kW, broken at five times the
+  power).
+- `motion.ts` – Working: start, warm-up by 30 K, the shaft and the pinion grow from bearing A (×100); the outer
+  ring of the NU 208 with its rollers is held still by a counter-offset, so the inner ring slides under the rollers.
+
+## Jaw coupling – `jaw-coupling/` (Learn basics → Couplings)
+
+A 7.5 kW four-pole motor (1450 min⁻¹, shaft ø38) drives an end-suction centrifugal pump (shaft ø32) through a
+flexible jaw coupling on a common base plate: two C45 hubs ø80 × 45 with three 36° jaws each, keyed to the shafts
+(A 10 × 8 × 36, a set screw M8 over each key), and a polyurethane spider 92 Shore A with six legs between the jaws.
+The hubs stand E = 26 mm apart; each jaw stops s = 3 mm short of the other hub, so the jaws overlap by 20 mm. The
+sizes and ratings are representative of the class (T_KN 190 N·m, T_Kmax 380 N·m), not of a maker, and are marked as
+estimated on the selection sheet. Numbers from `core/engineering/couplings.ts` (`requiredCouplingTorque`,
+`elastomerTemperatureFactor`, `spiderLegForce`, `spiderPressure`, `legTorsionalStiffness`, `couplingTwist`,
+`misalignmentForce`) and `keys.ts`: T = 49.4 N·m, × KA 1.25 × St 1.2 (40 °C) → 74 N·m needed, a margin of 2.6 on
+T_KN – the ø38 bore, not the torque, decides the size; three loaded legs on Rm = 33 mm carry 499 N each, p = 1.78 MPa
+(6.9 MPa at T_KN); C_T ≈ 2300 N·m/rad, so the hubs twist 1.22° against each other; the keys bear 33 and 40 MPa; an
+allowed radial offset of 0.17 mm pushes the bearings with 255 N.
+
+The base, the motor, the pump and both shaft ends are fixed; the keys and hub A turn with the motor body, the spider
+with its own body, key B and hub B with the pump (all coupled 1:1 – the elastic twist is too small to draw). The
+machines are detailed procedural models: the motor a fan-cooled IEC 132 frame (a finned section extruded along the
+frame, cast feet, the ribbed drive-end shield with its bearing cap and V-ring, the fan cowl with its grille, the
+terminal box with lid, gland, cable and nameplate, a lifting eye); the pump an end-suction pump (bearing bracket with
+oil sight glass and plugs, an open lantern showing the mechanical seal, the casing cover and its bolts, a swept
+spiral volute leaving tangentially upwards, flanged suction and discharge nozzles, a pressure gauge); the base plate
+stands on a channel frame with machined pads and anchor bolts. There is no guard over the coupling, so that it can
+be seen; the lesson says that in a plant one is required. The assembly order: key A, hub A (warmed, set screw), the
+spider (optional, locked by hub B – the coupling still drives without it, metal on metal), key B, hub B.
+7 theory pages (how the torque gets across, choosing the size, pressure on the legs and twist, the three kinds of
+misalignment, what gives way first, vibration and the spider, the shaft and the offset), drawn with the coupling
+itself (`theoryFigs.ts`: the working cycle cut across the spider and painted by the stress tool, the spider warming
+up beside the size bars, one leg between two jaws, the pump half shifted, tilted and pulled out, the vibration
+torque falling as the spider warms), a lesson at three levels, 3 drawings (assembly section through a jaw of each hub with the parts list,
+hub A at 2:1 with the bore as datum A and the runout of the outside and the jaw faces, the selection sheet with the
+torque chain, a leg between two jaws and the spider, key and misalignment tables).
+
+The Model tab has the analysis panel, each tool built from one configuration (`params.ts`: `analyse(config)` –
+power, speed (960 / 1450 / 2900 min⁻¹), KA, the temperature at the spider, the radial offset and the spider grade
+92 or 98 Shore A from `SPIDER_GRADES`; the allowed offset scales with √(1500/n) through `misalignmentSpeedFactor`):
+
+- `lab.ts` – Parameters: T·KA·St against T_KN, the start against T_Kmax, the temperature, the offset against what
+  the spider takes at this speed, both keys and the speed of the size. A crusher at 60 °C overloads the 92 Shore A
+  spider; 22 kW with 98 Shore A holds in the spider but crushes the pump keyway (116 MPa). The spider changes its
+  colour and name with the grade.
+- `forces.ts` – Forces (drawn on the model at rest, `still`): each jaw of hub A presses the leg in front of it and
+  the leg presses the jaw of hub B, on three of the six legs; the torque as a couple in both shafts; the side force
+  on each key (2T/d); with an offset, C_r·ΔKr on the shafts of both machines.
+- `closeup.ts` – Spider: a bar at every leg shows its load as the coupling turns. An offset moves the jaw of hub B
+  along the turn by ΔKr·cos θ, so each driving leg swings by ±k·ΔKr once per turn while the three together still
+  carry T (`legLoads`); beyond the squeeze from the torque a leg lifts off its jaw. With no offset in the lab it
+  shows 0.10 mm and says so.
+- `stress.ts` – FEM: every link the torque passes – the motor shaft (torsion and the standing bending from the
+  offset, largest at the bearing), key A, the jaws as short cantilevers (Kt 1.8 at the root, 11 MPa at 7.5 kW), the
+  legs against p_KN / St, the jaws and key of hub B, the pump shaft. Plots of the utilisation of each link and of
+  the pressure on one leg over a turn. Key B in the ø32 pump shaft is used more than the spider (40 % against 31 %),
+  and the texts say so: the catalogue torque of a coupling does not check the keys.
+- `mounting.ts` – Mounting: a radial offset and an angle whose shares of the allowed values add up (0.12 mm and
+  0.5° are each within the limit, together 124 %); the gap E too small (at 23 mm the jaw tips touch the other hub)
+  or too large (less overlap, more pressure); a loose set screw; a hub hammered onto the motor shaft. The pump body
+  is posed raised and tilted (×15, ×4), the spider half as much, hub B moved by the true change of E.
+- `measure.ts` – Measuring: the gap E = 26 ± 0.5 mm with a jaw-type inside micrometer (5…30 mm,
+  `MeasureDef.inside`) over a leg, turning with the coupling; too small or too large is put right by moving hub B.
+- `overload.ts` – Overload: the torque grows and every load with it; the spider goes first at T_Kmax / St (317 N·m,
+  ×6.4) and the coupling stays fail-safe, then the keyway in hub B on the thin pump shaft (normalised C45, softer
+  than the key), hub A, both keys, the keyways in the shafts, the shafts in torsion, the jaws last. With 98 Shore A
+  the hub B keyway goes before the spider and the note says the spider is no longer the fuse.
+- `fatigue.ts` – Fatigue: the spider after DIN 740-2 – the pulsation of the pump (centrifugal, gear or piston) and
+  the once-a-turn swing of the legs from an offset, each × St × Sf (`vibrationFrequencyFactor`, √(f/10)), add up
+  against T_KW ≈ 0.26·T_KN; a piston pump (81 %) and the allowed 0.17 mm (45 %) are 126 % together. The pump shaft
+  at the end of its keyway in rotating bending after DIN 743 stays about 70 times below its endurance limit.
+- `motion.ts` – Working: a direct start (up to 2.3·T), running, a shock (2.2·T), a stop; the pump body lags the
+  motor by φ = T / C_T and the spider by half (×3, rigs turned about the axis).
+
+## V-belt drive – `v-belt-drive/` (Learn basics → Belt and chain drives)
+
+The first model of the belt and chain drives folder. The 7.5 kW four-pole motor of the jaw coupling (IEC 132,
+1450 min⁻¹, shared through `common/machines.ts`) stands on two slide rails and drives a radial fan through two narrow
+V-belts SPA 1400: a ø140 × 2 pulley on the motor, ø200 × 2 on the fan shaft (two pillow blocks on a welded pedestal,
+an overhung backward-curved impeller ø500 in a log-spiral housing), both on taper bushes 1610 with the key only as a
+reserve. The line of centres rises at 30°, so the fan housing fits above the base; both pulleys turn
+anticlockwise seen from the pulley side, so the lower strand is the tight one. A guard is left off, and the
+drawing says that in a plant one is required.
+
+An idler (tensioner) runs inside the loop on the slack strand, 60 % of the way to the fan: a grooved SPA pulley ø112
+on two 6205-2RS bearings, on a stub ø25 clamped in the slot of an arm bolted to the pedestal (`params.ts`: `IDLER`,
+`IDLER_C`; the loop goes round three circles by their outer tangents, `SPAN_NORMALS`, `LOOP_ARCS`). It pushes the
+strand out by 12 mm and takes up the run-in stretch, so the motor is not moved again; inside and on the slack side
+because a back-side idler bends the belts the wrong way and the tight side carries the pull. It turns as the body
+`idler` (same direction as the pulleys). Its 0.7 mm of loop length and the ~3° it takes from the small pulley's arc
+are left out of the belt calculation, which stays that of the open drive; the deflection test is on the long tight
+span, since the idler splits the slack one. The assembly drawing does not show it yet.
+
+The 3D parts are detailed like the jaw coupling’s machines: phosphated cast pulleys with machined grooves, cast
+fillets, a solid web on the small one and five spokes on the large one; taper bushes with two socket set screws, the
+empty jacking hole and the size cast in; matte rubber belts with their print; cast pillow blocks with slotted feet,
+the bearing insert and its seals; a pedestal welded from plate with openings, gussets and machined pads; angle-iron
+frames, lifting lugs, an inlet guard, a drain plug, a nameplate and a rotation arrow on the fan housing; corner
+plates on the base frame and a tension scale on each rail.
+
+The design follows the catalogue method for narrow V-belts to DIN 7753 / ISO 4184 (`core/engineering/transmission.ts`:
+`beltDatumLength`, `beltCentreDistance`, `wrapAngle`, `arcCorrectionFactor`, `beltsNeeded`, `beltForces`,
+`wedgeFriction`, `eulerLimit`): P_d = 7.5 · Ks 1.2 = 9 kW (a fan, 16–24 h); 450 mm wanted → L = 1436 → the standard
+1400 mm → a = 431.9 mm; β₁ = 172.0°, c₁ = 0.982 (interpolated in (d₂ − d₁)/a), c₃ = 0.91; the belt rating
+5.56 kW + 0.44 for the ratio → 5.36 kW corrected → z = 1.68 → 2. Forces per belt: F_u 423 N, F_c 14.7 N,
+F₁ 553 N, F₂ 130 N, static tension T₀ = 0.9 (F₁ + F₂)/2 = 308 N, deflection test 6.9 mm at 20.9–30.5 N, shaft load
+1227 N (1841 N with new belts at 1.5 T₀). The method’s tension ratio (F₁ − F_c)/(F₂ − F_c) = 4.67 sits on the
+Euler–Eytelwein limit e^(μ′β₁) = 4.66 with μ′ = ln 5 / π (the ratio 5 the method uses at 180°).
+
+Sources: the belt ratings (SPA at 1450 min⁻¹: ø118 4.03 … ø200 9.53 kW), the ratio addition, the arc and length
+factors, the service factor and the tension and deflection-test formulas (W = 0.13 kg/m, Y = 26.1 N for SPA) are
+from one maker’s DIN/ISO V-belt design manual
+(<https://www.allworldmachinery.com/customer/docs/MITSUBOSHI_BELT_VBELT-DIN_DESIGNMAN_V844-E.pdf>); the groove
+(bd 11, b 2.75, h 11, e 15, f 10, 34°/38°) is ISO 4183. Estimated, not from a catalogue: the taper bush 1610 sizes
+(bore up to 42, 8° taper, 20 N·m screws), the pillow block (centre height 49.2), the fan wheel and housing, the base
+frame and the rails; the rating at another speed is scaled linearly from 1450 min⁻¹ (a rough first estimate).
+
+The motor, rails, base, pedestal, pillow blocks, housing, both shafts, the bearing rings and the impeller are fixed;
+the keys, pulleys and bushes turn with their bodies, linked as belt wheels (`internal-gear` with the datum diameters:
+same direction, n₂ = n₁·d₁/d₂ – the 1 % slip is only in the readouts). The belts do not spin: their printed marks
+run round the loop (`beltLoop`, the datum line, 1400 mm) by the motor angle × the datum radius (`PartDef.drive`).
+The assembly order: key, pulley, bush on each shaft, then the belts – with the motor moved in, tensioned by the
+deflection test, checked with a straightedge. 9 theory pages (why the wedge grips, tight and slack side, how many
+belts, tension and the test, the pulley and the fan law, creep and the active arc, the pulleys in one plane, what
+gives way first, how long a belt lives – the last four drawn from `loads.ts`, `mounting.ts`, `overload.ts` and
+`fatigue.ts`; all drawn with the drive itself in `theoryFigs.ts`: the cut belts in the grooves, the strands coloured
+by their pull, the slack strand pushed in for the test, the fan wheel turning, the active arc on the motor pulley, the
+Mounting tool's fan shaft from above, the belts painted by the stress tool along the life curve), a lesson at three
+levels (with the grip, the misalignment, the overload order and the belt life),
+3 drawings (the drive along the
+shafts at 1:5 with a, the slope, β₁, the strands and the parts list; the small pulley in half-section with the SPA
+groove at 4:1 and the belt in it; the design sheet with the power bars and the strand forces against the slip
+limit).
+
+The Model tab has the analysis panel. The running drive is one shared model in `loads.ts` (`beltState(drive, P, k)`):
+the belts fitted at k·T₀ run at T_m = k·T₀ / 0.9 with F₁,₂ = T_m ± F_u/2; the grip F_u,max = 2(T_m − F_c)(e − 1)/(e + 1)
+over e = e^(μ′β₁) gives the reserve against slip (1.20 = Ks at T₀ and 7.5 kW, 59 N·m) and the active arc
+ln((F₁ − F_c)/(F₂ − F_c))/μ′; the vector sum of the strands pulls the shafts together (1306 N), and the fan shaft
+with the impeller (14 kg overhung behind the rear bearing) gives the bearing loads (1612 / 334 N) and the L10h of
+the insert bearings 208 (97 600 h at the front). `bushGrip` turns the screw torque of a taper bush into its pull,
+the pressure on the taper and the torque it holds by friction (273 N·m at 20 N·m on ø38). The tools:
+
+- `lab.ts` – Parameters: power, speed (960 / 1450 / 2900), Ks and the tension k rebuild the drive (`createLab`
+  with `mechanismFor`); checks of the belt count, slip, over-tension, the front bearing life, the radial load on
+  the motor shaft end against its allowed value at the lever, the belt speed and the fan law when the speed changes.
+- `forces.ts` – Forces: the strands (offset outwards so that they are not hidden in the belts), the pull on both
+  shafts, and the pillow block reactions with the impeller weight.
+- `closeup.ts` – Arc: the tension of the belt as a band round the loop – F₁ kept over the idle arc and changed after
+  Euler–Eytelwein over the active arc at the exit of each pulley; a marked piece runs round with the motor and
+  shows its tension (`tensionLoop`, `pointAt`).
+- `stress.ts` – FEM: the belts (F/A plus the bending E·h/d, most on the small pulley), both shafts (the pull and the
+  torque, the keyway notch), the cast-iron hubs (Lamé hoop stress from the bush: 30 N·m on the screws cracks them)
+  and the bushes; plots of the utilisation of every link and of the stress in a belt round the loop.
+- `mounting.ts` – Mounting: an axial offset of the pulleys and an angle of the fan shaft add up against 0.5°; a mixed
+  set (one run-in belt 0.5 % longer), belts levered over the rim, rail bolts left loose. The fan body is posed moved
+  and turned (×3), a straight edge lies on the motor pulley, and a top view shows both pulleys.
+- `measure.ts` – Measuring: the fan shaft under the insert bearings, ø40 h7, with a micrometer between the pillow
+  blocks – unlike a pressed-on seat, the nominal size is good here.
+- `overload.ts` – Overload: the belts slip at 59 N·m (×1.2), the motor stalls at its breakdown torque (×2.9), then
+  the fan bush (i times the torque) and the motor bush slip, the keys take the torque only after that, and the
+  shafts twist at about 2000 N·m – the drive is its own slipping clutch.
+- `fatigue.ts` – Fatigue: belt life from the peak force F₁ + bending to the 11th power, calibrated to 25 000 h at
+  the model, halved for every 10 °C above 30 °C and collapsing when the belts slip; a plot of the belt and bearing
+  lives against the tension. The fan shaft at the front bearing in rotating bending (C45+QT, DIN 743) stays about
+  9 times below its endurance limit.
+- `motion.ts` – Working: a direct start (the motor runs ahead while the belts slip), running, a stop; the bodies
+  change speed through `rates`.
+
+## Roller chain drive – `chain-drive/` (Learn basics → Belt and chain drives)
+
+The second model of the folder. The same 7.5 kW IEC 132 motor, here flange-mounted (B5, FF265 – the `flange`
+option of `buildMotor`) on a helical gear unit with i = 7, drives the head drum of a belt conveyor through roller
+chain ISO 606 16A-1 (p = 25.4 mm, 88 links with a master link and spring clip) on sprockets z₁ = 19 and z₂ = 38, both
+keyed and held by end washers. The gearmotor stands on two slide rails with push screws and a scale; the drum shaft
+runs in two pillow blocks (insert bearing 211) on pedestals. The line of centres rises at 15°, the tight side is on
+top and the slack side sags by 2 % of its span. No guard is drawn; the drawing says one is required.
+
+The geometry is exact: `params.ts` builds the chain loop (`loopFor`: arc on the small sprocket, the slack run with a
+sin² sag parametrised by arc length, arc on the large one, the straight tight run) and bisects the centre distance
+so the loop is exactly 88 pitches long with the sag (a = 751.4 mm against 751.7 taut). Every link spans one pitch
+and every roller on an arc sits in a seat; the sprocket outlines follow ISO 606 (seat radius 0.505·d₁ + 0.069·∛d₁,
+seating angle 140° − 90°/z, tip d·(0.6 + cot(180°/z))·p). The chain is five `InstancedMesh`es (inner and outer
+plates, rollers, master link, clip) moved by `PartDef.drive` along the loop by the motor angle × z₁/2π pitches.
+
+The design follows the ACA rating equations behind ISO 10823 (`core/engineering/transmission.ts`:
+`sprocketPitchDiameter`, `chainSpeed`, `chainLinks`, `chainCentreDistance`, `chainRating`, `polygonVariation`,
+`chordalRise`, `chainForces`, `chainWearLimit`): n₁ = 207.1 min⁻¹, P₁ = 7.2 kW, Ks = 1.0 (an even conveyor); 16A-1
+on 19 teeth carries 8.72 kW (link plates govern) – a reserve of 1.21, while 12A would carry 3.7 kW; v = 1.67 m/s,
+F = 4321 N, F_c = 7.2 N, the shaft load 4970 N (1.15·F); static safety 12.8 (5.6 at a 2.3× start), joint pressure
+24.1 MPa, polygon effect 1.36 %, the wear limit 3 % (+67 mm). Estimated, not from a catalogue: the gear unit, the
+pillow block (scaled from the V-belt one), the drum, the pedestals, the frame and the rails.
+
+The motor, gear unit, rails, frame, pedestals, pillow blocks, drum shaft and drum are fixed; keys, sprockets and
+washers turn with their bodies, linked as `internal-gear` with z₁ → z₂ (same direction, exact ratio). The assembly
+order: key, sprocket, end washer on each shaft, then the chain (closed end of the clip leading, sag set with the
+push screws). 9 theory pages (form fit, the polygon effect, choosing the pitch from the rating curves, links, centre
+distance and sag, wear and lubrication; then, drawn from the Model-tab tools, the teeth sharing the pull, the
+sprockets in one plane, what gives way first and the two lives of a chain; all drawn with the drive itself in
+`theoryFigs.ts`, the links coloured one by one: seated on the small sprocket, on the polygon of the rollers, by
+their tension, riding up the large sprocket when worn, sagging more and less), a lesson at three levels (with the tooth
+share, the overload order, plate fatigue against wear, measuring between the rollers and the alignment), 3 drawings
+(the drive along the shafts at 1:5 with a, the slope, β₁, the sag and the parts list; the small sprocket at 1:1 with
+its section and a seat with the roller at 3:1; the design sheet with the rating curves of the A series and the
+working point).
+
+`loads.ts` (`chainState`) is the running drive shared by the Model-tab tools. A chain is not pretensioned: the slack
+side hangs by its own weight, H = q·g·L_h²/(8·f) along its slope plus F_c (122 N at 2 % sag, 1158 N pulled tight to
+0.2 %), and F₁ = F + F₂. Both sides pull the small sprocket towards the drum (4549 N, a little over F and under the
+1.15·F of the method); the conveyor belt on the drum (a gravity take-up, μ = 0.35 over 180°) pulls the other way
+twice as hard, so the drum bearings carry 2236 / 5213 N (L10h of the insert bearings 211 above 90 000 h). The output
+shaft of the gear unit is checked against an estimated allowed radial load corrected for the lever. `toothShare`
+gives the share q = sin α / sin(α + 360°/z) of the pull a seated roller hands on (0.71 on 19 teeth), and
+`jointAllowed` the joint pressure for a long life by the speed. The tools:
+
+- `lab.ts` – Parameters: power, the gear unit ratio (5 / 7 / 10 / 14), Ks and the sag rebuild the drive at the
+  model's centre distance (`createLab` with `mechanismFor`); checks of the chain rating (plates or rollers), the
+  static safety running and at a start, the joint pressure, the lubrication the speed needs, the gear unit shaft,
+  the drum bearings, the grip of the belt on the drum and the sag.
+- `forces.ts` – Forces: the two sides at both sprockets (offset outwards), their sum on each shaft, and the drum shaft
+  with the chain, the belt, the drum weight and the two bearing reactions; pulled tight, the chain loads the shafts
+  at rest too.
+- `closeup.ts` – Mesh: the tension of the chain as a band round the loop – F₁ on the tight side, falling tooth by
+  tooth by q round the small sprocket, rising round the large one; a marked link runs with the chain
+  (`tensionAt`, `teethCarrying`: 7 of the 9 teeth in the wrap carry 90 %).
+- `stress.ts` – FEM: both shafts (the pull and the torque, the keyway notch; the drum on its two end discs), the keys
+  (120 MPa for the even load of a conveyor), the sprocket teeth by their share of the pull and the chain link in its
+  own frame (the plates round their holes with K_t = 2.5, allowed from the plate rating so that their use is the use
+  of the rating; the joints; the rollers); plots of the utilisation of every link and of the tension round the loop.
+- `mounting.ts` – Mounting: an axial offset and an angle of the drum shaft add up against 1 mm and 1/300; the sag
+  pulled tight or hanging at 6 %, the clip with its open end leading, a new chain on hooked sprockets. The drum body
+  is posed moved and turned (×5), a straight edge lies on the small sprocket and a line shows the sag set.
+- `measure.ts` – Measuring: the chain elongation over 8 pitches of the tight side with a jaw-type inside micrometer
+  between the 1st and the 9th roller (187.32 mm new): up to 1.5 % it runs on, up to 3 % a new chain is ordered,
+  above it the chain (and hooked sprockets) are replaced at once.
+- `overload.ts` – Overload: nothing slips; the gearmotor stalls at ×2.9, then the hub keyways (the large sprocket at
+  ×3.1), the keys and the shaft keyways, the chain stretches for good at ×6.4 and breaks at ×12.9, the shafts twist
+  – the note recommends a shear pin or a friction torque limiter.
+- `fatigue.ts` – Fatigue and wear: the plates from the peak stress at the hole to the 6th power (15 000 h at the
+  rating), the wear to 3 % by the joint pressure and the lubrication (drip, by brush ×0.3, dry and dusty ×0.06);
+  oiled, the chain wears out (about 20 500 h) before its plates tire; the drum bearings and the drum shaft at the
+  front bearing (C45+N, DIN 743, about 3.4 times below its endurance limit).
+- `motion.ts` – Working: a direct start (both sprockets together, the whole 2.3·T through the chain), running with
+  the polygon effect, a stop (the backstop of an inclined conveyor) and the chain only hanging at rest.
+
+## Relief valve – `relief-valve/` (Learn basics → Springs)
+
+A direct-acting poppet relief valve of a small hydraulic power unit (30 L/min, set to 100 bar), built to teach the
+helical compression spring. A 90° hardened cone sits on the sharp edge of a ø8 seat in a steel block 56 × 56 × 66
+(P from underneath, T to +x through the round ø11 port, four ø9 bolt holes); a spring of ø4 EN 10270-1 DH wire
+(D = 25, n = 7 active, 9 in all, ends closed and ground, L₀ = 70) stands on the collar of the poppet and under an
+upper plate guided in the ø31 bore of the bonnet (M36×1.5, AF 41, on a copper sealing ring); an adjusting screw
+M16×1.5 × 50 with an 8 mm socket presses the plate and a thin lock nut holds it. Published data: the wire strength
+Rm 1740…1930 MPa for ø4.00 DH (IS 4454-1:2001 Table 5, the twin of EN 10270-1), G = 81 500 and E = 206 000 MPa and
+the EN 13906-1 formulas; the block, bonnet, poppet and seat, C_d = 0.7 and ρ = 870 kg/m³ are estimated.
+
+Numbers from `core/engineering/springs.ts` (`springRate`, `springStress`, `bergstrasserFactor`, `springSolidLength`,
+`springMinGaps`, `springStaticAllowable`, `springBucklingDeflection`, `springSurgeFrequency`) and `hydraulics.ts`
+(`poppetFlow`, `poppetLift`): A = 50.27 mm², F₁ = 502.7 N, R = 23.84 N/mm, s₁ = 21.1 mm (L₁ = 48.9); the static check
+by EN 13906-1 compares the uncorrected τ₁ = 500 MPa (τ₁k = 614 MPa with k = 1.227) with 0.5·Rm = 870 MPa; solid at
+Lc = 36 the wire sees 806 MPa, so the spring is solid-safe; Sa = 4.44 mm; full flow lifts the cone 0.263 mm and the
+pressure to 101.25 bar (flow forces left out, as the lesson says); one turn of the screw is 7.1 bar, the range of the
+bonnet 30…130 bar stays under the gap limit (140 bar) and solid (161 bar); with guided ends (ν = 0.5) the spring
+cannot buckle, on balls only at 35.4 mm, with one end free at 6.5 mm; the coils' natural frequency is 332 Hz.
+
+The block, the seal, the bonnet, the plate, the screw and the nut are static; the poppet and the spring are on the
+body `valve` and move through a working cycle by `drive` hooks (`params.ts`: `cycleAt(u)` – the pressure builds,
+the valve opens to the full lift, passes the flow and shuts; one turn of the input is one cycle, the lift shown ten
+times larger). The assembly order: poppet, spring, plate, sealing ring (optional, locked by the bonnet – the valve
+still works but leaks at the thread), bonnet, screw, lock nut. 6 theory pages drawn with the valve itself
+(`theoryFigs.ts`: the cut valve with the forces p·A and F and the oil running to T as the pressure builds; the spring
+squeezed to solid between its plates beside its F–s line; the coils painted with the shear in the wire; the screw
+turning down with the setting it gives; three springs on guided ends, on balls and with one end free, the last
+buckling; the cut valve passing more and more flow beside the p–Q curve), a lesson at three levels, 3 drawings (the assembly section at 1:1
+with the parts list, the spring at 2:1 with its F–L diagram and data table, the calculation sheet with the setting
+against the turns, the p–Q curve and the valve, spring, stress and stability tables). The extra Model-tab tools
+come later, as with the other models.
+
+## Belt-driven supercharger – `roots-blower/` (Learn basics → Car parts)
+
+A lobe (Roots type) blower for a V8, the first model of the car parts. All geometry is our own code; the general look
+(scoop with three throttles, long snout, toothed pulley) follows the usual drag-racing layout and no file of another
+author is used. Two three-lobe rotors 200 mm long, twisted by 60°, on centres 90 mm apart in bores of 120.1 mm, 0.2 mm
+between them; equal spur timing gears (m 3, z 30) keep them apart and the input shaft drives the gear by three pins.
+Both bodies have their axis towards the back, so a positive speed is clockwise seen from the pulley, as the crankshaft.
+
+What the numbers rest on: published – the bearings 6204 and 6205 (sizes and load ratings), the HTD 8M belt pitch and
+the properties of air; calculated – the volume per turn (1.86 l, from the profile), the working point, temperature,
+power, forces and bearing lives; estimated – every other size, the 4.6 l engine that fills to 90 %, the leakage
+(the speed that covers the slip, with the root of the pressure), the mechanical efficiency 0.9 and the belt's shaft
+pull of 1.5 times the turning force. The model is a representative, unbranded unit.
+
+`core/engineering/blowers.ts`: `lobeProfile` with its radii, `lobeBlowerDisplacement`, `blowerFlowM3Min`,
+`blowerPowerKw`, `lobeOutletK` (the constant-volume work of a lobe blower), `isentropicOutletK`, `boostBalance` and
+`matchBoost` – the pressure at which the engine takes exactly what the blower delivers. At 5000 min⁻¹ of the engine with
+the 60/36 pulleys: 8333 min⁻¹, 0.57 bar, 73 °C (60 °C for perfect compression), 32 % more air, 16.3 kW and 18.7 N·m at
+the pulley, 40 m/s belt speed, 1364 N of pressure under each rotor; the bearing behind the pulley lasts 5765 h.
+
+- `params.ts` holds every size and `analyse(config)`; `shapes.ts` the castings' building blocks; `common/metals.ts` the
+  surfaces. `makeParts(pulleyZ)` draws the pulley of the lab with 32 to 44 teeth.
+- `assembly.ts`: 22 steps from the bare casing with its finished rear end. The seats open towards the side a part comes
+  from, and a spacer sleeve parts the two bearings of the snout. The snout's seal can be forgotten.
+- `lab.ts` (pulley, engine volume and speed, gap; warnings for boost, temperature, belt and rotor speed, bearing life),
+  `forces.ts` (pressure, belt, gears, the driven rotor), `closeup.ts` (the pockets coloured by what they are open to).
+- 6 theory pages drawn with the model itself, a lesson at three levels, 3 drawings (section with parts list, the rotor
+  with its profile, the calculation sheet with boost and power against the engine speed).
+- `tests/roots-blower.test.ts` measures the surface gap of every pair of parts whose boxes meet, at five angles; the
+  pairs that touch on purpose are listed there. 56 meshes, under 120 000 triangles.
+
+Stress, mounting, measuring, overload and fatigue tools come later, as with the other models. A bypass valve is
+explained but not drawn: it sits in the manifold.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
@@ -29,7 +504,10 @@ The featured model and current focus: [superbike.md](superbike.md).
 ## Shared – `mechanisms/common/`
 
 `discMicrometer.ts` (3D disc micrometer), `sketch.ts` (hand-drawn sketch pen), `tools.ts` (standard ways to mount
-and remove parts).
+and remove parts), `drafting.ts` (shared drawing helpers: bilingual notes, balloons, parts list, data tables, extra
+hatch patterns, `chart` for the curves of a calculation sheet), `plot.ts` (axes and curves for the notebook graphs), `pedestal.ts` (a bearing pedestal, whole or split into a
+lower half and a cap, for the shaft models), `machines.ts` (the detailed IEC 132 motor, on feet or with the FF265 flange, and the plate, rod and bolt
+helpers the drives share).
 
 ## Teasers
 

@@ -38,6 +38,8 @@ function context(): THREE.WebGLRenderer {
   r.setPixelRatio(1);
   r.setSize(FIG_W * DPR, FIG_H * DPR, false);
   r.setClearColor(0x000000, 0);
+  // Section views of the models in the notebooks cut the parts with clipping planes.
+  r.localClippingEnabled = true;
   r.toneMapping = THREE.ACESFilmicToneMapping;
   r.toneMappingExposure = 1.1;
   return (gl = r);

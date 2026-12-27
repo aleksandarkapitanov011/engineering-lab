@@ -1058,7 +1058,8 @@ p {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 186px;
+  /* Just above the speed panel (8px from the bottom, --panel-h tall, set by the model tab). */
+  bottom: calc(var(--panel-h, 170px) + 16px);
   font-size: 13px;
   color: var(--text-dim);
   background: color-mix(in srgb, var(--surface) 80%, transparent);
@@ -1067,6 +1068,14 @@ p {
   pointer-events: none;
   white-space: nowrap;
   transition: opacity 0.2s;
+}
+
+/* The caption of a motion may be a whole sentence: it wraps. */
+.tap-hint.wrap {
+  white-space: normal;
+  width: max-content;
+  max-width: min(560px, 92%);
+  text-align: center;
 }
 
 .tap-hint.hidden {
@@ -3092,6 +3101,14 @@ input[type='range'] {
   text-transform: uppercase;
   background: color-mix(in srgb, var(--bg) 70%, transparent);
   border: 1px solid var(--line);
+}
+
+/* A running caption is a sentence with units (kN, µm): kept in its own case. */
+.tap-hint.wrap {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
 }
 
 .hud-pill {

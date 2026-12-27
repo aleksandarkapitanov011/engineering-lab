@@ -60,7 +60,13 @@ interface BodyInstance {
 }
 
 const ACCENT = new THREE.Color('#ff7a1a');
-const CAP_COLOR = '#b4553f';
+/** How much darker than its part a cut face is drawn: the cut shows the part's own material, not a colour of its own. */
+const CAP_SHADE = 0.72;
+/** The cut-face colour of a material: its own colour, a shade darker (a neutral grey when it has none). */
+function capColorOf(mat: THREE.Material): THREE.Color {
+  const c = (mat as THREE.MeshStandardMaterial).color;
+  return c ? c.clone().multiplyScalar(CAP_SHADE) : new THREE.Color(0.55, 0.57, 0.6);
+}
 /** No glow. Parts that glow by themselves (lights, screens) keep `material.userData.glow` through fades and highlights. */
 const BLACK = new THREE.Color(0, 0, 0);
 const smooth = (t: number): number => t * t * (3 - 2 * t);
@@ -298,9 +304,9 @@ export class MechanismScene {
     return this.motion?.def.id ?? null;
   }
 
-  /** Where the motion that plays now is (s). */
-  motionTime(): number {
-    return this.motion?.t ?? 0;
+  /** Where the motion that plays now is (s), or null. */
+  motionTime(): number | null {
+    return this.motion?.t ?? null;
   }
 
   private posedAt = NaN;
@@ -472,9 +478,11 @@ export class MechanismScene {
       // See-through parts, and thin-shell models (no inside to show), get no cut face.
       const own = mat.userData.own as { transparent: boolean } | undefined;
       if ((own?.transparent ?? transparent) || mat.userData.noCap) return;
-      const cap = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: CAP_COLOR, side: THREE.BackSide, clippingPlanes: [this.plane] }));
+      const capColor = capColorOf(mat);
+      const cap = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({ color: capColor, side: THREE.BackSide, clippingPlanes: [this.plane] }));
       cap.raycast = () => undefined;
       cap.userData.isCap = true;
+      cap.userData.capColor = capColor;
       m.add(cap);
       out.push(cap);
     });
@@ -589,6 +597,7 @@ export class MechanismScene {
       this.wear(null);
       for (const [m, built] of this.stressed.built) m.geometry = built;
       this.stressed = null;
+      this.dressCaps(null, false);
     }
     if (!ids) return;
     const look = (this.stressLook ??= new StressLook());
@@ -615,6 +624,26 @@ export class MechanismScene {
       mesh.geometry = painted;
     }
     this.stressed = { look: kind, ids, built };
+    this.dressCaps(ids, kind === 'stress');
+  }
+
+  /**
+   * The cut faces of the stress view: a painted part shows the same colours on its cut, a shade darker (`painted`),
+   * and a faded part shows no cut face; null: every cut in its part's own colour again.
+   */
+  private dressCaps(ids: Set<string> | null, painted: boolean): void {
+    for (const [id, p] of this.parts) {
+      for (const c of p.caps ?? []) {
+        const on = !!ids?.has(id);
+        const mat = c.material as THREE.MeshBasicMaterial;
+        c.visible = this.sectionOn && (!ids || on);
+        c.geometry = (c.parent as THREE.Mesh).geometry;
+        mat.vertexColors = on && painted;
+        if (mat.vertexColors) mat.color.setScalar(CAP_SHADE);
+        else mat.color.copy(c.userData.capColor as THREE.Color);
+        mat.needsUpdate = true;
+      }
+    }
   }
 
   /** What each mesh and part looked like before `wear`. */
