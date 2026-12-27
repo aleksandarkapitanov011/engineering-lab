@@ -21,6 +21,7 @@ import { createCallouts } from '../ui/callouts';
 import { enterLandscape, exitLandscape, isLandscapeMode, onLandscapeMode } from '../ui/landscape';
 import { createHeatPanel } from './heatPanel';
 import { createMeasurePanel } from './measurePanel';
+import { createSetupPanel } from './setupPanel';
 import { checkRow, paramControls, translateCtx, warningList } from './panelParts';
 import { SLOWED_DEFAULT, playback } from '../three/playback';
 
@@ -689,7 +690,7 @@ function createMountPanel(
   return { el, refresh };
 }
 
-type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure' | 'flow' | 'heat' | 'color';
+type Panel = 'none' | 'part' | 'lab' | 'forces' | 'closeup' | 'stress' | 'mount' | 'measure' | 'flow' | 'heat' | 'setup' | 'color';
 
 /** Panels that show a static state: the animation is paused while they are open. */
 const isStatic = (p: Panel): boolean => p === 'stress' || p === 'measure' || p === 'flow' || p === 'heat';
@@ -854,6 +855,7 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
   const stressBtn = base.stress ? toolBtn(icons.stress, t('stress')) : null;
   const flowBtn = base.flow ? toolBtn(icons.flow, t('flow')) : null;
   const heatBtn = base.heat ? toolBtn(icons.heat, t('heat')) : null;
+  const setupBtn = base.setup ? toolBtn(icons.spring, lt(base.setup.title)) : null;
   const mountBtn = base.mounting ? toolBtn(icons.mount, t('mount')) : null;
   const measureBtn = base.measure ? toolBtn(icons.caliper, t('measure')) : null;
   const colorBtn = base.paint ? toolBtn(icons.palette, t('color')) : null;
@@ -881,6 +883,7 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
     const b = toolBtn((icons as Record<string, string>)[mo.icon ?? 'bump'] ?? icons.bump, lt(mo.label));
     b.dataset.motion = mo.id;
     b.addEventListener('click', () => {
+      if (panel === 'setup') sheet.close(); // (it plays a motion of its own)
       motionId = motionId === mo.id ? null : mo.id;
       applyMotion();
     });
@@ -889,7 +892,7 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
   const applyMotion = (): void => {
     const def = (mech.motions ?? []).find((mo) => mo.id === motionId) ?? null;
     for (const b of motionBtns) b.setAttribute('aria-pressed', String(b.dataset.motion === motionId));
-    scene?.playMotion(def);
+    scene?.playMotion(panel === 'setup' ? (mech.setup?.motion ?? null) : def);
     hint.textContent = def?.caption ? lt(def.caption) : t('tapHint');
     viewer?.requestRender();
   };
@@ -900,7 +903,7 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
     }
   };
   // Two groups: what you see (parts, exploded, labels, section) and the analyses.
-  const analysis = [labBtn, forcesBtn, closeUpBtn, stressBtn, flowBtn, heatBtn, mountBtn, measureBtn, colorBtn].filter((b): b is HTMLButtonElement => !!b);
+  const analysis = [labBtn, setupBtn, forcesBtn, closeUpBtn, stressBtn, flowBtn, heatBtn, mountBtn, measureBtn, colorBtn].filter((b): b is HTMLButtonElement => !!b);
   const toolList = h(
     'div',
     { class: 'tool-rail' },
@@ -1238,6 +1241,7 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
     stressBtn?.setAttribute('aria-pressed', String(p === 'stress'));
     flowBtn?.setAttribute('aria-pressed', String(p === 'flow'));
     heatBtn?.setAttribute('aria-pressed', String(p === 'heat'));
+    setupBtn?.setAttribute('aria-pressed', String(p === 'setup'));
     mountBtn?.setAttribute('aria-pressed', String(p === 'mount'));
     measureBtn?.setAttribute('aria-pressed', String(p === 'measure'));
     // Static views: rotating would move the loaded tooth away from its colours / the part from the gauge.
@@ -1249,6 +1253,7 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
       heatPanel?.stop();
       void scene?.paintHeat(null);
     }
+    if (was === 'setup' && p !== 'setup') applyMotion();
     if (isStatic(was) && !isStatic(p)) {
       playing = playingBeforeStress;
       viewer?.requestRender();
@@ -1350,6 +1355,8 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
         if (moved) window.setTimeout(showFlowView, 60);
       })
     : null;
+
+  const setupPanel = base.setup ? createSetupPanel(base.setup, () => panel === 'setup' && applyMotion()) : null; // (what was set is shown from the start)
 
   const mountPanel = base.mounting
     ? createMountPanel(
@@ -1522,6 +1529,29 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
     window.setTimeout(showHeatView, 300);
   };
 
+  const openSetup = (): void => {
+    if (!base.setup || !setupPanel) return;
+    clearSelection();
+    if (exploded) explodeBtn.click(); // the parts move together: they must be in their places
+    motionId = null;
+    setPanel('setup');
+    sheet.open(lt(base.setup.title), setupPanel.el, { kicker: lt(base.title) });
+    // The panel is on its way before the calculation starts; the motion shows its result.
+    requestAnimationFrame(() =>
+      window.setTimeout(() => {
+        if (panel !== 'setup') return;
+        setupPanel.open();
+      }),
+    );
+    window.setTimeout(() => {
+      if (panel !== 'setup') return;
+      updateInsets();
+      const { dir, target, zoom } = base.setup!.view;
+      viewer?.viewFrom(dir, target, framing().radius / zoom);
+      markView(null);
+    }, 300);
+  };
+
   const openColor = (): void => {
     clearSelection();
     setPanel('color');
@@ -1533,6 +1563,7 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
   stressBtn?.addEventListener('click', () => (panel === 'stress' ? sheet.close() : openStress()));
   flowBtn?.addEventListener('click', () => (panel === 'flow' ? sheet.close() : openFlow()));
   heatBtn?.addEventListener('click', () => (panel === 'heat' ? sheet.close() : openHeat()));
+  setupBtn?.addEventListener('click', () => (panel === 'setup' ? sheet.close() : openSetup()));
   closeUpBtn?.addEventListener('click', () => (panel === 'closeup' ? sheet.close() : openCloseUp()));
   mountBtn?.addEventListener('click', () => (panel === 'mount' ? sheet.close() : openMount()));
   measureBtn?.addEventListener('click', () => (panel === 'measure' ? sheet.close() : openMeasure()));
@@ -1545,7 +1576,7 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
     clearSelection();
     viewer?.requestRender();
     if (isZoomed(was)) updateInsets(true, mech.camera.views.iso);
-    else updateInsets(was === 'lab' || was === 'forces' || was === 'stress' || was === 'flow' || was === 'heat', was === 'flow' || was === 'heat' ? mech.camera.views.iso : undefined);
+    else updateInsets(was === 'lab' || was === 'forces' || was === 'stress' || was === 'flow' || was === 'heat' || was === 'setup', was === 'flow' || was === 'heat' || was === 'setup' ? mech.camera.views.iso : undefined);
   });
 
   playBtn.addEventListener('click', () => {
@@ -1653,7 +1684,7 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
     scene.setExploded(exploded);
     scene.setSection(section);
     applyToggles();
-    if (motionId) applyMotion();
+    if (motionId || panel === 'setup') applyMotion();
     if (selected && mech.parts.some((p) => p.id === selected)) scene.highlight(selected);
     else selected = null;
     if (panel === 'forces') forcesPanel?.refresh();
@@ -1736,6 +1767,7 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
           flowOverlay?.place(s.root.position);
           const blowing = flowOverlay?.update(dt) ?? false;
           const warming = panel === 'heat' && !!heatPanel?.tick(dt);
+          if (panel === 'setup') setupPanel?.tick(dt, s.motionTime());
           updateCallouts();
           // (While parts are being mounted the next one pulses all the time.)
           v.brisk = (anim && panel !== 'mount') || warming;

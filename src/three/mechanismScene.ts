@@ -259,6 +259,10 @@ export class MechanismScene {
   /** Plays a motion (looping) on the assembled mechanism; null stops it and puts everything back. */
   playMotion(def: MotionDef | null): void {
     const m = this.motion;
+    if (m && m.def === def) {
+      m.t = 0; // the same one again: from its start
+      return;
+    }
     if (m) {
       m.def.pose(0, (id) => m.rigs.get(id), (id) => this.parts.get(id)?.content.children[0]);
       for (const [obj, parent] of m.moved) parent.add(obj);
@@ -292,6 +296,11 @@ export class MechanismScene {
 
   motionPlaying(): string | null {
     return this.motion?.def.id ?? null;
+  }
+
+  /** Where the motion that plays now is (s). */
+  motionTime(): number {
+    return this.motion?.t ?? 0;
   }
 
   private posedAt = NaN;

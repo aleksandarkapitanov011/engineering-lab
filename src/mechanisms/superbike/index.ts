@@ -16,6 +16,7 @@ import { createForces } from './forces';
 import { createStress } from './stress';
 import { createFlow } from './flow';
 import { createHeat } from './heat';
+import { createSetup } from './suspensionTool';
 import { motions } from './motion';
 import type { FlowDef, ForcesDef, StressDef } from '../../core/types';
 
@@ -23,6 +24,7 @@ let forcesDef: ForcesDef | undefined;
 let stressDef: StressDef | undefined;
 let flowDef: FlowDef | undefined;
 let heatDef: ReturnType<typeof createHeat> | undefined;
+let setupDef: ReturnType<typeof createSetup> | undefined;
 import { IDLER, MAIN, Z_IDLER } from './gearbox';
 import { assembly } from './assembly';
 import { theory } from './theory';
@@ -143,6 +145,9 @@ export const superbike: Mechanism = {
   },
   get flow() {
     return (flowDef ??= createFlow());
+  },
+  get setup() {
+    return (setupDef ??= createSetup());
   },
   get heat() {
     return (heatDef ??= createHeat());
