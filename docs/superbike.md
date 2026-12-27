@@ -49,7 +49,7 @@ chainFin, fork, wheelF, brakeF, fender, bars, rearsets, wiring, tank, seat, tail
 
 - Some parts carry extra built geometry: `frame` + `frameArms` + `gearSensorHarness`; `exhaust` + `sideSilencer`
   + `rearMaster`; `brakeR` = `rearCaliper` + `rearLineArm`; `rearsets` → `splitPedal` + `splitGearLever`.
-- Toggles: fairings (`FAIRINGS`), chain covers (`CHAIN_COVERS`). Paint: the bodywork materials (`PAINT`), white by default, remembered.
+- Toggles: fairings (`FAIRINGS`), tank and seat (the battery and part of the wiring are under them), chain covers (`CHAIN_COVERS`). Paint: the bodywork materials (`PAINT`), white by default, remembered.
 - Forces panel (`forces.ts`, physics in `physics.ts`): accelerating in a gear, braking, cornering – arrows on the model.
 - FEA panel (`stress.ts`, meshing and plots in `fea.ts`, solver `src/core/fem2d.ts`): plane-stress models of twelve
   parts, one shown at a time (parameter `part`); choosing another moves the camera to it. A field is 0 where nothing is

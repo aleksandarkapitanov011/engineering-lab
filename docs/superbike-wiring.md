@@ -20,6 +20,8 @@ No makers' names. About 47 000 triangles in 15 meshes.
   come out of the engine by three insulated posts and go to the regulator.
 - The crank and gear sensors' short wires are part of the `frame` (`wiring.ts`), the brake-light wire of `rearBrake.ts`.
 
+To see it: the buttons "Fairings" and "Tank and seat" make what covers it see-through, then hide it.
+
 ## Leads that bend – `setHarness(part, { steer, travel, arm })`
 
 The two switch blocks turn with the bars, the front wheel sensor turns and rides with the fork, the rear one swings with
