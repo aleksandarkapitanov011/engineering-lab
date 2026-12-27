@@ -13,6 +13,7 @@
  */
 import * as THREE from 'three';
 import type { LText, PartBuildContext, PartDef } from '../../core/types';
+import type { WormPairGeometry } from '../../core/engineering';
 import { gearOutline, type Pt } from '../../core/involute';
 import { circlePath, creased, extrudeCentered, hexBolt, keyedBorePath, merge, revolve, ringProfile, steppedShaft } from '../../three/geom';
 import { block, boltAt, buildMotor, lathe } from '../common/machines';
@@ -32,7 +33,6 @@ import {
   INPUT_BORE,
   OIL_Y,
   OUT_KEY,
-  PAIR,
   R1,
   WHEEL_B,
   WHEEL_BRG,
@@ -41,6 +41,7 @@ import {
   WORM_L,
   WORM_SHAFT,
   wormDrive,
+  type WormDrive,
 } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -51,6 +52,8 @@ type V3 = [number, number, number];
 const HOUSING_COLOR = '#3f5f73';
 const COWL_COLOR = '#55768a';
 const BRONZE = '#b8843f';
+const STARTS_BG: Record<number, string> = { 1: 'Еднозаходен', 2: 'Двузаходен', 3: 'Тризаходен', 4: 'Четиризаходен' };
+const STARTS_EN: Record<number, string> = { 1: 'single-start', 2: 'two-start', 3: 'three-start', 4: 'four-start' };
 
 /** Builds in world (or body) coordinates and shifts everything by −at, so the part’s origin is `at`. */
 const placed = (at: V3, build: (ctx: PartBuildContext) => THREE.Object3D) => (ctx: PartBuildContext) => {
@@ -387,10 +390,10 @@ function cowl({ materials }: PartBuildContext): THREE.Object3D {
  * The tips are chamfered down to the neck of the shaft at both ends of the thread. The centre of a thread crosses the
  * mesh (θ = 90°, world +y) at z = p_x/2: the wheel tooth at x = 0 sits in the space between two threads.
  */
-function wormThread(): THREE.BufferGeometry {
-  const { px, pz, z1, alphaX } = PAIR;
-  const ra = PAIR.da1 / 2;
-  const rf = PAIR.df1 / 2;
+function wormThread(P: WormPairGeometry): THREE.BufferGeometry {
+  const { px, pz, z1, alphaX } = P;
+  const ra = P.da1 / 2;
+  const rf = P.df1 / 2;
   const ta = Math.tan(alphaX);
   const hT = px / 4 - (ra - R1) * ta;
   const hR = px / 4 + (R1 - rf) * ta;
@@ -438,7 +441,7 @@ function wormThread(): THREE.BufferGeometry {
 }
 
 /** The worm shaft in one piece with its thread: hollow input end with its keyway, the bearing seats, the fan seat. */
-function worm({ materials }: PartBuildContext): THREE.Object3D {
+const wormOf = (P: WormPairGeometry) => ({ materials }: PartBuildContext): THREE.Object3D => {
   const B = INPUT_BORE;
   const xb = B.x0 + B.depth;
   const r = (k: number): number => WORM_SHAFT[k][2] / 2;
@@ -455,7 +458,7 @@ function worm({ materials }: PartBuildContext): THREE.Object3D {
     const [, x1, d] = WORM_SHAFT[k];
     prof.push([d / 2, x1]);
     const next = k + 1 < WORM_SHAFT.length - 1 ? WORM_SHAFT[k + 1][2] / 2 : 0;
-    if (x1 === -WORM_L / 2) prof.push([PAIR.df1 / 2, x1], [PAIR.df1 / 2, WORM_L / 2], [WORM_SHAFT[k + 1][2] / 2, WORM_L / 2]);
+    if (x1 === -WORM_L / 2) prof.push([P.df1 / 2, x1], [P.df1 / 2, WORM_L / 2], [WORM_SHAFT[k + 1][2] / 2, WORM_L / 2]);
     else prof.push([next, x1]);
   }
   const body = [revolve(prof, 64)];
@@ -464,10 +467,10 @@ function worm({ materials }: PartBuildContext): THREE.Object3D {
   const slot = [new THREE.BoxGeometry(B.key.b, B.key.t2 + 0.6, 0.4).translate(0, B.d / 2 + B.key.t2 / 2, B.x0 + 0.1)];
   return meshes([
     [body, materials.steel()],
-    [[wormThread()], materials.chrome()],
+    [[wormThread(P)], materials.chrome()],
     [slot, materials.paint('#15181b', 0.2, 0.8)],
   ]);
-}
+};
 
 /** The fan: hub, backplate and nine radial blades, with its key and the end washer and bolt that hold it. */
 function fan({ materials }: PartBuildContext): THREE.Object3D {
@@ -495,17 +498,17 @@ function fan({ materials }: PartBuildContext): THREE.Object3D {
  * throat that wraps the worm – the tip and root surfaces are tori about the worm axis, the tips cut off at the
  * outside diameter d_ae2 at the edges. Bore on the spigot of the hub and eight holes for the fitted bolts.
  */
-function rimGeometry(): THREE.BufferGeometry {
-  const { m, z2, gamma } = PAIR;
+function rimGeometry(P: WormPairGeometry): THREE.BufferGeometry {
+  const { m, z2, gamma } = P;
   const outline = gearOutline({ m, z: z2, alphaDeg: 20, backlash: 0.3, phase: -Math.PI / 2, flankSegments: 6 });
   const holes = [circlePath(HUB.spigot)];
   for (let i = 0; i < HUB.bolts; i++) {
     const a = ((i + 0.5) / HUB.bolts) * Math.PI * 2;
     holes.push(circlePath(4.3, HUB.boltR * Math.cos(a), HUB.boltR * Math.sin(a)));
   }
-  const g = helicalGear(outline, WHEEL_B, Math.tan(gamma) / (PAIR.d2 / 2), holes, 16);
-  const rf0 = PAIR.df2 / 2;
-  const ra0 = PAIR.da2 / 2;
+  const g = helicalGear(outline, WHEEL_B, Math.tan(gamma) / (P.d2 / 2), holes, 16);
+  const rf0 = P.df2 / 2;
+  const ra0 = P.da2 / 2;
   const tipT = A - ra0; // tube radius of the tip torus
   const rootT = A - rf0;
   const p = g.getAttribute('position') as THREE.BufferAttribute;
@@ -517,14 +520,14 @@ function rimGeometry(): THREE.BufferGeometry {
     if (r < rf0 - 0.3) continue;
     const u = (r - rf0) / (ra0 - rf0);
     const rRoot = A - Math.sqrt(rootT * rootT - z * z);
-    const rTip = Math.min(A - Math.sqrt(tipT * tipT - z * z), PAIR.dae2 / 2);
+    const rTip = Math.min(A - Math.sqrt(tipT * tipT - z * z), P.dae2 / 2);
     const k = (rRoot + u * (rTip - rRoot)) / r;
     p.setXY(i, x * k, y * k);
   }
   return creased(g, 32);
 }
 
-function rim({ materials }: PartBuildContext): THREE.Object3D {
+const rimOf = (P: WormPairGeometry) => ({ materials }: PartBuildContext): THREE.Object3D => {
   const bolts: THREE.BufferGeometry[] = [];
   const nuts: THREE.BufferGeometry[] = [];
   const zf = WHEEL_B / 2 + HUB.flangeW;
@@ -536,10 +539,10 @@ function rim({ materials }: PartBuildContext): THREE.Object3D {
     nuts.push(hexBolt(13 / Math.sqrt(3), 6.5, { nut: true }).rotateX(Math.PI / 2).translate(x, y, -WHEEL_B / 2 - 3.25));
   }
   return meshes([
-    [[rimGeometry()], materials.paint(BRONZE, 0.85, 0.32)],
+    [[rimGeometry(P)], materials.paint(BRONZE, 0.85, 0.32)],
     [[...bolts, ...nuts], materials.darkSteel()],
   ]);
-}
+};
 
 /** The steel hub: the keyed sleeve, the web, the spigot the rim sits on and the flange the bolts go through. */
 function hub({ materials }: PartBuildContext): THREE.Object3D {
@@ -597,8 +600,8 @@ const bearingMeta = (b: typeof BRG_30211, where: LText, func: LText): PartDef['m
   ],
 });
 
-export function makeParts(): PartDef[] {
-  const d = D0;
+export function makeParts(d: WormDrive = D0): PartDef[] {
+  const P = d.pair;
   const still = wormDrive({ ...d.cfg, fan: false });
   const H = HOUSING;
   const housingC: V3 = [0, (H.y0 + H.y1) / 2, 0];
@@ -621,11 +624,11 @@ export function makeParts(): PartDef[] {
         label: L('Корпус', 'Housing'),
         material: L('Сив чугун EN-GJL-250, боядисан', 'Grey cast iron EN-GJL-250, painted'),
         func: L(
-          `Държи осите на червяка и колелото на ${PAIR.a} mm една от друга и под прав ъгъл, а маслото – около оста на червяка. Ребрата увеличават повърхността, през която излизат ~${nb(d.lossW, 0)} W топлина.`,
-          `It holds the worm and wheel axes ${PAIR.a} mm apart and square to each other, and the oil up to about the worm axis. The fins add to the surface through which ~${d.lossW.toFixed(0)} W of heat leave.`,
+          `Държи осите на червяка и колелото на ${P.a} mm една от друга и под прав ъгъл, а маслото – около оста на червяка. Ребрата увеличават повърхността, през която излизат ~${nb(d.lossW, 0)} W топлина.`,
+          `It holds the worm and wheel axes ${P.a} mm apart and square to each other, and the oil up to about the worm axis. The fins add to the surface through which ~${d.lossW.toFixed(0)} W of heat leave.`,
         ),
         dims: [
-          { label: L('Междуосие', 'Centre distance'), value: `a = ${PAIR.a} mm` },
+          { label: L('Междуосие', 'Centre distance'), value: `a = ${P.a} mm` },
           { label: L('Габарит', 'Overall size'), value: `${H.x1 - H.x0} × ${H.y1 - H.footY} × ${H.z1 - H.z0} mm` },
         ],
       },
@@ -636,18 +639,18 @@ export function makeParts(): PartDef[] {
       position: [0, 0, 0],
       explode: { offset: [0, 0, 0], order: 3 },
       approach: [0, 0, 320],
-      build: worm,
+      build: wormOf(P),
       meta: {
-        name: L(`Червяк z₁ = ${PAIR.z1}, m = ${PAIR.m}, q = ${PAIR.q}`, `Worm z₁ = ${PAIR.z1}, m = ${PAIR.m}, q = ${PAIR.q}`),
+        name: L(`Червяк z₁ = ${P.z1}, m = ${P.m}, q = ${P.q}`, `Worm z₁ = ${P.z1}, m = ${P.m}, q = ${P.q}`),
         label: L('Червяк', 'Worm'),
         material: L('Стомана 16MnCr5, цементирана и шлифована', 'Steel 16MnCr5, case-hardened and ground'),
         func: L(
-          `Двузаходен десен винт: за един оборот колелото се завърта с ${PAIR.z1} зъба, затова i = ${PAIR.z2}/${PAIR.z1} = ${PAIR.i}. Ъгълът на подема е ${nb((PAIR.gamma * 180) / Math.PI, 1)}°. Нарезката се плъзга по зъбите с ${nb(d.vs, 2)} m/s – оттам и загубите. Входният край е кух: валът на двигателя влиза направо в него.`,
-          `A two-start right-hand screw: one turn moves the wheel by ${PAIR.z1} teeth, so i = ${PAIR.z2}/${PAIR.z1} = ${PAIR.i}. The lead angle is ${((PAIR.gamma * 180) / Math.PI).toFixed(1)}°. The thread slides over the teeth at ${d.vs.toFixed(2)} m/s – hence the losses. The input end is hollow: the motor shaft goes straight into it.`,
+          `${STARTS_BG[P.z1] ?? `${P.z1}-заходен`} десен винт: за един оборот колелото се завърта с ${P.z1 === 1 ? '1 зъб' : `${P.z1} зъба`}, затова i = ${P.z2}/${P.z1} = ${P.i}. Ъгълът на подема е ${nb((P.gamma * 180) / Math.PI, 1)}°. Нарезката се плъзга по зъбите с ${nb(d.vs, 2)} m/s – оттам и загубите. Входният край е кух: валът на двигателя влиза направо в него.`,
+          `A ${STARTS_EN[P.z1] ?? `${P.z1}-start`} right-hand screw: one turn moves the wheel by ${P.z1 === 1 ? '1 tooth' : `${P.z1} teeth`}, so i = ${P.z2}/${P.z1} = ${P.i}. The lead angle is ${((P.gamma * 180) / Math.PI).toFixed(1)}°. The thread slides over the teeth at ${d.vs.toFixed(2)} m/s – hence the losses. The input end is hollow: the motor shaft goes straight into it.`,
         ),
         dims: [
-          { label: L('d₁ / dₐ₁ / d_f1', 'd₁ / dₐ₁ / d_f1'), value: `${PAIR.d1} / ${PAIR.da1} / ${PAIR.df1} mm` },
-          { label: L('Ход на нарезката', 'Lead'), value: `p_z = ${nb(PAIR.pz, 2)} mm` },
+          { label: L('d₁ / dₐ₁ / d_f1', 'd₁ / dₐ₁ / d_f1'), value: `${P.d1} / ${P.da1} / ${P.df1} mm` },
+          { label: L('Ход на нарезката', 'Lead'), value: `p_z = ${nb(P.pz, 2)} mm` },
         ],
       },
     },
@@ -782,8 +785,8 @@ export function makeParts(): PartDef[] {
         label: L('Изходящ вал', 'Output shaft'),
         material: L('Стомана 42CrMo4, подобрена', 'Steel 42CrMo4, quenched and tempered'),
         func: L(
-          `Върти с ${nb(d.n2, 1)} min⁻¹ и предава ${nb(d.T2, 0)} N·m – ${PAIR.i} пъти по-бавно и ${nb(d.T2 / d.T1, 1)} пъти по-силно от двигателя (не ${PAIR.i}: к.п.д. е ${nb(d.eta, 2)}).`,
-          `It turns at ${d.n2.toFixed(1)} min⁻¹ and passes ${d.T2.toFixed(0)} N·m – ${PAIR.i} times slower and ${(d.T2 / d.T1).toFixed(1)} times stronger than the motor (not ${PAIR.i}: the efficiency is ${d.eta.toFixed(2)}).`,
+          `Върти с ${nb(d.n2, 1)} min⁻¹ и предава ${nb(d.T2, 0)} N·m – ${P.i} пъти по-бавно и ${nb(d.T2 / d.T1, 1)} пъти по-силно от двигателя (не ${P.i}: к.п.д. е ${nb(d.eta, 2)}).`,
+          `It turns at ${d.n2.toFixed(1)} min⁻¹ and passes ${d.T2.toFixed(0)} N·m – ${P.i} times slower and ${(d.T2 / d.T1).toFixed(1)} times stronger than the motor (not ${P.i}: the efficiency is ${d.eta.toFixed(2)}).`,
         ),
         dims: [{ label: L('Изходящ край', 'Output end'), value: `ø${WHEEL_SHAFT[WHEEL_SHAFT.length - 1][2]} k6` }],
       },
@@ -831,9 +834,9 @@ export function makeParts(): PartDef[] {
       body: 'wheel',
       position: [0, 0, 0],
       explode: { offset: [0, 0, 190], order: 2 },
-      build: rim,
+      build: rimOf(P),
       meta: {
-        name: L(`Венец на червячното колело z₂ = ${PAIR.z2}`, `Worm wheel rim z₂ = ${PAIR.z2}`),
+        name: L(`Венец на червячното колело z₂ = ${P.z2}`, `Worm wheel rim z₂ = ${P.z2}`),
         label: L('Бронзов венец', 'Bronze rim'),
         material: L('Калаен бронз CuSn12Ni2, центробежно лят', 'Tin bronze CuSn12Ni2, centrifugally cast'),
         func: L(
@@ -841,7 +844,7 @@ export function makeParts(): PartDef[] {
           `Its teeth wrap round the worm (a hollow tip). Steel on bronze slides with little friction and does not seize. The mean contact stress is ${d.sigmaH.toFixed(0)} MPa against ${d.sigmaHG.toFixed(0)} MPa allowed.`,
         ),
         dims: [
-          { label: L('d₂ / dₐ₂ / d_ae2', 'd₂ / dₐ₂ / d_ae2'), value: `${PAIR.d2} / ${PAIR.da2} / ${PAIR.dae2} mm` },
+          { label: L('d₂ / dₐ₂ / d_ae2', 'd₂ / dₐ₂ / d_ae2'), value: `${P.d2} / ${P.da2} / ${P.dae2} mm` },
           { label: L('Ширина', 'Face width'), value: `b₂ = ${WHEEL_B} mm` },
         ],
       },
