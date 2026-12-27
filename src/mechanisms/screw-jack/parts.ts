@@ -19,6 +19,9 @@ import { greaseNipple, merge, revolve } from '../../three/geom';
 import { crossHoleBand, helicalThread } from './geometry';
 import {
   ARM,
+  BRG_51105,
+  HAND_MAX,
+  MU_COLLAR,
   BODY,
   bodySection,
   coneR,
@@ -110,7 +113,7 @@ function buildBody({ materials }: PartBuildContext): THREE.Object3D {
 
 // ------------------------------------------------------------------ The nut and its grub screw
 
-function buildNut({ materials }: PartBuildContext): THREE.Object3D {
+function buildNut({ materials }: PartBuildContext, starts = 1): THREE.Object3D {
   const r0 = THREAD.D4 / 2;
   const c = 2;
   const y0 = NUT.y0 + GAP;
@@ -139,6 +142,7 @@ function buildNut({ materials }: PartBuildContext): THREE.Object3D {
     z0: NUT.y0,
     z1: NUT.y1,
     run: c,
+    starts,
   });
   return mesh(upright(merge([revolve(p, 72), thread])), materials.paint(BRONZE, 0.85, 0.34));
 }
@@ -166,7 +170,7 @@ function buildNutScrew({ materials }: PartBuildContext): THREE.Object3D {
 const zc = Y.lever;
 const BAND = LEVER.r + 2;
 
-function buildScrew({ materials }: PartBuildContext): THREE.Object3D {
+function buildScrew({ materials }: PartBuildContext, starts = 1): THREE.Object3D {
   const S = SCREW;
   const foot = Y.screwFoot;
   const head0 = Y.head0;
@@ -209,6 +213,7 @@ function buildScrew({ materials }: PartBuildContext): THREE.Object3D {
     z0: foot,
     z1: runout,
     run: THREAD.d / 2 - THREAD.d3 / 2,
+    starts,
   });
   // The thread itself is the surface between the foot and the run-out (edge 1 of the profile is left out).
   const body = merge([revolve(lower, 72, (i) => i === 1), revolve(upper, 72), crossHoleBand(S.headR, S.holeR, zc, BAND)]);
@@ -328,21 +333,28 @@ function buildLever({ materials }: PartBuildContext): THREE.Object3D {
 // ------------------------------------------------------------------ Motion
 
 /** The screw and what turns with it: up and round. */
-const turning = (obj: THREE.Object3D, angle: number): void => {
-  const c = cycleAt(angle);
-  obj.position.z = c.lift;
-  obj.rotation.z = c.turn;
-};
+const turning =
+  (lead: number) =>
+  (obj: THREE.Object3D, angle: number): void => {
+    const c = cycleAt(angle, lead);
+    obj.position.z = c.lift;
+    obj.rotation.z = c.turn;
+  };
 
 /** The cap: up only – the load on it does not turn. */
-const climbing = (obj: THREE.Object3D, angle: number): void => {
-  obj.position.z = cycleAt(angle).lift;
-};
+const climbing =
+  (lead: number) =>
+  (obj: THREE.Object3D, angle: number): void => {
+    obj.position.z = cycleAt(angle, lead).lift;
+  };
 
 // ------------------------------------------------------------------ The parts
 
 export function makeParts(d: ScrewJack = D0): PartDef[] {
   const kN = (v: number): string => nb(v / 1000, 0);
+  const starts = d.cfg.starts;
+  const turn = turning(d.lead);
+  const climb = climbing(d.lead);
   return [
     {
       id: 'body',
@@ -368,7 +380,7 @@ export function makeParts(d: ScrewJack = D0): PartDef[] {
       id: 'nut',
       position: [0, 0, 0],
       explode: { offset: [0, 100, 0], order: 6 },
-      build: buildNut,
+      build: (c) => buildNut(c, starts),
       meta: {
         name: L(`Гайка Tr ${THREAD.d}×${THREAD.P}`, `Nut Tr ${THREAD.d}×${THREAD.P}`),
         label: L('Гайка', 'Nut'),
@@ -404,15 +416,15 @@ export function makeParts(d: ScrewJack = D0): PartDef[] {
       body: 'screw',
       position: [0, 0, 0],
       explode: { offset: [0, 0, 420], order: 4 },
-      build: buildScrew,
-      drive: turning,
+      build: (c) => buildScrew(c, starts),
+      drive: turn,
       meta: {
         name: L(`Винт Tr ${THREAD.d}×${THREAD.P}`, `Screw Tr ${THREAD.d}×${THREAD.P}`),
         label: L('Винт', 'Screw'),
         material: L(`Стомана C45+N, Re = ${SCREW_STEEL.Re} MPa`, `Steel C45+N, Re = ${SCREW_STEEL.Re} MPa`),
         func: L(
-          `Еднозаходна трапецовидна резба: ${THREAD.P} mm на оборот, ${nb(d.turns, 0)} оборота за ${LIFT} mm. Ъгълът на подема ${nb(d.phi, 2)}° е по-малък от ъгъла на триене ${nb(d.rho, 2)}° – винтът не слиза сам под товара. На горе е натиснат с ${kN(d.cfg.load)} kN и усукан с ${nb(d.thread.raise, 0)} N·m; при пълен ход стърчи като колона, затова се проверява и на изкълчване.`,
-          `A single-start trapezoidal thread: ${THREAD.P} mm a turn, ${d.turns.toFixed(0)} turns for ${LIFT} mm. The lead angle ${d.phi.toFixed(2)}° is smaller than the friction angle ${d.rho.toFixed(2)}° – the screw does not run down by itself under the load. It is pressed by ${kN(d.cfg.load)} kN and twisted by ${d.thread.raise.toFixed(0)} N·m; at full lift it stands up like a column, so it is checked for buckling as well.`,
+          `${starts === 1 ? 'Еднозаходна' : 'Двузаходна'} трапецовидна резба: ${d.lead} mm на оборот, ${nb(d.turns, 1)} оборота за ${LIFT} mm. ${d.selfLocking ? `Ъгълът на подема ${nb(d.phi, 2)}° е по-малък от ъгъла на триене ${nb(d.rho, 2)}° – винтът не слиза сам под товара.` : `Ъгълът на подема ${nb(d.phi, 2)}° е по-голям от ъгъла на триене ${nb(d.rho, 2)}° – пуснат, винтът слиза сам под товара.`} Отгоре е натиснат с ${kN(d.cfg.load)} kN и усукан с ${nb(d.thread.raise, 0)} N·m; при пълен ход стърчи като колона, затова се проверява и на изкълчване.`,
+          `A ${starts === 1 ? 'single' : 'two'}-start trapezoidal thread: ${d.lead} mm a turn, ${d.turns.toFixed(1)} turns for ${LIFT} mm. ${d.selfLocking ? `The lead angle ${d.phi.toFixed(2)}° is smaller than the friction angle ${d.rho.toFixed(2)}° – the screw does not run down by itself under the load.` : `The lead angle ${d.phi.toFixed(2)}° is larger than the friction angle ${d.rho.toFixed(2)}° – let go, the screw runs down by itself under the load.`} It is pressed by ${kN(d.cfg.load)} kN and twisted by ${d.thread.raise.toFixed(0)} N·m; at full lift it stands up like a column, so it is checked for buckling as well.`,
         ),
         dims: [
           { label: L('d / d₂ / d₃', 'd / d₂ / d₃'), value: `${THREAD.d} / ${THREAD.d2} / ${THREAD.d3} mm` },
@@ -427,7 +439,7 @@ export function makeParts(d: ScrewJack = D0): PartDef[] {
       explode: { offset: [0, 0, 370], order: 3 },
       approach: [0, 0, -140],
       build: buildStopWasher,
-      drive: turning,
+      drive: turn,
       meta: {
         name: L('Ограничителна шайба', 'Stop washer'),
         label: L('Шайба', 'Stop washer'),
@@ -446,7 +458,7 @@ export function makeParts(d: ScrewJack = D0): PartDef[] {
       explode: { offset: [0, 0, 350], order: 2 },
       approach: [0, 0, -170],
       build: buildStopScrew,
-      drive: turning,
+      drive: turn,
       meta: {
         name: L(`Винт M${STOP.screw.d}×${STOP.screw.L} с вътрешен шестостен`, `Socket head cap screw M${STOP.screw.d}×${STOP.screw.L}`),
         label: L('Винт на шайбата', 'Washer screw'),
@@ -464,18 +476,24 @@ export function makeParts(d: ScrewJack = D0): PartDef[] {
       position: [0, 0, 0],
       explode: { offset: [0, 0, 480], order: 4 },
       build: buildCap,
-      drive: climbing,
+      drive: climb,
       meta: {
         name: L('Опорна капачка', 'Load cap'),
         label: L('Капачка', 'Cap'),
         material: L('Стомана C45, закалена', 'Steel C45, hardened'),
-        func: L(
-          `Товарът стои на нея и не се върти – върти се главата на винта под нея. Затова пръстенът ѝ ø${2 * CAP.ringR} се трие по главата: ${nb(d.Tcollar, 0)} N·m от общо ${nb(d.Traise, 0)} N·m отиват там. Зъбите отгоре не дават на товара да се хлъзне.`,
-          `The load sits on it and does not turn – the head of the screw turns under it. So its ring ø${2 * CAP.ringR} rubs on the head: ${d.Tcollar.toFixed(0)} N·m of the ${d.Traise.toFixed(0)} N·m in all go there. The teeth on top keep the load from slipping.`,
-        ),
+        func:
+          d.cfg.collar === 'plain'
+            ? L(
+                `Товарът стои на нея и не се върти – върти се главата на винта под нея. Затова пръстенът ѝ ø${2 * CAP.ringR} се трие по главата: ${nb(d.Tcollar, 0)} N·m от общо ${nb(d.Traise, 0)} N·m отиват там. Зъбите отгоре не дават на товара да се хлъзне.`,
+                `The load sits on it and does not turn – the head of the screw turns under it. So its ring ø${2 * CAP.ringR} rubs on the head: ${d.Tcollar.toFixed(0)} N·m of the ${d.Traise.toFixed(0)} N·m in all go there. The teeth on top keep the load from slipping.`,
+              )
+            : L(
+                `Товарът стои на нея и не се върти. В лабораторията под нея е аксиален лагер ${BRG_51105.code} (на модела е показан обикновеният пръстен): триенето пада на ${nb(d.Tcollar, 1)} N·m от общо ${nb(d.Traise, 0)} N·m.`,
+                `The load sits on it and does not turn. In the lab a ${BRG_51105.code} thrust bearing sits under it (the model shows the plain ring): the friction drops to ${d.Tcollar.toFixed(1)} N·m of the ${d.Traise.toFixed(0)} N·m in all.`,
+              ),
         dims: [
           { label: L('Чашка / пръстен', 'Cup / ring'), value: `ø${2 * CAP.cupR} / ø${2 * CAP.ringR} × ø${2 * CAP.boreR}` },
-          { label: L('μ на пръстена', 'μ of the ring'), value: '0,12' },
+          { label: L('μ на пръстена', 'μ of the ring'), value: nb(MU_COLLAR, 2) },
         ],
       },
     },
@@ -485,7 +503,7 @@ export function makeParts(d: ScrewJack = D0): PartDef[] {
       position: [0, 0, 0],
       explode: { offset: [50, 0, 480], order: 5 },
       build: buildCapScrew,
-      drive: climbing,
+      drive: climb,
       meta: {
         name: L(`Застопоряващ винт M${CAP.screw.d}×${CAP.screw.L}`, `Grub screw M${CAP.screw.d}×${CAP.screw.L}`),
         label: L('Винт на капачката', 'Cap screw'),
@@ -504,14 +522,14 @@ export function makeParts(d: ScrewJack = D0): PartDef[] {
       explode: { offset: [300, 0, 420], order: 1 },
       approach: [420, 0, 0],
       build: buildLever,
-      drive: turning,
+      drive: turn,
       meta: {
         name: L('Лост', 'Lever'),
         label: L('Лост', 'Lever'),
         material: L('Калибрована стомана S235, ø22', 'Bright steel bar S235, ø22'),
         func: L(
-          `Ръката бута на ${ARM} mm от оста с ${nb(d.hand, 0)} N – колкото носи човек продължително. Огъващото напрежение в лоста до главата е ${nb(d.sigmaLever, 0)} MPa (S = ${nb(d.Slever, 1)}). По-дълъг лост – по-малка сила, но повече ход на ръката: работата е същата.`,
-          `The hand pushes ${ARM} mm from the axis with ${d.hand.toFixed(0)} N – about what a man can keep up. The bending stress in the lever at the head is ${d.sigmaLever.toFixed(0)} MPa (S = ${d.Slever.toFixed(1)}). A longer lever means less force but more travel of the hand: the work is the same.`,
+          `Ръката бута на ${ARM} mm от оста с ${nb(d.hand, 0)} N – ${d.handOk ? 'колкото носи човек продължително' : `повече от ${HAND_MAX} N, които човек носи продължително`}. Огъващото напрежение в лоста до главата е ${nb(d.sigmaLever, 0)} MPa (S = ${nb(d.Slever, 1)}). По-дълъг лост – по-малка сила, но повече ход на ръката: работата е същата.`,
+          `The hand pushes ${ARM} mm from the axis with ${d.hand.toFixed(0)} N – ${d.handOk ? 'about what a man can keep up' : `more than the ${HAND_MAX} N a man can keep up`}. The bending stress in the lever at the head is ${d.sigmaLever.toFixed(0)} MPa (S = ${d.Slever.toFixed(1)}). A longer lever means less force but more travel of the hand: the work is the same.`,
         ),
         dims: [{ label: L('Диаметър × дължина', 'Diameter × length'), value: `ø${2 * LEVER.r} × ${LEVER.L} mm` }],
       },

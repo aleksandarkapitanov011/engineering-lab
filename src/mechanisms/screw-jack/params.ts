@@ -140,13 +140,16 @@ export const CYCLE_TURNS = 2 * (CYCLE.up + CYCLE.hold);
 
 /**
  * Where the screw is at the model's input angle (rad; one turn of the input = one turn of the screw while it
- * moves): its angle about +y (rad, positive = raising for the right-hand thread) and its lift, mm.
+ * moves): its angle about +y (rad, positive = raising for the right-hand thread) and its lift, mm. A thread of a
+ * larger lead (two starts) climbs the same lift in fewer turns.
  */
-export function cycleAt(angle: number): { turn: number; lift: number } {
+export function cycleAt(angle: number, lead: number = THREAD.P): { turn: number; lift: number } {
+  const up = LIFT / lead;
+  const total = 2 * (up + CYCLE.hold);
   const n = angle / (2 * Math.PI);
-  const u = ((n % CYCLE_TURNS) + CYCLE_TURNS) % CYCLE_TURNS;
-  const t = u < CYCLE.up ? u : u < CYCLE.up + CYCLE.hold ? CYCLE.up : u < 2 * CYCLE.up + CYCLE.hold ? 2 * CYCLE.up + CYCLE.hold - u : 0;
-  return { turn: 2 * Math.PI * t, lift: t * THREAD.P };
+  const u = ((n % total) + total) % total;
+  const t = u < up ? u : u < up + CYCLE.hold ? up : u < 2 * up + CYCLE.hold ? 2 * up + CYCLE.hold - u : 0;
+  return { turn: 2 * Math.PI * t, lift: t * lead };
 }
 
 // ------------------------------------------------------------------ The design
@@ -161,9 +164,11 @@ export interface JackConfig {
   starts: number;
   /** Lift at which the screw is looked at, mm. */
   lift: number;
+  /** Where the hand pushes, mm from the axis (the lever is 550; a pipe over it reaches further). */
+  arm: number;
 }
 
-export const CFG0: JackConfig = { load: LOAD, muThread: MU_THREAD, collar: 'plain', starts: 1, lift: LIFT };
+export const CFG0: JackConfig = { load: LOAD, muThread: MU_THREAD, collar: 'plain', starts: 1, lift: LIFT, arm: ARM };
 
 /** Everything the jack does at a configuration: the torques, the hand force, the efficiency, the nut and the column. */
 export function screwJack(cfg: JackConfig) {
@@ -180,7 +185,7 @@ export function screwJack(cfg: JackConfig) {
   const Tcollar = plain ? collarTorque(F, MU_COLLAR, 2 * CAP.ringR, 2 * CAP.boreR) : (MU_BEARING * F * rCollar) / 1000;
   const Traise = thread.raise + Tcollar;
   const Tlower = thread.lower + Tcollar;
-  const hand = (1000 * Traise) / ARM;
+  const hand = (1000 * Traise) / cfg.arm;
   /** The whole jack: the work F·lead per turn over the work of the hand. */
   const eta = (F * lead) / (2 * Math.PI * Traise * 1000);
   const turns = cfg.lift / lead;
@@ -196,7 +201,7 @@ export function screwJack(cfg: JackConfig) {
   const free = Y.capTop + cfg.lift - (NUT.y0 + NUT.y1) / 2;
   const column = columnBuckling(free, t.d3, 2, E_STEEL, TETMAJER_LINE);
   // The lever: bent by the hand force at the face of the head.
-  const Mlever = (hand * (ARM - SCREW.headR)) / 1000;
+  const Mlever = (hand * (cfg.arm - SCREW.headR)) / 1000;
   const sigmaLever = (32 * Mlever * 1000) / (Math.PI * (2 * LEVER.r) ** 3);
   return {
     cfg,

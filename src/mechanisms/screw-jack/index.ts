@@ -12,7 +12,11 @@ import { lesson } from './lesson';
 import { drawings } from './drawings';
 import { coverSketch } from './coverSketch';
 import { screwJackPreview } from './preview';
-import { D0, LOAD, Y } from './params';
+import { createLab } from './lab';
+import { createForces } from './forces';
+import { createStress } from './stress';
+import { createOverload } from './overload';
+import { D0, Y, type ScrewJack } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -25,7 +29,9 @@ export const thumbnail = `<svg viewBox="0 0 120 80" aria-hidden="true">
   <path ${line} d="M70 13 H108"/>
 </svg>`;
 
-export const screwJack: Mechanism = {
+/** The jack for a design: the starts of the thread change the screw, the nut and the cycle; the rest the readouts. */
+export function mechanismFor(d: ScrewJack): Mechanism {
+  return {
   kind: 'mechanism',
   id: 'screw-jack',
   category: 'fasteners',
@@ -35,7 +41,7 @@ export const screwJack: Mechanism = {
     'A power screw with a trapezoidal thread: wedge, torque, self-locking, efficiency, nut pressure, buckling',
   ),
   thumbnail,
-  parts: makeParts(),
+  parts: makeParts(d),
   kinematics: {
     input: 'screw',
     output: 'screw',
@@ -43,10 +49,10 @@ export const screwJack: Mechanism = {
     links: [],
   },
   readouts: [
-    { label: L('F товар', 'F load'), value: () => `${fmt(LOAD / 1000, 0)} kN` },
-    { label: L('T момент', 'T torque'), value: () => `${fmt(D0.Traise, 1)} N·m` },
-    { label: L('F ръка', 'F hand'), value: () => `${fmt(D0.hand, 0)} N` },
-    { label: L('η крик', 'η jack'), value: () => `${fmt(100 * D0.eta, 1)} %` },
+    { label: L('F товар', 'F load'), value: () => `${fmt(d.cfg.load / 1000, 0)} kN` },
+    { label: L('T момент', 'T torque'), value: () => `${fmt(d.Traise, 1)} N·m` },
+    { label: L('F ръка', 'F hand'), value: () => `${fmt(d.hand, 0)} N` },
+    { label: L('η крик', 'η jack'), value: () => `${fmt(100 * d.eta, 1)} %` },
   ],
   assembly,
   drawings,
@@ -64,6 +70,15 @@ export const screwJack: Mechanism = {
   },
   section: { normal: [0, 0, -1], constant: 0 },
   maxInputRpm: 120,
+  forces: createForces(d),
+  stress: createStress(d),
+  overload: createOverload(d),
   coverSketch,
   preview: screwJackPreview,
+  };
+}
+
+export const screwJack: Mechanism = {
+  ...mechanismFor(D0),
+  lab: createLab(mechanismFor),
 };

@@ -541,7 +541,7 @@ efficiency 38.6 %, the jack 21.7 %; 25 turns for the lift; the nut 9.98 MPa (11 
 
 The body, the nut and its grub screw are static; the screw, the stop washer and its screw and the lever are on the
 body `screw` and turn and climb through a working cycle by `drive` hooks (`params.ts`: `cycleAt(angle)` – up the
-whole lift in 25 turns, a pause, down again; one turn of the input is one turn of the screw); the cap and its grub
+whole lift in 25 turns (12.5 with two starts), a pause, down again; one turn of the input is one turn of the screw); the cap and its grub
 screw climb without turning. Touching faces are drawn 0.05 mm apart so that the section shows no z-fighting. The
 assembly order: nut (pressed with a mandrel), its grub screw, the greased screw from the top, the stop washer and
 its screw from underneath, the cap, its grub screw backed off in the groove, the lever; the wrong tools are worked
@@ -552,8 +552,21 @@ and, with two starts, running down; the nut cut open with the flanks that carry 
 painted with their stresses at full lift; the screw climbing as a column beside the σ_k–λ curve), a lesson at three
 levels, 3 drawings (the assembly section at 1:2 with the head and cap at full lift in phantom and the parts list, the
 screw at 1:1 with a 5:1 detail of the thread profile, the calculation sheet with the efficiency and hand-force
-charts and the thread, torque, nut, screw, buckling and lever tables). The extra Model-tab tools come later, as
-with the other models.
+charts and the thread, torque, nut, screw, buckling and lever tables).
+
+The Model tab has four tools, all built from `mechanismFor(d)` in `index.ts`. The lab (`lab.ts`) sets the load, the
+friction of the thread (0.06–0.18), a plain ring or the 51105 bearing under the cap, one or two starts, the lift and
+where the hand pushes (up to 1.5 m, a pipe over the lever); two starts rebuild the screw and the nut with a thread of
+two helices (`helicalThread` with `starts`) and the cycle with the 12 mm lead. The forces (`forces.ts`, drawn on the
+jack wound down) show on the screw the load, the nut holding it up, the thread and the collar resisting the turn and
+the lever pushing the head round; on the lever the hand and the two edges of the cross hole (a beam on two supports:
+R₁ − R₂ = F_h, about ten times the hand); on the nut and the body the thread, the boss, the floor and its friction;
+going down they reverse. The stresses (`stress.ts`) paint the screw with σv (compression and torsion between the
+head and the nut, handed over through the nut, nothing below it), the nut with its flank pressure and the lever with
+its bending, at the pose the model stands in, with the σv along the screw and σ along the lever as plots. The
+overload (`overload.ts`): the nut reaches 10 MPa at 30.1 kN, one man can no longer turn it at 31.3 kN, the lever
+yields at 58.6 kN, the screw at 123.5 kN, it buckles at full lift at 138.6 kN, and the bronze flanks (Rp0,2 140 MPa,
+EN 1982) would be crushed only at 421 kN.
 
 ## Superbike – `superbike/`
 

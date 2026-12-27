@@ -5,7 +5,11 @@ import { checkMechanism } from '../src/core/quality';
 import { checkLesson, lessonAt } from '../src/core/education';
 import { GDT_NOTES } from '../src/ui/gdt';
 import { screwJack as screwJackModel } from '../src/mechanisms/screw-jack';
-import { BODY, CAP, CFG0, D0, LIFT, LIFT_STOP, NUT, NUT_Z, SCREW, STOP, THREAD, Y, screwJack } from '../src/mechanisms/screw-jack/params';
+import { BODY, CAP, CFG0, D0, LEVER, LIFT, LIFT_STOP, NUT, NUT_Z, SCREW, STOP, THREAD, Y, screwJack } from '../src/mechanisms/screw-jack/params';
+import { jackForces } from '../src/mechanisms/screw-jack/forces';
+import { failureLoads } from '../src/mechanisms/screw-jack/overload';
+
+const LEVER_R = LEVER.r;
 
 describe('screw jack: the design', () => {
   it('the thread of the brief: Tr 32 × 6, eleven threads in a 66 mm nut', () => {
@@ -94,5 +98,54 @@ describe('screw jack: the model', () => {
     expect(ex('eta-model').answer.value).toBeCloseTo(D0.eff.eta, 3);
     expect(ex('stress-model').answer.value).toBeCloseTo(D0.sigmaV, 1);
     expect(ex('buckling-model').answer.value).toBeCloseTo(D0.column.sigmaK, 0);
+  });
+});
+
+describe('screw jack: the Model-tab tools', () => {
+  it('the lever is a beam on the two edges of the hole: R1 − R2 = F_h, (R1 + R2)·r = F_h·a', () => {
+    const f = jackForces(D0, 1);
+    expect(f.R1 - f.R2).toBeCloseTo(f.hand, 6);
+    expect(((f.R1 + f.R2) * SCREW.headR) / 1000).toBeCloseTo((f.hand * CFG0.arm) / 1000, 6);
+    expect(f.Thand).toBeCloseTo(D0.Traise, 6);
+    // Going down with the self-locking thread the hand still pushes, but with the lowering torque.
+    expect(jackForces(D0, -1).Thand).toBeCloseTo(D0.Tlower, 6);
+  });
+  it('the forces drawn: the load on the cap and its supports balance', () => {
+    const r = screwJackModel.forces!.evaluate({ load: 30, sense: 1 }, 0);
+    const up = (g: string): number => r.arrows.filter((a) => a.group === g && a.dir[1] !== 0).reduce((s, a) => s + Math.sign(a.dir[1]) * a.magnitude, 0);
+    expect(up('screw')).toBeCloseTo(0, 6);
+    expect(r.arrows.every((a) => Number.isFinite(a.magnitude) && a.magnitude > 0)).toBe(true);
+    expect(r.checks.every((c) => c.safety >= c.required)).toBe(true);
+  });
+  it('the overload: the nut wears first, the screw yields before it buckles at full lift', () => {
+    const f = failureLoads(D0);
+    expect(f.nut).toBeGreaterThan(30);
+    expect(f.nut).toBeLessThan(f.hand);
+    expect(f.hand).toBeLessThan(f.lever);
+    expect(f.lever).toBeLessThan(f.screw);
+    expect(f.screw).toBeLessThan(f.buckling);
+    expect(f.buckling).toBeLessThan(f.flanks);
+    // The screw yields where σv reaches Re: σv grows in proportion to the load.
+    expect(f.screw).toBeCloseTo((30 * 305) / D0.sigmaV, 1);
+  });
+  it('the stress fields: nothing below the nut, the full core stress above it', () => {
+    const r = screwJackModel.stress!.evaluate({ load: 30 }, 0, { screw: 0 });
+    const screw = r.fields.find((f) => f.partId === 'screw')!;
+    expect(screw.stress([0, 0, NUT.y0 - 10])).toBe(0);
+    expect(screw.stress([THREAD.d3 / 2, 0, NUT.y1 + 1])).toBeCloseTo(D0.sigmaV, 1);
+    const lever = r.fields.find((f) => f.partId === 'lever')!;
+    // The surface of the lever at the face of the head carries σ of the design (the screw at rest: no turn).
+    expect(lever.stress([SCREW.headR, LEVER_R, Y.lever])).toBeCloseTo(D0.sigmaLever, 1);
+  });
+  it('the lab: every preset works it out and rebuilds the jack, two starts give way to a warning', () => {
+    const lab = screwJackModel.lab!;
+    for (const p of lab.presets) {
+      const r = lab.evaluate(p.values);
+      expect(r.mechanism.parts.length).toBe(screwJackModel.parts.length);
+      expect(r.values.every((v) => !/NaN|undefined|Infinity/.test(JSON.stringify(v)))).toBe(true);
+    }
+    const two = lab.evaluate(lab.presets.find((p) => p.values.starts === 2)!.values);
+    expect(two.warnings[0].level).toBe('error');
+    expect(lab.evaluate(lab.presets[0].values).warnings[0].level).toBe('ok');
   });
 });

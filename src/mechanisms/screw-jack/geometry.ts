@@ -64,15 +64,24 @@ export interface ThreadSpec {
   run: number;
   /** Samples per turn of the helix. */
   perTurn?: number;
+  /** Starts of the thread (1 by default): the lead is starts·P, the helices are P apart. */
+  starts?: number;
 }
 
 /**
- * A single-start right-hand helical thread: the axial tooth profile (flank, tip, flank, root) swept round the axis.
- * A point of the profile at axial offset s lies at z = s + P·θ/2π. External (a screw) when the tips are outside the
+ * A right-hand helical thread: the axial tooth profile (flank, tip, flank, root) swept round the axis. A point of
+ * the profile at axial offset s lies at z = s + P_h·θ/2π, P_h = n·P; a thread of n starts is n such helices P apart. External (a screw) when the tips are outside the
  * roots, internal (a nut) when they are inside. The corners of the profile are doubled so the indexed mesh keeps
  * hard edges at a small cost; the tips run out at both ends.
  */
-export function helicalThread(t: ThreadSpec): THREE.BufferGeometry {
+export function helicalThread(t: ThreadSpec & { lead?: number }): THREE.BufferGeometry {
+  const n = t.starts ?? 1;
+  if (n > 1) return merge(Array.from({ length: n }, (_, k) => helicalThread({ ...t, starts: 1, phase: t.phase + k * t.P, lead: n * t.P })));
+  return helix(t, t.lead ?? t.P);
+}
+
+/** One helix of a thread with the lead `lead`. */
+function helix(t: ThreadSpec & { lead?: number }, lead: number): THREE.BufferGeometry {
   const external = t.rTip > t.rRoot;
   const ta = Math.tan((t.halfAngleDeg * Math.PI) / 180);
   // Half-widths of the tooth at the tips and at the roots.
@@ -95,8 +104,8 @@ export function helicalThread(t: ThreadSpec): THREE.BufferGeometry {
     return external ? Math.min(r, lim) : Math.max(r, lim);
   };
   const perTurn = t.perTurn ?? 40;
-  const th0 = (2 * Math.PI * (t.z0 - t.phase - t.P)) / t.P;
-  const th1 = (2 * Math.PI * (t.z1 - t.phase + hR)) / t.P;
+  const th0 = (2 * Math.PI * (t.z0 - t.phase - t.P)) / lead;
+  const th1 = (2 * Math.PI * (t.z1 - t.phase + hR)) / lead;
   const rows = Math.ceil(((th1 - th0) / (2 * Math.PI)) * perTurn) + 1;
   const pos: number[] = [];
   for (let i = 0; i < rows; i++) {
@@ -104,7 +113,7 @@ export function helicalThread(t: ThreadSpec): THREE.BufferGeometry {
     const c = Math.cos(th);
     const s = Math.sin(th);
     for (const [ds, r0] of prof) {
-      const z = Math.max(t.z0, Math.min(t.z1, t.phase + ds + (t.P * th) / (2 * Math.PI)));
+      const z = Math.max(t.z0, Math.min(t.z1, t.phase + ds + (lead * th) / (2 * Math.PI)));
       const r = limit(z, r0);
       pos.push(r * c, r * s, z);
     }
