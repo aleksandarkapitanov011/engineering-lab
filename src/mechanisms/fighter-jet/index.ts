@@ -4,6 +4,7 @@ import type { Mechanism } from '../../core/types';
 import { fmt, lt } from '../../i18n';
 import type { MaterialKit } from '../../three/materials';
 import { packed } from '../../three/partsPack';
+import { jetCockpit } from '../jet-cockpit';
 import { jetEngine } from '../jet-engine';
 import { assembly } from './assembly';
 import { drawings } from './drawing';
@@ -24,6 +25,9 @@ const thumbnail = `<svg viewBox="0 0 120 80" aria-hidden="true" fill="none" stro
   <path d="M8 48 L36 40 C44 32 54 32 60 37 L92 38 L104 14 H112 L108 38 L114 44 L96 50 H48 L30 50 Z M56 44 L84 58 H94 L86 44"/>
   <circle cx="46" cy="63" r="4"/><circle cx="78" cy="65" r="5"/><path d="M46 50 V59 M78 56 V60"/>
 </svg>`;
+
+/** The jet from above: the way back from its engine or its cockpit. */
+const AIRCRAFT = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 13.6 9 21 15v2l-6.5-1.5.5 3.5 2 1.5h-4L12 19l-1 1.5H7L9 19l.5-3.5L3 17v-2l7.4-6Z"/></svg>`;
 
 /** Still picture of the jet (catalogue card, notebook cover): every part where it stands, what turns on its axis. */
 const picture = {
@@ -131,15 +135,25 @@ export const fighterJet: Mechanism = {
       { name: L('Жълт', 'Yellow'), hex: '#e6b000' },
     ],
   },
-  closer: {
-    mechanism: jetEngine,
-    label: L('Двигател', 'Engine'),
-    back: L('Самолет', 'Aircraft'),
-    startRpm: 14000,
-    // A fan seen from the front, and the jet from above.
-    icon: `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M12 9.8C11 7 12 5 14.5 3.6M13.9 10.9c2-2.2 4.2-2.3 6.6-1M14 13.1c3 .3 4.2 2.1 4.5 4.8M12 14.2c1 2.8 0 4.8-2.5 6.2M10.1 13.1c-2 2.2-4.2 2.3-6.6 1M10 10.9C7 10.6 5.8 8.8 5.5 6.1"/></svg>`,
-    backIcon: `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 13.6 9 21 15v2l-6.5-1.5.5 3.5 2 1.5h-4L12 19l-1 1.5H7L9 19l.5-3.5L3 17v-2l7.4-6Z"/></svg>`,
-  },
+  closer: [
+    {
+      mechanism: jetEngine,
+      label: L('Двигател', 'Engine'),
+      back: L('Самолет', 'Aircraft'),
+      startRpm: 14000,
+      // A fan seen from the front.
+      icon: `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><path d="M12 9.8C11 7 12 5 14.5 3.6M13.9 10.9c2-2.2 4.2-2.3 6.6-1M14 13.1c3 .3 4.2 2.1 4.5 4.8M12 14.2c1 2.8 0 4.8-2.5 6.2M10.1 13.1c-2 2.2-4.2 2.3-6.6 1M10 10.9C7 10.6 5.8 8.8 5.5 6.1"/></svg>`,
+      backIcon: AIRCRAFT,
+    },
+    {
+      mechanism: jetCockpit,
+      label: L('Кабина', 'Cockpit'),
+      back: L('Самолет', 'Aircraft'),
+      // The glass over the pilot, seen from the side.
+      icon: `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 15C5 8.5 9 6 13 6s6.5 3.5 8.5 9ZM2.5 15v3.5h19V15M14.5 6.2 13 15M7 15l1-3.5h2l.8 3.5"/></svg>`,
+      backIcon: AIRCRAFT,
+    },
+  ],
   toggles: [
     { id: 'skin', label: L('Обшивка', 'Skin'), parts: SKIN },
     { id: 'canopy', label: L('Стъкла', 'Canopy'), parts: CANOPY },

@@ -7,7 +7,7 @@
 import type * as THREE from 'three';
 import type { AppContext, TabSpec, TabView } from '../app/context';
 import { createLoadingScreen, type LoadingScreen } from '../app/loading';
-import type { CloseUpDef, CloseUpOverlay, FlowDef, FlowOverlay3D, FlowState, ForceGroup, ForcesDef, LabDef, LabResult, LabValue, LText, MeasureOverlay, Mechanism, PaintDef, MountingDef, MountingOverlay, MountingResult, PartDef, StressDef, StressPlot, StressResult } from '../core/types';
+import type { CloserDef, CloseUpDef, CloseUpOverlay, FlowDef, FlowOverlay3D, FlowState, ForceGroup, ForcesDef, LabDef, LabResult, LabValue, LText, MeasureOverlay, Mechanism, PaintDef, MountingDef, MountingOverlay, MountingResult, PartDef, StressDef, StressPlot, StressResult } from '../core/types';
 import { solveSpeeds } from '../core/kinematics';
 import { fmt, lt, t, tr } from '../i18n';
 import { Viewer, webglAvailable } from '../three/viewer';
@@ -706,17 +706,15 @@ interface Passage {
 /** `release` frees the 3D scene and nothing else: the next activate() builds it again as it was left. */
 type ModelView = TabView & { release(): void };
 
-/** The Model tab. A mechanism with a detailed model of an assembly has two views, of which one is alive at a time. */
+/** The Model tab. A mechanism with detailed models of its assemblies has a view for each; one is alive at a time. */
 function createModelTab(base: Mechanism, ctx: AppContext): TabView {
-  const closer = base.closer;
-  if (!closer) return createModelView(base, ctx);
+  if (!base.closer?.length) return createModelView(base, ctx);
   const el = h('section', null);
-  const part = closer.mechanism;
-  let ready = false; // the assembly's model is loaded
+  const loaded = new Set<CloserDef>(); // the assemblies whose models are here
   let active = false;
   let screen: LoadingScreen | null = null;
-  let detail: ModelView | null = null;
-  const whole = createModelView(base, ctx, { label: closer.label, icon: closer.icon, go: open });
+  const details = new Map<CloserDef, ModelView>();
+  const whole = createModelView(base, ctx, base.closer.map((c) => ({ label: c.label, icon: c.icon, go: () => open(c) })));
   whole.el.classList.add('tab-panel');
   el.append(whole.el);
   let shown = whole;
@@ -725,31 +723,33 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     screen?.el.remove();
     screen = null;
     shown = view;
-    whole.el.hidden = view !== whole;
-    if (detail) detail.el.hidden = view !== detail;
+    for (const v of [whole, ...details.values()]) v.el.hidden = v !== view;
     if (active) view.activate();
   }
-  function open(): void {
+  function open(closer: CloserDef): void {
     if (screen) return;
+    const part = closer.mechanism;
     whole.release();
     whole.el.hidden = true;
-    if (!detail) {
-      detail = createModelView(part, ctx, { label: closer!.back, icon: closer!.backIcon, go: back }, closer!.startRpm);
-      detail.el.classList.add('tab-panel');
-      detail.el.hidden = true;
-      el.append(detail.el);
+    let view = details.get(closer);
+    if (!view) {
+      view = createModelView(part, ctx, [{ label: closer.back, icon: closer.backIcon, go: back }], closer.startRpm);
+      view.el.classList.add('tab-panel');
+      view.el.hidden = true;
+      el.append(view.el);
+      details.set(closer, view);
     }
-    const view = detail;
-    if (ready || !part.preload) return show(view);
+    const detail = view;
+    if (loaded.has(closer) || !part.preload) return show(detail);
     const s = createLoadingScreen(part);
     screen = s;
     s.el.classList.add('tab-panel');
     el.append(s.el);
-    part.preload((loaded, total) => s.progress(loaded, total)).then(
+    part.preload((done, total) => s.progress(done, total)).then(
       () => {
-        ready = true;
+        loaded.add(closer);
         s.finish(() => {
-          if (screen === s) show(view);
+          if (screen === s) show(detail);
         });
       },
       () => {
@@ -758,7 +758,7 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     );
   }
   function back(): void {
-    detail?.release();
+    shown.release();
     show(whole);
   }
   return {
@@ -774,12 +774,12 @@ function createModelTab(base: Mechanism, ctx: AppContext): TabView {
     dispose() {
       screen = null;
       whole.dispose();
-      detail?.dispose();
+      for (const v of details.values()) v.dispose();
     },
   };
 }
 
-function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, startRpm = Math.round(base.maxInputRpm / 3)): ModelView {
+function createModelView(base: Mechanism, ctx: AppContext, passages: Passage[] = [], startRpm = Math.round(base.maxInputRpm / 3)): ModelView {
   const viewport = h('div', { class: 'viewport' });
   const el = h('section', { class: 'model-tab' }, viewport);
   const sheet = createSheet(el);
@@ -927,15 +927,13 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
   fsBtn.addEventListener('click', () => void (isLandscapeMode() ? exitLandscape() : enterLandscape()));
   // Cinematic: the model in the studio, turning slowly, with only "Explode" and "Exit" on screen.
   const cineBtn = h('button', { class: 'tool-btn cine-btn', 'aria-pressed': 'false' }, h('span', { class: 'tool-toggle-icon', html: icons.film }), h('span', null, t('cinematic')));
-  // Another view of the machine: one of its assemblies alone, or the whole machine again.
-  const passBtn = passage
-    ? h('button', { class: 'tool-btn cine-btn', onclick: passage.go }, h('span', { class: 'tool-toggle-icon', html: passage.icon }), h('span', null, lt(passage.label)))
-    : null;
+  // Other views of the machine: one of its assemblies alone, or the whole machine again.
+  const passBtns = passages.map((p) => h('button', { class: 'tool-btn cine-btn', onclick: p.go }, h('span', { class: 'tool-toggle-icon', html: p.icon }), h('span', null, lt(p.label))));
   const cineExplode = h('button', { class: 'cine-chip', 'aria-pressed': 'false' }, fromHTML(icons.explode), h('span', null, t('explode')));
   const cineExit = h('button', { class: 'cine-chip' }, fromHTML(icons.close), h('span', null, t('cineExit')));
   const cineBar = h('div', { class: 'cine-bar' }, cineExplode, cineExit);
   const cineBusy = h('div', { class: 'cine-busy', hidden: true }, h('span', { class: 'cine-busy-dot' }), h('span', null, t('cinematic')));
-  const toolCol = h('div', { class: 'tool-col' }, toolToggle, fsBtn, cineBtn, ...(passBtn ? [passBtn] : []), toolList);
+  const toolCol = h('div', { class: 'tool-col' }, toolToggle, fsBtn, cineBtn, ...passBtns, toolList);
   const setToolMenu = (on: boolean): void => {
     toolCol.classList.toggle('menu-open', on);
     toolToggle.setAttribute('aria-expanded', String(on));
@@ -1019,6 +1017,8 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
     ),
     readouts,
   );
+  // An assembly in which nothing turns (a cockpit) has no speed to set.
+  controlPanel.hidden = base.maxInputRpm === 0;
 
   const hint = h('div', { class: 'tap-hint' }, t('tapHint'));
   // Callout labels: the name of every part with an arrow to it (option in the tools).
@@ -1135,7 +1135,7 @@ function createModelView(base: Mechanism, ctx: AppContext, passage?: Passage, st
     const display = mech.inputDisplay ?? base.inputDisplay;
     rpmLabel.textContent = fmt(display ? Math.round(display.value(rpm)) : rpm);
     // The filled part of the speed track.
-    slider.style.setProperty('--p', `${((rpm / Number(slider.max)) * 100).toFixed(1)}%`);
+    slider.style.setProperty('--p', `${((rpm / (Number(slider.max) || 1)) * 100).toFixed(1)}%`);
     for (const { r, v, icon } of readoutEls) {
       v.textContent = r.value(speeds);
       const s = r.sign?.(shown) ?? 0;

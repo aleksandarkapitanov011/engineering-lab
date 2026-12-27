@@ -673,11 +673,11 @@ export interface Mechanism {
   /** Author of a model taken from elsewhere (e.g. a CC BY licence): shown with a link under “Licences” on the home screen. */
   credit?: { text: LText; href: string };
   /**
-   * A detailed model of one assembly of this machine (e.g. the engine of an aircraft): the Model tab shows a button
-   * that opens it alone, in the same tab and with the same tools, and one that leads back. It is a mechanism of its
-   * own, outside the catalogue; what it preloads is loaded only when it is opened.
+   * Detailed models of assemblies of this machine (e.g. the engine of an aircraft): for each the Model tab shows a
+   * button that opens it alone, in the same tab and with the same tools, and one that leads back. It is a mechanism of
+   * its own, outside the catalogue; what it preloads is loaded only when it is opened.
    */
-  closer?: CloserDef;
+  closer?: CloserDef[];
   /** Optional forces & strength check for the Model tab. */
   forces?: ForcesDef;
   id: string;
@@ -698,7 +698,7 @@ export interface Mechanism {
   camera: CameraSpec;
   /** Section plane: keeps points where normal·p + constant >= 0. */
   section: { normal: Vec3; constant: number };
-  /** Max input speed for the slider, rpm. */
+  /** Max input speed for the slider, rpm; 0: nothing turns, and the Model tab shows no speed. */
   maxInputRpm: number;
   /**
    * The slider's value shown in a quantity of the machine's own instead of the input's rpm (a vehicle's road

@@ -27,7 +27,7 @@
 | `toggles` | Buttons that hide groups of parts (e.g. fairings) |
 | `paint` | Colour panel that repaints the named materials |
 | `preload`, `loadingTips` | Download a model before building; tips while it loads |
-| `closer` | A detailed model of one assembly (e.g. an engine), opened by a button in the Model tab |
+| `closer` | Detailed models of assemblies (e.g. an engine, a cockpit), each opened by a button in the Model tab |
 | `credit` | Author of a model taken from elsewhere, with a link |
 | `pro`, `featured` | Paid entry; big card on the home screen |
 | `preview`, `cover`, `coverSketch` | Catalogue picture; notebook cover photo or hand-drawn sketch |

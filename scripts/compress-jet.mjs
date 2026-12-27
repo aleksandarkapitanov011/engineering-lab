@@ -1,6 +1,6 @@
 /**
  * Makes the fighter jet's 3D file for the app: assets-src/fighter_jet.glb (274 MB, not in the repository) →
- * public/models/fighter-jet.glb (about 2.5 MB).
+ * public/models/fighter-jet.glb (about 2.5 MB), and its cockpit in finer detail → public/models/jet-cockpit.glb.
  *   node scripts/compress-jet.mjs
  *
  * 1. Every mesh is taken apart into its connected bodies, moved into the app's frame (mm; x forward, y up, z to the
@@ -17,7 +17,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import sharp from 'sharp';
 import { statSync } from 'node:fs';
 
-const [src, out] = process.argv.slice(2).length ? process.argv.slice(2) : ['assets-src/fighter_jet.glb', 'public/models/fighter-jet.glb'];
+const [src = 'assets-src/fighter_jet.glb', out = 'public/models/fighter-jet.glb', cabin = 'public/models/jet-cockpit.glb'] = process.argv.slice(2);
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 
@@ -43,6 +43,38 @@ const SHADING = { fuselage: 2.2, intake: 2.2, wing: 2.2, slat: 1.5, stab: 2.5, f
 
 /** Screws and pins of the cockpit's instruments shorter than this (mm) are left out: nobody sees them. */
 const SCREW = { cockpit: 10, sight: 16 };
+
+/** The cockpit alone: how far a surface may move (mm). */
+const FINE = { canopy: 1, windscreen: 1, skin: 2, tub: 1, seat: 0.8, headrest: 0.8, handles: 0.6, booms: 0.5, sight: 0.8, stick: 0.5, throttle: 0.5, instruments: 0.5, display: 0.5, leftConsole: 0.5, rightConsole: 0.5 };
+/** The piece of the nose the cockpit is shown in: x from … to, and to both sides (params.ts of jet-cockpit has the same; a test compares). */
+const SECTION = [7050, 9540, 600];
+/** The part of the cockpit alone that a body belongs to; null: not in it. */
+function cabinPart(b) {
+  const [x, y, z] = [0, 1, 2].map((a) => (b.lo[a] + b.hi[a]) / 2);
+  const long = b.hi[0] - b.lo[0];
+  switch (b.part) {
+    case 'fuselage':
+    case 'sensor':
+      return b.lo[0] < SECTION[1] && b.hi[0] > SECTION[0] ? 'skin' : null;
+    case 'canopy':
+    case 'windscreen':
+    case 'sight':
+      return b.part;
+    case 'seat':
+      if (b.lo[1] > 2860 && b.tris > 130 && Math.abs(z) < 100) return 'headrest';
+      if (b.lo[0] > 8300 && b.hi[0] < 8400 && Math.abs(z) < 50) return 'handles';
+      return b.lo[1] > 2780 && Math.abs(z) > 190 ? 'booms' : 'seat';
+    case 'cockpit':
+      if (['Black', 'Material.002'].includes(b.material.getName())) return 'sight';
+      if (b.material.getName() === 'Wall' || long > 900 || b.tris <= 2) return 'tub';
+      if (x > 8650 && y > 2730 && z > 110 && z < 400) return 'display';
+      if (x > 8680) return 'instruments';
+      if (Math.abs(z) < 75 && x > 8490) return b.lo[1] > 2200 ? 'stick' : 'tub'; // (below it: its base and the housing in front)
+      if (z > 0) return 'rightConsole';
+      return x > 8160 && x < 8510 && y > 2420 && y < 2470 && z > -430 && (long > 300 || b.tris > 150) ? 'throttle' : 'leftConsole';
+  }
+  return null;
+}
 
 const dist = (c, [x, y]) => Math.hypot((c.lo[0] + c.hi[0]) / 2 - x, (c.lo[1] + c.hi[1]) / 2 - y);
 
@@ -177,6 +209,18 @@ for (const b of bodies) {
   b.tris = keep.length / 3;
 }
 
+// The deck behind the seat and the bulkhead under it are built in src/mechanisms/fighter-jet/deck.ts; here they are a
+// smooth sheet with the holes painted on. The box's sides stay.
+for (const b of bodies.filter((c) => c.material.getName() === 'Wall')) {
+  const keep = [];
+  for (let i = 0; i < b.t.length; i += 3) {
+    const t = [b.t[i], b.t[i + 1], b.t[i + 2]];
+    if (t.some((v) => b.pos[3 * v + 1] < 2900) && t.some((v) => b.pos[3 * v] < 7690)) keep.push(...t);
+  }
+  b.t = keep;
+  b.tris = keep.length / 3;
+}
+
 // Fasteners, aerials and static wicks: with the part whose surface is nearest.
 const near = bodies.filter((b) => b.part !== '?' && b.tris > 200);
 for (const c of bodies.filter((b) => b.part === '?')) {
@@ -191,82 +235,6 @@ for (const c of bodies.filter((b) => b.part === '?')) {
         c.part = b.part;
       }
     }
-  }
-}
-
-// ------------------------------------------------------------------------------------- One mesh per part and material
-const doc = new Document();
-const buffer = doc.createBuffer();
-const scene = doc.createScene();
-const materials = new Map();
-const materialOf = (m) => {
-  if (!materials.has(m)) materials.set(m, doc.createMaterial(m.getName()).setBaseColorFactor(m.getBaseColorFactor()).setAlphaMode(m.getAlphaMode()).setRoughnessFactor(m.getRoughnessFactor()).setMetallicFactor(m.getMetallicFactor()).setDoubleSided(true));
-  return materials.get(m);
-};
-const groups = new Map();
-for (const b of bodies) {
-  if (!b.part || Math.hypot(...b.hi.map((v, a) => v - b.lo[a])) < (SCREW[b.part] ?? 0)) continue;
-  if (PAIRED.has(b.part) && b.lo[2] + b.hi[2] < 0) continue; // the left one is the mirror image
-  const k = `${b.part}|${b.material.getName()}`;
-  if (!groups.has(k)) groups.set(k, []);
-  groups.get(k).push(b);
-}
-const nodes = new Map();
-const report = {};
-function add(part, material, pos, nor, uv, index) {
-  if (!nodes.has(part)) {
-    const node = doc.createNode(part).setMesh(doc.createMesh(part));
-    nodes.set(part, node);
-    scene.addChild(node);
-  }
-  const p = doc.createPrimitive().setMaterial(materialOf(material));
-  const accessor = (type, a) => doc.createAccessor().setType(type).setArray(a).setBuffer(buffer);
-  p.setAttribute('POSITION', accessor('VEC3', pos)).setAttribute('NORMAL', accessor('VEC3', nor)).setIndices(accessor('SCALAR', index));
-  if (material.getBaseColorTexture()) p.setAttribute('TEXCOORD_0', accessor('VEC2', uv));
-  nodes.get(part).getMesh().addPrimitive(p);
-  report[part] = (report[part] ?? 0) + index.length / 3;
-}
-for (const [k, list] of groups) {
-  const part = k.split('|')[0];
-  const pos = [];
-  const nor = [];
-  const uv = [];
-  const index = [];
-  const seen = new Map();
-  for (const b of list)
-    for (const i of b.t) {
-      const v = [b.pos[3 * i], b.pos[3 * i + 1], b.pos[3 * i + 2], b.nor[3 * i], b.nor[3 * i + 1], b.nor[3 * i + 2], b.uv?.[2 * i] ?? 0, b.uv?.[2 * i + 1] ?? 0];
-      const id = v.map((x, a) => Math.round(x * (a < 3 ? 100 : a < 6 ? 500 : 20000))).join();
-      let j = seen.get(id);
-      if (j === undefined) {
-        seen.set(id, (j = pos.length / 3));
-        pos.push(v[0], v[1], v[2]);
-        nor.push(v[3], v[4], v[5]);
-        uv.push(v[6], v[7]);
-      }
-      index.push(j);
-    }
-  const P = new Float32Array(pos);
-  const w = SHADING[part] ?? 0.5;
-  const [short] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(index), P, 3, new Float32Array(nor), 3, [w, w, w], null, 0, TOLERANCE[part] ?? 6, ['ErrorAbsolute', 'Prune']);
-  if (!short.length) continue;
-  // Only the corners still used.
-  const to = new Map();
-  const I = short.map((i) => to.get(i) ?? (to.set(i, to.size), to.size - 1));
-  const pick = (a, n) => {
-    const r = new Float32Array(to.size * n);
-    for (const [from, t] of to) for (let c = 0; c < n; c++) r[n * t + c] = a[n * from + c];
-    return r;
-  };
-  const [p2, n2, u2] = [pick(pos, 3), pick(nor, 3), pick(uv, 2)];
-  const { material } = list[0];
-  if (!PAIRED.has(part)) add(part, material, p2, n2, u2, I);
-  else {
-    add(`${part}R`, material, p2, n2, u2, I);
-    const flip = (a) => a.map((v, i) => (i % 3 === 2 ? -v : v));
-    const J = I.slice();
-    for (let i = 0; i < J.length; i += 3) [J[i + 1], J[i + 2]] = [I[i + 2], I[i + 1]];
-    add(`${part}L`, material, flip(p2), flip(n2), u2.slice(), J);
   }
 }
 
@@ -350,29 +318,148 @@ function paintOut(px, w, h) {
 const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const srgb = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
-await Promise.all(
-  [...materials].map(async ([from, to]) => {
-    const name = from.getName();
-    const size = SIZE[name] ?? 512;
-    const picture = async (tex, edit) => {
-      let img = sharp(Buffer.from(tex.getImage()), { limitInputPixels: false }).removeAlpha().resize(size, size, { fit: 'inside' });
-      if (edit) {
-        const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
-        img = sharp(Buffer.from(edit(data, info.width, info.height)), { raw: { width: info.width, height: info.height, channels: 3 } });
-      }
-      return img.webp({ quality: 84 }).toBuffer();
-    };
-    const texture = async (kind, tex, edit) => doc.createTexture(`${name}-${kind}`).setMimeType('image/webp').setImage(await picture(tex, edit));
-    if (from.getBaseColorTexture())
-      to.setBaseColorTexture(
-        await texture('colour', from.getBaseColorTexture(), !SKIN.includes(name) ? null : (px, w, h) => Uint8Array.from(paintOut(px, w, h), (v, i) => Math.round(255 * srgb(Math.min(1, linear(v / 255) / linear(TONE[i % 3] / 255)))))),
-      );
-    if (RELIEF.has(name) && from.getNormalTexture()) to.setNormalTexture(await texture('relief', from.getNormalTexture()));
-  }),
-);
-doc.createExtension(EXTTextureWebP).setRequired(true);
+/** The triangles of a body inside SECTION, cut where they cross its sides; the new corners are added to the body. */
+function clipped(b) {
+  const pos = Array.from(b.pos);
+  const nor = Array.from(b.nor);
+  const uv = Array.from(b.uv ?? []);
+  const between = (i, j, f) => {
+    for (const [a, n] of [[pos, 3], [nor, 3], [uv, 2]]) if (a.length) for (let c = 0; c < n; c++) a.push(a[n * i + c] + (a[n * j + c] - a[n * i + c]) * f);
+    return pos.length / 3 - 1;
+  };
+  const sides = [(i) => pos[3 * i] - SECTION[0], (i) => SECTION[1] - pos[3 * i], (i) => pos[3 * i + 2] + SECTION[2], (i) => SECTION[2] - pos[3 * i + 2]];
+  const out = [];
+  for (let i = 0; i < b.t.length; i += 3) {
+    let loop = [b.t[i], b.t[i + 1], b.t[i + 2]];
+    for (const inside of sides) {
+      const next = [];
+      loop.forEach((p, k) => {
+        const q = loop[(k + 1) % loop.length];
+        const [d, e] = [inside(p), inside(q)];
+        if (d >= 0) next.push(p);
+        if (d >= 0 !== e >= 0) next.push(between(p, q, d / (d - e)));
+      });
+      loop = next;
+    }
+    for (let k = 1; k + 1 < loop.length; k++) out.push(loop[0], loop[k], loop[k + 1]);
+  }
+  Object.assign(b, { pos, nor, uv: b.uv ? uv : b.uv });
+  return out;
+}
 
-await doc.transform(prune(), weld(), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
-await io.write(out, doc);
-console.table(report);
-console.log(`${Object.values(report).reduce((a, b) => a + b, 0)} triangles, ${nodes.size} parts, ${(statSync(out).size / 1e6).toFixed(2)} MB`);
+// ------------------------------------------------------------------------------------------------- Writing a file
+/** One mesh per part and material of the bodies, simplified, with their textures. */
+async function write(out, bodies, { tolerance, screw, sizes }) {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const scene = doc.createScene();
+  const materials = new Map();
+  const materialOf = (m) => {
+    if (!materials.has(m)) materials.set(m, doc.createMaterial(m.getName()).setBaseColorFactor(m.getBaseColorFactor()).setAlphaMode(m.getAlphaMode()).setRoughnessFactor(m.getRoughnessFactor()).setMetallicFactor(m.getMetallicFactor()).setDoubleSided(true));
+    return materials.get(m);
+  };
+  const groups = new Map();
+  for (const b of bodies) {
+    if (!b.part || Math.hypot(...b.hi.map((v, a) => v - b.lo[a])) < (screw[b.part] ?? 0)) continue;
+    if (PAIRED.has(b.part) && b.lo[2] + b.hi[2] < 0) continue; // the left one is the mirror image
+    const k = `${b.part}|${b.material.getName()}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(b);
+  }
+  const nodes = new Map();
+  const report = {};
+  function add(part, material, pos, nor, uv, index) {
+    if (!nodes.has(part)) {
+      const node = doc.createNode(part).setMesh(doc.createMesh(part));
+      nodes.set(part, node);
+      scene.addChild(node);
+    }
+    const p = doc.createPrimitive().setMaterial(materialOf(material));
+    const accessor = (type, a) => doc.createAccessor().setType(type).setArray(a).setBuffer(buffer);
+    p.setAttribute('POSITION', accessor('VEC3', pos)).setAttribute('NORMAL', accessor('VEC3', nor)).setIndices(accessor('SCALAR', index));
+    if (material.getBaseColorTexture()) p.setAttribute('TEXCOORD_0', accessor('VEC2', uv));
+    nodes.get(part).getMesh().addPrimitive(p);
+    report[part] = (report[part] ?? 0) + index.length / 3;
+  }
+  for (const [k, list] of groups) {
+    const part = k.split('|')[0];
+    const pos = [];
+    const nor = [];
+    const uv = [];
+    const index = [];
+    const seen = new Map();
+    for (const b of list)
+      for (const i of b.t) {
+        const v = [b.pos[3 * i], b.pos[3 * i + 1], b.pos[3 * i + 2], b.nor[3 * i], b.nor[3 * i + 1], b.nor[3 * i + 2], b.uv?.[2 * i] ?? 0, b.uv?.[2 * i + 1] ?? 0];
+        const id = v.map((x, a) => Math.round(x * (a < 3 ? 100 : a < 6 ? 500 : 20000))).join();
+        let j = seen.get(id);
+        if (j === undefined) {
+          seen.set(id, (j = pos.length / 3));
+          pos.push(v[0], v[1], v[2]);
+          nor.push(v[3], v[4], v[5]);
+          uv.push(v[6], v[7]);
+        }
+        index.push(j);
+      }
+    const P = new Float32Array(pos);
+    const w = SHADING[part] ?? 0.5;
+    const [short] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(index), P, 3, new Float32Array(nor), 3, [w, w, w], null, 0, tolerance[part] ?? 6, ['ErrorAbsolute', 'Prune']);
+    if (!short.length) continue;
+    // Only the corners still used.
+    const to = new Map();
+    const I = short.map((i) => to.get(i) ?? (to.set(i, to.size), to.size - 1));
+    const pick = (a, n) => {
+      const r = new Float32Array(to.size * n);
+      for (const [from, t] of to) for (let c = 0; c < n; c++) r[n * t + c] = a[n * from + c];
+      return r;
+    };
+    const [p2, n2, u2] = [pick(pos, 3), pick(nor, 3), pick(uv, 2)];
+    const { material } = list[0];
+    if (!PAIRED.has(part)) add(part, material, p2, n2, u2, I);
+    else {
+      add(`${part}R`, material, p2, n2, u2, I);
+      const flip = (a) => a.map((v, i) => (i % 3 === 2 ? -v : v));
+      const J = I.slice();
+      for (let i = 0; i < J.length; i += 3) [J[i + 1], J[i + 2]] = [I[i + 2], I[i + 1]];
+      add(`${part}L`, material, flip(p2), flip(n2), u2.slice(), J);
+    }
+  }
+
+  await Promise.all(
+    [...materials].map(async ([from, to]) => {
+      const name = from.getName();
+      const size = sizes[name] ?? 512;
+      const picture = async (tex, edit) => {
+        let img = sharp(Buffer.from(tex.getImage()), { limitInputPixels: false }).removeAlpha().resize(size, size, { fit: 'inside' });
+        if (edit) {
+          const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
+          img = sharp(Buffer.from(edit(data, info.width, info.height)), { raw: { width: info.width, height: info.height, channels: 3 } });
+        }
+        return img.webp({ quality: 84 }).toBuffer();
+      };
+      const texture = async (kind, tex, edit) => doc.createTexture(`${name}-${kind}`).setMimeType('image/webp').setImage(await picture(tex, edit));
+      if (from.getBaseColorTexture())
+        to.setBaseColorTexture(
+          await texture('colour', from.getBaseColorTexture(), !SKIN.includes(name) ? null : (px, w, h) => Uint8Array.from(paintOut(px, w, h), (v, i) => Math.round(255 * srgb(Math.min(1, linear(v / 255) / linear(TONE[i % 3] / 255)))))),
+        );
+      if (RELIEF.has(name) && from.getNormalTexture()) to.setNormalTexture(await texture('relief', from.getNormalTexture()));
+    }),
+  );
+  doc.createExtension(EXTTextureWebP).setRequired(true);
+
+  await doc.transform(prune(), weld(), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
+  await io.write(out, doc);
+  console.table(report);
+  console.log(`${Object.values(report).reduce((a, b) => a + b, 0)} triangles, ${nodes.size} parts, ${(statSync(out).size / 1e6).toFixed(2)} MB`);
+}
+
+await write(out, bodies, { tolerance: TOLERANCE, screw: SCREW, sizes: SIZE });
+
+// The cockpit alone (src/mechanisms/jet-cockpit): the same bodies, nearly as fine as in the source, in more parts.
+for (const b of bodies) b.part = cabinPart(b);
+for (const b of bodies) {
+  // The tub's shelves reach out to the skin of the wing roots, which is cut away here.
+  if (b.part === 'tub') b.t = b.t.filter((_, i) => [0, 1, 2].every((k) => Math.abs(b.pos[3 * b.t[i - (i % 3) + k] + 2]) < 590));
+  if (b.part === 'skin' || b.part === 'tub') b.t = clipped(b);
+}
+await write(cabin, bodies, { tolerance: FINE, screw: {}, sizes: { Cabin: 2048, Seat: 1024, 'ASP-17ML': 1024, Fuselage: 1024 } });

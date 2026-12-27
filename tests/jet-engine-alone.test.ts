@@ -13,7 +13,8 @@ import { ROWS, vanePlaces } from '../src/mechanisms/jet-engine/vanes';
 import { createMaterialKit } from '../src/three/materials';
 import { loosePieces } from './helpers/loosePieces';
 
-const engine = fighterJet.closer!.mechanism;
+const way = fighterJet.closer!.find((c) => c.mechanism.id === 'jet-engine')!;
+const engine = way.mechanism;
 const ctx = { materials: createMaterialKit() };
 const built = new Map(engine.parts.map((p) => [p.id, p.build(ctx)]));
 
@@ -22,9 +23,9 @@ describe('the engine on its own', () => {
     expect(getMechanism(engine.id)).toBeUndefined();
     expect(engine.preload).toBeDefined();
     expect(catalogue().filter((m) => m.kind === 'mechanism' && m.closer).map((m) => m.id)).toEqual(['fighter-jet']);
-    expect(fighterJet.closer!.startRpm).toBeLessThanOrEqual(engine.maxInputRpm);
+    expect(way.startRpm).toBeLessThanOrEqual(engine.maxInputRpm);
     // What the speed is set to when it opens is a speed at which the engine runs by itself.
-    const speeds = solveSpeeds(engine.kinematics, fighterJet.closer!.startRpm!);
+    const speeds = solveSpeeds(engine.kinematics, way.startRpm!);
     for (const r of engine.readouts) expect(r.value(speeds)).toMatch(/\d/);
   });
 

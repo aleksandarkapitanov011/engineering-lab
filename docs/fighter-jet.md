@@ -1,7 +1,7 @@
 # Fighter jet – roadmap and notes (`src/mechanisms/fighter-jet/`)
 
 The second complex model: a twin-engine jet with everything the [superbike](superbike.md) has. Stages 1 and 2
-are done, on the branch only. Tick a box in the commit that finishes it; when a stage is done, move its facts to the notes below the roadmap.
+are done and published by the owner's wish before the rest. Tick a box in the commit that finishes it; when a stage is done, move its facts to the notes below the roadmap.
 
 ## Rules for this model
 
@@ -40,7 +40,7 @@ Left and right sit in one mesh but are separate bodies, so they can be cut apart
 |---|---|
 | Drive: crank → gearbox → chain → wheel | Low- and high-pressure spools, accessory gearbox, for both engines |
 | Slider: road speed; readouts rpm, speed, gear | Slider: speed of the high-pressure spool; readouts low-pressure spool, thrust, turbine temperature |
-| 37 parts with descriptions | 131 parts: airframe, engines, electrics, fuel, hydraulics, air, what stands on the skin |
+| 37 parts with descriptions | 132 parts: airframe, engines, electrics, fuel, hydraulics, air, what stands on the skin |
 | Fairings / covers off | Skin off, engine covers off |
 | Section, exploded view, labels, cinematic, 10 colours | The same; section along one engine; neutral colours |
 | Motion: bump | Taxiing (wheels roll); touch-down: the legs take the load |
@@ -59,13 +59,13 @@ Left and right sit in one mesh but are separate bodies, so they can be cut apart
 
 ## Stages
 
-Stages 1–6 give a complete model with four tabs: the first pull request. Stages 7–10 do not depend on one another; each
+Stages 1–6 give a complete model with four tabs. The first pull request came after stage 2. Stages 7–10 do not depend on one another; each
 can be a pull request of its own. Size: S, M, L, XL against one another.
 
 ### 1. The jet in the app – M
 - [x] Light GLB from a script in the repository, insignia painted out, shading of the fins evened out
 - [x] `glb.ts`: frame (x forward, y up, z right), scale, cut into parts, left and right apart
-- [x] Pack, performance budget, credit, preview, cover, card; registered only on the branch until stage 6
+- [x] Pack, performance budget, credit, preview, cover, card; in the catalogue
 - [x] Skin off, colours, section, exploded view, labels
 - [x] A first general view, theory page, quiz and assembly order, so that all four tabs open
 - [x] Pictures of the new look shown to the owner, who then asked for stage 2
@@ -78,6 +78,8 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 
 - [x] A button that opens the engine alone in full detail (asked for by the owner after stage 2)
 - [x] The electrical system of the engine and of the aircraft (asked for by the owner after stage 2)
+- [x] The cockpit in detail, a cover with real holes behind the seat, and a button that opens the cockpit alone (asked for before
+      stage 3)
 - [x] Fuel, hydraulics, air and oxygen, auxiliary turbine, fire bottles, braking parachute, antennas (asked for before stage 3)
 
 ### 3. The motions – XL
@@ -101,7 +103,7 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
       afterburner; nozzle; supersonic intake
 - [ ] Systems: hydraulics; landing gear strut
 - [ ] Quiz with explanations
-- [ ] **First pull request**: all four tabs, both languages, offline, checked for collisions
+- [ ] **Pull request**: all four tabs complete, both languages, offline, checked for collisions
 
 ### 7. Forces – M
 - [ ] Take-off, climb, turn, landing: arrows on the jet, values and checks
@@ -259,7 +261,32 @@ the skin.
   of 24 % of its own colour).
 - **Built by us** (`cockpit.ts`): cushions and a harness with four straps and a round buckle, part of the seat; two pedals on
   an axle, part of the cockpit. Their shapes and sizes are assumed.
-- **Weight.** 2.94 MB to download (2.67 before), about 322,000 triangles in 412 meshes (303,000 in 404 before).
+- **Cover behind the seat** (`deck.ts`): the source has a smooth sheet with dots painted on. Ours has 14 mm holes over a dark
+  tray, raised frames, beads, quarter-turn fasteners, two handles, a rubber seal and a bulkhead below its front edge. It
+  follows the outline of the old sheet. The holes, the fasteners and what lies below are assumed.
+- **Weight.** 2.98 MB to download (2.67 before the cockpit), about 333,000 triangles in 417 meshes (303,000 in 404 before).
+
+### The cockpit alone (`src/mechanisms/jet-cockpit/`)
+
+The button "Cockpit" in the Model tab opens it, "Aircraft" leads back, as with the engine; `closer` is a list for that reason.
+
+| File | What it holds |
+|---|---|
+| `glb.ts` | the pieces from `jet-cockpit.glb`, which `compress-jet.mjs` writes along with the jet: the same bodies, simplified less |
+| `parts.ts` | 18 parts; cushions, harness, pedals and the cover come from `fighter-jet/cockpit.ts` and `deck.ts` |
+| `section.ts` | bulkheads that close the piece of the nose where it is cut out of the jet |
+| `motion.ts` | the canopy opens; stick and pedals move |
+
+- **No speed.** `maxInputRpm: 0` makes the Model tab leave out the speed panel.
+- **Cut.** `SECTION` in `section.ts` and in the script must agree; a test compares them. The bulkheads and their ribs exist only
+  for this view: the jet has nothing there.
+- **Assumed.** The canopy lifts 15 mm and swings back by 38°; the stick moves 10° and 8°, the pedals 12°.
+- **Weight.** 1.38 MB, downloaded when the button is first pressed; about 92,000 triangles in 42 meshes.
+- **Contacts.** The collision audit was read at rest and at several positions of both motions: what moves touches only what
+  carries it. Parts of the source model that stand in one another (panel, consoles, seat rails) are as in the source.
+
+After a change to the script, `cockpit.ts` or `deck.ts` bake `jet-cockpit` and `fighter-jet`; after one to `engineLooks.ts` also
+`jet-engine`.
 
 ## Risks
 

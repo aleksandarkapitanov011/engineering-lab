@@ -1,11 +1,13 @@
 /**
  * The jet's 3D model (CC BY 4.0, see CREDIT), loaded once. scripts/compress-jet.mjs has already cut it into our parts
- * and put it in our frame (mm); here each part gets its materials and the scale of the scene.
+ * and put it in our frame (mm); here each part gets its materials and the scale of the scene. The cockpit shown alone
+ * (../jet-cockpit) comes from a finer file of the same source.
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { PartBuildContext } from '../../core/types';
+import type { V3 } from './engineShapes';
 import { S } from './params';
 
 export const CREDIT = {
@@ -14,8 +16,6 @@ export const CREDIT = {
   license: 'CC BY 4.0',
   licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
 };
-
-const URL = `${import.meta.env.BASE_URL}models/fighter-jet.glb?v=${__MODELS_VERSION__}`;
 
 /** The painted skin: what the colour panel repaints. Its textures hold the pattern and the panel lines only. */
 export const PAINT = ['Fuselage', 'Air_intake', 'Wing', 'Flaps', 'Keel', 'Cockpit', 'Fasteners'];
@@ -58,11 +58,11 @@ function finish(src: THREE.MeshStandardMaterial): THREE.Material {
   return m;
 }
 
-/** The geometry in scene units with plain numbers (the file's are packed into small integers). */
-function plain(mesh: THREE.Mesh): THREE.BufferGeometry {
+/** The geometry in scene units with plain numbers (the file's are packed into small integers); `origin` (mm) goes to 0. */
+function plain(mesh: THREE.Mesh, scale: number, [x, y, z]: V3): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry();
   const src = mesh.geometry;
-  const m = new THREE.Matrix4().makeScale(S, S, S).multiply(mesh.matrixWorld);
+  const m = new THREE.Matrix4().makeScale(scale, scale, scale).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z)).multiply(mesh.matrixWorld);
   const normal = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
   const v = new THREE.Vector3();
   for (const name of ['position', 'normal', 'uv']) {
@@ -87,89 +87,105 @@ function plain(mesh: THREE.Mesh): THREE.BufferGeometry {
   return out;
 }
 
-let shapes: Map<string, { geometry: THREE.BufferGeometry; material: THREE.Material }[]> | null = null;
-let loading: Promise<void> | null = null;
-/** Who wants to hear how the download goes (several screens may wait for the same one). */
-const listeners = new Set<(loaded: number, total: number) => void>();
-
-/** Loads the model (once); `onProgress` hears the bytes so far and in all (0 when unknown). */
-export function loadJet(onProgress?: (loaded: number, total: number) => void): Promise<void> {
-  if (shapes) return Promise.resolve();
-  if (onProgress) listeners.add(onProgress);
-  loading ??= new GLTFLoader()
-    .setMeshoptDecoder(MeshoptDecoder)
-    .loadAsync(URL, (e) => listeners.forEach((f) => f(e.loaded, e.lengthComputable ? e.total : 0)))
-    .then((gltf) => {
-      gltf.scene.updateMatrixWorld(true);
-      const list: NonNullable<typeof shapes> = new Map();
-      const materials = new Map<THREE.Material, THREE.Material>();
-      for (const node of gltf.scene.children)
-        node.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          const src = mesh.material as THREE.MeshStandardMaterial;
-          if (!materials.has(src)) materials.set(src, finish(src));
-          list.set(node.name, [...(list.get(node.name) ?? []), { geometry: plain(mesh), material: materials.get(src)! }]);
-        });
-      shapes = list;
-    })
-    .catch((e) => {
-      loading = null;
-      throw e;
-    })
-    .finally(() => listeners.clear());
-  return loading;
+type Shapes = Map<string, { geometry: THREE.BufferGeometry; material: THREE.Material }[]>;
+export interface Source {
+  /** Loads the file (once); `onProgress` hears the bytes so far and in all (0 when unknown). */
+  load(onProgress?: (loaded: number, total: number) => void): Promise<void>;
+  /**
+   * One part of the model. A part that turns is given the middle of its axle (`axle`, mm): its shape is moved so that the
+   * axle passes through the group's own origin.
+   */
+  part(id: string, ctx: PartBuildContext, axle?: { x: number; y: number; z: number }): THREE.Group;
+  shapes(): Shapes | null;
+  /** A cut through a part of the model with the plane x, y or z = `value`: pieces of line [u1, v1, u2, v2], mm (u, v: z, y; x, z; x, y). */
+  cut(id: string, axis: 'x' | 'y' | 'z', value: number): number[][];
 }
-
-/**
- * One part of the model. A part that turns is given the middle of its axle (`axle`, mm): its shape is moved so that the
- * axle passes through the group's own origin.
- */
-export function jetPart(id: string, ctx: PartBuildContext, axle?: { x: number; y: number; z: number }): THREE.Group {
-  const list = shapes?.get(id);
-  if (!list) throw new Error(shapes ? `fighter jet: the model has no part ${id}` : 'fighter jet: not loaded (call loadJet first)');
-  const g = new THREE.Group();
-  // The assembly game's ghost kit hands out one shared material: show the ghost in it.
-  const steel = ctx.materials.steel();
-  const ghost = steel === ctx.materials.steel() ? steel : null;
-  for (const { geometry, material } of list) {
-    const m = new THREE.Mesh(geometry, ghost ?? material.clone());
-    m.name = `${id}:${material.name}`;
-    m.matrixAutoUpdate = false;
-    if (axle) m.matrix.makeTranslation(-axle.x * S, -axle.y * S, -axle.z * S);
-    g.add(m);
-  }
-  return g;
-}
-
-/** A cut through a part of the model with the plane x, y or z = `value`: pieces of line [u1, v1, u2, v2], mm (u, v: z, y; x, z; x, y). */
-const cuts = new Map<string, number[][]>();
-export function cut(id: string, axis: 'x' | 'y' | 'z', value: number): number[][] {
-  const key = `${id} ${axis} ${value}`;
-  const known = cuts.get(key);
-  if (known) return known;
-  const list = shapes?.get(id);
-  if (!list) throw new Error(`fighter jet: no shape to cut for ${id}`);
-  const [a, u, v] = { x: [0, 2, 1], y: [1, 0, 2], z: [2, 0, 1] }[axis];
-  const lines: number[][] = [];
-  for (const { geometry } of list) {
-    const p = geometry.attributes.position.array;
-    const index = geometry.index!.array;
-    for (let i = 0; i < index.length; i += 3) {
-      const corners = [0, 1, 2].map((k) => 3 * index[i + k]);
-      const d = corners.map((c) => p[c + a] / S - value);
-      const ends: number[] = [];
-      for (const [m, n] of [[0, 1], [1, 2], [2, 0]]) {
-        if (d[m] < 0 === d[n] < 0) continue;
-        const f = d[m] / (d[m] - d[n]);
-        for (const k of [u, v]) ends.push((p[corners[m] + k] + (p[corners[n] + k] - p[corners[m] + k]) * f) / S);
+export function source(file: string, scale: number, origin: V3 = [0, 0, 0]): Source {
+  const url = `${import.meta.env.BASE_URL}models/${file}?v=${__MODELS_VERSION__}`;
+  let shapes: Shapes | null = null;
+  let loading: Promise<void> | null = null;
+  /** Who wants to hear how the download goes (several screens may wait for the same one). */
+  const listeners = new Set<(loaded: number, total: number) => void>();
+  const cuts = new Map<string, number[][]>();
+  return {
+    shapes: () => shapes,
+    cut(id, axis, value) {
+      const key = `${id} ${axis} ${value}`;
+      const known = cuts.get(key);
+      if (known) return known;
+      const list = shapes?.get(id);
+      if (!list) throw new Error(`${file}: no shape to cut for ${id}`);
+      const [a, u, v] = { x: [0, 2, 1], y: [1, 0, 2], z: [2, 0, 1] }[axis];
+      const lines: number[][] = [];
+      for (const { geometry } of list) {
+        const p = geometry.attributes.position.array;
+        const index = geometry.index!.array;
+        const mm = (i: number, k: number): number => p[i + k] / scale + origin[k];
+        for (let i = 0; i < index.length; i += 3) {
+          const corners = [0, 1, 2].map((k) => 3 * index[i + k]);
+          const d = corners.map((c) => mm(c, a) - value);
+          const ends: number[] = [];
+          for (const [m, n] of [[0, 1], [1, 2], [2, 0]]) {
+            if (d[m] < 0 === d[n] < 0) continue;
+            const f = d[m] / (d[m] - d[n]);
+            for (const k of [u, v]) ends.push(mm(corners[m], k) + (mm(corners[n], k) - mm(corners[m], k)) * f);
+          }
+          if (ends.length === 4) lines.push(ends);
+        }
       }
-      if (ends.length === 4) lines.push(ends);
-    }
-  }
-  cuts.set(key, lines);
-  return lines;
+      cuts.set(key, lines);
+      return lines;
+    },
+    load(onProgress) {
+      if (shapes) return Promise.resolve();
+      if (onProgress) listeners.add(onProgress);
+      loading ??= new GLTFLoader()
+        .setMeshoptDecoder(MeshoptDecoder)
+        .loadAsync(url, (e) => listeners.forEach((f) => f(e.loaded, e.lengthComputable ? e.total : 0)))
+        .then((gltf) => {
+          gltf.scene.updateMatrixWorld(true);
+          const list: Shapes = new Map();
+          const materials = new Map<THREE.Material, THREE.Material>();
+          for (const node of gltf.scene.children)
+            node.traverse((o) => {
+              const mesh = o as THREE.Mesh;
+              if (!mesh.isMesh) return;
+              const src = mesh.material as THREE.MeshStandardMaterial;
+              if (!materials.has(src)) materials.set(src, finish(src));
+              list.set(node.name, [...(list.get(node.name) ?? []), { geometry: plain(mesh, scale, origin), material: materials.get(src)! }]);
+            });
+          shapes = list;
+        })
+        .catch((e) => {
+          loading = null;
+          throw e;
+        })
+        .finally(() => listeners.clear());
+      return loading;
+    },
+    part(id, ctx, axle) {
+      const list = shapes?.get(id);
+      if (!list) throw new Error(shapes ? `${file}: the model has no part ${id}` : `${file}: not loaded yet`);
+      const g = new THREE.Group();
+      // The assembly game's ghost kit hands out one shared material: show the ghost in it.
+      const steel = ctx.materials.steel();
+      const ghost = steel === ctx.materials.steel() ? steel : null;
+      for (const { geometry, material } of list) {
+        const m = new THREE.Mesh(geometry, ghost ?? material.clone());
+        m.name = `${id}:${material.name}`;
+        m.matrixAutoUpdate = false;
+        if (axle) m.matrix.makeTranslation((origin[0] - axle.x) * scale, (origin[1] - axle.y) * scale, (origin[2] - axle.z) * scale);
+        g.add(m);
+      }
+      return g;
+    },
+  };
 }
+
+const jet = source('fighter-jet.glb', S);
+export const loadJet = jet.load;
+export const jetPart = jet.part;
+export const cut = jet.cut;
 
 /** How far the first line of a cut is from the point (u, v) in the direction (du, dv); Infinity when there is none. */
 export function reach(lines: number[][], u: number, v: number, du: number, dv: number): number {

@@ -5,6 +5,7 @@ import { ANNULI, BODIES, FRONT, TEETH, bearings, bearingSpin, duct, enginePart, 
 import { cushions, pedals } from './cockpit';
 import { DESIGN, DRY, N1_MAX, N2_MAX, REHEAT } from './cycle';
 import { electricParts } from './electrics';
+import { HOLE, HOLES, rearDeck } from './deck';
 import { mesher, type Piece } from './engineLooks';
 import { jetPart } from './glb';
 import { ON_SKIN, systemParts } from './systems';
@@ -31,7 +32,7 @@ function part(id: string, data: PartMeta, offset: [number, number, number], orde
   return { id, meta: data, build: (c: PartBuildContext) => jetPart(id, c), position: [0, 0, 0], explode: { offset: sc(...offset), order }, ...more };
 }
 
-const meshes = mesher(S);
+const meshes = mesher(S, new Set(['rearDeck']));
 /** A part of the source model with something built added to it. */
 const withMore = (id: string, shape: () => Piece): Partial<PartDef> => ({ build: (c) => jetPart(id, c).add(...meshes(c, id, shape)) });
 
@@ -112,6 +113,14 @@ function engineParts(): PartDef[] {
   ];
 }
 
+/** The cover behind the seat, in the jet and in the cockpit shown alone. */
+export const REAR_DECK: PartMeta = meta(
+  ['Капак зад креслото', 'Cover behind the seat'],
+  ['Алуминиева сплав, гумено уплътнение', 'Aluminium alloy, rubber seal'],
+  ['Покрива електрониката зад пилота. През отворите излиза топлият въздух, а мрежата под тях спира паднали предмети. Винтовете се отключват с четвърт оборот, за да се стига бързо до уредите.', 'Covers the electronics behind the pilot. The holes let the warm air out, and the mesh under them stops dropped objects. The screws open with a quarter turn, so that the units are reached quickly.'],
+  [['Отвори', 'Holes', `${HOLES} × Ø ${2 * HOLE} mm`]],
+);
+
 export function makeParts(): PartDef[] {
   return [
     part(
@@ -132,6 +141,7 @@ export function makeParts(): PartDef[] {
     part('seat', meta(['Катапултно кресло', 'Ejection seat'], ['Алуминиева сплав, ремъци, възглавница', 'Aluminium alloy, straps, cushion'], ['Държи пилота в полет, а при авария го изстрелва нагоре с ракетен двигател, стабилизира се и отваря парашута.', 'Holds the pilot in flight; in an emergency a rocket fires it upwards, it steadies itself and opens the parachute.']), [0, 1300, 0], 2, withMore('seat', cushions)),
     part('sight', meta(['Прицелна глава', 'Head-up display'], ['Стъкло, алуминиева сплав', 'Glass, aluminium alloy'], ['Показва скоростта, височината и хоризонта върху прозрачно стъкло пред пилота, за да не сваля поглед към таблото.', 'Shows speed, height and horizon on a clear glass in front of the pilot, who need not look down at the panel.']), [700, 1000, 0], 2),
     part('cockpit', meta(['Кабина', 'Cockpit'], ['Алуминиева сплав, прибори', 'Aluminium alloy, instruments'], ['Херметична вана с таблото, лоста, педалите и лостовете за газта. Оттук тръгват командите към кормилата и двигателите.', 'A pressurised tub with the panel, the stick, the pedals and the throttles. The commands to the control surfaces and the engines start here.']), [0, 700, 0], 3, { ...withMore('cockpit', pedals), fixed: true }),
+    part('rearDeck', REAR_DECK, [-300, 900, 0], 3, { build: (c) => new THREE.Group().add(...meshes(c, 'rearDeck', () => rearDeck(false))) }),
     ...pair('wing', 'n', ['крило', 'wing'], ALU, ['Дава подемната сила: въздухът над него тече по-бързо и налягането там е по-ниско, отколкото отдолу. Стреловидно е, за да дойде ударната вълна по-късно, при по-висока скорост. Вътре е резервоар.', 'Gives the lift: the air above it runs faster and its pressure is lower than below. It is swept back so that the shock wave comes later, at a higher speed. There is a fuel tank inside.'], [0, 0, 2200], 4, [['Разпереност на самолета', 'Span of the jet', m(SPAN)]], { fixed: true }),
     ...pair('slat', 'm', ['предкрилник', 'slat'], ALU, ['Излиза напред и надолу при ниска скорост и голям ъгъл. Така потокът не се откъсва от крилото и самолетът излита и каца по-бавно.', 'Moves forward and down at low speed and high angle. The flow then stays on the wing, and the jet can take off and land more slowly.'], [900, 0, 2900], 3),
     ...pair('flap', 'f', ['задкрилка', 'flap'], ALU, ['Спуска се при излитане и кацане: крилото става по-извито и дава повече подемна сила при ниска скорост, но и повече съпротивление.', 'Goes down for take-off and landing: the wing becomes more curved and gives more lift at low speed, and more drag too.'], [-1100, 0, 2200], 3),

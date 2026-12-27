@@ -18,7 +18,7 @@ import { onPicture, pictureReady } from '../src/three/pictures';
 /** A mechanism of the catalogue, or the detailed model that one of them opens. */
 const packedMechanism = (id: string): Mechanism =>
   catalogue()
-    .flatMap((m) => (m.kind === 'mechanism' ? [m, ...(m.closer ? [m.closer.mechanism] : [])] : []))
+    .flatMap((m) => (m.kind === 'mechanism' ? [m, ...(m.closer ?? []).map((c) => c.mechanism)] : []))
     .find((m) => m.id === id)!;
 const noPicture = (): never => {
   throw new Error('no textures here');
