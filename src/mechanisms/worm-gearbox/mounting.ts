@@ -232,8 +232,8 @@ export function createMounting(d: WormDrive): MountingDef {
         warnings.push({
           level: 'error',
           text: L(
-            'Коничните лагери на червяка са стегнати с предварителен натяг 0,05 mm: при работа валът се затопля и удължава повече от корпуса, натягът расте, лагерите прегряват и се заклинват. Червякът се монтира с малка хлабина (0,02–0,05 mm), измерена с индикатор.',
-            'The tapered bearings of the worm are set with a preload of 0.05 mm: running, the shaft warms and grows more than the housing, the preload rises, the bearings overheat and seize. The worm is mounted with a small play (0.02–0.05 mm), measured with a dial indicator.',
+            'Коничните лагери на червяка са стегнати с предварителен натяг 0,05 mm: при работа вътрешните пръстени се затоплят повече от външните и растат, натягът расте, лагерите прегряват и се заклинват. Червякът се монтира с малка хлабина (0,02–0,05 mm), измерена с индикатор.',
+            'The tapered bearings of the worm are set with a preload of 0.05 mm: running, the inner rings get warmer than the cups and grow, the preload rises, the bearings overheat and seize. The worm is mounted with a small play (0.02–0.05 mm), measured with a dial indicator.',
           ),
         });
       if (play > 0.1)

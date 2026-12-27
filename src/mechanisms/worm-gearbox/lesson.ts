@@ -600,7 +600,7 @@ export const lesson: LessonDef = {
       q: L('Индикаторът показва 0,00 mm осова хлабина на червяка. Какво се прави?', 'The dial indicator shows 0.00 mm of end play of the worm. What is done?'),
       options: [L('Слага се подложка под капака откъм вентилатора', 'A shim goes under the cap at the fan end'), L('Нищо – колкото по-малко, толкова по-добре', 'Nothing – the less the better'), L('Сменят се лагерите', 'The bearings are replaced')],
       correct: 0,
-      explain: L('При работа валът и вътрешните пръстени се затоплят и растат – нулата става натяг и лагерите прегряват. Целта е 0,02–0,05 mm.', 'Running, the shaft and the inner rings warm and grow – zero becomes a preload and the bearings overheat. The target is 0.02–0.05 mm.'),
+      explain: L('При работа вътрешните пръстени се затоплят повече от външните и растат – нулата става натяг и лагерите прегряват. Целта е 0,02–0,05 mm.', 'Running, the inner rings get warmer than the cups and grow – zero becomes a preload and the bearings overheat. The target is 0.02–0.05 mm.'),
     },
     {
       level: 'engineer',

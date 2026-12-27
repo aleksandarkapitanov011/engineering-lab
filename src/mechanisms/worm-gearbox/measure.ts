@@ -6,7 +6,8 @@
  * the 30208 – and is checked again after the cap bolts are tightened.
  *
  * The target is a small play, 0.02–0.05 mm (estimated, as the catalogues advise for a pair of tapered bearings
- * on a shaft that warms in running): none or a preload, and the bearings run hot as the shaft grows; too much,
+ * that warm in running): none or a preload, and the bearings run hot as their inner rings, warmer than the cups,
+ * grow and close the play – with the pairs back to back, the worm growing longer opens it only a little; too much,
  * and the worm knocks at every reversal and the output has a dead travel.
  */
 import * as THREE from 'three';
@@ -104,13 +105,13 @@ export function createMeasure(): MeasureDef {
     const dead = ((play / R2) * 180) / Math.PI;
     if (v === 'ok')
       return L(
-        `${n2(play)} mm: в границите ${n2(PLAY.min)}–${n2(PLAY.max)} mm. Лагерите имат място да се разширят, когато валът се затопли, а изходящият вал има само ${n2(dead)}° мъртъв ход от хлабината. Капакът остава така.`,
-        `${e2(play)} mm: within ${e2(PLAY.min)}–${e2(PLAY.max)} mm. The bearings have room to grow when the shaft warms, and the output shaft has only ${e2(dead)}° of dead travel from the play. The cap stays as it is.`,
+        `${n2(play)} mm: в границите ${n2(PLAY.min)}–${n2(PLAY.max)} mm. Лагерите имат място да се разширят, когато вътрешните им пръстени се затоплят, а изходящият вал има само ${n2(dead)}° мъртъв ход от хлабината. Капакът остава така.`,
+        `${e2(play)} mm: within ${e2(PLAY.min)}–${e2(PLAY.max)} mm. The bearings have room to grow when their inner rings warm, and the output shaft has only ${e2(dead)}° of dead travel from the play. The cap stays as it is.`,
       );
     if (v === 'tight')
       return L(
-        `${n2(play)} mm: ${play === 0 ? 'няма хлабина – лагерите може и да са натегнати' : 'твърде малко'}. При работа червякът се затопля и удължава повече от корпуса, натягът расте и лагерите прегряват. Под капака при вентилатора се добавя ${shims === 1 ? 'една подложка' : `${shims} подложки`} от ${n2(SHIM)} mm и се мери отново.`,
-        `${e2(play)} mm: ${play === 0 ? 'no play – the bearings may even be preloaded' : 'too little'}. Running, the worm warms and grows more than the housing, the preload rises and the bearings overheat. ${shims === 1 ? 'One shim' : `${shims} shims`} of ${e2(SHIM)} mm go under the cap at the fan end, and it is measured again.`,
+        `${n2(play)} mm: ${play === 0 ? 'няма хлабина – лагерите може и да са натегнати' : 'твърде малко'}. При работа вътрешните пръстени се затоплят повече от външните и растат, натягът расте и лагерите прегряват. Под капака при вентилатора се добавя ${shims === 1 ? 'една подложка' : `${shims} подложки`} от ${n2(SHIM)} mm и се мери отново.`,
+        `${e2(play)} mm: ${play === 0 ? 'no play – the bearings may even be preloaded' : 'too little'}. Running, the inner rings get warmer than the cups and grow, the preload rises and the bearings overheat. ${shims === 1 ? 'One shim' : `${shims} shims`} of ${e2(SHIM)} mm go under the cap at the fan end, and it is measured again.`,
       );
     return L(
       `${n2(play)} mm: твърде много. При всяка смяна на посоката червякът се премества с хлабината и удря лагера, а изходът се завърта на ${n2(dead)}° без да е задвижен. Изваждат се ${shims === 1 ? 'една подложка' : `${shims} подложки`} от ${n2(SHIM)} mm под капака при вентилатора.`,
@@ -120,8 +121,8 @@ export function createMeasure(): MeasureDef {
   return {
     title: L('Измерване на осовата хлабина на червяка', 'Measuring the end play of the worm'),
     intro: L(
-      `Капакът на вентилатора се сваля, на корпуса се слага индикаторен часовник (0,01 mm) на магнитна стойка, с опипвача на края на червяка. Червякът се натиска силно навън и навътре (колелото се завърта леко насам-натам, за да се освободят зъбите) – ходът на стрелката е хлабината. Целта е малка хлабина, ${n2(PLAY.min)}–${n2(PLAY.max)} mm: лагерите трябва да имат място, когато валът се затопли, но червякът не бива да тропа при смяна на посоката. Хлабината се настройва с подложките под капака на лагера 30208 при вентилатора. Ходът на опипвача е показан 100 пъти по-голям.`,
-      `The fan cowl comes off and a dial indicator (0.01 mm) goes on the housing on a magnetic stand, its plunger on the end of the worm. The worm is pushed hard outwards and inwards (the wheel turned slightly each way to free the teeth) – the travel of the needle is the play. The target is a small play, ${e2(PLAY.min)}–${e2(PLAY.max)} mm: the bearings need room when the shaft warms, but the worm must not knock at a reversal. The play is set with the shims under the cap of the 30208 at the fan end. The plunger travel is shown 100 times larger.`,
+      `Капакът на вентилатора се сваля, на корпуса се слага индикаторен часовник (0,01 mm) на магнитна стойка, с опипвача на края на червяка. Червякът се натиска силно навън и навътре (колелото се завърта леко насам-натам, за да се освободят зъбите) – ходът на стрелката е хлабината. Целта е малка хлабина, ${n2(PLAY.min)}–${n2(PLAY.max)} mm: лагерите трябва да имат място, когато вътрешните им пръстени се затоплят, но червякът не бива да тропа при смяна на посоката. Хлабината се настройва с подложките под капака на лагера 30208 при вентилатора. Ходът на опипвача е показан 100 пъти по-голям.`,
+      `The fan cowl comes off and a dial indicator (0.01 mm) goes on the housing on a magnetic stand, its plunger on the end of the worm. The worm is pushed hard outwards and inwards (the wheel turned slightly each way to free the teeth) – the travel of the needle is the play. The target is a small play, ${e2(PLAY.min)}–${e2(PLAY.max)} mm: the bearings need room when their inner rings warm, but the worm must not knock at a reversal. The play is set with the shims under the cap of the 30208 at the fan end. The plunger travel is shown 100 times larger.`,
     ),
     quantity: L('Осова хлабина на червяка', 'End play of the worm'),
     piece: L('Монтаж', 'Assembly'),
