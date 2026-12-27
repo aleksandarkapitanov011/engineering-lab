@@ -11,6 +11,7 @@ import { PIVOT, rearCaliper, swingarmArms } from './swingarm';
 import { frontBrakes, frontHub } from './brakes';
 import { rearLineArm, rearMaster, splitPedal } from './rearBrake';
 import { gearSensorHarness } from './wiring';
+import { harness } from './harness';
 import { gearCase } from './gearCase';
 import { airbox } from './airbox';
 import { fuelRails } from './fuelRail';
@@ -322,6 +323,21 @@ export function makeParts(): PartDef[] {
       },
       position: [0, 0, 0],
       explode: { offset: sc(-190, -530, 50), order: 2 },
+    },
+    {
+      id: 'wiring',
+      meta: meta(
+        ['Окабеляване', 'Wiring'],
+        ['Медни жила в пластмасова изолация, месингови накрайници', 'Copper cores in plastic insulation, brass connectors'],
+        [
+          'Акумулаторът и предпазителите са под седалката. Отдясно е компютърът на двигателя: той чете датчиците и решава кога да даде искра и колко гориво да впръска. Отляво регулаторът прави от тока на генератора прав ток за зареждане; ребрата го охлаждат. Оранжевите кабели носят тока, сините – сигналите, черните затварят веригата. Кабелите към ръкохватките и датчиците на колелата имат хлабина: огъват се при завиване и при работа на окачването.',
+          'The battery and the fuses are under the seat. On the right is the engine computer: it reads the sensors and decides when to spark and how much fuel to inject. On the left the regulator turns the generator’s current into direct current for charging; its fins cool it. The orange cables carry the power, the blue ones the signals, the black ones close the circuit. The leads to the grips and to the wheel sensors have some slack: they bend as the bars turn and the suspension works.',
+        ],
+        [['Напрежение', 'Voltage', '12 V']],
+      ),
+      build: (c) => harness(c.materials),
+      position: [0, 0, 0],
+      explode: { offset: sc(0, 1050, 0), order: 2 },
     },
     {
       id: 'tank',

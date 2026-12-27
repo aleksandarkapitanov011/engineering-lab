@@ -41,11 +41,11 @@ Bodies `crank`, `idler`, `main`, `cs`, `wheelR`, `wheelF`. Links: crank → idle
 cs → wheelR (internal, 15/41), wheelR → wheelF (internal, ratio of rolling radii). The animation runs ×30
 slower, with a switch to real speed. `shift` in `params.ts` carries the current gear for the dash and readouts.
 
-## Parts – `parts.ts` (37)
+## Parts – `parts.ts` (38)
 
 frame, engine, crankshaft, pistons, cylinders, valvetrain, idler, clutch, mainshaft, countershaft, shifter,
 sprocketF, radiator, exhaust, swingarm, shock, wheelR, brakeR, sprocketR, chain, sprocketCover, chainGuard,
-chainFin, fork, wheelF, brakeF, fender, bars, rearsets, tank, seat, tail, nose, screen, sideL, sideR, belly.
+chainFin, fork, wheelF, brakeF, fender, bars, rearsets, wiring, tank, seat, tail, nose, screen, sideL, sideR, belly.
 
 - Some parts carry extra built geometry: `frame` + `frameArms` + `gearSensorHarness`; `exhaust` + `sideSilencer`
   + `rearMaster`; `brakeR` = `rearCaliper` + `rearLineArm`; `rearsets` → `splitPedal` + `splitGearLever`.
