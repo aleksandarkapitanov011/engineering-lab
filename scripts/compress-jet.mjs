@@ -32,11 +32,12 @@ const NOSE_AXLE = [6320, 305];
 const GROUPS = new Set(['Fuselage', 'Nozzle', 'Fasteners', 'Cockpit', 'Wing', 'Flaps', 'Keel', 'Cabin', 'Niche', 'Chassis']);
 /** Weapons and what they hang on: left out. */
 const ARMS = new Set(['Pylons', 'Rockets']);
-const PAIRED = new Set(['intake', 'wing', 'slat', 'flap', 'aileron', 'stab', 'fin', 'rudder', 'nozzle', 'wheel', 'frontDoor', 'legDoor', 'jackDoor', 'doorLamp', 'noseDoor']);
+const PAIRED = new Set(['intake', 'wing', 'slat', 'flap', 'aileron', 'stab', 'fin', 'rudder', 'nozzle', 'wheel', 'frontDoor', 'legDoor', 'jackDoor', 'doorLamp', 'noseDoor', 'petals', 'intakeDoor']);
 /** Largest shift of the surface (mm), by part; and what a turned normal counts for (mm). */
 const TOLERANCE = {
   ...{ fuselage: 5, intake: 4, wing: 4, slat: 4, flap: 4, aileron: 4, stab: 4, fin: 4, rudder: 4, frontDoor: 5, legDoor: 5, jackDoor: 5, noseDoor: 5 },
-  ...{ nozzle: 5, canopy: 4, windscreen: 4, sensor: 3, cockpit: 3, stick: 3, seat: 3, sight: 3 },
+  ...{ nozzle: 5, petals: 5, intakeDoor: 3, ...Object.fromEntries([0, 1, 2, 3, 4].flatMap((i) => [[`louvre${i}R`, 3], [`louvre${i}L`, 3]])) },
+  ...{ canopy: 4, windscreen: 4, sensor: 3, cockpit: 3, stick: 3, seat: 3, sight: 3 },
   ...{ wheel: 3, noseWheels: 3, doorLamp: 4, brakeTopR: 3, brakeTopL: 3, brakeLowR: 3, brakeLowL: 3 },
 };
 const SHADING = { fuselage: 2.2, intake: 2.2, wing: 2.2, slat: 1.5, stab: 2.5, fin: 2.5, rudder: 2.5, flap: 2, aileron: 2, canopy: 2, windscreen: 2, wheel: 1, noseWheels: 1 };
@@ -94,7 +95,7 @@ function owner(group, material, c) {
     case 'Nozzle':
       return x > 3000 ? 'fan' : 'nozzle'; // (the fan is left out below)
     case 'Fasteners':
-      return '?';
+      return y < 1900 && c.lo[0] > 5640 && c.hi[0] < 6580 && z > 350 && z < 1030 ? 'intakeDoor' : '?';
     case 'Cockpit':
       if (c.lo[0] > 9200) return 'sensor';
       return c.hi[0] < 8700 ? 'canopy' : 'windscreen';
@@ -211,6 +212,8 @@ for (const b of bodies) {
   b.t = keep;
   b.tris = keep.length / 3;
 }
+// The plates of the nozzle move (nozzles.ts); the shroud round their front ends stands still.
+for (const b of bodies) if (b.part === 'nozzle' && b.lo[0] < -1800) b.part = 'petals';
 
 // The deck behind the seat and the bulkhead under it are built in src/mechanisms/fighter-jet/deck.ts; here they are a
 // smooth sheet with the holes painted on. The box's sides stay.
@@ -585,22 +588,26 @@ for (const c of right.filter((b) => b.part === 'jackDoor')) for (const plane of 
  */
 const BRAKE = { x0: -1200, x1: -700, z0: 122, z1: 345, thick: 8 };
 const SEAM = 2;
-for (const c of bodies.filter((b) => b.part === 'fuselage' && b.lo[0] < BRAKE.x0 && b.hi[0] > BRAKE.x1)) {
-  const { x0, x1, z0, z1, thick } = BRAKE;
+/** Cuts a rectangle (x0…x1 along the jet, z0…z1 out from its middle on side s) out of a sheet, with a narrow gap round it: gives the triangles inside. */
+function cutOut(c, { x0, x1, z0, z1 }, s, above = -Infinity) {
+  const inner = [0, 0, -s];
+  const touched = [];
+  const rest = [];
+  for (let i = 0; i < c.t.length; i += 3) {
+    const t = [c.t[i], c.t[i + 1], c.t[i + 2]];
+    const [xs, ys, zs] = [t.map((k) => c.pos[3 * k]), t.map((k) => c.pos[3 * k + 1]), t.map((k) => s * c.pos[3 * k + 2])];
+    (Math.max(...xs) > x0 - SEAM && Math.min(...xs) < x1 + SEAM && Math.max(...zs) > z0 - SEAM && Math.min(...zs) < z1 + SEAM && Math.min(...ys) > above ? touched : rest).push(...t);
+  }
+  if (!touched.length) return [];
+  const plate = clip(c, [[1, 0, 0, x1], [-1, 0, 0, -x0], [0, 0, s, z1], [...inner, -z0]], touched);
+  const long = [[1, 0, 0, x1 + SEAM], [-1, 0, 0, SEAM - x0]];
+  c.t = [...rest, ...clip(c, [[-1, 0, 0, -x1 - SEAM]], touched), ...clip(c, [[1, 0, 0, x0 - SEAM]], touched), ...clip(c, [...long, [...inner, -z1 - SEAM]], touched), ...clip(c, [...long, [0, 0, s, z0 - SEAM]], touched)];
+  c.tris = c.t.length / 3;
+  return plate;
+}
+for (const c of bodies.filter((b) => b.part === 'fuselage' && b.lo[0] < BRAKE.x0 && b.hi[0] > BRAKE.x1))
   for (const [s, w] of [[1, 'R'], [-1, 'L']]) {
-    const inner = [0, 0, -s];
-    const touched = [];
-    const rest = [];
-    for (let i = 0; i < c.t.length; i += 3) {
-      const t = [c.t[i], c.t[i + 1], c.t[i + 2]];
-      const [xs, zs] = [t.map((k) => c.pos[3 * k]), t.map((k) => s * c.pos[3 * k + 2])];
-      (Math.max(...xs) > x0 - SEAM && Math.min(...xs) < x1 + SEAM && Math.max(...zs) > z0 - SEAM && Math.min(...zs) < z1 + SEAM ? touched : rest).push(...t);
-    }
-    if (!touched.length) continue;
-    const plate = clip(c, [[1, 0, 0, x1], [-1, 0, 0, -x0], [0, 0, s, z1], [...inner, -z0]], touched);
-    const long = [[1, 0, 0, x1 + SEAM], [-1, 0, 0, SEAM - x0]];
-    c.t = [...rest, ...clip(c, [[-1, 0, 0, -x1 - SEAM]], touched), ...clip(c, [[1, 0, 0, x0 - SEAM]], touched), ...clip(c, [...long, [...inner, -z1 - SEAM]], touched), ...clip(c, [...long, [0, 0, s, z0 - SEAM]], touched)];
-    c.tris = c.t.length / 3;
+    const plate = cutOut(c, BRAKE, s);
     for (const [name, way] of [['brakeTop', 1], ['brakeLow', -1]]) {
       const t = [];
       for (let i = 0; i < plate.length; i += 3) {
@@ -608,10 +615,51 @@ for (const c of bodies.filter((b) => b.part === 'fuselage' && b.lo[0] < BRAKE.x0
         const mid = k.reduce((sum, v) => sum + c.pos[3 * v + 1] - 2005 - 0.056 * (c.pos[3 * v] + 700), 0);
         if (mid * way > 0) t.push(...k);
       }
-      if (t.length) bodies.push(slab(body(c, name + w, t), -way * thick));
+      if (t.length) bodies.push(slab(body(c, name + w, t), -way * BRAKE.thick));
     }
   }
+/**
+ * The louvres over the air ducts, five on each side (LOUVRE in intake.ts; a test compares the numbers). The source has them
+ * twice, shut and, right below, open: the lower sheets are left out, the upper ones become plates that move.
+ */
+const LOUVRE = { x: [5523, 5740, 5942, 6155, 6405, 6608], z0: 560, z1: 1000, thick: 4 };
+for (const c of bodies.filter((b) => b.part === 'fuselage' && b.lo[0] < LOUVRE.x[0] && b.hi[0] > LOUVRE.x[5])) {
+  const P = (k) => [c.pos[3 * k], c.pos[3 * k + 1], c.pos[3 * k + 2]];
+  for (const [s, w] of [[1, 'R'], [-1, 'L']]) {
+    const near = [];
+    for (let i = 0; i < c.t.length; i += 3) {
+      const q = [0, 1, 2].map((k) => P(c.t[i + k]));
+      if (q.every(([x, y, z]) => x > 5480 && x < 6700 && y > 2200 && s * z > 500 && s * z < 1060)) near.push([i, q]);
+    }
+    if (!near.length) continue;
+    /** Whether something of the skin lies over the middle of a triangle. */
+    const covered = ([, q]) => {
+      const [x, y, z] = [0, 1, 2].map((a) => (q[0][a] + q[1][a] + q[2][a]) / 3);
+      return near.some(([, [a, b, d]]) => {
+        const n = (b[2] - d[2]) * (a[0] - d[0]) + (d[0] - b[0]) * (a[2] - d[2]);
+        if (Math.abs(n) < 1) return false;
+        const u = ((b[2] - d[2]) * (x - d[0]) + (d[0] - b[0]) * (z - d[2])) / n;
+        const v = ((d[2] - a[2]) * (x - d[0]) + (a[0] - d[0]) * (z - d[2])) / n;
+        return u >= 0 && v >= 0 && u + v <= 1 && u * a[1] + v * b[1] + (1 - u - v) * d[1] > y + 2;
+      });
+    };
+    const drop = new Set(near.filter(covered).map(([i]) => i));
+    c.t = c.t.filter((_, k) => !drop.has(k - (k % 3)));
+    const { x, z0, z1, thick } = LOUVRE;
+    const plate = cutOut(c, { x0: x[0], x1: x[5], z0, z1 }, s, 2200);
+    for (let i = 0; i < 5; i++) bodies.push(slab(body(c, `louvre${i}${w}`, clip(c, [[-1, 0, 0, -x[i] - (i ? 2 : 0)], [1, 0, 0, x[i + 1] - (i < 4 ? 2 : 0)]], plate)), -thick));
+  }
 }
+/** The door of the intake is a little wider than the duct behind it: made narrower, so that it can swing up. */
+for (const c of bodies.filter((b) => b.part === 'intakeDoor' && b.tris > 50))
+  for (const k of new Set(c.t)) {
+    const z = c.pos[3 * k + 2];
+    const s = Math.sign(z);
+    const u = Math.min(1, Math.max(0, (6565 - c.pos[3 * k]) / 915));
+    const [a, b] = [360 + 102 * u, 905 + 121 * u];
+    const v = Math.min(1, Math.max(0, (s * z - a) / (b - a)));
+    c.pos[3 * k + 2] += s * ((1 - v) * 10 - v * (14 + 20 * u));
+  }
 /** The slot in front of the nose gear's bay, through which the source's jack passed: closed. */
 for (const c of bodies.filter((b) => b.part === 'fuselage' && b.tris > 5000 && b.lo[0] < 6600 && b.hi[0] > 7500)) {
   Object.assign(c, { pos: Array.from(c.pos), nor: Array.from(c.nor), uv: Array.from(c.uv) });

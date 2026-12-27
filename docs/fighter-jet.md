@@ -86,7 +86,7 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 - [x] Landing gear: folding worked out from the bays, struts, actuators, locks, doors; clearance through the whole travel
 - [x] Flaps, slats, ailerons, rudders, stabilisers with their actuators; stick and pedals follow
 - [x] Touch-down, wheel brakes, air brake, nose wheel steering
-- [ ] Nozzles, canopy, intake doors
+- [x] Nozzles, canopy, intake doors
 
 ### 4. Assemble – M
 - [ ] About 40 steps with order, tool choices and reasons, for example torque on the wheel nut, engine on its mounts
@@ -291,7 +291,7 @@ After a change to the script, `cockpit.ts` or `deck.ts` bake `jet-cockpit` and `
 
 `motion.ts` holds what happens when, `surfaces.ts` the hinges, angles, rods and what is built for them.
 
-- **Four buttons.** "Landing gear": up and down again. "Landing": see below. "Controls": roll, pitch, yaw, one after another, with the stick and the pedals. "Flaps": flaps and slats out and
+- **Seven buttons** besides "Taxiing". "Landing gear": up and down again. "Landing", "Intakes", "Nozzles" and "Open canopy": see below. "Controls": roll, pitch, yaw, one after another, with the stick and the pedals. "Flaps": flaps and slats out and
   in again.
 - **Hinges** are taken from the source model: the flap's from the eye under the wing, the stabiliser's from the boss on the
   body. The aileron's and the rudder's are assumed at half the thickness of their front edges; the slat's is 250 mm below its
@@ -346,6 +346,22 @@ as one group (`rigs`), the flaps and slats as groups of their own on top of it; 
   out of the source's skin by `compress-jet.mjs`, which gives them a back side and edges; ribs, hinges, jacks and wells are
   ours. Place, size and the 50° are assumed.
 - **Clearance.** Checked with the collision audit at six moments: only joints and the seams of the plates touch.
+
+### Intakes, nozzles, canopy (`intake.ts`, `nozzles.ts`)
+
+- **Two ways for the air.** On the ground the door in the mouth of the intake is shut against stones and the engine breathes
+  through five louvres on top; in flight it is the other way round. The jet at rest stands on the ground, so its louvres are
+  open. "Landing" and "Landing gear" move both, too.
+- **The door** is the source's own plate; behind it the source has a real duct. It turns by 24° about the slanting line of its upper edge.
+  At that angle it just clears the round corners of the duct; for it the script makes the plate 24–44 mm narrower.
+- **The louvres.** The source has them twice, shut and open one under the other. The script leaves the open ones out and makes
+  the shut ones into plates. They open by 13° (assumed). Shafts, levers, links, one jack on each side and the box under them are ours; the
+  way from the box down to the duct is left out.
+- **The nozzles** stand wide open at rest, as the source draws them. They are drawn in until their opening is as much smaller
+  as the throat in the gas cycle without the afterburner (calculated). Every point only comes nearer to the axis, so the plates slide over each
+  other without crossing; the links and jacks are in the engine shown alone.
+- **The canopy** moves as in the cockpit shown alone: 15 mm up, then 38° back.
+- **Clearance.** Checked with the collision audit: only seams, shafts and seals touch.
 
 ## Risks
 

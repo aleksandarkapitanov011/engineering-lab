@@ -1,9 +1,11 @@
-/** The jet's motions: taxiing, the landing gear, the control surfaces, flaps with slats. */
+/** The jet's motions: taxiing, the landing gear, touch-down, the control surfaces, flaps with slats, intakes, nozzles, canopy. */
 import * as THREE from 'three';
 import type { MotionDef } from '../../core/types';
-import { PIVOT, SWING } from '../jet-cockpit/motion';
+import { HINGE, LIFT, OPEN, PIVOT, SWING } from '../jet-cockpit/motion';
 import type { V3 } from './engineShapes';
-import { REST, mainGear, mirrored, noseGear, smooth, type Stance } from './gear';
+import { REST, mainGear, mirrored, noseGear, place, smooth, type Stance } from './gear';
+import { DOOR, LOUVRE_OPEN, doorPose, poseLouvres } from './intake';
+import { NARROW, poseNozzle } from './nozzles';
 import { PLATES, brakePose, type Plate } from './brakes';
 import { BODIES } from './engine';
 import { AT, ENERGY, LANDING, NOSE_TOUCH, braked, flapped, impact, place as placeJet, rolled, stanceAt } from './landing';
@@ -13,6 +15,8 @@ import { PEDALS, makeParts } from './parts';
 import { TRAVEL, hinge, rodPose, type RodId, type Surface } from './surfaces';
 
 const L = (bg: string, en: string) => ({ bg, en });
+/** Where a motion is seen from: what the camera turns to and how much round it is in the picture (mm). */
+const from = ([x, y, z]: V3, dir: V3, radius: number): MotionDef['view'] => ({ target: [x * S, y * S, z * S], dir, radius: radius * S });
 
 /** Speed on the way to the runway, km/h. */
 export const TAXI = 20;
@@ -47,12 +51,6 @@ function pushRod(part: Find, id: RodId, w: Side, deg: number): void {
   o.quaternion.copy(q);
 }
 
-/** Puts a named group where the movement `m` (mm) takes what was built on the spot. */
-function place(o: THREE.Object3D | undefined, m: THREE.Matrix4): void {
-  if (!o) return;
-  m.decompose(o.position, o.quaternion, o.scale);
-  o.position.multiplyScalar(S);
-}
 /** Moves both legs, their wheels and doors, and the lamps on the doors. */
 export function poseGear(part: Find, stance: Stance, right = mainGear(stance)): void {
   for (const w of SIDES) {
@@ -87,6 +85,17 @@ function poseBrakes(part: Find, k: number): void {
       place(o?.getObjectByName(`${id}Rod${w}`), m.rod);
     }
 }
+/** The way of the air: 0 on the ground (door shut, louvres open), 1 in flight. */
+function poseIntake(part: Find, flight: number): void {
+  for (const w of SIDES) place(part(`intake${w}`)?.getObjectByName('door'), doorPose(w, flight));
+  poseLouvres(part('louvres'), 1 - flight);
+}
+/** Take-off and landing for the intakes; the nozzles: drawn in without the afterburner, wide open with it and at rest; the canopy. */
+export const AIR = { intake: 10, nozzle: 10, canopy: 9 };
+export const inFlight = (t: number): number => smooth((t - 1.5) / 2.4) - smooth((t - 6.2) / 2.4);
+export const narrowed = (t: number): number => smooth((t - 0.6) / 2.4) - smooth((t - 5) / 1.8);
+export const canopyUp = (t: number): number => smooth((t - 0.8) / 2.8) - smooth((t - 5.2) / 2.8);
+
 /** The whole jet as one group, without what the engines turn (`bodies`) and the flaps and slats, which move in it. */
 const FLAPS = (['flap', 'slat'] as const).flatMap((id) => SIDES.map((w) => ({ id: id + w, parts: [id + w] })));
 const JET = { id: 'jet', parts: makeParts().filter((p) => !p.body && !FLAPS.some((f) => f.id === p.id)).map((p) => p.id), bodies: BODIES.map((b) => b.id) };
@@ -152,7 +161,9 @@ export const motions: MotionDef[] = [
     duration: gearTime,
     rigs: [],
     pose(t, _rig, part) {
-      poseGear(part, gearAt(t));
+      const stance = gearAt(t);
+      poseGear(part, stance);
+      poseIntake(part, stance.up);
     },
   },
   {
@@ -160,7 +171,7 @@ export const motions: MotionDef[] = [
     label: L('Кацане', 'Landing'),
     icon: 'film',
     // From behind and aside: the air brakes, the flaps and the main wheels are all in sight.
-    view: { target: [2500, 1500, 0], dir: [-0.75, 0.4, 0.9], radius: 6200 },
+    view: from([2500, 1500, 0], [-0.75, 0.4, 0.9], 6200),
     captionAt(t) {
       if (t < AT.down) return L('Отлепване: крилото поема тежестта, амортисьорите се отпускат и колелата увисват', 'Lift-off: the wing takes the weight, the struts grow longer and the wheels hang');
       if (t < AT.touch) return L(`Кацане: носът е вдигнат, задкрилките са спуснати, самолетът слиза с ${LANDING.sink} m/s при около ${LANDING.speed} km/h`, `Landing: the nose is up, the flaps are down, the jet sinks at ${LANDING.sink} m/s at about ${LANDING.speed} km/h`);
@@ -176,6 +187,7 @@ export const motions: MotionDef[] = [
       place(rig('jet'), jet);
       poseGear(part, stanceAt(t));
       poseBrakes(part, braked(t));
+      poseIntake(part, smooth((t - AT.up) / 1.5) - smooth((t - NOSE_TOUCH) / 1.5));
       spinWheels(part, rolled('main', t), rolled('nose', t));
       const k = flapped(t);
       for (const w of SIDES) {
@@ -215,6 +227,52 @@ export const motions: MotionDef[] = [
         if (pedal) pedal.rotation.z = (-(w === 'R' ? 1 : -1) * SWING.pedal * c.yaw * Math.PI) / 180;
       }
       about(rig('stick'), PIVOT, new THREE.Quaternion().setFromEuler(new THREE.Euler((SWING.side * c.roll * Math.PI) / 180, 0, (SWING.back * c.pitch * Math.PI) / 180)));
+    },
+  },
+  {
+    id: 'intakes',
+    label: L('Въздухозаборник', 'Intakes'),
+    icon: 'flow',
+    // From the front and low, into the mouth of the right intake. (The louvres are over it, out of sight from here.)
+    view: from([5900, 1450, 700], [1, 0.02, 0.06], 1000),
+    captionAt(t) {
+      if (t < 1.5) return L('На земята: врата затваря входа, за да не влизат камъчета. Двигателят диша през жалузите отгоре', 'On the ground: a door shuts the mouth, so that no stones get in. The engine breathes through the louvres on top');
+      if (t < 6.2) return L(`При излитане вратата се вдига с ${DOOR.open}° до тавана на канала, а жалузите се затварят и крилото носи по-добре`, `At take-off the door goes up by ${DOOR.open}° towards the roof of the duct; the louvres close, and the wing carries better`);
+      return L(`След кацане: вратата слиза, а плочите отгоре пак се отварят с ${LOUVRE_OPEN}°`, `After landing: the door comes down, and the plates on top open again by ${LOUVRE_OPEN}°`);
+    },
+    duration: AIR.intake,
+    rigs: [],
+    pose: (t, _rig, part) => poseIntake(part, inFlight(t)),
+  },
+  {
+    id: 'nozzles',
+    label: L('Сопла', 'Nozzles'),
+    icon: 'expand',
+    view: from([-900, 1750, 0], [-1, 0.25, 0.45], 1900),
+    captionAt(t) {
+      const wider = (1 / NARROW ** 2).toFixed(1);
+      if (t < 5) return L('Тяга без форсаж: пластините се събират и гърлото се стеснява, за да ускори газовете', 'Thrust without the afterburner: the plates draw in and the throat narrows to speed the gases up');
+      return L(`Форсаж: газовете са по-горещи и заемат повече място, затова отворът расте ${wider.replace('.', ',')} пъти`, `Afterburner: the gases are hotter and take up more room, so the opening grows ${wider} times`);
+    },
+    duration: AIR.nozzle,
+    rigs: [],
+    pose(t, _rig, part) {
+      for (const [w, s] of [['R', 1], ['L', -1]] as const) poseNozzle(part(`nozzle${w}`)?.getObjectByName('petals'), s, narrowed(t));
+    },
+  },
+  {
+    id: 'canopy',
+    label: L('Капак', 'Open canopy'),
+    icon: 'ccw',
+    view: from([7900, 2900, 0], [0.7, 0.45, 1], 1500),
+    caption: L(`Капакът на кабината първо се повдига от уплътнението, после се отваря назад на ${OPEN}°`, `The canopy first lifts off its seal, then swings up and back by ${OPEN}°`),
+    duration: AIR.canopy,
+    rigs: [{ id: 'canopy', parts: ['canopy'] }],
+    pose(t, rig) {
+      const k = canopyUp(t);
+      about(rig('canopy'), HINGE, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (OPEN * k * Math.PI) / 180));
+      const o = rig('canopy');
+      if (o) o.position.y += LIFT * S * Math.min(1, 8 * k);
     },
   },
   {

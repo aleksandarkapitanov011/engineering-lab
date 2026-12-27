@@ -3,9 +3,12 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BAY_WALL, DOORS, DOWN, JACK, LOCK, MAIN, NOSE, NOSE_JACK, REST, knee, lever, locked, mainGear, mirrored, noseGear, onLeg } from '../src/mechanisms/fighter-jet/gear';
-import { command, deflections, extended, folding, FOLDING, gearAt, gearTime, motions } from '../src/mechanisms/fighter-jet/motion';
+import { AIR, canopyUp, command, deflections, extended, folding, FOLDING, gearAt, gearTime, inFlight, motions, narrowed } from '../src/mechanisms/fighter-jet/motion';
 import { BRAKE, OPEN, PLATES, brakePose, type Plate } from '../src/mechanisms/fighter-jet/brakes';
 import { AT, ENERGY, LANDING, NOSE_TOUCH, STRUT, braked, flapped, gap, gasForce, impact, noseLift, pitch, place, rolled, squeeze, stanceAt, steer } from '../src/mechanisms/fighter-jet/landing';
+import { DOOR, LOUVRE, LOUVRE_OPEN, doorPose, linkPose, louvrePose, shaftAt } from '../src/mechanisms/fighter-jet/intake';
+import { NARROW, NOZZLE, drawn, poseNozzle } from '../src/mechanisms/fighter-jet/nozzles';
+import { DRY, REHEAT } from '../src/mechanisms/fighter-jet/cycle';
 import { G } from '../src/mechanisms/fighter-jet/physics';
 import { R_MAIN, R_NOSE, S } from '../src/mechanisms/fighter-jet/params';
 import { HINGES, NOSES, RODS, TRACK, TRAVEL, onHinge, rodPose, roundSlat, turned, type RodId, type Surface } from '../src/mechanisms/fighter-jet/surfaces';
@@ -266,5 +269,74 @@ describe('touch-down', () => {
         const rear = new THREE.Vector3(BRAKE.x0, 2000, s * 200);
         expect((rear.clone().applyMatrix4(brakePose(id, w, 1).plate).y - rear.y) * way).toBeGreaterThan(0.6 * (BRAKE.x1 - BRAKE.x0) * Math.sin((OPEN * Math.PI) / 180));
       }
+  });
+});
+
+describe('intakes, nozzles and canopy', () => {
+  it('start and end where the jet stands on the ground', () => {
+    for (const t of [0, AIR.intake]) expect(inFlight(t)).toBe(0);
+    for (const t of [0, AIR.nozzle]) expect(narrowed(t)).toBe(0);
+    for (const t of [0, AIR.canopy]) expect(canopyUp(t)).toBe(0);
+    expect([inFlight(5), narrowed(4), canopyUp(4.5)]).toEqual([1, 1, 1]);
+  });
+
+  it('cuts the louvres where the script does and turns them about their front edges', () => {
+    const script = readFileSync('scripts/compress-jet.mjs', 'utf8');
+    const [, x, z0, z1, thick] = script.match(/const LOUVRE = \{ x: (\[[^\]]+\]), z0: (\S+), z1: (\S+), thick: (\S+) \}/)!;
+    expect([JSON.parse(x), +z0, +z1, +thick]).toEqual([LOUVRE.x, LOUVRE.z0, LOUVRE.z1, LOUVRE.thick]);
+    for (const w of ['R', 'L'] as const) {
+      const s = w === 'R' ? 1 : -1;
+      for (let i = 0; i < 5; i++) {
+        const [fx, fy, fz] = shaftAt(i, 780);
+        const m = louvrePose(i, w, 1);
+        const front = new THREE.Vector3(fx, fy, s * fz);
+        expect(front.clone().applyMatrix4(m).distanceTo(front)).toBeLessThan(1e-6);
+        // The rear edge goes down, and stays above the floor of the box.
+        const rear = new THREE.Vector3(LOUVRE.x[i], fy + 7, s * 780);
+        const down = rear.y - rear.clone().applyMatrix4(m).y;
+        expect(down).toBeGreaterThan(40);
+        expect(down).toBeLessThan(75);
+      }
+      // All levers go the same way, so the links between them neither stretch nor bend.
+      const move = new THREE.Vector3().applyMatrix4(linkPose(w, 1));
+      for (let i = 0; i < 5; i++) {
+        const [px, py, pz] = shaftAt(i, LOUVRE.z1 + 16);
+        const eye = new THREE.Vector3(px, py - 34, s * pz);
+        expect(eye.clone().applyMatrix4(louvrePose(i, w, 1)).sub(eye).distanceTo(move)).toBeLessThan(1.5);
+      }
+    }
+    expect(LOUVRE_OPEN).toBeLessThan(20);
+  });
+
+  it('swings the door of the intake up under the roof of the duct', () => {
+    for (const w of ['R', 'L'] as const) {
+      const s = w === 'R' ? 1 : -1;
+      const m = doorPose(w, 1);
+      for (const [x, y, z] of DOOR.hinge) expect(new THREE.Vector3(x, y, s * z).applyMatrix4(m).distanceTo(new THREE.Vector3(x, y, s * z))).toBeLessThan(1e-6);
+      const low = new THREE.Vector3(5665, 1110, s * 700).applyMatrix4(m);
+      expect(low.y).toBeGreaterThan(1500);
+      expect(low.y).toBeLessThan(1700); // the roof of the duct there
+      expect(low.x).toBeLessThan(5560);
+    }
+  });
+
+  it('narrows the nozzle as much as the gas cycle asks, evenly and without moving its front end', () => {
+    expect(NARROW ** 2).toBeCloseTo(DRY.throat / REHEAT.throat, 6);
+    expect(drawn(NOZZLE.front, 1)).toBe(1);
+    expect(drawn(NOZZLE.rear, 1)).toBeCloseTo(NARROW, 9);
+    const at = (x: number, r: number, a: number): number[] => [x * S, (NOZZLE.y + r * Math.sin(a)) * S, (-NOZZLE.z + r * Math.cos(a)) * S];
+    const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...at(-385, 420, 1), ...at(-1140, 440, 2), ...at(-1900, 440, 3)], 3));
+    const before = Array.from(geometry.attributes.position.array);
+    const mesh = new THREE.Mesh(geometry);
+    const petals = new THREE.Group().add(mesh);
+    const radii = (): number[] => [0, 1, 2].map((i) => Math.hypot(mesh.geometry.attributes.position.getY(i) / S - NOZZLE.y, mesh.geometry.attributes.position.getZ(i) / S + NOZZLE.z));
+    poseNozzle(petals, -1, 1);
+    const r = radii();
+    [420, 440 * drawn(-1140, 1), 440 * NARROW].forEach((v, i) => expect(r[i]).toBeCloseTo(v, 1));
+    // The shared shape stays as it was, and the moved one comes back exactly.
+    expect(Array.from(geometry.attributes.position.array)).toEqual(before);
+    poseNozzle(petals, -1, 0.4);
+    poseNozzle(petals, -1, 0);
+    Array.from(mesh.geometry.attributes.position.array).forEach((v, i) => expect(v).toBeCloseTo(before[i], 5));
   });
 });

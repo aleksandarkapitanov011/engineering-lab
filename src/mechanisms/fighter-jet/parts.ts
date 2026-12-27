@@ -8,6 +8,7 @@ import { detail, electricParts } from './electrics';
 import { HOLE, HOLES, rearDeck } from './deck';
 import { mesher, type Piece } from './engineLooks';
 import { BRAKE, OPEN, brakeJacks, brakeWells, plateRibs, type Plate } from './brakes';
+import { doorShaft, louvreBox, louvreLinks, louvreShaft, poseLouvres, LOUVRE, LOUVRE_OPEN } from './intake';
 import { MAIN, NOSE_DEG, lampWire, mainBay, mainLeg, noseBay, noseLeg } from './gear';
 import { jetPart } from './glb';
 import { nose, slatTracks, type Detail } from './surfaces';
@@ -35,7 +36,7 @@ function part(id: string, data: PartMeta, offset: [number, number, number], orde
   return { id, meta: data, build: (c: PartBuildContext) => jetPart(id, c), position: [0, 0, 0], explode: { offset: sc(...offset), order }, ...more };
 }
 
-const meshes = mesher(S, new Set(['rearDeck', 'noseBay', 'bayR', 'bayL', 'airBrakes']));
+const meshes = mesher(S, new Set(['rearDeck', 'noseBay', 'bayR', 'bayL', 'airBrakes', 'louvres']));
 /** A part of the source model with something built added to it. */
 const withMore = (id: string, shape: () => Piece, details: Detail[] = []): Partial<PartDef> => ({ build: (c) => jetPart(id, c).add(...meshes(c, id, shape), ...details.map((d) => detail(meshes, c, id, d))) });
 /** A part built here, and what moves in it. */
@@ -177,7 +178,16 @@ export function makeParts(): PartDef[] {
     ...pair('stab', 'm', ['стабилизатор', 'stabiliser'], COMPOSITE, ['Върти се цял около вала си. Двата заедно вдигат или свалят носа, а в различни посоки помагат на елероните при накланяне.', 'Turns as a whole about its shaft. The two together raise or lower the nose; moved in opposite ways they help the ailerons to roll.'], [-1500, 0, 1500], 4),
     ...pair('fin', 'm', ['кил', 'fin'], COMPOSITE, ['Държи носа срещу потока, както перата държат стрелата. Два са, защото при голям ъгъл тялото закрива потока към един-единствен кил в средата.', 'Keeps the nose into the flow, as feathers keep an arrow straight. There are two because at a high angle the body would hide a single one in the middle from the flow.'], [-600, 1600, 300], 4, [['Височина на самолета', 'Height of the jet', m(HEIGHT)]], { fixed: true }),
     ...pair('rudder', 'n', ['кормило за посока', 'rudder'], COMPOSITE, ['Завърта носа наляво или надясно. Пилотът го движи с педалите, най-вече при кацане със страничен вятър.', 'Turns the nose left or right. The pilot moves it with the pedals, mostly when landing in a cross-wind.'], [-1500, 1600, 300], 3, [], (w) => withMore(`rudder${w}`, () => nose('rudder', w))),
-    ...pair('intake', 'm', ['въздухозаборник', 'intake'], ALU, ['Забавя въздуха, преди да стигне до двигателя: вентилаторът иска скорост под тази на звука, дори когато самолетът лети по-бързо. Скосеният вход създава поредица от слаби ударни вълни вместо една силна.', 'Slows the air down before it reaches the engine: the fan needs it below the speed of sound even when the jet flies faster. The slanted mouth makes a row of weak shock waves instead of one strong one.'], [300, -1500, 500], 5, [['Между осите на двигателите', 'Between the engines’ axes', m(2 * ENGINE_Z)]], { fixed: true }),
+    ...pair('intake', 'm', ['въздухозаборник', 'intake'], ALU, ['Забавя въздуха, преди да стигне до двигателя: вентилаторът иска скорост под тази на звука, дори когато самолетът лети по-бързо. Скосеният вход създава поредица от слаби ударни вълни вместо една силна.', 'Slows the air down before it reaches the engine: the fan needs it below the speed of sound even when the jet flies faster. The slanted mouth makes a row of weak shock waves instead of one strong one.'], [300, -1500, 500], 5, [['Между осите на двигателите', 'Between the engines’ axes', m(2 * ENGINE_Z)]], (w) => ({ fixed: true, ...pieces([['shell', `intake${w}`], ['door', `intakeDoor${w}`, () => doorShaft(w)]]) })),
+    part('louvres', meta(['Жалузи над въздухозаборниците', 'Louvres over the intakes'], ALU, ['На земята долният вход е затворен с врата, за да не влизат камъчета, и двигателят диша през тези пет плочи отгоре. При излитане вратата се отваря, а те се затварят. Един цилиндър ги движи всичките чрез обща тяга.', 'On the ground a door shuts the lower mouth, so that no stones get in, and the engine breathes through these five plates on top. At take-off the door opens and they close. One jack moves them all through a common rod.'], [['Плочи', 'Plates', `2 × ${LOUVRE.x.length - 1}`], ['Отваряне', 'Opening', `${LOUVRE_OPEN}°`]]), [0, 900, 0], 3, {
+      fixed: true,
+      build: (c) => {
+        const o = pieces((['R', 'L'] as Side[]).flatMap((w) => [0, 1, 2, 3, 4].map((i): [string, string, () => Piece] => [`louvre${i}${w}`, `louvre${i}${w}`, () => louvreShaft(i, w)]))).build!(c);
+        o.add(...meshes(c, 'louvres', louvreBox), ...(['R', 'L'] as Side[]).map((w) => detail(meshes, c, 'louvres', louvreLinks(w))));
+        poseLouvres(o, 1); // open: the jet stands on the ground
+        return o;
+      },
+    }),
     part('airBrakes', meta(['Въздушни спирачки', 'Air brakes'], ALU, ['Четири плочи между двигателите се отварят в потока и бавят самолета: при кацане и когато трябва бързо да намали в полет. Всяка се бута от малък хидравличен цилиндър.', 'Four plates between the engines open into the air flow and slow the jet down: when it lands, and when it has to lose speed quickly in flight. A small hydraulic jack pushes each one.'], [['Отваряне', 'Opening', `${OPEN}°`], ['Плоча', 'Plate', `${BRAKE.x1 - BRAKE.x0} × ${BRAKE.z1 - BRAKE.z0} mm`]]), [-1500, 500, 0], 3, {
       fixed: true,
       build: (c) => {
@@ -185,7 +195,7 @@ export function makeParts(): PartDef[] {
         return o.add(...meshes(c, 'airBrakes', brakeWells), ...brakeJacks().map((d) => detail(meshes, c, 'airBrakes', d)));
       },
     }),
-    ...pair('nozzle', 'n', ['сопло', 'nozzle'], ['Титанова и никелова сплав', 'Titanium and nickel alloy'], ['Ускорява горещите газове назад и така дава тягата. Пластините се разтварят и свиват: при форсаж отворът трябва да е по-голям, защото газовете са по-горещи и заемат повече място.', 'Speeds the hot gases up backwards, and that gives the thrust. Its plates open and close: with the afterburner on the opening has to be larger, as the gases are hotter and take up more room.'], [-1100, ROW, 700], 5, [], { fixed: true }),
+    ...pair('nozzle', 'n', ['сопло', 'nozzle'], ['Титанова и никелова сплав', 'Titanium and nickel alloy'], ['Ускорява горещите газове назад и така дава тягата. Пластините се разтварят и свиват: при форсаж отворът трябва да е по-голям, защото газовете са по-горещи и заемат повече място.', 'Speeds the hot gases up backwards, and that gives the thrust. Its plates open and close: with the afterburner on the opening has to be larger, as the gases are hotter and take up more room.'], [-1100, ROW, 700], 5, [], (w) => ({ fixed: true, ...pieces([['shroud', `nozzle${w}`], ['petals', `petals${w}`]]) })),
     ...engineParts(),
     ...electricParts(),
     ...systemParts(),
@@ -203,7 +213,7 @@ export function makeParts(): PartDef[] {
 }
 
 /** What the button "Skin" takes off. */
-export const SKIN = ['fuselage', 'airBrakes', 'intakeR', 'intakeL', 'wingR', 'wingL', 'slatR', 'slatL', 'flapR', 'flapL', 'aileronR', 'aileronL', 'finR', 'finL', 'rudderR', 'rudderL', 'stabR', 'stabL', ...ON_SKIN];
+export const SKIN = ['fuselage', 'airBrakes', 'louvres', 'intakeR', 'intakeL', 'wingR', 'wingL', 'slatR', 'slatL', 'flapR', 'flapL', 'aileronR', 'aileronL', 'finR', 'finL', 'rudderR', 'rudderL', 'stabR', 'stabL', ...ON_SKIN];
 /** The casings round the right engine: without them its rotors, the combustion chamber and the turbines show. */
 export const ENGINE_COVERS = ['fanCaseR', 'bypassR', 'compressorCaseR', 'afterburnerR', 'mountsR'];
 /** All the glass over the pilot: without it the cockpit is open to look at. */

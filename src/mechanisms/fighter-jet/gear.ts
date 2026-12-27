@@ -9,6 +9,7 @@ import type { Look, Piece } from './engineLooks';
 import { lerp, loft, rod, solid, type P, type V3 } from './engineShapes';
 import { box, flip, shaped, sign, type Side } from './lines';
 import type { Detail } from './surfaces';
+import { S } from './params';
 import { join, plus, sleeve, tube, track, wire } from './wires';
 
 const vec = (p: V3): THREE.Vector3 => new THREE.Vector3(...p);
@@ -85,6 +86,12 @@ export type Door = keyof typeof DOORS;
 // --------------------------------------------------------------------------------------- where everything is: matrices
 
 const M4 = THREE.Matrix4;
+/** Puts a named group where the movement `m` (mm) takes what was built on the spot. */
+export function place(o: THREE.Object3D | undefined, m: THREE.Matrix4): void {
+  if (!o) return;
+  m.decompose(o.position, o.quaternion, o.scale);
+  o.position.multiplyScalar(S);
+}
 /** A turn about the line through p along d. */
 export const about = (p: V3, d: V3, deg: number): THREE.Matrix4 => new M4().makeTranslation(...p).multiply(new M4().makeRotationAxis(vec(d).normalize(), deg * rad)).multiply(new M4().makeTranslation(-p[0], -p[1], -p[2]));
 /** Moves a to a2 and turns the direction from a to b into that from a2 to b2, the shortest way. */
