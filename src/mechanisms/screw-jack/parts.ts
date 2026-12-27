@@ -20,6 +20,8 @@ import { crossHoleBand, helicalThread } from './geometry';
 import {
   ARM,
   BODY,
+  bodySection,
+  coneR,
   CAP,
   D0,
   LEVER,
@@ -80,40 +82,10 @@ function hexPrism(af: number, z0: number, z1: number): THREE.BufferGeometry {
 
 // ------------------------------------------------------------------ The body (world coordinates)
 
-/** Radius of the outer cone of the body at height y. */
-const coneR = (y: number): number => BODY.coneR0 + ((BODY.coneR1 - BODY.coneR0) * (y - BODY.footH)) / (BODY.top - BODY.bossH - BODY.footH);
-
 function buildBody({ materials }: PartBuildContext): THREE.Object3D {
   const B = BODY;
   const yb = B.top - B.bossH;
-  const wall = B.wall / Math.cos(Math.atan((B.coneR0 - B.coneR1) / (yb - B.footH)));
-  const roof = NUT.y0 - 14;
-  const inner = (y: number): number => coneR(y) - wall;
-  const p: Pt[] = [
-    [B.footR - 18, 0],
-    [B.footR - 2, 0],
-    [B.footR, 2],
-    [B.footR, B.footH - 3],
-    [B.footR - 3, B.footH],
-    [B.coneR0 + 4, B.footH],
-    [coneR(B.footH + 3) + 0.4, B.footH + 2],
-    [coneR(B.footH + 4), B.footH + 4],
-    [coneR(yb - 2), yb - 2],
-    [B.coneR1, yb + 1],
-    [B.coneR1, B.top - 1.5],
-    [B.coneR1 - 1.5, B.top],
-    [NUT.r + 0.5, B.top],
-    [NUT.r, B.top - 0.5],
-    [NUT.r, NUT.y0],
-    [B.boreR + 1, NUT.y0],
-    [B.boreR, NUT.y0 - 1],
-    [B.boreR, roof],
-    [inner(roof) - 3, roof],
-    [inner(roof - 3), roof - 3],
-    [inner(9), 9],
-    [B.footR - 18, 9],
-    [B.footR - 18, 0],
-  ];
+  const p = bodySection();
   const shell = upright(revolve(p, 96));
   // Four ribs between the foot and the boss, at 45° to the axes.
   const y0 = B.footH;

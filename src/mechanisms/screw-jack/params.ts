@@ -56,6 +56,8 @@ export const E_STEEL = 210000;
 export const SCREW_STEEL = { Re: 305, Rm: 580 };
 /** The lever, a bright bar S235. */
 export const LEVER_STEEL = { Re: 235 };
+/** The Tetmajer line of the screw steel (the published E335 line, used for C45; estimated). */
+export const TETMAJER_LINE = TETMAJER.E335;
 /** Safety against buckling asked for in the Tetmajer range (a jack is loaded off centre; estimated). */
 export const SK_REQUIRED = 3.5;
 
@@ -68,6 +70,46 @@ export const NUT = { r: 28, collarR: 38, collarH: 10, y0: 194, y1: 260 };
 export const NUT_H = NUT.y1 - NUT.y0;
 /** Threads in the nut and their pressure. */
 export const NUT_Z = NUT_H / THREAD.P;
+
+/** Radius of the outer cone of the body at height y. */
+export const coneR = (y: number): number => BODY.coneR0 + ((BODY.coneR1 - BODY.coneR0) * (y - BODY.footH)) / (BODY.top - BODY.bossH - BODY.footH);
+
+/**
+ * The half-section of the cast body, [r, y] counter-clockwise (the metal on the left): the foot ring, the outer cone,
+ * the boss with the counterbore of the nut, the bore under it and the inside of the cone with its wall thickness.
+ */
+export function bodySection(): [number, number][] {
+  const B = BODY;
+  const yb = B.top - B.bossH;
+  const wall = B.wall / Math.cos(Math.atan((B.coneR0 - B.coneR1) / (yb - B.footH)));
+  const roof = NUT.y0 - 14;
+  const inner = (y: number): number => coneR(y) - wall;
+  return [
+    [B.footR - 18, 0],
+    [B.footR - 2, 0],
+    [B.footR, 2],
+    [B.footR, B.footH - 3],
+    [B.footR - 3, B.footH],
+    [B.coneR0 + 4, B.footH],
+    [coneR(B.footH + 3) + 0.4, B.footH + 2],
+    [coneR(B.footH + 4), B.footH + 4],
+    [coneR(yb - 2), yb - 2],
+    [B.coneR1, yb + 1],
+    [B.coneR1, B.top - 1.5],
+    [B.coneR1 - 1.5, B.top],
+    [NUT.r + 0.5, B.top],
+    [NUT.r, B.top - 0.5],
+    [NUT.r, NUT.y0],
+    [B.boreR + 1, NUT.y0],
+    [B.boreR, NUT.y0 - 1],
+    [B.boreR, roof],
+    [inner(roof) - 3, roof],
+    [inner(roof - 3), roof - 3],
+    [inner(9), 9],
+    [B.footR - 18, 9],
+    [B.footR - 18, 0],
+  ];
+}
 /** The grub screw M8 × 20 (ISO 4026) through the wall of the boss into the nut. */
 export const SET_SCREW = { d: 8, L: 20, y: 225 };
 /** The screw at rest (lowest): the head sits 2 mm above the nut collar. Positions along the screw from its foot. */
@@ -152,7 +194,7 @@ export function screwJack(cfg: JackConfig) {
   const sigmaV = vonMisesBendingTorsion(sigma, tau);
   // Buckling: fixed in the nut, free at the cap; the length from the middle of the nut to the top of the cap.
   const free = Y.capTop + cfg.lift - (NUT.y0 + NUT.y1) / 2;
-  const column = columnBuckling(free, t.d3, 2, E_STEEL, TETMAJER.E335);
+  const column = columnBuckling(free, t.d3, 2, E_STEEL, TETMAJER_LINE);
   // The lever: bent by the hand force at the face of the head.
   const Mlever = (hand * (ARM - SCREW.headR)) / 1000;
   const sigmaLever = (32 * Mlever * 1000) / (Math.PI * (2 * LEVER.r) ** 3);
