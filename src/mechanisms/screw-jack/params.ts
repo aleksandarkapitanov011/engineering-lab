@@ -68,14 +68,14 @@ export const NUT = { r: 28, collarR: 38, collarH: 10, y0: 194, y1: 260 };
 export const NUT_H = NUT.y1 - NUT.y0;
 /** Threads in the nut and their pressure. */
 export const NUT_Z = NUT_H / THREAD.P;
-/** The grub screw M8 × 16 through the wall of the boss into the nut. */
-export const SET_SCREW = { d: 8, L: 16, y: 225 };
+/** The grub screw M8 × 20 (ISO 4026) through the wall of the boss into the nut. */
+export const SET_SCREW = { d: 8, L: 20, y: 225 };
 /** The screw at rest (lowest): the head sits 2 mm above the nut collar. Positions along the screw from its foot. */
 export const SCREW = { thread: 230, headR: 26, headH: 50, holeR: 11.5, holeY: 25, spigotR: 11, spigotH: 20, grooveY: 10, footY: 32 };
 /** The stop washer under the foot of the screw and its screw M8 × 16 (ISO 4762). */
 export const STOP = { r: 22, t: 6, screw: { d: 8, L: 16 } };
-/** The cap: a ring ø40 / ø22 bears on the screw head, a cup ø64 takes the load; a grub screw M6 in the spigot groove. */
-export const CAP = { ringR: 20, ringH: 4, cupR: 32, cupH: 26, boreR: 11.25, screw: { d: 6, L: 10 } };
+/** The cap: a ring ø40 / ø22 bears on the screw head, a cup ø60 takes the load; a grub screw M6 × 20 in the spigot groove. */
+export const CAP = { ringR: 20, ringH: 4, cupR: 30, cupH: 26, boreR: 11.25, screw: { d: 6, L: 20 } };
 /** The lever ø22 × 600, with knobs on both ends; at rest it sticks out 550 mm to +x. */
 export const LEVER = { r: 11, L: 600, out: ARM, knobR: 15 };
 
@@ -89,6 +89,23 @@ export const Y = {
 };
 /** The lift at which the stop washer (under the foot of the screw) meets the nut: the end of the travel. */
 export const LIFT_STOP = NUT.y0 - SCREW.footY;
+
+// ------------------------------------------------------------------ The working cycle
+
+/** Turns of the cycle the model plays: up the whole lift, a pause, down again, a pause (turns of the screw). */
+export const CYCLE = { up: LIFT / THREAD.P, hold: 3 };
+export const CYCLE_TURNS = 2 * (CYCLE.up + CYCLE.hold);
+
+/**
+ * Where the screw is at the model's input angle (rad; one turn of the input = one turn of the screw while it
+ * moves): its angle about +y (rad, positive = raising for the right-hand thread) and its lift, mm.
+ */
+export function cycleAt(angle: number): { turn: number; lift: number } {
+  const n = angle / (2 * Math.PI);
+  const u = ((n % CYCLE_TURNS) + CYCLE_TURNS) % CYCLE_TURNS;
+  const t = u < CYCLE.up ? u : u < CYCLE.up + CYCLE.hold ? CYCLE.up : u < 2 * CYCLE.up + CYCLE.hold ? 2 * CYCLE.up + CYCLE.hold - u : 0;
+  return { turn: 2 * Math.PI * t, lift: t * THREAD.P };
+}
 
 // ------------------------------------------------------------------ The design
 
