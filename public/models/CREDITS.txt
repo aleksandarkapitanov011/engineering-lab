@@ -28,6 +28,18 @@ fighter-jet.pack (the same model as fighter-jet.glb, ready to draw)
   Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
   Changes: weapons, insignia and lettering removed, simplified, materials replaced, cut into parts.
 
+formula-car.glb
+  Model by Abu Saif (abuhossain844)
+  Source: https://sketchfab.com/3d-models/900b2d93db1b4fd7bfce436067e25287
+  Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: wheels left out, simplified, scaled, some brake ducts reshaped, cut into parts for the app.
+
+formula-car.pack (the same bodywork as formula-car.glb with the app's own wheels and brake drums, ready to draw)
+  Model by Abu Saif (abuhossain844)
+  Source: https://sketchfab.com/3d-models/900b2d93db1b4fd7bfce436067e25287
+  Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: wheels left out, simplified, scaled, some brake ducts reshaped, materials replaced, cut into parts.
+
 jet-cockpit.glb, jet-cockpit.pack (the cockpit of the same model, shown on its own)
   "Mig-29 (9-13)" by Rifeor
   Source: https://sketchfab.com/3d-models/mig-29-9-13-2c8a8f454fa04a8b914aa9a227f67bbe

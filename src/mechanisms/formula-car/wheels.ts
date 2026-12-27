@@ -1,0 +1,131 @@
+/**
+ * Wheels of the formula car, built here: a slick tyre on a magnesium rim whose spokes are closed by a panel, the flat
+ * ring over their ends, the hub and its one nut; and the carbon drum that stands inside each wheel round the brake.
+ * Each axle's wheel is built once and used on both sides. Wheel frame, mm: z along the axle, outwards, 0 in the middle.
+ */
+import * as THREE from 'three';
+import type { PartBuildContext } from '../../core/types';
+import { creased, merge, revolve, weld } from '../../three/geom';
+import { look, type Look } from './glb';
+import { AXLES, RIM, R_TYRE, S, WHEELS, type Axle, type Side } from './params';
+
+type P = [r: number, z: number];
+
+/** A ring turned from a closed outline of [radius, z] corners, in either order. */
+function turn(outline: P[], seg = 56): THREE.BufferGeometry {
+  const area = outline.reduce((s, [r, z], i) => {
+    const [r2, z2] = outline[(i + 1) % outline.length];
+    return s + r * z2 - r2 * z;
+  }, 0);
+  const o = area > 0 ? outline : [...outline].reverse();
+  return revolve([...o, o[0]], seg);
+}
+/** The outline and its mirror image, from one side of the wheel over the middle to the other. */
+const both = (half: P[]): P[] => [...half, ...half.map(([r, z]): P => [r, -z]).reverse()];
+
+/** Outside of the tyre, from the bead to the middle of the tread: the side bulges a little, the shoulder is round. */
+export function tyreLine(axle: Axle): P[] {
+  const { mount, tread } = WHEELS[axle];
+  const [b, t] = [mount / 2, tread / 2];
+  return [[RIM.seat, b], [246, b], [258, b + 3], [275, b + 4.5], [292, b + 3.5], [308, b - 1], [321, b - (b - t) * 0.5 - 2], [331, t + 1], [337.5, t - 9], [341, t - 24], [342, t - 48], [R_TYRE, t / 3]];
+}
+function tyre(axle: Axle): THREE.BufferGeometry {
+  const { mount, tread } = WHEELS[axle];
+  const [b, t] = [mount / 2, tread / 2];
+  const inside: P[] = [[RIM.seat, b - 16], [250, b - 9], [280, b - 5], [306, b - 12], [322, t - 14], [328, t - 40]];
+  return turn([...both(tyreLine(axle)), ...both(inside).reverse()], 80);
+}
+
+/** Depths under the outer face of the rim: the flange on the hub, the panel at the rim, the ring over the spokes. */
+const DEPTH = { flange: 185, panel: 80, ring: 9 };
+const BARREL = RIM.seat - 3.5;
+
+function rim(axle: Axle): THREE.BufferGeometry {
+  const { width, mount } = WHEELS[axle];
+  const [w, b] = [width / 2, mount / 2];
+  const barrel = turn([...both([[RIM.lip, w], [RIM.lip, b + 0.3], [RIM.seat - 0.3, b + 0.3]]), ...both([[RIM.lip - 9, w], [BARREL, w - 3]]).reverse()], 80);
+  const [flange, panel] = [w - DEPTH.flange, w - DEPTH.panel];
+  // The closed panel behind the spokes: no air passes through the wheel.
+  const disc = turn([[60, flange], [60, flange + 26], [64, flange + 26], [120, flange + 48], [BARREL + 1, panel + 3], [BARREL + 1, panel], [120, flange + 44], [70, flange]]);
+  // The hub: its sleeve goes through the drum to the bearings.
+  const hub = turn([[24, flange - 90], [36, flange - 90], [36, flange - 4], [62, flange - 4], [62, flange + 62], [54, flange + 62], [54, flange + 30], [24, flange + 30]], 40);
+  return merge([barrel, disc, hub, ...spokes(w)]);
+}
+
+const SPOKES = 10;
+/** Tapered spokes from the hub out and up to the rim. */
+function spokes(w: number): THREE.BufferGeometry[] {
+  // Along a spoke: radius, middle of its depth, half depth, half width.
+  const at: [number, number, number, number][] = [[61, w - 142, 16, 13], [90, w - 128, 20, 10], [150, w - 84, 22, 8], [BARREL + 1, w - 44, 26, 12]];
+  const section = ([r, z, h, a]: (typeof at)[number]): [number, number, number][] => [[r, -a, z - h], [r, a, z - h], [r, a, z + h - 5], [r, a - 5, z + h], [r, -a + 5, z + h], [r, -a, z + h - 5]];
+  const rings = at.map(section);
+  const pos: number[] = [];
+  const quad = (a: number[], b: number[], c: number[], d: number[]): void => void pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < 6; i++) quad(rings[k][i], rings[k][(i + 1) % 6], rings[k + 1][(i + 1) % 6], rings[k + 1][i]);
+  const one = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return Array.from({ length: SPOKES }, (_, i) => one.clone().rotateZ((i * 2 * Math.PI) / SPOKES));
+}
+
+const cover = (axle: Axle): THREE.BufferGeometry => {
+  const z = WHEELS[axle].width / 2 - DEPTH.ring;
+  return turn([[155, z - 2], [BARREL + 1, z - 2], [BARREL + 1, z], [155, z]], 80);
+};
+
+/** The one nut: a cone that pulls the wheel onto the hub, with lugs for the gun's socket. */
+function nut(axle: Axle): THREE.BufferGeometry {
+  const z = WHEELS[axle].width / 2 - DEPTH.flange + 30;
+  const lug = new THREE.BoxGeometry(12, 13, 20);
+  const lugs = Array.from({ length: 6 }, (_, i) => lug.clone().translate(44, 0, z + 22).rotateZ((i * Math.PI) / 3));
+  lug.dispose();
+  return merge([turn([[25, z], [52, z], [52, z + 6], [42, z + 14], [42, z + 34], [38, z + 38], [25, z + 38]], 48), ...lugs]);
+}
+
+/** The drum's ends, from the car's middle plane: it takes up the brake duct inside and stops short of the wheel's panel. */
+const DRUM: Record<Axle, [number, number]> = { front: [597, 690], rear: [500, 690] };
+export const R_DRUM = 212;
+/** Round the brake: closed towards the car but for the hub, open for nothing else; it stands still. */
+function drum(axle: Axle): THREE.BufferGeometry {
+  const [z0, z1] = DRUM[axle];
+  return turn([[43, z0], [R_DRUM - 8, z0], [R_DRUM, z0 + 8], [R_DRUM, z1 - 8], [R_DRUM - 8, z1], [43, z1], [43, z1 - 3], [R_DRUM - 10, z1 - 3], [R_DRUM - 3, z1 - 10], [R_DRUM - 3, z0 + 10], [R_DRUM - 10, z0 + 3], [43, z0 + 3]], 40);
+}
+
+const made = new Map<string, THREE.BufferGeometry>();
+/** A finished shape: smooth across shallow angles, every corner once, in scene units; made once. */
+function shape(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
+  const known = made.get(key);
+  if (known) return known;
+  const g = make();
+  g.deleteAttribute('uv');
+  const out = weld(creased(g, 34).scale(S, S, S));
+  Object.assign(out.userData, { smooth: true, keep: true });
+  made.set(key, out);
+  return out;
+}
+
+const WHEEL: [string, Look, (axle: Axle) => THREE.BufferGeometry][] = [
+  ['tyre', 'rubber', tyre],
+  ['rim', 'magnesium', rim],
+  ['cover', 'carbon', cover],
+  ['nut', 'nut', nut],
+];
+/** A wheel in the frame of its body, whose axis points to the left: the right one is turned round to face outwards. */
+export function wheel(axle: Axle, side: Side, ctx: PartBuildContext): THREE.Group {
+  const g = new THREE.Group();
+  const facing = new THREE.Group();
+  if (side === 'R') facing.rotation.y = Math.PI;
+  for (const [name, material, make] of WHEEL) {
+    const mesh = new THREE.Mesh(shape(`${name} ${axle}`, () => make(axle)), look(ctx, material));
+    mesh.name = `${name}:${material}`;
+    facing.add(mesh);
+  }
+  return g.add(facing) as THREE.Group;
+}
+/** A drum where it stands in the car. */
+export function brakeDrum(axle: Axle, side: Side, ctx: PartBuildContext): THREE.Group {
+  const g = new THREE.Group();
+  const mesh = new THREE.Mesh(shape(`drum ${axle}`, () => drum(axle)), look(ctx, 'carbon'));
+  mesh.name = 'drum:carbon';
+  mesh.position.set(AXLES[axle].x * S, R_TYRE * S, 0);
+  if (side === 'L') mesh.rotation.y = Math.PI;
+  return g.add(mesh) as THREE.Group;
+}

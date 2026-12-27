@@ -8,10 +8,11 @@ import { dirname, join, posix } from 'node:path';
 
 /** Models that ship finished: id → the module with the parts, the 3D file it loads, and how
  * finely positions are kept (scene units: 0.02 mm on the bike, 0.5 mm on the jet,
- * 0.05 mm on its engine, 0.03 mm in its cockpit). */
+ * 0.05 mm on its engine, 0.03 mm in its cockpit; 0.1 mm on the formula car). */
 export const PACKS = {
   superbike: { parts: 'src/mechanisms/superbike/parts.ts', files: ['public/models/superbike.glb'], step: 0.003 },
   'fighter-jet': { parts: 'src/mechanisms/fighter-jet/parts.ts', files: ['public/models/fighter-jet.glb'], step: 0.009 },
+  'formula-car': { parts: 'src/mechanisms/formula-car/parts.ts', files: ['public/models/formula-car.glb'], step: 0.006 },
   'jet-cockpit': { parts: 'src/mechanisms/jet-cockpit/parts.ts', files: ['public/models/jet-cockpit.glb'], step: 0.002 },
   'jet-engine': { parts: 'src/mechanisms/jet-engine/parts.ts', files: [], step: 0.003 },
 };
