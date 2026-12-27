@@ -23,7 +23,7 @@ export const STEP = 0.01;
 /** The shims come in 0.05 and 0.1 mm; a peelable shim of 0.05 mm laminations is used for finer steps. */
 const SHIM = 0.05;
 /** The end of the worm: the face of the bolt that holds the fan, world x. */
-const END_X = WORM_SHAFT[WORM_SHAFT.length - 1][1] + 11;
+export const END_X = WORM_SHAFT[WORM_SHAFT.length - 1][1] + 11;
 
 /** The dial indicator on its stand: the plunger on the end face of the worm, the dial facing the viewer. */
 function indicator(): MeasureOverlay {

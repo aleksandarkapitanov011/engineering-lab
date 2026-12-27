@@ -2,14 +2,23 @@
  * Notebook pages of the worm gearbox: how one turn of a two-start worm moves the wheel two teeth, the lead angle and
  * the starts, the sliding that makes the friction, the efficiency both ways, the load running the two-start worm back
  * and when a worm locks itself, the forces on the worm and its bearings, the heat of the losses and the fan, and why
- * the wheel is bronze. Every number comes from params.ts and core/engineering/worms.ts; the figures are drawn with the
- * gearbox itself (theoryFigs.ts).
+ * the wheel is bronze. Every number comes from params.ts and core/engineering/worms.ts; the pages on the contact print,
+ * the end play of the worm, overload and what sets the life take theirs from the Model-tab tools (mounting.ts,
+ * measure.ts, overload.ts, fatigue.ts). The figures are drawn with the gearbox itself (theoryFigs.ts,
+ * common/studyFigs.ts).
  */
 import type { LText, TheoryPage } from '../../core/types';
 import { fmt } from '../../i18n';
 import { wormFriction } from '../../core/engineering';
-import { bronzeFig, etaFig, forcesFig, heatFig, leadFig, lockFig, meshFig, slideFig } from './theoryFigs';
-import { A, CFG0, D0, OIL_MAX, PAIR, POWER_KW, RPM, wormDrive } from './params';
+import { ladderFig } from '../common/studyFigs';
+import { bronzeFig, endPlayFig, etaFig, forcesFig, heatFig, leadFig, livesFig, lockFig, meshFig, printFig, slideFig } from './theoryFigs';
+import { wormGearbox } from './index';
+import { ALLOWED, angleAllowed, mountedOf } from './mounting';
+import { PLAY } from './measure';
+import { failureTorques } from './overload';
+import { OIL_LIFE, S_REQUIRED, lifeOf } from './fatigue';
+import { BREAKDOWN, L10H_REQUIRED } from './loads';
+import { A, CFG0, D0, LIFE_H, OIL_MAX, PAIR, POWER_KW, R2, RPM, wormDrive } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const deg = 180 / Math.PI;
@@ -17,6 +26,53 @@ const STILL = wormDrive({ ...CFG0, fan: false });
 const ONE = wormDrive({ ...CFG0, z1: 1, z2: PAIR.z2 / 2 });
 const FOUR = wormDrive({ ...CFG0, z1: 4, z2: PAIR.z2 * 2 });
 const MU0 = wormFriction(0);
+/** Hours to three significant figures. */
+const sig3 = (H: number): number => {
+  const p = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(H, 1))) - 2);
+  return Math.round(H / p) * p;
+};
+
+// ------------------------------------------------------------------ 9. The contact print
+
+const A_MAX = angleAllowed(PAIR.b2);
+const RIGHT = mountedOf(D0, 0, 0, 0, 0.03, 1);
+const MIX = mountedOf(D0, 0.03, 0.03, 0.02, 0.03, 1);
+const OFF = mountedOf(D0, 0.15, 0, 0, 0.03, 1);
+
+// ------------------------------------------------------------------ 10. The end play of the worm
+
+/** The turn of the output (°) when the worm travels through an end play s (mm). */
+const deadDeg = (s: number): number => (s / R2) * deg;
+const LOOSE = 0.25;
+
+// ------------------------------------------------------------------ 11. Overload
+
+const FT = failureTorques(D0);
+const k2 = (T: number): string => fmt(T / D0.T2, 1);
+const overloadPage = ladderFig({
+  model: () => wormGearbox,
+  name: 'T₂',
+  rungs: [
+    { label: L('Каналът в главината', 'The keyway in the hub'), at: FT.hubKeyway, kind: 'yield' },
+    { label: L('Двигателят спира', 'The motor stalls'), at: FT.motor, kind: 'function' },
+    { label: L('Шпонката на главината', 'The hub key'), at: FT.hubKey, kind: 'yield' },
+    { label: L('Бронзовите зъби се огъват', 'The bronze teeth bend'), at: FT.teethYield, kind: 'yield' },
+    { label: L('Бронзовите зъби се чупят', 'The bronze teeth break'), at: FT.teethBreak, kind: 'fracture' },
+    { label: L('Каналите във вала', 'The keyways in the shaft'), at: Math.min(FT.outKeyway, FT.shaftKeyway), kind: 'yield' },
+    { label: L('Валът се усуква', 'The shaft twists'), at: FT.shaft, kind: 'yield' },
+  ],
+  nominal: D0.T2,
+  max: Math.ceil((1.08 * FT.shaft) / 100) * 100,
+  unit: 'N·m',
+  caption: L('моментът на изходящия вал расте – лентите светват една след друга', 'the torque on the output shaft grows – the bars light up one by one'),
+});
+
+// ------------------------------------------------------------------ 12. What sets the life
+
+const LIFE = lifeOf(D0, POWER_KW, true);
+const HALF = lifeOf(D0, POWER_KW / 2, true);
+const NINE = lifeOf(D0, 9, true);
+const STILL_LIFE = lifeOf(D0, POWER_KW, false);
 
 export const theory: TheoryPage[] = [
   {
@@ -151,4 +207,73 @@ export const theory: TheoryPage[] = [
     formula: 'σ_H = (4/π) · √(p*ₘ · T₂ · E_red / a³)',
     illustration: bronzeFig,
   },
+  {
+    id: 'print',
+    title: L('Отпечатъкът на контакта', 'The contact print'),
+    sentences: [
+      L('Гърлото на колелото обхваща червяка: средната равнина на колелото трябва да ==минава през оста на червяка==. Затова при монтажа колелото се нагласява по своята ос – с подложки под капаците на лагерите му.', 'The throat of the wheel wraps the worm: the mid-plane of the wheel must ==hold the worm axis==. So in mounting the wheel is set along its own axis – with shims under the covers of its bearings.'),
+      L(`Монтьорът боядисва червяка със синя боя и го завърта. Отпечатъкът по зъбите на колелото трябва да е около ${fmt(100 * RIGHT.width, 0)} % от ширината, **към страната на излизане** – страната на влизане остава свободна, за да вкарва нарезката масло.`, `The fitter paints the worm with marking blue and turns it. The print on the wheel teeth should cover about ${fmt(100 * RIGHT.width, 0)} % of the face, **towards the leaving side** – the entering side stays free so that the thread draws the oil in.`),
+      L(`Допуските (оценка): Δz и Δa по ±${fmt(ALLOWED.shift, 2)} mm, ъгълът между осите – ${fmt(A_MAX, 3)}°. ==Трите грешки се събират==: 0,03 mm, 0,03 mm и 0,02° поотделно минават, заедно са **${fmt(100 * MIX.use, 0)} %**.`, `The limits (estimated): Δz and Δa ±${fmt(ALLOWED.shift, 2)} mm each, the shaft angle ${fmt(A_MAX, 3)}°. ==The three errors add up==: 0.03 mm, 0.03 mm and 0.02° each pass alone, together they are **${fmt(100 * MIX.use, 0)} %**.`),
+      L(`Колело, изместено с 0,15 mm (${fmt(100 * OFF.use, 0)} %), гони отпечатъка към ръба на влизане: маслото не влиза, филмът се къса и бронзът се изкъртва __още при разработването__.`, `A wheel shifted by 0.15 mm (${fmt(100 * OFF.use, 0)} %) drives the print to the entering edge: the oil cannot get in, the film breaks and the bronze spalls __already in running in__.`),
+    ],
+    annotations: {
+      caption: L('фиг. 9 – колелото се измества по оста си; отпечатъкът по зъба', 'fig. 9 – the wheel shifts along its axis; the print on the tooth'),
+      formulaNote: L('Δz – изместване на колелото, Δa – грешка на междуосието, ΔΣ – ъгъл между осите ≠ 90°', 'Δz – shift of the wheel, Δa – error of the centre distance, ΔΣ – shaft angle off 90°'),
+      warning: L(`Отдушникът отива **най-отгоре** за положението на редуктора, а транспортната тапа се маха: при ${fmt(D0.oil, 0)} °C въздухът вътре натиска уплътненията с ${fmt(RIGHT.pressureKPa, 0)} kPa.`, `The breather goes **at the top** for the position the gearbox stands in, and the transport plug comes out: at ${fmt(D0.oil, 0)} °C the air inside presses on the seals with ${fmt(RIGHT.pressureKPa, 0)} kPa.`),
+    },
+    formula: 'Δz / Δz_max + Δa / Δa_max + ΔΣ / ΔΣ_max ≤ 1',
+    illustration: printFig,
+  },
+  {
+    id: 'end-play',
+    title: L('Осовата хлабина на червяка', 'The end play of the worm'),
+    sentences: [
+      L(`Двата конусни лагера на червяка поемат осовата сила – всеки в своята посока. Между тях се оставя ==малка осова хлабина==: ${fmt(PLAY.min, 2)}–${fmt(PLAY.max, 2)} mm (оценка).`, `The two tapered bearings of the worm take the axial force – each one way. Between them a ==small end play== is left: ${fmt(PLAY.min, 2)}–${fmt(PLAY.max, 2)} mm (estimated).`),
+      L('Мери се с **индикаторен часовник** (0,01 mm) на края на червяка: червякът се натиска силно навън, после навътре, а колелото се завърта леко насам-натам, за да освободи зъбите. Ходът на стрелката е хлабината.', 'It is measured with a **dial indicator** (0.01 mm) on the end of the worm: the worm is pushed hard outwards, then inwards, the wheel turned slightly each way to free the teeth. The travel of the needle is the play.'),
+      L('Без хлабина: при работа валът и вътрешните пръстени се затоплят повече от корпуса и растат – нулата става **натяг** и лагерите прегряват. Под капака откъм вентилатора се слага подложка 0,05 mm.', 'No play: running, the shaft and the inner rings get warmer than the housing and grow – zero becomes a **preload** and the bearings overheat. A shim of 0.05 mm goes under the cap at the fan end.'),
+      L(`Твърде много: при всяка смяна на посоката червякът минава хлабината и удря лагера, а изходът се завърта __без да е задвижен__ – ${fmt(deadDeg(LOOSE), 2)}° при ${fmt(LOOSE, 2)} mm срещу ${fmt(deadDeg(0.03), 3)}° при 0,03 mm.`, `Too much: at every reversal the worm travels through the play and knocks the bearing, and the output turns __without being driven__ – ${fmt(deadDeg(LOOSE), 2)}° with ${fmt(LOOSE, 2)} mm against ${fmt(deadDeg(0.03), 3)}° with 0.03 mm.`),
+    ],
+    annotations: {
+      caption: L('фиг. 10 – индикаторът на края на червяка: годен, без хлабина, хлабав', 'fig. 10 – the dial indicator on the end of the worm: right, no play, loose'),
+      formulaNote: L(`s – осова хлабина, r₂ = ${fmt(R2, 0)} mm – делителен радиус на колелото`, `s – end play, r₂ = ${fmt(R2, 0)} mm – reference radius of the wheel`),
+      sticky: L('Хлабината се мери **отново след затягането** на болтовете на капака – уплътнението сяда.', 'The play is measured **again after the cap bolts are tightened** – the gasket settles.'),
+    },
+    formula: 'Δφ₂ = s / r₂',
+    illustration: endPlayFig,
+  },
+  {
+    id: 'overload',
+    title: L('Кое поддава първо', 'What gives way first'),
+    sentences: [
+      L(`Задвижваната машина се заклинва и моментът на изходящия вал расте. Червякът вижда само T₂ / (i·η) от него – ==всичко след зацепването носи целия момент==. Номиналният е T₂ = ${fmt(D0.T2, 0)} N·m.`, `The driven machine jams and the torque on the output shaft grows. The worm sees only T₂ / (i·η) of it – ==everything after the mesh carries the whole torque==. The nominal is T₂ = ${fmt(D0.T2, 0)} N·m.`),
+      L(`Пръв се смачква **каналът в нормализираната главина** – при ${fmt(FT.hubKeyway, 0)} N·m (${k2(FT.hubKeyway)}·T₂), малко преди двигателят да спре при ${fmt(BREAKDOWN, 1)}·T₂ = ${fmt(FT.motor, 0)} N·m.`, `First **the keyway in the normalised hub** crushes – at ${fmt(FT.hubKeyway, 0)} N·m (${k2(FT.hubKeyway)}·T₂), just before the motor stalls at ${fmt(BREAKDOWN, 1)}·T₂ = ${fmt(FT.motor, 0)} N·m.`),
+      L(`При рязко заклинване инерцията на ротора продължава, умножена по i = ${PAIR.i}: поддават шпонката и бронзовите зъби (${k2(FT.teethYield)}·T₂), зъбите се чупят при ${k2(FT.teethBreak)}·T₂. Валът се усуква последен – при ${k2(FT.shaft)}·T₂.`, `In a sudden jam the inertia of the rotor goes on, multiplied by i = ${PAIR.i}: the key and the bronze teeth give way (${k2(FT.teethYield)}·T₂), the teeth break at ${k2(FT.teethBreak)}·T₂. The shaft twists last – at ${k2(FT.shaft)}·T₂.`),
+      L('Затова на изхода на транспортьор се слага __фрикционен ограничител на момента__, настроен под първия отказ.', 'That is why the output of a conveyor gets __a friction torque limiter__, set below the first failure.'),
+    ],
+    annotations: {
+      caption: L('фиг. 11 – синьо: спира да работи, оранжево: провлачва се, червено: чупи се', 'fig. 11 – blue: stops working, orange: yields, red: breaks'),
+      formulaNote: L('всички моменти са на изходящия вал; σ_lim – границата на смачкване на по-мекия материал', 'all torques on the output shaft; σ_lim – the crushing limit of the softer material'),
+      warning: L('Спирането на двигателя **не пази** редуктора: каналът в главината поддава преди него.', 'The stall of the motor **does not protect** the gearbox: the keyway in the hub gives way before it.'),
+    },
+    formula: 'T = σ_lim · d · (h − t₁) · l_w / 2',
+    illustration: overloadPage,
+  },
+  {
+    id: 'lives',
+    title: L('Какво определя живота', 'What sets the life'),
+    sentences: [
+      L(`В червячния редуктор стоманата рядко се уморява: валът на колелото при канала на главината има S = ${fmt(LIFE.shaft.S, 0)} при нужни ${fmt(S_REQUIRED, 1)}. Валовете са дебели заради огъването.`, `In a worm gearbox the steel seldom tires: the wheel shaft at the hub keyway has S = ${fmt(LIFE.shaft.S, 0)} against the ${fmt(S_REQUIRED, 1)} needed. The shafts are thick for their deflection.`),
+      L(`**Бронзът** получава ямки: животът расте с шестата степен на запаса. При ${fmt(POWER_KW, 1)} kW – ${fmt(sig3(LIFE.pitting), 0)} h, при половин товар – ${fmt(sig3(HALF.pitting), 0)} h, при 9 kW – само ${fmt(sig3(NINE.pitting), 0)} h.`, `**The bronze** pits: its life grows with the sixth power of the margin. At ${fmt(POWER_KW, 1)} kW – ${fmt(sig3(LIFE.pitting), 0)} h, at half load – ${fmt(sig3(HALF.pitting), 0)} h, at 9 kW – only ${fmt(sig3(NINE.pitting), 0)} h.`),
+      L(`**Маслото** старее с топлината: около ${fmt(OIL_LIFE.hours, 0)} h при ${OIL_LIFE.at} °C и наполовина за всеки ${OIL_LIFE.halving} K повече (оценка). С вентилатора – ${fmt(D0.oil, 0)} °C и ${fmt(sig3(LIFE.oil), 0)} h; ==без него – ${fmt(STILL_LIFE.dd.oil, 0)} °C и само ${fmt(sig3(STILL_LIFE.oil), 0)} h==.`, `**The oil** ages with the heat: about ${fmt(OIL_LIFE.hours, 0)} h at ${OIL_LIFE.at} °C and half as long for every ${OIL_LIFE.halving} K more (estimated). With the fan – ${fmt(D0.oil, 0)} °C and ${fmt(sig3(LIFE.oil), 0)} h; ==without it – ${fmt(STILL_LIFE.dd.oil, 0)} °C and only ${fmt(sig3(STILL_LIFE.oil), 0)} h==.`),
+      L(`Първи свършват **лагерите на червяка**: ${fmt(sig3(LIFE.worm), 0)} h при нужни ${fmt(L10H_REQUIRED, 0)} h – осовата сила е голяма. Маслото се сменя, а редукторът свършва с лагерите или с бронза.`, `The first to end are **the worm bearings**: ${fmt(sig3(LIFE.worm), 0)} h against the ${fmt(L10H_REQUIRED, 0)} h needed – the axial force is large. The oil is changed, but the gearbox ends with its bearings or its bronze.`),
+    ],
+    annotations: {
+      caption: L('фиг. 12 – животът според мощността: бронзът, маслото и лагерите', 'fig. 12 – the life against the power: the bronze, the oil and the bearings'),
+      formulaNote: L(`L_h – часове до ямките по DIN 3996; ${fmt(LIFE_H, 0)} h – при σ_H = σ_HG`, `L_h – hours to pitting after DIN 3996; ${fmt(LIFE_H, 0)} h – at σ_H = σ_HG`),
+      sticky: L('Първата смяна на маслото е **след разработването**: с него излиза бронзовият прах.', 'The first oil change is **after running in**: the bronze dust goes out with it.'),
+    },
+    formula: 'L_h = 25 000 · (σ_Hlim · Z_v · Z_s / σ_H)⁶',
+    illustration: livesFig,
+  },
 ];
+

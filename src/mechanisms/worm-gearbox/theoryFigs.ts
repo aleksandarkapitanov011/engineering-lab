@@ -3,15 +3,23 @@
  * turning the wheel a tooth or two per turn; the lead of the thread for one, two and four starts; the sliding speed
  * and the friction it brings; the efficiency both ways against the lead angle; the load turning the two-start worm
  * back; the three forces on the worm at the mesh; the heat the losses make and the fan that carries it away; and
- * the bronze rim with the contact stress. Every number comes from params.ts and core/engineering/worms.ts.
+ * the bronze rim with the contact stress; then, from the Model-tab tools, the wheel sliding along its axis with the
+ * print of the marking blue on a tooth, the dial indicator on the end of the worm for three gearboxes, and the lives
+ * of the bronze, the oil and the bearings against the power. Every number comes from params.ts,
+ * core/engineering/worms.ts and the tools (mounting.ts, measure.ts, fatigue.ts).
  */
 import * as THREE from 'three';
-import type { IllustrationHandle } from '../../core/types';
+import type { IllustrationHandle, MountingOverlay } from '../../core/types';
 import { wormEfficiency, wormFriction } from '../../core/engineering';
 import { svg } from '../../ui/illus';
-import { BLUE, GREEN, INK, ORANGE, PENCIL, RED, T, V, card, flowDots, fmt, frame, inkPlot, line, modelFigure, pathOf, polyPath, text } from '../common/notebook3d';
+import { BLUE, GREEN, INK, ORANGE, PENCIL, PURPLE, RED, T, V, card, flowDots, fmt, frame, inkPlot, line, modelFigure, pathOf, polyPath, ramp, text } from '../common/notebook3d';
+import { FAILURE_COLORS, NEAR_COLOR, SAFE_COLOR } from '../common/study';
 import { wormGearbox } from './index';
-import { A, CFG0, D0, FAN, HOUSING, HOUSING_AREA, K_FAN, K_STILL, OIL_MAX, PAIR, POWER_KW, R1, R2, RPM, WHEEL_B, wormDrive } from './params';
+import { A, CFG0, D0, FAN, HOUSING, HOUSING_AREA, K_FAN, K_STILL, LIFE_H, OIL_MAX, PAIR, POWER_KW, R1, R2, RPM, WHEEL_B, wormDrive } from './params';
+import { L10H_REQUIRED } from './loads';
+import { ALLOWED, mountedOf } from './mounting';
+import { END_X, PLAY } from './measure';
+import { lifeOf } from './fatigue';
 
 const box = () => wormGearbox;
 const deg = 180 / Math.PI;
@@ -304,6 +312,210 @@ export function bronzeFig(host: HTMLElement): IllustrationHandle {
       (glow.material as THREE.MeshBasicMaterial).opacity = 0.4 + 0.25 * Math.sin(t * 3);
       f.stage.textContent = T('бронз и стомана', 'bronze and steel');
       frame(f, V(0, 50, 0), V(0.02, 0.05, 1), 150, 0.35, -0.05);
+    };
+  });
+}
+
+// ------------------------------------------------------------------ 9. The contact print
+
+/** The print of the marking blue on a flank drawn in `fl`: the same rounded parallelogram the Mounting tool draws. */
+function printPath(m: ReturnType<typeof mountedOf>, fl: { x: number; y: number; w: number; h: number }): string {
+  const X = (z: number): number => fl.x + (Math.min(0.5, Math.max(-0.5, z)) + 0.5) * fl.w;
+  const Y = (u: number): number => fl.y + (0.5 - Math.min(0.5, Math.max(-0.5, u))) * fl.h;
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= 40; i++) {
+    const a = (i / 40) * 2 * Math.PI;
+    const su = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.4;
+    const sv = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.4;
+    const hh = m.hc + (sv * m.height) / 2;
+    pts.push([X(m.zc + (su * m.width) / 2 + m.skew * (hh - m.hc)), Y(hh)]);
+  }
+  return `${pathOf(pts)}Z`;
+}
+
+export function printFig(host: HTMLElement): IllustrationHandle {
+  return modelFigure(host, box, (f) => {
+    f.keep(['worm', 'wormBrgIn', 'wormBrgOut', 'rim', 'hub', 'hubKey']);
+    const mo = wormGearbox.mounting!;
+    let overlay: MountingOverlay | null = null;
+    let shown = -1;
+    const ov = f.c.overlay;
+    card(ov, 214, 156, 180, 138);
+    const fl = { x: 230, y: 190, w: 150, h: 66 };
+    text(ov, 304, 176, T(`синя боя по зъба, b₂ = ${fmt(PAIR.b2, 0)} mm`, `marking blue on a tooth, b₂ = ${fmt(PAIR.b2, 0)} mm`), { size: 9.5, color: PENCIL });
+    svg('rect', { x: fl.x, y: fl.y, width: fl.w, height: fl.h, fill: '#e8cfa4', stroke: ORANGE, 'stroke-width': 1.2 }, ov);
+    const print = svg('path', { d: '', 'fill-opacity': 0.8 }, ov);
+    text(ov, fl.x, fl.y + fl.h + 13, T('← влизане', '← entering'), { size: 9, anchor: 'start', color: PENCIL });
+    text(ov, fl.x + fl.w, fl.y + fl.h + 13, T('излизане →', 'leaving →'), { size: 9, anchor: 'end', color: PENCIL });
+    const head = text(ov, 12, 48, '', { size: 14, anchor: 'start' });
+    const sub = text(ov, 12, 66, '', { size: 10.5, anchor: 'start', color: PENCIL });
+    text(ov, 12, 270, T(`допуск ±${fmt(ALLOWED.shift, 2)} mm по оста на колелото`, `limit ±${fmt(ALLOWED.shift, 2)} mm along the wheel axis`), { size: 10, anchor: 'start', color: PENCIL });
+    text(ov, 12, 286, T('(оценка по DIN 3974, клас 7)', '(estimated after DIN 3974, quality 7)'), { size: 9, anchor: 'start', color: PENCIL });
+    return (t, dt) => {
+      // Right, then the wheel slides 0.15 mm along its axis, holds, and comes back.
+      const u = (t % 10) / 10;
+      const shift = Math.round(15 * ramp(0.15, 0.45, u) * (1 - ramp(0.72, 0.95, u))) / 100;
+      if (shift !== shown) {
+        shown = shift;
+        const res = mo.evaluate({ shift, centre: 0, angle: 0, play: 0.03, breather: 1 }, RPM);
+        for (const [id, pose] of Object.entries(res.poses)) f.s.setBodyPose(id, pose);
+        if (overlay) {
+          f.c.scene.remove(overlay.object);
+          overlay.dispose();
+        }
+        overlay = res.createOverlay();
+        f.c.scene.add(overlay.object);
+      }
+      f.turn(dt, 8);
+      overlay?.update(f.s.bodyAngles().worm ?? 0);
+      const m = mountedOf(D0, shift, 0, 0, 0.03, 1);
+      const bad = m.use > 1;
+      print.setAttribute('d', printPath(m, fl));
+      print.setAttribute('fill', bad ? RED : BLUE);
+      head.textContent = T(`Δz = ${fmt(shift, 2)} mm → ${fmt(100 * m.use, 0)} % от допуска`, `Δz = ${fmt(shift, 2)} mm → ${fmt(100 * m.use, 0)} % of the limit`);
+      head.setAttribute('fill', bad ? RED : INK);
+      sub.textContent = bad ? T('отпечатъкът бяга към страната на влизане', 'the print runs off to the entering side') : T('отпечатъкът е към страната на излизане', 'the print lies towards the leaving side');
+      f.stage.textContent = bad ? T('колелото не е на място', 'the wheel is off its place') : T('колелото е на място', 'the wheel in its place');
+      frame(f, V(0, 70, 0), V(0.75, 0.3, 0.6), 205, 0.22, -0.02);
+    };
+  });
+}
+
+// ------------------------------------------------------------------ 10. The end play of the worm
+
+export function endPlayFig(host: HTMLElement): IllustrationHandle {
+  return modelFigure(host, box, (f) => {
+    f.keep(['worm', 'wormBrgOut', 'capOut', 'fan'], ['housing']);
+    const ind = wormGearbox.measure!.createOverlay();
+    f.c.scene.add(ind.object);
+    const ov = f.c.overlay;
+    card(ov, 12, 196, 230, 98);
+    // The scale of the play, 0 to 0.15 mm, with the band aimed at.
+    const sx = { x0: 24, x1: 230, y: 226 };
+    const top = 0.15;
+    const X = (s: number): number => sx.x0 + (Math.min(s, top) / top) * (sx.x1 - sx.x0);
+    line(ov, sx.x0, sx.y, sx.x1, sx.y, { 'stroke-width': 1.2 });
+    svg('rect', { x: X(PLAY.min), y: sx.y - 6, width: X(PLAY.max) - X(PLAY.min), height: 12, fill: GREEN, 'fill-opacity': 0.35 }, ov);
+    for (const s of [0, 0.05, 0.1, 0.15]) {
+      line(ov, X(s), sx.y - 3, X(s), sx.y + 3, { stroke: PENCIL, 'stroke-width': 0.8 });
+      text(ov, X(s), sx.y + 14, fmt(s, 2), { size: 8.5, color: PENCIL });
+    }
+    text(ov, sx.x1, sx.y - 10, 'mm', { size: 9, anchor: 'end', color: PENCIL });
+    text(ov, X((PLAY.min + PLAY.max) / 2), sx.y - 10, `${fmt(PLAY.min, 2)}–${fmt(PLAY.max, 2)}`, { size: 9, color: GREEN });
+    const dot = svg('circle', { cx: X(0), cy: sx.y, r: 4.5, stroke: '#fff', 'stroke-width': 1.4 }, ov);
+    const verdict = text(ov, 24, 260, '', { size: 12, anchor: 'start' });
+    const dead = text(ov, 24, 280, '', { size: 10, anchor: 'start', color: PENCIL });
+    const big = text(ov, 388, 48, '', { size: 20, anchor: 'end' });
+    text(ov, 388, 66, T('индикатор 0,01 mm', 'dial indicator 0.01 mm'), { size: 10, anchor: 'end', color: PENCIL });
+    // Three gearboxes: set right, without play, loose. Each: pushed in, pulled out, read, let go.
+    const CASES = [0.03, 0, 0.12];
+    return (t, dt) => {
+      const k = Math.floor(t / 5) % CASES.length;
+      const actual = CASES[k];
+      const u = (t % 5) / 5;
+      const reading = actual * ramp(0.15, 0.45, u) * (1 - ramp(0.82, 0.97, u));
+      f.turn(dt, 0);
+      ind.update(f.s.bodyAngles(), reading, actual);
+      const v = actual < PLAY.min ? 'tight' : actual > PLAY.max ? 'loose' : 'ok';
+      const col = v === 'ok' ? GREEN : RED;
+      dot.setAttribute('cx', X(reading).toFixed(1));
+      dot.setAttribute('fill', col);
+      big.textContent = `${fmt(reading, 2)} mm`;
+      verdict.textContent =
+        v === 'ok'
+          ? T(`${fmt(actual, 2)} mm – годно`, `${fmt(actual, 2)} mm – good`)
+          : v === 'tight'
+            ? T('без хлабина – подложка под капака', 'no play – a shim under the cap')
+            : T(`${fmt(actual, 2)} mm – подложки навън`, `${fmt(actual, 2)} mm – shims out`);
+      verdict.setAttribute('fill', col);
+      dead.textContent = T(`мъртъв ход на изхода s / r₂ = ${fmt(((actual / R2) * 180) / Math.PI, 3)}°`, `dead travel at the output s / r₂ = ${fmt(((actual / R2) * 180) / Math.PI, 3)}°`);
+      f.stage.textContent = T('червякът – навън и навътре', 'the worm pushed out and in');
+      frame(f, V(END_X + 10, -10, 0), V(0.35, 0.3, 1), 120, -0.2, 0.18);
+    };
+  });
+}
+
+// ------------------------------------------------------------------ 12. What sets the life
+
+const hexRgb = (h: string): [number, number, number] => {
+  const n = parseInt(h.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+};
+/** Hours to three significant figures. */
+const sig3 = (H: number): number => {
+  const p = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(H, 1))) - 2);
+  return Math.round(H / p) * p;
+};
+const colorOf = (ratio: number): string => (ratio < 0.5 ? FAILURE_COLORS.fracture : ratio < 1 ? NEAR_COLOR : SAFE_COLOR);
+
+export function livesFig(host: HTMLElement): IllustrationHandle {
+  return modelFigure(host, box, (f) => {
+    f.keep(PAIR_PARTS);
+    // The lives every 0.25 kW from 0.5 to 11 kW, with the fan, and the oil without it.
+    const P0 = 0.5;
+    const DP = 0.25;
+    const table = Array.from({ length: 43 }, (_, i) => {
+      const p = P0 + i * DP;
+      const w = lifeOf(D0, p, true);
+      return { p, pitting: w.pitting, oil: w.oil, oilT: w.dd.oil, bearings: w.bearings, still: lifeOf(D0, p, false).oil };
+    });
+    const at = (p: number) => {
+      const x = Math.min(table.length - 1.001, Math.max(0, (p - P0) / DP));
+      const i = Math.floor(x);
+      const k = x - i;
+      const a = table[i];
+      const b = table[i + 1];
+      const lg = (u: number, v: number): number => 10 ** (Math.log10(u) * (1 - k) + Math.log10(v) * k);
+      return { pitting: lg(a.pitting, b.pitting), oil: lg(a.oil, b.oil), oilT: a.oilT + (b.oilT - a.oilT) * k, bearings: lg(a.bearings, b.bearings) };
+    };
+    const ov = f.c.overlay;
+    card(ov, 198, 22, 196, 184);
+    const lgH = (H: number): number => Math.log10(Math.min(1e7, Math.max(100, H)));
+    const pl = inkPlot(ov, { x0: 228, x1: 382, y0: 180, y1: 46, xMin: 0, xMax: 11, yMin: 2, yMax: 7, xTicks: [], yTicks: [2, 3, 4, 5, 6, 7], xLabel: 'P, kW', yLabel: 'lg h', size: 8.5 });
+    xTicks(ov, pl, [0, 5, 10], 180);
+    const curve = (life: (r: (typeof table)[number]) => number, col: string, dash = ''): void => {
+      svg('path', { d: pathOf(table.map((r) => [pl.x(r.p), pl.y(lgH(life(r)))])), fill: 'none', stroke: col, 'stroke-width': dash ? 1.4 : 2.2, 'stroke-dasharray': dash }, ov);
+    };
+    curve((r) => r.pitting, ORANGE);
+    curve((r) => r.oil, PURPLE);
+    curve((r) => r.still, PURPLE, '4 3');
+    curve((r) => r.bearings, BLUE);
+    line(ov, pl.x(0), pl.y(lgH(LIFE_H)), pl.x(11), pl.y(lgH(LIFE_H)), { stroke: ORANGE, 'stroke-width': 0.8, 'stroke-dasharray': '2 3' });
+    line(ov, pl.x(0), pl.y(lgH(L10H_REQUIRED)), pl.x(11), pl.y(lgH(L10H_REQUIRED)), { stroke: BLUE, 'stroke-width': 0.8, 'stroke-dasharray': '2 3' });
+    line(ov, pl.x(POWER_KW), pl.y(2), pl.x(POWER_KW), pl.y(7), { stroke: PENCIL, 'stroke-width': 0.8, 'stroke-dasharray': '3 3' });
+    text(ov, pl.x(1.2), pl.y(6.6), T('бронз', 'bronze'), { size: 9, anchor: 'start', color: ORANGE });
+    text(ov, pl.x(7.4), pl.y(4.6), T('лагери', 'bearings'), { size: 9, anchor: 'start', color: BLUE });
+    text(ov, pl.x(1.2), pl.y(4.75), T('масло', 'oil'), { size: 9, anchor: 'start', color: PURPLE });
+    text(ov, pl.x(1.2), pl.y(2.45), T('масло без вентилатор', 'oil without the fan'), { size: 8.5, anchor: 'start', color: PURPLE });
+    const dot = svg('circle', { r: 4.5, stroke: '#fff', 'stroke-width': 1.4 }, ov);
+    const head = text(ov, 12, 48, '', { size: 15, anchor: 'start' });
+    const rows = [ORANGE, PURPLE, BLUE].map((c, i) => text(ov, 12, 232 + 20 * i, '', { size: 11, anchor: 'start', color: c }));
+    let sig = '';
+    return (t, dt) => {
+      f.turn(dt, 20);
+      const u = 0.5 - 0.5 * Math.cos(((t + 2) / 7) * Math.PI);
+      const p = 1.5 + 8 * u;
+      const l = at(p);
+      const H = Math.min(l.pitting, l.bearings);
+      const rBronze = l.pitting / LIFE_H;
+      const rBrg = l.bearings / L10H_REQUIRED;
+      dot.setAttribute('cx', pl.x(p).toFixed(1));
+      dot.setAttribute('cy', pl.y(lgH(H)).toFixed(1));
+      dot.setAttribute('fill', colorOf(Math.min(rBronze, rBrg)));
+      head.textContent = `P = ${fmt(p, 1)} kW`;
+      rows[0].textContent = T(`бронзът: ${fmt(sig3(l.pitting), 0)} h до ямките`, `the bronze: ${fmt(sig3(l.pitting), 0)} h to pitting`);
+      rows[1].textContent = T(`маслото: ${fmt(l.oilT, 0)} °C → ${fmt(sig3(l.oil), 0)} h`, `the oil: ${fmt(l.oilT, 0)} °C → ${fmt(sig3(l.oil), 0)} h`);
+      rows[2].textContent = T(`лагерите на червяка: ${fmt(sig3(l.bearings), 0)} h`, `the worm bearings: ${fmt(sig3(l.bearings), 0)} h`);
+      // The rim and the worm bearings in the colour of their own life against what is asked of it.
+      const now = `${colorOf(rBronze)}${colorOf(rBrg)}`;
+      if (now !== sig) {
+        sig = now;
+        const cb = hexRgb(colorOf(rBronze));
+        const cw = hexRgb(colorOf(rBrg));
+        f.s.paintStress(new Map([['rim', () => cb], ['wormBrgIn', () => cw], ['wormBrgOut', () => cw]]));
+      }
+      f.stage.textContent = T('бронзът, маслото и лагерите', 'the bronze, the oil and the bearings');
+      frame(f, V(0, 60, 0), V(0.5, 0.35, 1), 200, 0.52, 0.12);
     };
   });
 }
