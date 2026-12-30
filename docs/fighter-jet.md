@@ -93,7 +93,7 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 - [x] Dismantling, consequences of a forgotten part
 
 ### 5. Drawings – L
-- [ ] Kinematic and hydraulic diagram; general view in three projections; engine section; main leg; nose leg;
+- [x] Kinematic and hydraulic diagram; general view in three projections; engine section; main leg; nose leg;
       wing with flap and actuator – with notes, tolerances and parts lists
 
 ### 6. Theory and quiz – XL
@@ -376,6 +376,20 @@ as one group (`rigs`), the flaps and slats as groups of their own on top of it; 
 - **Ways in** (`WAY`). Checked at 30 places of each way against everything that may be there already: a part touches its own seat and
   what it slides along. The exception are closed shells – fuselage, wings, fins, the left engine's casing – which cannot get
   over the ribs, pipes or rotor inside them in one piece; there the move is only a picture of putting them on.
+
+## The drawings (`drawing.ts`, `drawings/`)
+
+Six A3 sheets, `EL-FJ-000` to `005`: drives and hydraulics, general view, engine section, main leg, nose leg, wing.
+
+- **Views.** The 3D model drawn in ink at rest (gear down, flaps up). Whatever moves is drawn over them from the same functions that
+  move the model: the leg's way up, the nose axle's way back, the flap lowered.
+- **Engine section.** The cutting plane holds the engine's own slanting axis, so it is oblique to the jet (`CUT`). Beige is cut
+  material and also the inner side of open shells, such as the fairing round the nozzle.
+- **Figures.** Speeds follow from the teeth, strokes from hinges and eyes, temperature and pressure from `cycle.ts`, the strut's force from
+  `landing.ts`. Angles, masses, pressures and requirements are assumed, usual for the class. The flap's outline in the section
+  was measured on the model (`FLAP_LINE`): measure it again if the skin is cut differently.
+- **Hydraulics.** The diagram has the nose leg on the right circuit. In the 3D model its return pipe goes to the left one.
+- **Shared.** `sheet.ts` makes an assembly sheet from views, items and requirements; a row is a part of the model or a piece described on the sheet.
 
 ## Risks
 
