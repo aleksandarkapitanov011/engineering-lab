@@ -41,9 +41,9 @@ clockwise. The right bank is cylinders 1–3, the left one 4–6, 20 mm further 
 
 | | Engine alone | In the car |
 |---|---|---|
-| Triangles | 589,000 on screen | 44,000 with the tank bay |
+| Triangles | 595,000 on screen | 44,000 with the tank bay |
 | File | 1.67 MB (`formula-engine.pack`) | part of `formula-car.pack` |
-| Draw calls | 227 | one for each metal |
+| Draw calls | 228 | one for each metal |
 
 `shell-engine.mjs` keeps only the pieces one sees, lets the surface leave the true one by at most 0.55 mm and drops every
 face that no ray from outside reaches.
