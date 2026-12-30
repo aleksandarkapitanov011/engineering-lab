@@ -12,7 +12,10 @@ import { axialFitForce, boreGrowth, hubStressAt, STEEL_ELASTIC } from '../../cor
 import { svg } from '../../ui/illus';
 import { BLUE, GREEN, INK, OIL as OIL_COLOR, ORANGE, PENCIL, RED, T, V, card, flowDots, fmt, frame, inkPlot, line, pathOf, polyPath, ramp, text, modelFigure, type ModelFig } from '../common/notebook3d';
 import { pressFit } from './index';
-import { D, GEAR, GEAR_STEEL, HEAT_MAX, HUB_D, HUB_L, J0, L_EFF, MU_PRESS, OIL, S_SLIP_REQUIRED, SHAFT_STEEL, UM_PER_MPA, Z } from './params';
+import { D, GEAR, GEAR_STEEL, HEAT_MAX, HUB_D, HUB_L, J0, L_EFF, MU_PRESS, OIL, S_SLIP_REQUIRED, SHAFT_STEEL, UM_PER_MPA, Z, analyse } from './params';
+import { failureTorques } from './overload';
+import { EDGE_PEAK, fitStressFields } from './stress';
+import { KINETIC } from './motion';
 
 const model = () => pressFit;
 const R = D / 2;
@@ -353,6 +356,119 @@ export function removalFig(host: HTMLElement): IllustrationHandle {
       read.setAttribute('fill', u < 0.55 ? OIL_COLOR : GREEN);
       f.stage.textContent = T('6 · демонтаж с масло под налягане', '6 · removal with oil under pressure');
       frame(f, onAxis(f, 10, 25, 0), V(0.2, 0.12, 1), 110, 0.4, -0.05);
+    };
+  });
+}
+
+// ------------------------------------------------------------------ 7. What gives way first
+
+export function ladderFig(host: HTMLElement): IllustrationHandle {
+  return modelFigure(host, model, (f) => {
+    f.section(true);
+    f.keep(['pedestal', 'shaft', 'gear', 'oilPlug']);
+    const fail = failureTorques(J0);
+    const ov = f.c.overlay;
+    card(ov, 228, 150, 166, 138);
+    // A gauge of the torque with the four rungs of the ladder.
+    const g0 = 242;
+    const g1 = 382;
+    const tMax = 4600;
+    const gx = (v: number): number => g0 + ((g1 - g0) * v) / tMax;
+    svg('rect', { x: g0, y: 196, width: g1 - g0, height: 12, fill: 'none', stroke: PENCIL, 'stroke-width': 0.8 }, ov);
+    const bar = svg('rect', { x: g0, y: 196, width: 0, height: 12, fill: GREEN, opacity: 0.7 }, ov);
+    const rungs: [number, string, string][] = [
+      [fail.slipMin, BLUE, T('δ мин', 'δ min')],
+      [fail.slipMax, BLUE, T('δ макс', 'δ max')],
+      [fail.shaft, ORANGE, T('вал', 'shaft')],
+      [fail.tooth, RED, T('зъб', 'tooth')],
+    ];
+    rungs.forEach(([v, c, lab], i) => {
+      line(ov, gx(v), 190, gx(v), 214, { stroke: c, 'stroke-width': 1.4 });
+      text(ov, gx(v), i % 2 ? 226 : 186, lab, { size: 8.5, color: c });
+    });
+    text(ov, 311, 168, T('момент, N·m – кое поддава', 'torque, N·m – what gives way'), { size: 10 });
+    text(ov, 236, 246, T(`превърта: ${fmt(fail.slipMin, 0)} … ${fmt(fail.slipMax, 0)}`, `slips: ${fmt(fail.slipMin, 0)} … ${fmt(fail.slipMax, 0)}`), { size: 9, anchor: 'start', color: BLUE });
+    text(ov, 236, 262, T(`вал при лагера: ${fmt(fail.shaft, 0)}`, `shaft at the bearing: ${fmt(fail.shaft, 0)}`), { size: 9, anchor: 'start', color: ORANGE });
+    text(ov, 236, 278, T(`зъбът се чупи: ${fmt(fail.tooth, 0)}`, `a tooth breaks: ${fmt(fail.tooth, 0)}`), { size: 9, anchor: 'start', color: RED });
+    const read = text(ov, 12, 270, '', { size: 13, anchor: 'start' });
+    const read2 = text(ov, 12, 288, '', { size: 10, anchor: 'start', color: PENCIL });
+    let painted = '';
+    let slip = 0;
+    let last = 0;
+    return (t) => {
+      f.turn(0);
+      // 16 s: the loosest pair (0–8 s), then the tightest (8–16 s). The torque climbs until the pair slips; then it
+      // falls to the sliding friction and stays there – the rungs above are never reached.
+      const u = (t % 16) / 8;
+      const tight = u >= 1;
+      const w = u % 1;
+      const cap = tight ? fail.slipMax : fail.slipMin;
+      if (u < last) slip = 0;
+      if (tight && last < 1) slip = 0;
+      last = u;
+      const climb = cap * ramp(0, 0.5, w);
+      const slipping = w >= 0.5 && w < 0.85;
+      const torque = w < 0.5 ? climb : w < 0.85 ? KINETIC * cap : KINETIC * cap * (1 - ramp(0.85, 1, w));
+      if (slipping) slip += 0.01;
+      placeGear(f, 0, slip);
+      // The paint follows the torque in steps (the seat keeps the pressure of its pair, the shaft and the tooth grow).
+      const key = `${tight}-${Math.round((torque / cap) * 8)}`;
+      if (key !== painted) {
+        painted = key;
+        const j = analyse({ ...J0.cfg, KA: Math.max(1e-3, torque / J0.T) });
+        f.fields(fitStressFields(j, tight ? j.pMax : j.pMin), 1);
+      }
+      bar.setAttribute('width', (gx(Math.min(tMax, torque)) - g0).toFixed(1));
+      bar.setAttribute('fill', slipping ? BLUE : GREEN);
+      const pair = tight ? T(`най-здравата двойка, δ ${J0.fit.max} µm`, `the tightest pair, δ ${J0.fit.max} µm`) : T(`най-хлабавата двойка, δ ${J0.fit.min} µm`, `the loosest pair, δ ${J0.fit.min} µm`);
+      read.textContent = slipping ? T(`превърта при ${fmt(cap, 0)} N·m`, `slips at ${fmt(cap, 0)} N·m`) : `${fmt(torque, 0)} N·m`;
+      read.setAttribute('fill', slipping ? BLUE : INK);
+      read2.textContent = slipping ? T(`${pair}: зъбът е на ${fmt((100 * cap) / fail.tooth, 0)} % от счупването`, `${pair}: the tooth is at ${fmt((100 * cap) / fail.tooth, 0)} % of breaking`) : pair;
+      f.stage.textContent = T('7 · кое поддава първо', '7 · what gives way first');
+      frame(f, onAxis(f, -30, 30, 0), V(0.3, 0.2, 1), 150, 0.34, -0.06);
+    };
+  });
+}
+
+// ------------------------------------------------------------------ 8. The thickness and the edge of the hub
+
+export function hubFig(host: HTMLElement): IllustrationHandle {
+  return modelFigure(host, model, (f) => {
+    f.section(true);
+    f.keep(['pedestal', 'shaft', 'gear', 'oilPlug']);
+    f.fields(fitStressFields(J0, J0.pMax), 1);
+    const ov = f.c.overlay;
+    card(ov, 226, 104, 168, 184);
+    const pl = inkPlot(ov, { x0: 256, x1: 382, y0: 250, y1: 128, xMin: 60, xMax: 95, yMax: 250, xTicks: [65, 75, 85, 95], yTicks: [0, 75, 150, 230], xLabel: T('D главина, mm', 'D hub, mm'), yLabel: 'MPa', size: 8 });
+    const Ds = Array.from({ length: 31 }, (_, i) => 65 + i);
+    const curve = (fn: (D: number) => number, color: string, dash = ''): void => {
+      svg('path', { d: pathOf(Ds.map((x) => [pl.x(x), pl.y(fn(x))])), fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-dasharray': dash }, ov);
+    };
+    const at85 = (hubD: number) => analyse({ ...J0.cfg, hubD });
+    curve((x) => at85(x).hub.tresca, ORANGE);
+    curve((x) => at85(x).pMax, BLUE);
+    curve((x) => at85(x).hub.hoopOutside, RED, '4 2');
+    text(ov, pl.x(94), pl.y(at85(95).hub.tresca) + 12, 'σt − σr', { size: 8.5, anchor: 'end', color: ORANGE });
+    text(ov, pl.x(94), pl.y(at85(95).pMax) - 5, 'p', { size: 9, anchor: 'end', color: BLUE });
+    text(ov, pl.x(66), pl.y(at85(65).hub.hoopOutside) - 5, T('σt отвън', 'σt outside'), { size: 8.5, anchor: 'start', color: RED });
+    const mark = line(ov, 0, pl.y(0), 0, pl.y(250), { stroke: PENCIL, 'stroke-width': 0.8, 'stroke-dasharray': '2 2' });
+    text(ov, 310, 278, T('δ макс; σt − σr = δ·E / d', 'δ max; σt − σr = δ·E / d'), { size: 8.5, color: PENCIL });
+    const read = text(ov, 12, 270, '', { size: 13, anchor: 'start' });
+    const read2 = text(ov, 12, 288, '', { size: 10, anchor: 'start', color: PENCIL });
+    f.leader(() => at(f, 'shaft', V(0, R, -HUB_L / 2)), T(`ръб: ≈ ${fmt(EDGE_PEAK, 1)}·p, фретинг`, `edge: ≈ ${fmt(EDGE_PEAK, 1)}·p, fretting`), -12, -62, { color: RED });
+    f.leader(() => at(f, 'shaft', V(0, R, HUB_L / 2)), T('ръб', 'edge'), -14, -78, { color: RED });
+    return (t) => {
+      f.turn(0);
+      // The hub diameter sweeps 65 … 95 mm on the plot; the model stays the ø85 hub of the design.
+      const hubD = 80 - 15 * Math.cos(t * 0.45);
+      const a = at85(hubD);
+      mark.setAttribute('x1', pl.x(hubD).toFixed(1));
+      mark.setAttribute('x2', pl.x(hubD).toFixed(1));
+      read.textContent = T(`ø${fmt(hubD, 0)}: T_пр ${fmt(a.Tslip, 0)} N·m`, `ø${fmt(hubD, 0)}: T_slip ${fmt(a.Tslip, 0)} N·m`);
+      read.setAttribute('fill', a.Sslip < S_SLIP_REQUIRED ? RED : INK);
+      read2.textContent = T(`p ${fmt(a.pMin, 1)} … ${fmt(a.pMax, 1)} MPa; σt − σr ${fmt(a.hub.tresca, 0)} – същото`, `p ${fmt(a.pMin, 1)} … ${fmt(a.pMax, 1)} MPa; σt − σr ${fmt(a.hub.tresca, 0)} – the same`);
+      f.stage.textContent = T('8 · дебелина и ръб на главината', '8 · the thickness and the edge of the hub');
+      frame(f, onAxis(f, -15, 40, 0), V(0.3, 0.2, 1), 140, 0.36, -0.05);
     };
   });
 }

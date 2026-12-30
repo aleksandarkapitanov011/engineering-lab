@@ -59,6 +59,44 @@ export function fitFields(j: FitJoint, p: number) {
 
 type Fields = ReturnType<typeof fitFields>;
 
+/** The fields painted on the gear and the shaft for one state (the pressure of the chosen pair). */
+export function fitStressFields(j: FitJoint, p: number): StressField[] {
+  const m = fitFields(j, p);
+  const rf = GEAR.df / 2;
+  const ra = GEAR.da / 2;
+  const nx = j.Ftooth / Math.hypot(j.Ftooth, j.Fradial);
+  const ny = -j.Fradial / Math.hypot(j.Ftooth, j.Fradial);
+  return [
+    {
+      partId: 'gear',
+      allowable: ALLOW.gear,
+      stress: (q) => {
+        const rho = Math.hypot(q[0], q[1]);
+        if (rho <= m.RH + 0.5 && Math.abs(q[2]) <= HALF + 0.5) return m.hubAt(rho);
+        // The loaded tooth at the top, bent at its root.
+        if (rho > rf - 4) {
+          const th = Math.atan2(q[0], q[1]);
+          return j.rootStress * Math.exp(-((th / 0.05) ** 2)) * Math.max(0.15, 1 - Math.max(0, rho - rf) / (ra - rf));
+        }
+        // The web: the hoop stress of the hub fading into it.
+        return j.hub.hoopOutside * (p / Math.max(1e-9, j.pMax)) * Math.exp(-Math.max(0, rho - m.RH) / 8);
+      },
+    },
+    {
+      partId: 'shaft',
+      allowable: ALLOW.shaft,
+      stress: (q) => {
+        const z = q[2];
+        const rho = Math.hypot(q[0], q[1]);
+        if (Math.abs(z) <= HALF) return Math.max(m.seatP(z), Math.sqrt(3) * m.torsion(z) * Math.min(1, rho / m.R));
+        const fibre = Math.abs(q[0] * nx + q[1] * ny) / m.R;
+        return Math.hypot(m.bending(z) * fibre, Math.sqrt(3) * m.torsion(z) * Math.min(1, rho / m.R));
+      },
+    },
+  ];
+}
+
+
 /** Lines in one plot, each with its colour and name, over [x0, x1]. */
 function curvesPlot(
   label: LText,
@@ -215,38 +253,7 @@ export function createStress(j0: FitJoint): StressDef {
       const tight = (v.pair ?? 1) >= 0.5;
       const p = tight ? j.pMax : j.pMin;
       const m = fitFields(j, p);
-      const rf = GEAR.df / 2;
-      const ra = GEAR.da / 2;
-      const nx = j.Ftooth / Math.hypot(j.Ftooth, j.Fradial);
-      const ny = -j.Fradial / Math.hypot(j.Ftooth, j.Fradial);
-      const fields: StressField[] = [
-        {
-          partId: 'gear',
-          allowable: ALLOW.gear,
-          stress: (q) => {
-            const rho = Math.hypot(q[0], q[1]);
-            if (rho <= m.RH + 0.5 && Math.abs(q[2]) <= HALF + 0.5) return m.hubAt(rho);
-            // The loaded tooth at the top, bent at its root.
-            if (rho > rf - 4) {
-              const th = Math.atan2(q[0], q[1]);
-              return j.rootStress * Math.exp(-((th / 0.05) ** 2)) * Math.max(0.15, 1 - Math.max(0, rho - rf) / (ra - rf));
-            }
-            // The web: the hoop stress of the hub fading into it.
-            return j.hub.hoopOutside * (p / Math.max(1e-9, j.pMax)) * Math.exp(-Math.max(0, rho - m.RH) / 8);
-          },
-        },
-        {
-          partId: 'shaft',
-          allowable: ALLOW.shaft,
-          stress: (q) => {
-            const z = q[2];
-            const rho = Math.hypot(q[0], q[1]);
-            if (Math.abs(z) <= HALF) return Math.max(m.seatP(z), Math.sqrt(3) * m.torsion(z) * Math.min(1, rho / m.R));
-            const fibre = Math.abs(q[0] * nx + q[1] * ny) / m.R;
-            return Math.hypot(m.bending(z) * fibre, Math.sqrt(3) * m.torsion(z) * Math.min(1, rho / m.R));
-          },
-        },
-      ];
+      const fields = fitStressFields(j, p);
       const check = (label: LText, formula: string, stress: number, limit: number, required: number, note?: LText): StrengthCheck => ({
         label,
         formula,

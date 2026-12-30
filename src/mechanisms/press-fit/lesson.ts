@@ -8,6 +8,7 @@ import type { LessonDef, Level, Paragraph } from '../../core/education';
 import type { LText } from '../../core/types';
 import { axialFitForce, boreGrowth, fitPressure, hubStresses, interferenceForTorque, shrinkTemperature, slipTorque, smoothingLoss, torqueFromPower } from '../../core/engineering';
 import { D, DEFAULT_CONFIG, GEAR, GEAR_STEEL, GEOMETRY, HEAT_MAX, HUB_D, HUB_L, J0, L_EFF, MU_PRESS, MU_SLIP, OIL, POWER_KW, RPM, RZ, S_SLIP_REQUIRED, SHAFT_STEEL, analyse } from './params';
+import { failureTorques } from './overload';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const p = (bg: string, en: string, level: Level = 'beginner'): Paragraph => ({ text: L(bg, en), level });
@@ -15,6 +16,9 @@ const nb = (v: number, d = 0): string => v.toFixed(d).replace('.', ',');
 const ne = (v: number, d = 0): string => v.toFixed(d);
 const R6 = analyse({ ...DEFAULT_CONFIG, zone: 'r' });
 const U6 = analyse({ ...DEFAULT_CONFIG, zone: 'u' });
+const THIN = analyse({ ...DEFAULT_CONFIG, hubD: 65 });
+const KA2 = analyse({ ...DEFAULT_CONFIG, KA: 2 });
+const FAIL = failureTorques(J0);
 const kN = (n: number): number => n / 1000;
 
 export const lesson: LessonDef = {
@@ -524,6 +528,73 @@ export const lesson: LessonDef = {
       ],
       correct: 0,
       explain: L(`Стига ${nb(J0.heat, 0)} °C, равномерно, с индукционен нагревател или в пещ.`, `${ne(J0.heat, 0)} °C is enough, even, with an induction heater or in an oven.`),
+    },
+    {
+      level: 'beginner',
+      q: L('Работната машина се заклинва. Какво поддава първо?', 'The driven machine jams. What gives way first?'),
+      options: [L('Колелото се превърта на вала', 'The gear turns on the shaft'), L('Зъб се чупи', 'A tooth breaks'), L('Валът се огъва', 'The shaft bends')],
+      correct: 0,
+      explain: L(`Най-хлабавата двойка се превърта при ${nb(FAIL.slipMin, 0)} N·m, а зъбът би се счупил чак при ${nb(FAIL.tooth, 0)} N·m.`, `The loosest pair slips at ${ne(FAIL.slipMin, 0)} N·m, and a tooth would break only at ${ne(FAIL.tooth, 0)} N·m.`),
+    },
+    {
+      level: 'beginner',
+      q: L('При заклинване жълтата черта през вала и главината се разкъсва. Защо?', 'In a jam the yellow line across the shaft and the hub is torn apart. Why?'),
+      options: [L('Колелото е спряло, а валът се върти в него', 'The gear has stopped and the shaft turns inside it'), L('Валът се усуква на 90°', 'The shaft twists by 90°'), L('Главината се пука', 'The hub cracks')],
+      correct: 0,
+      explain: L('Триенето в седлото вече не стига: двата детайла се въртят поотделно и седлото се надира.', 'The friction in the seat is no longer enough: the two parts turn apart and the seat is scored.'),
+    },
+    {
+      level: 'intermediate',
+      q: L('Главина ø65 вместо ø85 при същото H7/s6. Какво става?', 'A ø65 hub instead of ø85 with the same H7/s6. What happens?'),
+      options: [
+        L('Налягането и моментът падат, напрежението при отвора остава същото', 'The pressure and the torque fall, the stress at the bore stays the same'),
+        L('Напрежението при отвора расте', 'The stress at the bore grows'),
+        L('Нищо не се променя', 'Nothing changes'),
+      ],
+      correct: 0,
+      explain: L(
+        `p пада на ${nb(THIN.pMin, 1)} MPa и сглобката държи ${nb(THIN.Tslip, 0)} N·m – под ${nb(J0.T, 0)} N·m; σt − σr = δ·E / d остава ${nb(THIN.hub.tresca, 0)} MPa.`,
+        `p falls to ${ne(THIN.pMin, 1)} MPa and the joint holds ${ne(THIN.Tslip, 0)} N·m – below ${ne(J0.T, 0)} N·m; σt − σr = δ·E / d stays ${ne(THIN.hub.tresca, 0)} MPa.`,
+      ),
+    },
+    {
+      level: 'intermediate',
+      q: L('Защо пресовата сглобка не се използва като ограничител на момента?', 'Why is an interference fit not used as a torque limiter?'),
+      options: [
+        L('Двойките от полетата държат между 640 и 2531 N·m, а превъртането надира седлото', 'The pairs out of the zones hold between 640 and 2531 N·m, and slipping scores the seat'),
+        L('Тя никога не се превърта', 'It never slips'),
+        L('Защото е по-скъпа от шпонка', 'Because it costs more than a key'),
+      ],
+      correct: 0,
+      explain: L(`Разсейването е ${nb(FAIL.slipMax / FAIL.slipMin, 1)} пъти. За защита се слага фрикционен съединител.`, `The spread is ${ne(FAIL.slipMax / FAIL.slipMin, 1)} times. A friction clutch is what protects.`),
+    },
+    {
+      level: 'engineer',
+      q: L('Същото колело задвижва трошачка (KA = 2). Държи ли H7/s6?', 'The same gear drives a crusher (KA = 2). Does H7/s6 hold?'),
+      options: [
+        L(`Не: S = ${nb(KA2.Sslip, 2)} – трябва по-голяма стегнатост или по-дълга главина`, `No: S = ${ne(KA2.Sslip, 2)} – it needs more interference or a longer hub`),
+        L('Да – ударите не влияят на триенето', 'Yes – shocks do not affect the friction'),
+        L('Да, ако се намасли седлото', 'Yes, if the seat is oiled'),
+      ],
+      correct: 0,
+      explain: L(
+        `Върховият момент е ${nb(KA2.Tpeak, 0)} N·m, а най-хлабавата двойка държи ${nb(KA2.Tslip, 0)} N·m. Трябват поне ${nb(KA2.measuredNeeded, 0)} µm стегнатост.`,
+        `The peak torque is ${ne(KA2.Tpeak, 0)} N·m and the loosest pair holds ${ne(KA2.Tslip, 0)} N·m. It needs at least ${ne(KA2.measuredNeeded, 0)} µm of interference.`,
+      ),
+    },
+    {
+      level: 'engineer',
+      q: L('Защо триенето около отвора е 3,6 пъти по-голямо от силата в зъба?', 'Why is the friction round the bore 3.6 times the tooth force?'),
+      options: [
+        L(`Носи същия момент на радиус ${D / 2} mm вместо ${GEAR.d / 2} mm`, `It carries the same torque at a radius of ${D / 2} mm instead of ${GEAR.d / 2} mm`),
+        L('Защото μ = 0,15', 'Because μ = 0.15'),
+        L('Защото налягането е 3,6 пъти по-голямо', 'Because the pressure is 3.6 times larger'),
+      ],
+      correct: 0,
+      explain: L(
+        `F = 2T / d = ${nb((2 * J0.T) / D, 1)} kN срещу Ft = ${nb(J0.Ftooth / 1000, 2)} kN на ø${GEAR.d}. Налягането, което го прави, е още по-голямо: само μ от него става триене.`,
+        `F = 2T / d = ${ne((2 * J0.T) / D, 1)} kN against Ft = ${ne(J0.Ftooth / 1000, 2)} kN on ø${GEAR.d}. The pressure that makes it is larger still: only μ of it becomes friction.`,
+      ),
     },
   ],
 };

@@ -7,10 +7,14 @@
 import type { TheoryPage } from '../../core/types';
 import { L } from '../common/notebook3d';
 import { D, GEAR, GEAR_STEEL, HEAT_MAX, HUB_D, J0, L_EFF, MU_PRESS, MU_SLIP, OIL, RZ, S_SLIP_REQUIRED, SHAFT_STEEL, UM_PER_MPA, analyse, DEFAULT_CONFIG } from './params';
-import { heatFig, interferenceFig, lameFig, pressFig, removalFig, torqueFig } from './theoryFigs';
+import { heatFig, hubFig, interferenceFig, ladderFig, lameFig, pressFig, removalFig, torqueFig } from './theoryFigs';
+import { failureTorques } from './overload';
+import { EDGE_PEAK } from './stress';
 
 const R6 = analyse({ ...DEFAULT_CONFIG, zone: 'r' });
 const U6 = analyse({ ...DEFAULT_CONFIG, zone: 'u' });
+const THIN = analyse({ ...DEFAULT_CONFIG, hubD: 65 });
+const FAIL = failureTorques(J0);
 const f0 = (x: number): string => x.toFixed(0);
 const f1 = (x: number): string => x.toFixed(1);
 const f2 = (x: number): string => x.toFixed(2);
@@ -190,5 +194,63 @@ export const theory: TheoryPage[] = [
     },
     formula: 'p<sub>oil</sub> > p<sub>max</sub>',
     illustration: removalFig,
+  },
+  {
+    id: 'ladder',
+    title: L('Кое поддава първо', 'What gives way first'),
+    sentences: [
+      L(
+        `Работната машина се заклинва и моментът расте. Най-хлабавата двойка се превърта при ==${f0(FAIL.slipMin)} N·m== – ${f1(FAIL.slipMin / J0.T)} пъти номинала.`,
+        `The driven machine jams and the torque climbs. The loosest pair slips at ==${f0(FAIL.slipMin)} N·m== – ${f1(FAIL.slipMin / J0.T)} times the nominal.`,
+      ),
+      L(
+        `Щом седлото се плъзне, моментът пада до триенето при плъзгане и не расте повече: валът (${f0(FAIL.shaft)} N·m) и зъбът (${f0(FAIL.tooth)} N·m) не се стигат.`,
+        `Once the seat slides, the torque falls to the sliding friction and climbs no further: the shaft (${f0(FAIL.shaft)} N·m) and the tooth (${f0(FAIL.tooth)} N·m) are never reached.`,
+      ),
+      L(
+        `Но най-здравата двойка държи до ${f0(FAIL.slipMax)} N·m – **четири пъти повече** от най-хлабавата. Такова разсейване не става за ограничител на момента.`,
+        `But the tightest pair holds up to ${f0(FAIL.slipMax)} N·m – **four times** the loosest. A spread like that is no use as a torque limiter.`,
+      ),
+      L(
+        'Превъртяното седло е __надрано__: колелото се сваля с масло, валът се шлифова. За защита се слага фрикционен съединител.',
+        'A slipped seat is __scored__: the gear comes off with oil, the shaft is ground. A friction clutch is what protects.',
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 7 – моментът расте до превъртане: първо най-хлабавата, после най-здравата двойка', 'fig. 7 – the torque climbs until the seat slips: the loosest pair first, then the tightest'),
+      formulaNote: L(`σF = Ft·YF / (b·m) = Rm ${GEAR_STEEL.Rm} MPa; σv = √(σb² + 3τ²) = Re ${SHAFT_STEEL.Re} MPa`, `σF = Ft·YF / (b·m) = Rm ${GEAR_STEEL.Rm} MPa; σv = √(σb² + 3τ²) = Re ${SHAFT_STEEL.Re} MPa`),
+      sticky: L('Главината не усеща момента: тя е натоварена от стегнатостта и когато машината стои.', 'The hub does not feel the torque: it is loaded by the interference even when the machine stands still.'),
+    },
+    formula: 'T<sub>slip,min</sub> < T<sub>slip,max</sub> < T<sub>shaft</sub> < T<sub>tooth</sub>',
+    illustration: ladderFig,
+  },
+  {
+    id: 'hub',
+    title: L('Дебелина и ръб на главината', 'The thickness and the edge of the hub'),
+    sentences: [
+      L(
+        `Тънка главина ø65 вместо ø${HUB_D} отстъпва повече: налягането пада на ${f1(THIN.pMin)} … ${f1(THIN.pMax)} MPa и сглобката държи само ${f0(THIN.Tslip)} N·m – __под номинала__.`,
+        `A thin ø65 hub instead of ø${HUB_D} gives way more: the pressure falls to ${f1(THIN.pMin)} … ${f1(THIN.pMax)} MPa and the joint holds only ${f0(THIN.Tslip)} N·m – __below the nominal__.`,
+      ),
+      L(
+        `Напрежението при отвора обаче не расте: за еднакви стомани σt − σr = δ·E / d = ==${f0(J0.hub.tresca)} MPa== при всяка главина. Расте само опънът отвън.`,
+        `The stress at the bore does not grow, though: for equal steels σt − σr = δ·E / d = ==${f0(J0.hub.tresca)} MPa== whatever the hub. Only the tension outside grows.`,
+      ),
+      L(
+        `При ръба на главината валът минава от стиснат към свободен: налягането има връх около ${f1(EDGE_PEAK)}·p, а огъването го кара да се плъзга с микрони при всеки оборот.`,
+        `At the edge of the hub the shaft goes from squeezed to free: the pressure peaks at about ${f1(EDGE_PEAK)}·p, and bending makes it slide by microns every turn.`,
+      ),
+      L(
+        'Това е **фретинг**: кафява ръжда от триене и началото на умората. Помагат изтънен край на главината, разтоварващ канал и по-дълга главина.',
+        'That is **fretting**: brown rust from rubbing and the start of fatigue. A thinned hub end, a relief groove and a longer hub help.',
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 8 – разрезът, оцветен по напреженията; p и σt − σr според диаметъра на главината', 'fig. 8 – the section coloured by the stresses; p and σt − σr against the hub diameter'),
+      formulaNote: L(`Q = d / D; p = δ·E·(1 − Q²) / (2d); върхът ×${f1(EDGE_PEAK)} при ръба е ориентировъчен`, `Q = d / D; p = δ·E·(1 − Q²) / (2d); the ×${f1(EDGE_PEAK)} peak at the edge is estimated`),
+      sticky: L('Валовете се чупят от умора почти винаги точно при ръба на набитата главина – там се гледа първо.', 'Shafts break by fatigue almost always right at the edge of a shrunk hub – that is where to look first.'),
+    },
+    formula: 'σ<sub>t</sub> − σ<sub>r</sub> = 2p / (1 − Q²) = δ·E / d',
+    illustration: hubFig,
   },
 ];

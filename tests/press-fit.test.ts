@@ -86,7 +86,7 @@ describe('shrink-fitted gear: the model and its lesson', () => {
     expect(at('beginner').formulas.length).toBeLessThan(at('intermediate').formulas.length);
     expect(at('intermediate').examples.length).toBeLessThan(at('engineer').examples.length);
     expect(pressFitModel.quiz).toBe(pressFitModel.lesson!.quiz);
-    expect(pressFitModel.theory).toHaveLength(6);
+    expect(pressFitModel.theory).toHaveLength(8);
   });
 
   it('the examples use the numbers of the design', () => {
