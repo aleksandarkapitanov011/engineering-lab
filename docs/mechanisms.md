@@ -679,6 +679,38 @@ a tooth breaks at 4226 (Rm 900). Motion `jam` (`motion.ts`): the gear stops with
 turns on (hub rate 0), a yellow line across the shaft end and the hub face parts and the edge of the bore glows; the
 line on the hub is put back in line with the shaft's at the start of every run.
 
+## Splined joint – `splined-hub/` (Learn basics → Keys and splines)
+
+A sliding spur gear m 3, z 40, b 24 of 16MnCr5 (case-hardened, estimated) on a straight-sided spline ISO 14 –
+8 × 42 × 48 (medium series, B 8, centred on d) of a 41Cr4+QT shaft, in a two-shaft gearbox: the hub 54 mm with a
+ø72 collar and a 10 × ø60 groove for a fork, the fork on a ø16 rail with a ball detent in two notches, an end
+washer ø56 × 5 with an M10 screw, a bearing 6208 in a cast-iron wall, and an output shaft 135 mm away with a gear
+z 50 on a key 12 × 8. The fork shifts the gear 40 mm between in mesh and neutral. Published data: the ISO 14
+sizes and the sliding fit (d H7/f7, D H10/a11, B H11/d10, the hub hardened after broaching), the ISO 286 limits,
+the ISO 14 symmetry 0.015 (IT7), the bearing and the steel of the shaft; the chamfer 0.4, the share φ 0.75, the
+allowable pressures (fixed 100, shifted stopped 40, under load 10 MPa), μ 0.12 on the flanks and the gear steel are
+estimated.
+
+Numbers from `core/engineering/keys.ts` (`straightSplineFor`, `splineBearingPressure`, `splineShearStress`,
+`splineShiftForce`, `keyBearingPressure`): 420 N·m (11 kW at 250 min⁻¹), dm 45, h′ 2.2, 18.7 kN on all the flanks,
+3.1 kN on one; p 26.2 MPa (safety 1.53 shifted stopped, 0.38 under load, 3.82 fixed), 35 mm of hub would do, the
+hub takes 641 N·m; shear 7.2 MPa, the shaft at d 28.9 MPa; 2.24 kN to shift under load; one key 12 × 8 in the same
+hub 159 MPa; the clearances d 25 … 75, D 320 … 580, B 40 … 188 µm, a turning play of 0.10 … 0.48° and 0.11 …
+0.50 mm more backlash at the teeth; the mesh 7.0 / 2.5 kN, the output 200 min⁻¹ and 525 N·m.
+
+The wall, the rail and the fork are static (the fork drawn at x 53, in mesh); the shaft and the washer are on the body
+`shaft`, the gear on `hub` coupled to it, the output shaft and its gear on `out` (external gear 40/50). The assembly
+order: the output shaft and its gear, the splined shaft, the gear slid on by hand (a hammer is wrong), the fork let
+down into the groove, the rail through the wall and the fork (without the detent the gear creeps), the washer and
+its screw (M10, 49 N·m). 5 theory pages drawn with the model (`theoryFigs.ts`: the gear slid onto the splines beside
+the eight flank forces; the joint cut open beside the zones of d, B and D; the shaft stopping, the fork shifting the
+gear to neutral and back, starting again; the flanks painted by p / p_allowed as the torque grows, beside p against
+the hub length; the gear rocking in the play of B, ×20, beside one key), a lesson at three levels, 3 drawings (the
+assembly in section A–A with the neutral position dashed and section B–B of the spline at 2:1, the parts list; the
+gear with its splined bore, datum A on d, the symmetry and run-out, the gear and spline data; the calculation sheet
+with p against the hub length, the tolerance zones, the spline against one key and the tables). No Model-tab tools
+yet.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).

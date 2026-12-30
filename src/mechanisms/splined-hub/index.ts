@@ -1,12 +1,17 @@
 /**
  * Splined joint: a sliding gear on a straight-sided spline 8 × 42 × 48 (ISO 14) of a two-shaft gearbox, shifted by
- * a fork between in mesh and neutral. The spline model of the keys and splines folder of Learn basics.
+ * a fork between in mesh and neutral. The spline model of the keys and splines folder of Learn basics. Data module
+ * only – its lesson (lesson.ts) fills the Theory tab at three levels.
  */
 import type { LText, Mechanism } from '../../core/types';
 import { fmt } from '../../i18n';
 import { makeParts } from './parts';
 import { assembly } from './assembly';
 import { drawings } from './drawings';
+import { theory } from './theory';
+import { lesson } from './lesson';
+import { coverSketch } from './coverSketch';
+import { splinedHubPreview } from './preview';
 import { A, GEAR1, GEAR2, J0, RPM, type SplineJoint } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -51,8 +56,9 @@ export function mechanismFor(j: SplineJoint): Mechanism {
     ],
     assembly,
     drawings,
-    theory: [],
-    quiz: [],
+    theory,
+    lesson,
+    quiz: lesson.quiz,
     camera: {
       target: [40, -10, -60],
       views: {
@@ -64,6 +70,8 @@ export function mechanismFor(j: SplineJoint): Mechanism {
     },
     section: { normal: [0, 0, -1], constant: 0 },
     maxInputRpm: RPM,
+    coverSketch,
+    preview: splinedHubPreview,
   };
 }
 

@@ -10,6 +10,8 @@ import { drawings } from '../src/mechanisms/splined-hub/drawings';
 import { gearMass } from '../src/mechanisms/splined-hub/drawings/assembly';
 import { GDT_NOTES } from '../src/ui/gdt';
 import { setLang } from '../src/i18n';
+import { checkLesson, lessonAt } from '../src/core/education';
+import { splinedHub } from '../src/mechanisms/splined-hub';
 
 describe('splined joint – the calculation', () => {
   it('works out the reference case by hand', () => {
@@ -125,5 +127,31 @@ describe('splined joint – the drawings', () => {
     // Steel 7.85 g/cm³: the toothed ring, the collar with its groove, less the splined bore.
     expect(gearMass()).toBeGreaterThan(2.1);
     expect(gearMass()).toBeLessThan(2.5);
+  });
+});
+
+describe('splined joint – the notebook and the lesson', () => {
+  it('has five theory pages and a lesson whose printed answers match the engineering library', () => {
+    expect(splinedHub.theory.map((t) => t.id)).toEqual(['spline', 'centring', 'shift', 'length', 'key']);
+    expect(checkLesson(splinedHub.lesson!)).toEqual([]);
+    expect(splinedHub.quiz).toBe(splinedHub.lesson!.quiz);
+    for (const l of ['beginner', 'intermediate', 'engineer'] as const) expect(lessonAt(splinedHub.lesson!, l).quiz.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('the exercises give the answers their explanations print', () => {
+    const solve = (id: string) => {
+      const x = splinedHub.lesson!.exercises.find((e) => e.id === id)!;
+      return x.solve(Object.fromEntries(x.given.map((g) => [g.symbol, g.value])));
+    };
+    expect(solve('clearance-d')).toBe(75);
+    expect(solve('torque-15')).toBeCloseTo(143.2, 1);
+    expect(solve('pressure-light')).toBeCloseTo(37.6, 1);
+    expect(solve('length-load')).toBeCloseTo(141.5, 0);
+    expect(solve('shift-mu')).toBeCloseTo(3735, -1);
+  });
+
+  it('has a cover sketch and a catalogue picture', () => {
+    expect(splinedHub.coverSketch!()).toContain('<svg');
+    expect(splinedHub.preview).toBeDefined();
   });
 });

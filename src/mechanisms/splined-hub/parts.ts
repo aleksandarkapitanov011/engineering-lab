@@ -281,7 +281,7 @@ export function makeParts(j: SplineJoint = J0): PartDef[] {
         ),
         dims: [
           { label: L('Шлици', 'Spline'), value: `${spline}, B ${SPLINE.B} – d f7, D a11, B d10` },
-          { label: L('Шийка', 'Journal'), value: `ø${BEARING.d}, рамо ø${SHOULDER_D}` },
+          { label: L('Шийка / рамо', 'Journal / shoulder'), value: `ø${BEARING.d} / ø${SHOULDER_D}` },
         ],
       },
     },
@@ -302,7 +302,7 @@ export function makeParts(j: SplineJoint = J0): PartDef[] {
         ),
         dims: [
           { label: L('Делителен диаметър', 'Pitch diameter'), value: `ø${GEAR1.d} mm, b ${GEAR1.b}` },
-          { label: L('Главина', 'Hub'), value: `${HUB_L} mm, яка ø${COLLAR.D}, канал ${COLLAR.grooveW} × ø${COLLAR.grooveD}` },
+          { label: L('Главина / яка / канал', 'Hub / collar / groove'), value: `${HUB_L} mm / ø${COLLAR.D} / ${COLLAR.grooveW} × ø${COLLAR.grooveD}` },
         ],
       },
     },
@@ -339,7 +339,7 @@ export function makeParts(j: SplineJoint = J0): PartDef[] {
           `Върти се с ${Math.round(j.n2)} min⁻¹ и предава ${Math.round(j.T2)} N·m нататък. Колелото на него не се мести – за него стига шпонка.`,
           `Turns at ${Math.round(j.n2)} min⁻¹ and passes ${Math.round(j.T2)} N·m on. Its gear does not move – a key is enough for it.`,
         ),
-        dims: [{ label: L('Седло', 'Seat'), value: `ø${GEAR2.boreD} k6, шпонка 12 × 8 × ${KEY2.L}` }],
+        dims: [{ label: L('Седло / шпонка', 'Seat / key'), value: `ø${GEAR2.boreD} k6 / 12 × 8 × ${KEY2.L}` }],
       },
     },
     {
@@ -362,7 +362,6 @@ export function makeParts(j: SplineJoint = J0): PartDef[] {
     },
     {
       id: 'rail',
-      fixed: true,
       position: [0, 0, 0],
       explode: { offset: [160, 0, 0], order: 2 },
       build: rail,
@@ -379,7 +378,6 @@ export function makeParts(j: SplineJoint = J0): PartDef[] {
     },
     {
       id: 'fork',
-      fixed: true,
       position: [FORK_X, 0, 0],
       explode: { offset: [0, 90, 0], order: 2 },
       build: fork,
@@ -391,7 +389,7 @@ export function makeParts(j: SplineJoint = J0): PartDef[] {
           `Местейки се по щангата, плъзга колелото по шлиците. Полупръстенът ѝ е в канала на яката с по 0,5 mm хлабина отстрани – не опира, докато колелото се върти.`,
           `Moving along the rail, it slides the gear along the spline. Its half ring sits in the groove of the collar with 0.5 mm clear on each side – it does not rub while the gear turns.`,
         ),
-        dims: [{ label: L('Полупръстен', 'Half ring'), value: `${FORK.yokeT} mm в канал ${COLLAR.grooveW} mm` }],
+        dims: [{ label: L('Полупръстен / канал', 'Half ring / groove'), value: `${FORK.yokeT} / ${COLLAR.grooveW} mm` }],
       },
     },
   ];
