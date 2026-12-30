@@ -32,7 +32,7 @@ export function coverSketch(): string {
   g += ink(`M${cx} 6 V246`, PENCIL, 1, 6);
   let notes = '';
   notes += text(cx + 8, 16, `F = ${LOAD / 1000} kN`, BLUE, 16, 7, 'start');
-  notes += text(290, 24, `F_р = ${fmt(D0.hand, 0)} N`, RED, 14, 7, 'end');
+  notes += text(290, 24, `F_h = ${fmt(D0.hand, 0)} N`, RED, 14, 7, 'end');
   notes += text(14, 130, `Tr ${THREAD.d}×${THREAD.P}`, INK, 15, 8, 'start');
   notes += text(14, 150, `φ = ${fmt(D0.phi, 2)}°`, INK, 13, 8, 'start');
   notes += text(286, 200, lt(L('самоспира', 'self-locking')), INK, 13, 8, 'end');
