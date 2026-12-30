@@ -546,6 +546,28 @@ describe('optional component geometry', () => {
     expect(() => E.splineBearingPressure(100, 26, 30, 40, 6, 1)).toThrow(/no bearing height/);
   });
 
+  it('straight-sided splines: the ISO 14 sizes, the shear of the teeth and the force to shift a hub', () => {
+    // ISO 14 table 1: the light and medium series of d 42 differ only in D.
+    expect(E.straightSplineFor(42, 'medium')).toEqual({ N: 8, d: 42, D: 48, B: 8 });
+    expect(E.straightSplineFor(42, 'light')).toEqual({ N: 8, d: 42, D: 46, B: 8 });
+    expect(E.straightSplineFor(11)).toEqual({ N: 6, d: 11, D: 14, B: 3 });
+    expect(E.STRAIGHT_SPLINES.light).toHaveLength(15);
+    expect(E.STRAIGHT_SPLINES.medium).toHaveLength(20);
+    // Every row has room between the teeth on the minor circle and more splines on bigger shafts.
+    for (const s of [...E.STRAIGHT_SPLINES.light, ...E.STRAIGHT_SPLINES.medium]) {
+      expect(s.D).toBeGreaterThan(s.d);
+      expect((s.d / 2) * Math.sin(Math.PI / s.N)).toBeGreaterThan(s.B / 2);
+    }
+    expect(() => E.straightSplineFor(11, 'light')).toThrow(/no light spline/);
+    // 8 × 42 × 48, 54 long, 420.17 N·m: 840 340 / (45 · 8 · 54 · 8 · 0.75) = 7.2 MPa, under a third of the pressure.
+    expect(E.splineShearStress(420.17, 42, 48, 8, 54, 8)).toBeCloseTo(7.2046, 3);
+    expect(E.splineShearStress(420.17, 42, 48, 8, 54, 8)).toBeLessThan(E.splineBearingPressure(420.17, 42, 48, 54, 8, 0.4) / 3);
+    // μ · 2T / dm = 0.12 · 840 340 / 45 = 2241 N.
+    expect(E.splineShiftForce(420.17, 42, 48, 0.12)).toBeCloseTo(2240.9, 1);
+    expect(() => E.splineShiftForce(100, 42, 48, 0.8)).toThrow();
+    expect(() => E.splineShearStress(100, 48, 42, 8, 54, 8)).toThrow(/larger than d/);
+  });
+
   it('bearing balls: consistent geometry passes, impossible geometry is reported', () => {
     // Made-up numbers to exercise the check, not the data of a real bearing.
     const spec = { designation: 'test', d: 20, D: 47, B: 14, C: 1, C0: 1, kind: 'ball' as const };

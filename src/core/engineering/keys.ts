@@ -1,7 +1,8 @@
 /**
  * Shaft–hub joints with keys and splines: the parallel key sizes of ISO/R 773 (DIN 6885-1), the bearing pressure
- * and shear stress of a key, the key length a torque needs and the bearing pressure of a straight-sided spline
- * (ISO 14). Units: mm, N·m, MPa. Pure logic.
+ * and shear stress of a key, the key length a torque needs, and for straight-sided splines (ISO 14) the sizes of the
+ * light and medium series, the bearing pressure, the shear stress and the force to shift a hub under load.
+ * Units: mm, N·m, MPa. Pure logic.
  */
 import { assertInRange, assertPositive } from './units';
 
@@ -121,4 +122,59 @@ export function splineBearingPressure(torqueNm: number, d: number, D: number, L:
   const hBear = (D - d) / 2 - 2 * chamfer;
   if (hBear <= 0) throw new RangeError('spline chamfers leave no bearing height');
   return (2 * torqueNm * 1000) / (((D + d) / 2) * hBear * L * z * share);
+}
+
+/** One straight-sided spline of ISO 14: N splines, minor diameter d, major diameter D and spline width B (mm). */
+export interface StraightSplineSize {
+  N: number;
+  d: number;
+  D: number;
+  B: number;
+}
+
+/** ISO 14:1982, table 1: the light series (d 23 … 112) and the medium series (d 11 … 112), internal centring on d. */
+export const STRAIGHT_SPLINES: Readonly<Record<'light' | 'medium', readonly StraightSplineSize[]>> = {
+  light: [
+    [6, 23, 26, 6], [6, 26, 30, 6], [6, 28, 32, 7], [8, 32, 36, 6], [8, 36, 40, 7], [8, 42, 46, 8], [8, 46, 50, 9],
+    [8, 52, 58, 10], [8, 56, 62, 10], [8, 62, 68, 12], [10, 72, 78, 12], [10, 82, 88, 12], [10, 92, 98, 14],
+    [10, 102, 108, 16], [10, 112, 120, 18],
+  ].map(([N, d, D, B]) => ({ N, d, D, B })),
+  medium: [
+    [6, 11, 14, 3], [6, 13, 16, 3.5], [6, 16, 20, 4], [6, 18, 22, 5], [6, 21, 25, 5], [6, 23, 28, 6], [6, 26, 32, 6],
+    [6, 28, 34, 7], [8, 32, 38, 6], [8, 36, 42, 7], [8, 42, 48, 8], [8, 46, 54, 9], [8, 52, 60, 10], [8, 56, 65, 10],
+    [8, 62, 72, 12], [10, 72, 82, 12], [10, 82, 92, 12], [10, 92, 102, 14], [10, 102, 112, 16], [10, 112, 125, 18],
+  ].map(([N, d, D, B]) => ({ N, d, D, B })),
+};
+
+/** The ISO 14 spline of a series with the minor diameter `d`; throws when the series has none. */
+export function straightSplineFor(d: number, series: 'light' | 'medium' = 'medium'): StraightSplineSize {
+  const s = STRAIGHT_SPLINES[series].find((r) => r.d === d);
+  if (!s) throw new RangeError(`ISO 14 has no ${series} spline with d = ${d} mm`);
+  return s;
+}
+
+/**
+ * Shear stress at the root of the spline teeth: τ = 2·T / (dm·B·L·z·φ), MPa. It is a small fraction of the
+ * bearing pressure – splines wear or are crushed on the flanks long before a tooth shears off.
+ * @example splineShearStress(420.17, 42, 48, 8, 54, 8) ≈ 7.2 MPa
+ */
+export function splineShearStress(torqueNm: number, d: number, D: number, B: number, L: number, z: number, share = 0.75): number {
+  assertPositive('torque', torqueNm);
+  assertPositive('B', B);
+  assertPositive('L', L);
+  assertInRange('share', share, 0.3, 1);
+  if (!(D > d && d > 0)) throw new RangeError(`spline: D ${D} must be larger than d ${d}`);
+  return (2 * torqueNm * 1000) / (((D + d) / 2) * B * L * z * share);
+}
+
+/**
+ * Axial force to slide a hub along its spline while it carries the torque: F = μ·2·T / dm, N – the flank
+ * forces press the teeth together and their friction resists the shift.
+ * @example splineShiftForce(420.17, 42, 48, 0.12) ≈ 2241 N
+ */
+export function splineShiftForce(torqueNm: number, d: number, D: number, mu: number): number {
+  assertPositive('torque', torqueNm);
+  assertInRange('mu', mu, 0.01, 0.5);
+  if (!(D > d && d > 0)) throw new RangeError(`spline: D ${D} must be larger than d ${d}`);
+  return (mu * 2 * torqueNm * 1000) / ((D + d) / 2);
 }

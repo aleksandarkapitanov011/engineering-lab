@@ -71,7 +71,7 @@ export interface SplineSpec {
 }
 
 /** Parallel flanks, circular lands. A hub receives radial and lateral clearance on each side. */
-function spline(spec: SplineSpec, gap: number) {
+export function splineShape(spec: SplineSpec, gap: number) {
   const { rootD, tipD, teeth, toothWidth, length } = spec;
   assertInteger('teeth', teeth, 3);
   check(rootD - toothWidth, tipD - rootD, toothWidth, length);
@@ -95,7 +95,7 @@ function spline(spec: SplineSpec, gap: number) {
 }
 
 export function buildSplinedShaft(spec: SplineSpec, kit: MaterialKit) {
-  return new T.Mesh(extrudeCentered(spline(spec, 0), spec.length), kit.steel());
+  return new T.Mesh(extrudeCentered(splineShape(spec, 0), spec.length), kit.steel());
 }
 
 export function buildSplinedHub(spec: SplineSpec & { D: number; gap: number }, kit: MaterialKit) {
@@ -103,6 +103,6 @@ export function buildSplinedHub(spec: SplineSpec & { D: number; gap: number }, k
     spec.D * Math.cos(Math.PI / 96) - spec.tipD - 2 * spec.gap);
   const shape = new T.Shape();
   shape.absarc(0, 0, spec.D / 2, 0, Math.PI * 2, false);
-  shape.holes.push(spline(spec, spec.gap));
+  shape.holes.push(splineShape(spec, spec.gap));
   return new T.Mesh(extrudeCentered(shape, spec.length), kit.darkSteel());
 }
