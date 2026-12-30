@@ -17,7 +17,7 @@ the clutch, 6th gear and the chain; the front wheel rolls with it. Featured on t
   cached** (`userData.keep = true`): **clone before changing it**.
 - Clean-ups in `glb.ts`: the old rear master cylinder, its boot, its outlet and the slivers left by the cut
   (`dropOldMasterBoot` + `dropSlivers`), the stock right exhaust tip (`dropRightTip`), the backs of the engine's
-  side covers (`dropCoverBacks`), the front discs spread out (`spreadFrontDiscs`).
+  side covers (`dropCoverBacks`), the room of the generator and the starter (`carveElectricRoom`), the front discs spread out (`spreadFrontDiscs`).
 - No maker's name or logo anywhere.
 
 ## Main dimensions – `params.ts` (mm)
@@ -41,9 +41,9 @@ Bodies `crank`, `idler`, `main`, `cs`, `wheelR`, `wheelF`. Links: crank → idle
 cs → wheelR (internal, 15/41), wheelR → wheelF (internal, ratio of rolling radii). The animation runs ×30
 slower, with a switch to real speed. `shift` in `params.ts` carries the current gear for the dash and readouts.
 
-## Parts – `parts.ts` (38)
+## Parts – `parts.ts` (40)
 
-frame, engine, crankshaft, pistons, cylinders, valvetrain, idler, clutch, mainshaft, countershaft, shifter,
+frame, engine, crankshaft, generator, pistons, cylinders, valvetrain, idler, clutch, starter, mainshaft, countershaft, shifter,
 sprocketF, radiator, exhaust, swingarm, shock, wheelR, brakeR, sprocketR, chain, sprocketCover, chainGuard,
 chainFin, fork, wheelF, brakeF, fender, bars, rearsets, wiring, tank, seat, tail, nose, screen, sideL, sideR, belly.
 

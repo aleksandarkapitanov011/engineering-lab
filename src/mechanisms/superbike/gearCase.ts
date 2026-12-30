@@ -6,6 +6,8 @@
  * and bolted round its edges; a cast side cover closes the right, from the back wall round the clutch cover's
  * rim, bolted round its edge. Both stand clear of the gears inside: the countershaft's gears reach 482 mm up
  * and 81 mm out to the right, the clutch basket (inside the clutch cover's rim) 53 mm round the main shaft.
+ * Over the lid's right end and the side cover's top stands the starter's gear cover: a cast box round the
+ * starter's small gear and the double wheel it drives (electrics.ts), open below, where the wheel meets the clutch.
  * Built in mm in the bike's frame, on the engine, and shown at the scale S.
  */
 import * as THREE from 'three';
@@ -15,9 +17,10 @@ import { flangeHex, place } from './fasteners';
 import { mergeAll } from './rearBrake';
 import { S } from './params';
 import { DRUM, MAIN, R_DRUM } from './gearbox';
+import { STARTER, STARTER_WHEEL } from './electrics';
 
 /** The lid's top along x (mm): from the back wall's top down to the crankcase's top in front. */
-const LID = { x0: 648, x1: 727, y0: 519, slope: -0.22, z0: -77, z1: 87, t: 6 };
+const LID = { x0: 648, x1: 727, y0: 519, slope: -0.22, z0: -77, z1: 73, zEnd: 87, t: 6 };
 const lidTop = (x: number): number => LID.y0 + LID.slope * (x - LID.x0);
 /** The side cover: its plane (inner and outer face), its back and bottom edges, and the clutch cover's rim. */
 const SIDE = { zIn: 83, zOut: 87, back: 612, bottom: 430 };
@@ -29,18 +32,20 @@ const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: num
 
 /** The lid: a slab under the sloping top, its edges rounded over, and three ribs along it. */
 function lid(): THREE.BufferGeometry[] {
-  const { x0, x1, z0, z1, t } = LID;
+  const { x0, x1, z0, z1, zEnd, t } = LID;
   // Drawn in the x–y plane as the slab's side view (rounded at its top corners), pushed along z.
-  const s = new THREE.Shape();
-  const r = 3;
-  s.moveTo(x0, lidTop(x0) - t);
-  s.lineTo(x1, lidTop(x1) - t);
-  s.lineTo(x1, lidTop(x1) - r);
-  s.quadraticCurveTo(x1, lidTop(x1), x1 - r, lidTop(x1 - r));
-  s.lineTo(x0 + r, lidTop(x0 + r));
-  s.quadraticCurveTo(x0, lidTop(x0), x0, lidTop(x0) - r);
-  s.closePath();
-  const slab = new THREE.ExtrudeGeometry(s, { depth: z1 - z0, bevelEnabled: true, bevelThickness: 1.5, bevelSize: 1.5, bevelOffset: -1.5, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, z0);
+  const slab = (x0: number, za: number, zb: number): THREE.BufferGeometry => {
+    const s = new THREE.Shape();
+    const r = 3;
+    s.moveTo(x0, lidTop(x0) - t);
+    s.lineTo(x1, lidTop(x1) - t);
+    s.lineTo(x1, lidTop(x1) - r);
+    s.quadraticCurveTo(x1, lidTop(x1), x1 - r, lidTop(x1 - r));
+    s.lineTo(x0 + r, lidTop(x0 + r));
+    s.quadraticCurveTo(x0, lidTop(x0), x0, lidTop(x0) - r);
+    s.closePath();
+    return new THREE.ExtrudeGeometry(s, { depth: zb - za, bevelEnabled: true, bevelThickness: 1.5, bevelSize: 1.5, bevelOffset: -1.5, bevelSegments: 2, curveSegments: 6 }).translate(0, 0, za);
+  };
   // A skirt down the left edge onto the left wall's top (about 496 mm there).
   const skirt = box(x0 + 4, 490, z0, x1 - 2, lidTop(x1) - t + 1, z0 + 4);
   // Ribs: along x, 4 mm wide and 3.5 high, stopped short of the bolts at the ends.
@@ -55,31 +60,102 @@ function lid(): THREE.BufferGeometry[] {
     rs.closePath();
     return new THREE.ExtrudeGeometry(rs, { depth: 4, bevelEnabled: false }).translate(0, 0, z - 2);
   });
-  return [slab, skirt, ...ribs];
+  // Its right end goes on only in front of the starter's gear cover, which closes the rest.
+  return [slab(x0, z0, z1), slab(STARTER_WHEEL.x + STARTER_COVER.r - 1.5, z1 - 2, zEnd), skirt, ...ribs];
 }
 
-/** The side cover's outline (x, y): from the back wall up and along under the lid, then round the clutch cover's rim. */
-function sideOutline(): THREE.Shape {
-  const { back, bottom } = SIDE;
-  const s = new THREE.Shape();
-  const a0 = Math.PI - Math.asin((bottom - RIM.y) / RIM.r); // where the rim meets the bottom edge
-  const xEnd = LID.x1 - 1;
-  const a1 = Math.acos((xEnd - RIM.x) / RIM.r); // where it meets the front edge
-  s.moveTo(back, bottom);
-  s.lineTo(RIM.x + RIM.r * Math.cos(a0), bottom);
-  s.absarc(RIM.x, RIM.y, RIM.r, a0, a1, true);
-  s.lineTo(xEnd, lidTop(xEnd) - 3);
-  s.lineTo(back + 10, lidTop(back + 10) - 3);
-  s.quadraticCurveTo(back, lidTop(back) - 3, back, lidTop(back) - 13);
-  s.closePath();
-  return s;
-}
+/**
+ * The starter's gear cover: a cast box round the starter's gear and the double wheel under it, `r` round the
+ * wheel and `rTop` round the gear, `t` thick, from inside the lid's end to over the side cover.
+ */
+const STARTER_COVER = { r: 33.6, rTop: 17.6, t: 2.4, z: [74, 93] as const };
+/** Below the lid its wall starts only here, right of the output shaft's gears. */
+const LOW_FROM = 82;
 
+/** The angles where two circles meet, as seen from the first one's centre: either side of the line to the second. */
+const meet = (a: { x: number; y: number; r: number }, b: { x: number; y: number; r: number }): [number, number] => {
+  const d = Math.hypot(b.x - a.x, b.y - a.y);
+  const psi = Math.atan2(b.y - a.y, b.x - a.x);
+  const w = Math.acos((a.r * a.r + d * d - b.r * b.r) / (2 * a.r * d));
+  return [psi - w, psi + w];
+};
+
+/**
+ * The side cover: from the back wall up and along under the lid, then round the clutch cover's rim; the starter's
+ * gear cover stands across its top, so it is in two pieces, behind it and in front of it.
+ */
 function side(): THREE.BufferGeometry[] {
-  const { zIn, zOut } = SIDE;
-  return [
-    new THREE.ExtrudeGeometry(sideOutline(), { depth: zOut - zIn, bevelEnabled: true, bevelThickness: 1, bevelSize: 1.2, bevelOffset: -1.2, bevelSegments: 2, curveSegments: 24 }).translate(0, 0, zIn),
-  ];
+  const { zIn, zOut, back, bottom } = SIDE;
+  const W = { ...STARTER_WHEEL, r: STARTER_COVER.r - 1.2 };
+  const [wF, wB] = meet(W, RIM); // on the wheel's circle, where the clutch cover's rim crosses it: in front… and behind
+  const [rF, rB] = meet(RIM, W);
+  const top = (x: number): number => lidTop(x) - 3;
+  // Where the wheel's circle meets the top edge, on the side `sgn`.
+  const onTop = (sgn: number): number => {
+    let x = W.x + sgn * W.r;
+    for (let i = 0; i < 20; i++) x = W.x + sgn * Math.sqrt(W.r ** 2 - (top(x) - W.y) ** 2);
+    return Math.atan2(top(x) - W.y, x - W.x);
+  };
+  const behind = new THREE.Shape();
+  behind.moveTo(back, bottom);
+  const a0 = Math.PI - Math.asin((bottom - RIM.y) / RIM.r); // where the rim meets the bottom edge
+  behind.lineTo(RIM.x + RIM.r * Math.cos(a0), bottom); // (an arc right after moveTo would start the outline itself)
+  behind.absarc(RIM.x, RIM.y, RIM.r, a0, rB, true);
+  behind.absarc(W.x, W.y, W.r, wF, onTop(-1) - 2 * Math.PI, true);
+  behind.lineTo(back + 10, top(back + 10));
+  behind.quadraticCurveTo(back, top(back), back, top(back) - 10);
+  behind.closePath();
+  const xEnd = LID.x1 - 1;
+  const front = new THREE.Shape();
+  front.moveTo(xEnd, top(xEnd));
+  front.lineTo(W.x + W.r * Math.cos(onTop(1)), W.y + W.r * Math.sin(onTop(1)));
+  front.absarc(W.x, W.y, W.r, onTop(1), wB, true);
+  front.absarc(RIM.x, RIM.y, RIM.r, rF, Math.acos((xEnd - RIM.x) / RIM.r), true);
+  front.closePath();
+  return [behind, front].map((s) =>
+    new THREE.ExtrudeGeometry(s, { depth: zOut - zIn, bevelEnabled: true, bevelThickness: 1, bevelSize: 1.2, bevelOffset: -1.2, bevelSegments: 2, curveSegments: 24 }).translate(0, 0, zIn),
+  );
+}
+
+/** The starter's gear cover (STARTER_COVER): its wall, its outer face and, over the lid, its inner one, which the motor's nose sits in. */
+function starterCover(): THREE.BufferGeometry[] {
+  const { r, rTop, t, z } = STARTER_COVER;
+  const W = STARTER_WHEEL;
+  const d = Math.hypot(STARTER.x - W.x, STARTER.y - W.y);
+  const up = Math.atan2(STARTER.y - W.y, STARTER.x - W.x);
+  const g = Math.acos((r - rTop) / d); // where the straight sides leave the circles
+  // Round it, `inset` in from the outside, from the clutch's wall in front over the top to the wall behind.
+  const line = (inset: number): THREE.Vector2[] => {
+    const R = r - inset;
+    const q = rTop - inset;
+    const [, front] = meet({ ...W, r: R }, { ...MAIN, r: CLUTCH_WALL.r + 1.5 });
+    const [behind] = meet({ ...W, r: R }, { ...MAIN, r: CLUTCH_WALL.r + 1.5 });
+    const pts: THREE.Vector2[] = [];
+    const arc = (c: { x: number; y: number }, rr: number, a0: number, a1: number, n: number): void => {
+      for (let i = 0; i <= n; i++) pts.push(new THREE.Vector2(c.x + rr * Math.cos(a0 + ((a1 - a0) * i) / n), c.y + rr * Math.sin(a0 + ((a1 - a0) * i) / n)));
+    };
+    const wrap = (a: number, near: number): number => a + 2 * Math.PI * Math.round((near - a) / (2 * Math.PI));
+    arc(W, R, wrap(front, up - g - 0.6), up - g, 16);
+    arc(STARTER, q, up - g, up + g, 24);
+    arc(W, R, up + g, wrap(behind, up + g + 0.6), 16);
+    return pts;
+  };
+  const outside = line(0);
+  const wall = new THREE.Shape([...outside, ...line(t).reverse()]);
+  // Right of the lid's end only its top is there: the output shaft's 1st gear turns under it (to z 76).
+  const upper = new THREE.Shape([...outside, ...line(t).reverse()].filter((p) => p.y > W.y - 3));
+  // The outer face ends on the clutch's wall, along its circle.
+  const [p0, p1] = [outside[outside.length - 1], outside[0]];
+  const [a0, a1] = [Math.atan2(p0.y - MAIN.y, p0.x - MAIN.x), Math.atan2(p1.y - MAIN.y, p1.x - MAIN.x)];
+  const low = Array.from({ length: 17 }, (_, i) => a0 + ((a1 - a0) * (i + 1)) / 18).map((a) => new THREE.Vector2(MAIN.x + (CLUTCH_WALL.r + 1.5) * Math.cos(a), MAIN.y + (CLUTCH_WALL.r + 1.5) * Math.sin(a)));
+  const face = new THREE.Shape([...outside, ...low]);
+  // The inner face reaches down past the lid only.
+  const inner = new THREE.Shape(outside.map((p) => new THREE.Vector2(p.x, Math.max(p.y, W.y - 3))));
+  const hole = new THREE.Path();
+  hole.absarc(STARTER.x, STARTER.y, 13.15, 0, 2 * Math.PI, true);
+  inner.holes.push(hole);
+  const slab = (s: THREE.Shape, za: number, zb: number): THREE.BufferGeometry => new THREE.ExtrudeGeometry(s, { depth: zb - za, bevelEnabled: false, curveSegments: 32 }).translate(0, 0, za);
+  return [slab(upper, z[0], LOW_FROM + 0.1), slab(wall, LOW_FROM, z[1] - t + 0.1), slab(face, z[1] - t, z[1]), slab(inner, z[0], z[0] + 2.5)];
 }
 
 /**
@@ -198,7 +274,11 @@ function clutchWall(): THREE.BufferGeometry[] {
   // Its open end under the basket, between the back wall's lower step and the wall, closed (the countershaft's
   // gears end 418 mm up, the clutch 82 mm out).
   const end = new THREE.BoxGeometry(50, 59, 3).translate(637, 386.5, 80);
-  return [ring(from, to, z[0], z[1]), ring(frontFrom, from + 1, idlerZ, z[1]), ring(to - 1, low.to, low.z0, low.z1), end];
+  // Over the clutch the starter's wheel dips in to mesh with the basket's gear: there the wall starts under its cover.
+  const top = (Math.atan2(STARTER_WHEEL.y - MAIN.y, STARTER_WHEEL.x - MAIN.x) * 180) / Math.PI;
+  const gap = 24;
+  const under = STARTER_COVER.z[1] - STARTER_COVER.t;
+  return [ring(from, top - gap, z[0], z[1]), ring(top - gap - 1, top + gap + 1, under, z[1]), ring(top + gap, to, z[0], z[1]), ring(frontFrom, from + 1, idlerZ, z[1]), ring(to - 1, low.to, low.z0, low.z1), end];
 }
 
 /**
@@ -244,7 +324,7 @@ function bolts(): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
   const up = new THREE.Vector3(-LID.slope, 1, 0).normalize(); // square to the sloping top
   for (const x of [LID.x0 + 7, LID.x1 - 7])
-    for (const z of [-62, -20, 24, 70]) out.push(place(flangeHex(8, 5), new THREE.Vector3(x, lidTop(x) - 0.2, z), up));
+    for (const z of [-62, -20, 24, 64]) out.push(place(flangeHex(8, 5), new THREE.Vector3(x, lidTop(x) - 0.2, z), up));
   const right = new THREE.Vector3(0, 0, 1);
   // Along the roof (heads up, square to its slope) and along the bottom of the back's step (heads back).
   const roofUp = new THREE.Vector3(-(lidTop(LID.x0 + 3) - 1 - (BACK.face[1] + 1.5)), LID.x0 + 3 - faceX(BACK.face[1], 30), 0).normalize();
@@ -258,7 +338,6 @@ function bolts(): THREE.BufferGeometry[] {
     [SIDE.back + 7, SIDE.bottom + 9],
     [SIDE.back + 7, 476],
     [630, lidTop(630) - 10],
-    [672, lidTop(672) - 9],
     [LID.x1 - 8, lidTop(LID.x1 - 8) - 7],
   ])
     out.push(place(flangeHex(8, 5), new THREE.Vector3(x, y, SIDE.zOut + 0.8), right));
@@ -269,7 +348,7 @@ export function gearCase(k: MaterialKit): THREE.Group {
   const g = new THREE.Group();
   g.name = 'gearbox-case';
   g.scale.setScalar(S);
-  const shell = new THREE.Mesh(mergeAll([...lid(), ...side(), ...back(), ...leftWall(), ...clutchWall(), ...floor()]), castCase(k));
+  const shell = new THREE.Mesh(mergeAll([...lid(), ...side(), ...starterCover(), ...back(), ...leftWall(), ...clutchWall(), ...floor()]), castCase(k));
   shell.name = 'gearbox-case:shell';
   const heads = new THREE.Mesh(mergeAll(bolts()), k.darkSteel());
   heads.name = 'gearbox-case:bolts';

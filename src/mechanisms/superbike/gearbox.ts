@@ -33,7 +33,7 @@ export const MAIN = (() => {
 /** Teeth of the idler of the primary drive (big enough to bridge the crank gear and the clutch gear). */
 export const Z_IDLER = 42;
 /** Module of the primary drive: the crank gear (31 teeth) has a tip radius of 30 mm. */
-const M_PRIMARY = 60 / (PRIMARY.z1 + 2);
+export const M_PRIMARY = 60 / (PRIMARY.z1 + 2);
 const pitch = (z: number, m: number): number => (z * m) / 2;
 
 /** The idler sits where it meshes with both the crank gear and the clutch gear (law of cosines). */
@@ -137,7 +137,7 @@ const named = (name: string, ...children: THREE.Object3D[]): THREE.Group => {
 };
 
 /** Spur gear of module m: tip and root radii from the module, a bore for its shaft, turned by `phase`. */
-const spur = (z: number, m: number, z0: number, z1: number, bore: number, phase = 0): THREE.BufferGeometry =>
+export const spur = (z: number, m: number, z0: number, z1: number, bore: number, phase = 0): THREE.BufferGeometry =>
   gear(z, pitch(z, m) + m, 2.25 * m, z0, z1, bore).rotateZ(phase);
 
 // The outline of `gear`: a tooth is centred 0.325 of a pitch after its start, a gap 0.825.
@@ -147,12 +147,12 @@ const GAP = 0.825;
  * Turn of gear 2 that meshes with gear 1 (turned by r1), gear 2 lying in direction psi from gear 1: the gap
  * of gear 2 on the line of centres meets the tooth of gear 1 there.
  */
-const meshPhase = (z1: number, r1: number, z2: number, psi: number): number =>
+export const meshPhase = (z1: number, r1: number, z2: number, psi: number): number =>
   psi + Math.PI - (GAP * 2 * Math.PI) / z2 - (r1 + (TOOTH * 2 * Math.PI) / z1 - psi) * (z1 / z2);
 
 const dir = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.atan2(b.y - a.y, b.x - a.x);
 const PHASE_IDLER = meshPhase(PRIMARY.z1, 0, Z_IDLER, dir(CRANK, IDLER));
-const PHASE_CLUTCH = meshPhase(Z_IDLER, PHASE_IDLER, PRIMARY.z2, dir(IDLER, MAIN));
+export const PHASE_CLUTCH = meshPhase(Z_IDLER, PHASE_IDLER, PRIMARY.z2, dir(IDLER, MAIN));
 const PSI_SHAFTS = dir(MAIN, CS);
 
 /** Radius of the groove of a dog ring (the fork runs in it), of the ring, its half width, and its dogs. */
