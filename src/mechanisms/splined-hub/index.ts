@@ -6,6 +6,7 @@ import type { LText, Mechanism } from '../../core/types';
 import { fmt } from '../../i18n';
 import { makeParts } from './parts';
 import { assembly } from './assembly';
+import { drawings } from './drawings';
 import { A, GEAR1, GEAR2, J0, RPM, type SplineJoint } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -49,7 +50,7 @@ export function mechanismFor(j: SplineJoint): Mechanism {
       { label: L('p фланг', 'p flank'), value: () => `${fmt(j.p, 1)} MPa` },
     ],
     assembly,
-    drawings: [],
+    drawings,
     theory: [],
     quiz: [],
     camera: {

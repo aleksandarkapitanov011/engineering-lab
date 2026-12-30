@@ -1,11 +1,15 @@
 /**
- * Splined joint: the reference case worked out by hand, the shift positions and the parts.
+ * Splined joint: the reference case worked out by hand, the shift positions, the parts and the drawings.
  */
 import { describe, expect, it } from 'vitest';
 import { createMaterialKit } from '../src/three/materials';
 import { A, CHAMFER, DEFAULT_CONFIG, DM, GEAR1, GEAR2, H_BEAR, HUB_L, HUB_Z, J0, SPLINE, TRAVEL, Z, analyse } from '../src/mechanisms/splined-hub/params';
 import { FORK_X, makeParts } from '../src/mechanisms/splined-hub/parts';
 import { assembly } from '../src/mechanisms/splined-hub/assembly';
+import { drawings } from '../src/mechanisms/splined-hub/drawings';
+import { gearMass } from '../src/mechanisms/splined-hub/drawings/assembly';
+import { GDT_NOTES } from '../src/ui/gdt';
+import { setLang } from '../src/i18n';
 
 describe('splined joint – the calculation', () => {
   it('works out the reference case by hand', () => {
@@ -91,5 +95,35 @@ describe('splined joint – the geometry', () => {
     const stepped = assembly.steps.map((s) => s.partId);
     expect(new Set(stepped).size).toBe(stepped.length);
     expect([...stepped, 'wall'].sort()).toEqual([...ids].sort());
+  });
+});
+
+describe('splined joint – the drawings', () => {
+  it('has the assembly, the gear and the calculation sheet', () => {
+    expect(drawings.map((d) => d.id)).toEqual(['assembly', 'gear', 'calculation']);
+  });
+
+  for (const lang of ['bg', 'en'] as const) {
+    for (const d of drawings) {
+      it(`${d.id} (${lang}): an A3 sheet where every tappable element has an explanation`, () => {
+        setLang(lang);
+        const svg = d.render();
+        expect(svg.startsWith('<svg')).toBe(true);
+        expect(svg).toContain('viewBox="0 0 420 297"');
+        expect(svg).not.toMatch(/NaN|undefined|Infinity/);
+        const keys = [...svg.matchAll(/data-note="([^"]+)"/g)].map((m) => m[1]);
+        expect(keys.length).toBeGreaterThan(8);
+        expect([...new Set(keys)].filter((k) => !d.notes[k] && !GDT_NOTES[k])).toEqual([]);
+        expect(svg).toContain(`MD-SP-00${drawings.indexOf(d) + 1}`);
+        expect(svg).toContain(`${drawings.indexOf(d) + 1}/3`);
+        setLang('bg');
+      });
+    }
+  }
+
+  it('the gear weighs about 2.3 kg', () => {
+    // Steel 7.85 g/cm³: the toothed ring, the collar with its groove, less the splined bore.
+    expect(gearMass()).toBeGreaterThan(2.1);
+    expect(gearMass()).toBeLessThan(2.5);
   });
 });
