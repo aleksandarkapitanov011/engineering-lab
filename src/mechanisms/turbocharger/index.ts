@@ -55,7 +55,7 @@ export function mechanismFor(b: Turbo): Mechanism {
     ],
     kinematics,
     motions,
-    inputDisplay: { label: L(`Вал · на екрана ×${SLOWER} по-бавен`, `Shaft · ×${SLOWER} slower on screen`), unit: L('min⁻¹', 'min⁻¹'), value: (rpm) => rpm },
+    inputDisplay: { label: L(`Вал · показан още ×${SLOWER} по-бавно`, `Shaft · shown another ×${SLOWER} slower`), unit: L('min⁻¹', 'min⁻¹'), value: (rpm) => rpm },
     readouts: [
       { label: L('Ръб на колелото', 'Rim of the wheel'), value: (s) => `${fmt(tipSpeed(CWHEEL.d2, speed(s)))} m/s` },
       { label: L('Налягане', 'Boost'), value: (s) => `${fmt(boostAt(speed(s)), 2)} bar` },
