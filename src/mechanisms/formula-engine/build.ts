@@ -75,7 +75,8 @@ function meshes(ctx: PartBuildContext, list: Shapes): THREE.Mesh[] {
   return list.flatMap(([l, names]) => {
     const material = look(ctx, l);
     return names.map((n) => {
-      const m = new THREE.Mesh(WHEELS[n]?.() ?? shape(n), material);
+      const g = WHEELS[n]?.() ?? shape(n);
+      const m = new THREE.Mesh(g, g.attributes.color ? look(ctx, l, S, true) : material);
       m.name = n;
       return m;
     });

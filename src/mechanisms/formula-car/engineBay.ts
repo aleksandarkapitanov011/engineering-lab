@@ -42,7 +42,7 @@ const BAY = 'fuelBay';
 function shown(ctx: PartBuildContext, name: string, metal: Look): THREE.Mesh {
   const g = metals?.get(name);
   if (!g) throw new Error(metals ? `formula-engine-outside.glb has no ${name}` : 'the engine’s outside is not loaded yet');
-  const m = new THREE.Mesh(g, look(ctx, metal, S));
+  const m = new THREE.Mesh(g, look(ctx, metal, S, !!g.attributes.color));
   m.name = `engine:${name}`;
   return m;
 }

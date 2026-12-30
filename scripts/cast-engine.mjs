@@ -35,13 +35,13 @@ const scene = doc.createScene();
 const volumes = {};
 let total = 0;
 const t0 = Date.now();
-for (const [name, [make, tolerance = 0.08, shading = 0.1]] of Object.entries(list)) {
+for (const [name, [make, tolerance = /Bolts/.test(name) ? 0.2 : 0.12, shading = /Bolts/.test(name) ? 0.05 : 0.06, paint]] of Object.entries(list)) {
   if (only.length && !only.some((o) => name.startsWith(o))) continue;
   const t = Date.now();
   const solid = make();
   if (solid.isEmpty()) throw new Error(`${name} came out empty`);
   volumes[name] = Math.round(solid.volume() / 100) / 10;
-  const mesh = light(solid, tolerance, shading);
+  const mesh = light(solid, tolerance, shading, paint);
   const n = mesh.index.length / 3;
   total += n;
   if (process.env.LOUD) console.log(name.padEnd(20), String(n).padStart(7), 'triangles', String(volumes[name]).padStart(8), 'cm³', `${Date.now() - t} ms`);
@@ -52,6 +52,7 @@ for (const [name, [make, tolerance = 0.08, shading = 0.1]] of Object.entries(lis
     .setAttribute('POSITION', attribute(mesh.position, 'VEC3'))
     .setAttribute('NORMAL', attribute(mesh.normal, 'VEC3'))
     .setIndices(attribute(wide ? mesh.index : new Uint16Array(mesh.index), 'SCALAR'));
+  if (mesh.color) prim.setAttribute('COLOR_0', attribute(mesh.color, 'VEC4').setNormalized(true));
   scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
 }
 await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 15, quantizeNormal: 8 }));

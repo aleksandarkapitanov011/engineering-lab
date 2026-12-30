@@ -12,10 +12,10 @@ ports, water jackets, oil drillings and hollow shafts are really there and a sec
 | File | What it holds |
 |---|---|
 | `params.ts` | every dimension and how the crank, valves, followers and gears move; no three.js, the scripts read it too |
-| `scripts/formula-engine/{kit,bottom,top,air,outside,pieces}.mjs` | the pieces: tools; block and crank; heads and valve gear; intake, turbocharger and exhaust; drives, pumps and pipes; the list |
+| `scripts/formula-engine/{kit,heat,bottom,top,air,outside,pieces}.mjs` | the pieces: tools; colours of the heat; block and crank; heads and valve gear; intake, turbocharger and exhaust; drives, pumps and pipes; the list |
 | `glb.ts`, `looks.ts` | the castings and their metals |
 | `build.ts` | bodies, gear links, the poses of pistons, rods, valves, followers and pump plungers |
-| `parts.ts`, `assembly.ts` | 117 parts with their texts; 87 steps (block, crankshaft and the whole left bank stand ready) |
+| `parts.ts`, `assembly.ts` | 118 parts with their texts; 88 steps (block, crankshaft and the whole left bank stand ready) |
 | `motion.ts` | the four strokes with coloured gas, the throttles, the wastegates |
 | `physics.ts` | fuel limit, power, torque, intake pressure |
 | `drawing.ts`, `drawings/`, `outlines.json` | five sheets; the sections are cut from the solids |
@@ -41,12 +41,23 @@ clockwise. The right bank is cylinders 1–3, the left one 4–6, 20 mm further 
 
 | | Engine alone | In the car |
 |---|---|---|
-| Triangles | 595,000 on screen | 44,000 with the tank bay |
-| File | 1.67 MB (`formula-engine.pack`) | part of `formula-car.pack` |
-| Draw calls | 228 | one for each metal |
+| Triangles | 746,000 on screen | 65,000 with the tank bay |
+| File | 2.45 MB (`formula-engine.pack`) | part of `formula-car.pack` |
+| Draw calls | 250 | one for each metal |
 
-`shell-engine.mjs` keeps only the pieces one sees, lets the surface leave the true one by at most 0.55 mm and drops every
+`shell-engine.mjs` keeps only the pieces one sees, lets the surface leave the true one by at most 0.7 mm and drops every
 face that no ray from outside reaches.
+
+## Surfaces
+
+- `looks.ts` gives every metal its own grain: sand casting, turned and sheet metal, wrinkle paint, cloth, braid. Hoses are
+  black or steel braid; the anodised ends tell what runs inside: gold oil, blue water, red fuel.
+- The exhaust and the turbine housing carry colours in their corners (`COLOR_0`, a multiplier of the metal's own colour).
+  `heat.mjs` paints them: blue, violet and bronze beside each weld (`MARKS` puts rings of corners there), darker at the ports
+  and before the turbine. A piece takes colours with a fourth entry in `pieces.mjs`; `shell-engine.mjs` keeps them for the car.
+  The colours are drawn by eye [A], not calculated from temperatures.
+- `soft` rounds the outer edge of a case, `ridge` draws a rib with sloping sides, `vband`, `hoseEnd`, `clip` and `bead` make
+  clamps, fittings, hose clips and welds. The weight sits in pipes and fittings: count the facets there first.
 
 ## Figures and where they come from
 

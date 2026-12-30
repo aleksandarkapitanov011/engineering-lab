@@ -1,5 +1,5 @@
 /** What hangs on the engine: electric machine, oil and water pumps, filter, tank, pipes, sensors, wiring, mounts. */
-import { Manifold, add, along, bent, box, cut, disc, discYZ, hex, hull, hullYZ, layer, pipe, poly, rect, rod, round, slab, smooth, toEngine, turned } from './kit.mjs';
+import { Manifold, add, along, bead, bent, box, clip, cut, disc, discYZ, hex, hoseEnd, hull, hullYZ, layer, pipe, onLine, poly, rect, rod, round, slab, smooth, soft, stretch, toEngine, turned } from './kit.mjs';
 import { add2, cutS } from './bottom.mjs';
 
 export default function outside(P, b, t, a) {
@@ -18,7 +18,7 @@ export default function outside(P, b, t, a) {
   function machineHousing() {
     let h = mr([[0, M.x0], [30, M.x0], [54, M.x0 + 6], [M.r, M.x0 + 12], [M.r, M.x1 - 10], [0, M.x1 - 10]]);
     const lugs = ring(MACHINE, 57, 8, 0.2);
-    h = add(h, Array.from({ length: 7 }, (_, i) => mr([[58, 60 + 17 * i], [62, 60 + 17 * i], [62, 63 + 17 * i], [58, 63 + 17 * i]])), slab(discYZ(18, ...MACHINE, 40), M.x0 - 4, M.x0 + 2));
+    h = add(h, Array.from({ length: 7 }, (_, i) => mr([[58, 59.4 + 17 * i], [61, 59.4 + 17 * i], [62.4, 60.6 + 17 * i], [62.4, 62.4 + 17 * i], [61, 63.6 + 17 * i], [58, 63.6 + 17 * i]])), slab(discYZ(18, ...MACHINE, 40), M.x0 - 4, M.x0 + 2));
     // Water in and out, the box where the three phases leave.
     h = add(h, [76, 100].map((x) => rod(mw(x, 50), mw(x, 62), 9, 9, 24)), box([128, 34, -206], [174, 58, -168]));
     return cut(
@@ -149,20 +149,30 @@ export default function outside(P, b, t, a) {
   const footprint = (d) => rect(TANK.x0 + d, TANK.x1 - d, -TANK.z + d, TANK.z - d, 40 - d);
   const FEET = { supply: [250, 70, 58], back: [250, 216, -44], vent: [282, 246, 40] };
   function oilTank() {
-    let s = cut(flat(footprint(0), TANK.y0, TANK.y1), flat(footprint(3), TANK.y0 + 3, TANK.y1 - 4));
-    s = add(s, flat(footprint(-3), TANK.y1 - 6, TANK.y1), rod([319, TANK.y1 - 2, 0], [319, TANK.y1 + 10, 0], 27, 27, 40), [FEET.supply, FEET.back].map(([x, y, z]) => rod([x + 12, y, z], [x - 8, y, z], 13, 13, 28)), rod([FEET.vent[0], TANK.y1 - 2, FEET.vent[2]], [FEET.vent[0], TANK.y1 + 12, FEET.vent[2]], 7.5, 7.5, 20), rod([336, TANK.y1 - 2, -40], [336, TANK.y1 + 12, -40], 7.5, 7.5, 20));
+    const shape = [(g) => footprint(-g)];
+    const mid = (TANK.y0 + TANK.y1) / 2;
+    let s = add(soft(shape, flat, mid, TANK.y1, 9), soft(shape, flat, mid, TANK.y0, 12));
+    // Swages rolled into the sheet, the weld of the lid with its ripple, the pads of the two straps.
+    s = add(s, [-44, -36, 20, 28, 150, 158].map((y) => Manifold.hull([flat(footprint(0.5), y - 2.6, y + 2.6), flat(footprint(-1.3), y - 0.9, y + 0.9)])));
+    s = add(s, Array.from({ length: 5 }, (_, i) => flat(footprint(i % 2 ? -1.5 : -1), TANK.y1 - 14 + i * 1.1, TANK.y1 - 12.9 + i * 1.1)));
+    s = cut(s, soft([(g) => footprint(3 - g)], flat, mid, TANK.y1 - 4, 7), soft([(g) => footprint(3 - g)], flat, mid, TANK.y0 + 3, 10));
+    s = add(s, rod([319, TANK.y1 - 2, 0], [319, TANK.y1 + 5, 0], 31, 30, 48), rod([319, TANK.y1 + 5, 0], [319, TANK.y1 + 10, 0], 27, 27, 40), [FEET.supply, FEET.back].map(([x, y, z]) => rod([x + 12, y, z], [x - 8, y, z], 13, 13, 28)), rod([FEET.vent[0], TANK.y1 - 2, FEET.vent[2]], [FEET.vent[0], TANK.y1 + 12, FEET.vent[2]], 7.5, 7.5, 20), rod([336, TANK.y1 - 2, -40], [336, TANK.y1 + 12, -40], 7.5, 7.5, 20));
     // Two floors with holes calm the oil when the car brakes and corners.
     s = add(s, [-10, 70].map((y) => cut(flat(footprint(2), y, y + 2), [285, 319, 353].flatMap((x) => [-34, 0, 34].map((z) => rod([x, y - 1, z], [x, y + 3, z], 10, 10, 20))))));
     // The swirl pot in which the air leaves the oil.
     s = add(s, cut(flat(cutS(disc(36, 319, 0, 48), disc(34, 319, 0, 48)), 110, 232)));
     return cut(s, [FEET.supply, FEET.back].map(([x, y, z]) => rod([x + 14, y, z], [x - 9, y, z], 10, 10, 24)), [[FEET.vent[0], FEET.vent[2]], [336, -40]].map(([x, z]) => rod([x, TANK.y1 - 6, z], [x, TANK.y1 + 13, z], 5.6, 5.6, 16)), rod([319, TANK.y1 - 6, 0], [319, TANK.y1 + 11, 0], 22, 22, 32));
   }
-  const tankCap = () => add(rod([319, TANK.y1 + 10.1, 0], [319, TANK.y1 + 19, 0], 29, 29, 40), Array.from({ length: 12 }, (_, i) => rod([319 + 29 * Math.cos(i * 30 * DEG), TANK.y1 + 10.1, 29 * Math.sin(i * 30 * DEG)], [319 + 29 * Math.cos(i * 30 * DEG), TANK.y1 + 19, 29 * Math.sin(i * 30 * DEG)], 2, 2, 8)), tubeDown());
+  /** Cap with a grip milled into its edge and a lever that locks it, as on an aircraft. */
+  const tankCap = () => add(cut(turned([[0, 0.1], [28, 0.1], [29.4, 1.4], [29.4, 7], [27.4, 9], [0, 9]], [319, TANK.y1 + 10, 0], [0, 1, 0], 72), Array.from({ length: 24 }, (_, i) => rod([319 + 30.6 * Math.cos(i * 15 * DEG), TANK.y1 + 11.6, 30.6 * Math.sin(i * 15 * DEG)], [319 + 30.6 * Math.cos(i * 15 * DEG), TANK.y1 + 20, 30.6 * Math.sin(i * 15 * DEG)], 2.2, 2.2, 10)), turned([[21, 7.4], [23, 7.4], [23, 10], [21, 10]], [319, TANK.y1 + 10, 0], [0, 1, 0], 64), box([302, TANK.y1 + 17, -5], [336, TANK.y1 + 20, 5])), rod([306, TANK.y1 + 18, -6], [306, TANK.y1 + 18, 6], 2.4, 2.4, 14), Manifold.hull([rod([306, TANK.y1 + 18.4, 0], [306, TANK.y1 + 20.4, 0], 4, 4, 20), rod([334, TANK.y1 + 18.4, 0], [334, TANK.y1 + 20.4, 0], 5, 5, 20)]), tubeDown());
+  /** Two straps round the tank with their tension screws, a glass to read the level, the drain. */
+  const tankStraps = () => add([-14, 118].map((y) => add(cut(flat(footprint(-2.2), y - 9, y + 9), flat(footprint(-0.1), y - 10, y + 10), box([330, y - 10, 70], [342, y + 10, 80])), [330, 342].map((x) => box([x - (x < 336 ? 3 : 0), y - 9, 73.4], [x + (x < 336 ? 0 : 3), y + 9, 85])), [-5, 5].map((d) => add(rod([324, y + d, 80], [349, y + d, 80], 2, 2, 12), rod([345, y + d, 80], [349, y + d, 80], 3.6, 3.6, 6), rod([323, y + d, 80], [327, y + d, 80], 3.6, 3.6, 6))))), [40, 204].map((y) => add(rod([300, y, 73], [300, y, 79], 6, 6, 6), rod([300, y, 79], [300, y, 90], 6.4, 6.4, 20))), rod([360, TANK.y0 + 0.5, 0], [360, TANK.y0 - 5, 0], 8, 8, 6));
+  const levelGlass = () => rod([300, 40, 85], [300, 204, 85], 3.6, 3.6, 16);
   const tubeDown = () => cut(rod([319, TANK.y1 + 11, 0], [319, 240, 0], 21.4, 21.4, 32), rod([319, TANK.y1 + 9, 0], [319, 239, 0], 19, 19, 32));
-  const oil = () => {
-    const line = (pts, r = 8) => pipe(pts, r, 1.4, { n: 14, step: 9 });
+  const oilLines = (() => {
+    const line = (pts, r = 8) => ({ line: smooth(pts, 6), r });
     const x = THROW_X;
-    return add(
+    return [
       // From the three rooms of the crank and from the turbocharger to the pumps.
       line([[x[0], -58, 82.5], [x[0] + 2, -61, 100], [131, -73, 130], [137, -78, 150], [137, -68.4, 158]]),
       line([[x[1], -58, 82.5], [x[1] + 6, -66, 102], [50, -76, 112], [90, -80, 126], [112, -80, 146], [115, -68.4, 158]]),
@@ -175,12 +185,19 @@ export default function outside(P, b, t, a) {
       line([[-92.2, ...FIL], [-108, ...FIL], [-128, -22, 142], [-134.5, -4, 130], [OIL_IN[0], 7, 118], [OIL_IN[0], 9, OIL_IN[2]]], 6.6),
       // The turbocharger's own supply, from the gallery in the V.
       line([[-96, 126, 0], [-98, 150, 0], [-120, 196, 0], [-166, 206, 6], [-230, 210, 30], [-296, 214, 56], [-326, 238, 62], [a.MIDX - 2, 290, 57], [a.MIDX, 350, 54], [a.MIDX, 384, 28], [a.MIDX, 386, 6], [a.MIDX, 372.4, 0]], 4),
-    );
+    ];
+  })();
+  const hollow = ({ line, r }, wall = 1.5, n = 18) => {
+    const past = (p, q) => along(p, q.map((v, i) => v - p[i]), -0.6 / Math.hypot(...q.map((v, i) => v - p[i])));
+    const inner = [past(line[0], line[1]), ...line.slice(1, -1), past(line.at(-1), line.at(-2))];
+    return cut(bent(line, r, n), bent(inner, r - wall, 10));
   };
+  const oil = () => add(oilLines.map((l) => hollow(l)));
   /** Nuts at the ends of the pipes. */
   const unions = () => {
     const nut = (p, d, r = 11, l = 9) => cut(rod(p, along(p, d, l), r, r, 6), rod(along(p, d, -1), along(p, d, l + 1), r * 0.69, r * 0.69, 20));
-    return add(
+    return cut(add(
+      oilLines.map(({ line, r }) => [hoseEnd(line, r, r > 5 ? 26 : 16), hoseEnd([...line].reverse(), r, r > 5 ? 26 : 16)]),
       THROW_X.map((x) => nut([x, -58, 82.2], [0, -0.1, 0.995])),
       [71, 93, 115, 137].map((x) => nut([x, -68.2, 158], [0, -1, 0])),
       nut([46, 12.4, 158], [0, 1, 0], 14),
@@ -192,7 +209,7 @@ export default function outside(P, b, t, a) {
       nut([100, 8, 194.3], [0, 0, 1], 13),
       nut([241.8, 216, -44], [-1, 0, 0], 13, 6),
       nut([241.8, 70, 58], [-1, 0, 0], 13.8, 6),
-    );
+    ), oilLines.map(({ line, r }) => bent(line, r, 18)));
   };
   /** Hoses that let the oil mist of the heads out into the tank. */
   const breathers = () => add(SIDES.map((s) => {
@@ -204,7 +221,7 @@ export default function outside(P, b, t, a) {
 
   // ---------------------------------------------------------------------------------------------------------------- water
   const water = () => {
-    const line = (pts, r) => pipe(pts, r, 1.5, { n: 18, step: 9 });
+    const line = (pts, r) => pipe(pts, r, 1.5, { n: 20, step: 8 });
     const head = (s, x, d) => P.bank(s, x, d, -30);
     return add(
       SIDES.map((s) => {
@@ -220,6 +237,11 @@ export default function outside(P, b, t, a) {
       }),
     );
   };
+  /** Clips where the water hoses sit on their necks. */
+  const waterClips = () => add(
+    SIDES.map((s) => { const k = s === 'R' ? 1 : -1; return [clip([236, 172, k * 199], [0, 0, k], 11.05, [0, 1, 0]), clip([236, 171.4, k * 180], [0, 0.1, k], 11.05, [0, 1, 0])]; }),
+    clip([240, -14, 236], [1, 0, 0], 12.45, [0, 1, 0.4]), clip([229, -13.8, 236.6], [1, -0.02, -0.04], 12.45, [0, 1, 0.4]),
+  );
   const ringOf = (at, d, ri, ro, l) => cut(rod(at, along(at, d, l), ro, ro, 28), rod(along(at, d, -1), along(at, d, l + 1), ri - 0.3, ri - 0.3, 28));
 
   // ----------------------------------------------------------------------------------------------------------------- fuel
@@ -230,8 +252,16 @@ export default function outside(P, b, t, a) {
     const at = P.bank(s, x, d, w);
     const next = P.bank(s, x + 10, d, w - 7);
     const k = s === 'R' ? 1 : -1;
-    return add(pipe([at, next, [198, 297, k * 178], [195, 298, k * 130], [195, 298, k * 60], [195, 298, 0]], 5, 1.2, { n: 16, step: 9 }), rod(along(at, next.map((v, i) => (v - at[i]) / 12.2), -2), along(at, next.map((v, i) => (v - at[i]) / 12.2), 7), 8, 8, 6));
-  }), rod([195, 298, -14], [195, 298, 14], 8, 8, 6), rod([195, 298, 0], [246, 298, 0], 7.4, 7.4, 24));
+    return hollow({ line: smooth([at, next, [198, 297, k * 178], [195, 298, k * 130], [195, 298, k * 60], [195, 298, k * 12]], 6), r: 5 }, 1.2, 20);
+  }));
+  const fuelEnds = () => add(SIDES.map((s) => {
+    const p = along([P.camAt('I')[1], t.PUMP_X, 360], [-0.6, 0.8, 0], 29);
+    const at = P.bank(s, p[1], p[2], p[0]);
+    const next = P.bank(s, p[1] + 10, p[2], p[0] - 7);
+    const k = s === 'R' ? 1 : -1;
+    const line = smooth([at, next, [198, 297, k * 178], [195, 298, k * 130], [195, 298, k * 60], [195, 298, k * 12]], 6);
+    return add(hoseEnd(line, 5, 22), hoseEnd([...line].reverse(), 5, 22), rod(along(at, next.map((v, i) => (v - at[i]) / 12.2), -2), along(at, next.map((v, i) => (v - at[i]) / 12.2), 1), 7.4, 7.4, 6));
+  }), rod([195, 298, -12], [195, 298, 12], 6.6, 6.6, 24), box([187, 290, -8], [203, 306, 8]), rod([203, 298, 0], [210, 298, 0], 8.6, 8.6, 6), rod([210, 298, 0], [230, 298, 0], 7, 7, 28), rod([230, 298, 0], [246, 298, 0], 9, 9, 32), rod([236, 298, 0], [241, 298, 0], 10.4, 10.4, 32));
 
   // -------------------------------------------------------------------------------------------------------------- sensors
   const knockAt = (c) => ({ at: P.bank(c.side, c.x, 118, 61.1), dir: P.bank(c.side, 0, 0, 1).map((v) => v) });
@@ -294,11 +324,19 @@ export default function outside(P, b, t, a) {
     const socket = add(rod(along(end, [1, 0, 0], -3), along(end, [1, 0, 0], 8), 8, 11, 24), rod(along(end, [1, 0, 0], 8), along(end, [1, 0, 0], 26), 13, 13, 32), rod(along(end, [1, 0, 0], 13), along(end, [1, 0, 0], 20), 15, 15, 32));
     return add(trunk, coil, down, low, clip, socket);
   }
+  /** Shrunk sleeves with numbers on the wires, so that nobody plugs them the wrong way round. */
+  const loomLabels = (side) => {
+    const p = (x, w, d) => P.bank(side, x, d, w);
+    const cs = [...of(side)].sort((m, n) => n.x - m.x);
+    return add(cs.slice(0, 2).map((c) => rod(p(c.x + 14, 27, 318), p(c.x + 26, 27, 318), 5, 5, 16)), rod(p(cs[1].x - 6, 74, 151), p(cs[1].x + 5, 74, 151), 4, 4, 16));
+  };
   /** Three thick cables of the electric machine. */
   const highVoltage = () => add([0, 1, 2].map((i) => {
     const z = -197 + i * 10;
     return add(bent(smooth([[176, 50, z], [190, 50, z], [222, 49, z - 4], [262, 42, z - 6]], 8), 4.4, 16), rod([174.2, 50, z], [182, 50, z], 4.9, 4.9, 6));
-  }), box([252, 31, -211], [284, 49, -175]));
+  }), cut(add(Manifold.hull([box([252, 32, -209], [280, 48, -177]), box([254, 31, -211], [278, 49, -175])]), [257, 263, 269].map((x) => cut(box([x, 29.8, -212.2], [x + 2.4, 50.2, -173.8]), box([x - 1, 32, -210], [x + 4, 48, -176]))), Manifold.hull([box([256, 49, -199], [272, 51, -187]), box([256, 49, -199], [260, 54, -187])]), Manifold.hull([box([280, 32, -209], [284, 48, -177])])), [0, 1, 2].map((i) => rod([272, 40, -202 + i * 9], [285, 40, -202 + i * 9], 3.2, 3.2, 16))),
+  // Collars that seal each cable on both of its ends.
+  [0, 1, 2].map((i) => add(rod([182.2, 50, -197 + i * 10], [189, 50, -197 + i * 10], 4.85, 4.7, 20), rod([246, 43.4 - 0.7, -203 + i * 10], [252, 42, -203 + i * 10], 4.9, 4.9, 20))));
 
   // --------------------------------------------------------------------------------------------------------------- mounts
   const MOUNT = { front: [[-62, 222], [180, 300], [350, 150]], rear: [[-65, 125], [200, 150]] };
@@ -336,5 +374,5 @@ export default function outside(P, b, t, a) {
     return cut(slab(hullYZ([[...from, s > 0 ? 20 : 21], [MOUNT.front[0][0], s * MOUNT.front[0][1], 15]], 32), 214, P.FACE));
   };
 
-  return { M, STAGES, GEROTOR, OUTER, TANK, MOUNT, machineHousing, machinePlate, machineBolts, stator, windings, machineShaft, magnets, sleeve, machineBearings, inners, outers, pumpShaft, pumpHousing, waterHousing, impeller, pumpBolts, filterCan, filterStar, oilTank, tankCap, oil, unions, breathers, water, fuelFeed, sensors, blanks, harness, highVoltage, mounts, rearPosts, studs, turboStruts, frontLug, hull, layer };
+  return { M, STAGES, GEROTOR, OUTER, TANK, MOUNT, machineHousing, machinePlate, machineBolts, stator, windings, machineShaft, magnets, sleeve, machineBearings, inners, outers, pumpShaft, pumpHousing, waterHousing, impeller, pumpBolts, filterCan, filterStar, oilTank, tankCap, tankStraps, levelGlass, waterClips, fuelEnds, loomLabels, oil, unions, breathers, water, fuelFeed, sensors, blanks, harness, highVoltage, mounts, rearPosts, studs, turboStruts, frontLug, hull, layer };
 }

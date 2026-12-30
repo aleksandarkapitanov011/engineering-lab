@@ -24,6 +24,13 @@ function plain(mesh: THREE.Mesh): THREE.BufferGeometry {
     }
     out.setAttribute(name, new THREE.BufferAttribute(to, 3));
   }
+  // Colours of the heat on the exhaust side, in few steps: the eye sees no more, the pack weighs less.
+  const tint = src.attributes.color as THREE.BufferAttribute | undefined;
+  if (tint) {
+    const to = new Float32Array(3 * tint.count);
+    for (let i = 0; i < tint.count; i++) v.fromBufferAttribute(tint, i).multiplyScalar(48).round().divideScalar(48).toArray(to, 3 * i);
+    out.setAttribute('color', new THREE.BufferAttribute(to, 3));
+  }
   out.setIndex(Array.from(src.index!.array));
   out.userData.smooth = true; // keep the model's own normals
   out.userData.keep = true; // shared by every copy of the part

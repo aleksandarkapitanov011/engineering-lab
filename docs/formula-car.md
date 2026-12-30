@@ -58,9 +58,9 @@ and in the extreme poses.
 
 | | Source | In the app |
 |---|---|---|
-| Triangles | 2,169,985 | 276,000 on screen: 145,000 bodywork, 88,000 wheels, drums and suspension, 44,000 engine and tank bay |
-| File | 62.9 MB | 0.91 MB (`formula-car.pack`, what a phone downloads) |
-| Draw calls | 112 | 166 for the whole view |
+| Triangles | 2,169,985 | 297,000 on screen: 145,000 bodywork, 88,000 wheels, drums and suspension, 65,000 engine and tank bay |
+| File | 62.9 MB | 1.17 MB (`formula-car.pack`, what a phone downloads) |
+| Draw calls | 112 | 169 for the whole view |
 
 The mean shift of the surface against the source is 0.1 mm on the shell and at most 0.2 mm on any part; the largest is
 1.6 mm on the shell, 2.4 mm on the floor and 3.6 mm at one corner of the wind deflector, which is sunk in the shell (measured

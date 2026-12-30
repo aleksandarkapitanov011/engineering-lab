@@ -1,5 +1,5 @@
 /** The top end: heads with their ports and water jackets, valves, followers, camshafts, covers, the timing gears and their cases. */
-import { Manifold, add, along, bent, box, cut, disc, discYZ, hex, hull, hullYZ, layer, mirrored, poly, profile, rect, rod, round, slab, smooth, toEngine, turned, yz } from './kit.mjs';
+import { Manifold, add, along, bent, box, cut, disc, discYZ, hex, hull, hullYZ, layer, mirrored, poly, profile, rect, ridge, ridgeOn, rod, round, slab, smooth, soft, toEngine, turned, yz } from './kit.mjs';
 import { add2, cutS } from './bottom.mjs';
 import { chamber } from './pieces.mjs';
 
@@ -52,6 +52,8 @@ export default function top(P, b) {
     // Pads for the exhaust and intake flanges, the bosses of the injectors, ribs between the cylinders.
     const pad = (c, k, l0, l1, r) => Manifold.hull([1, -1].map((s) => bent([out(k, c.x, l0, s * 9), out(k, c.x, l1, s * 9)], r, 28)));
     h = add(h, cs.map((c) => [pad(c, 'E', -24, 6, 19), pad(c, 'I', -24, 4, 19), rod(jet(c, 10), jet(c, 30), 11, 11, 28)]), [-1, 0, 1, 2].map((i) => box([-60, cs.map((c) => c.x).sort((p, q) => p - q)[1] - 53 + i * 101 - 53, DECK + 0.5], [76, cs.map((c) => c.x).sort((p, q) => p - q)[1] - 53 + i * 101 - 48, 236])).filter((s) => s.boundingBox().min[1] > x0 && s.boundingBox().max[1] < x1));
+    // A rib along either side under the cover, pads with plugs of the oil drillings between the ports.
+    h = add(h, [[84, 1], [-72, -1]].map(([w, s]) => Manifold.hull([box([Math.min(w - s, w), x0, 252], [Math.max(w - s, w), x1, 260]), box([Math.min(w, w + s * 2.4), x0, 255], [Math.max(w, w + s * 2.4), x1, 257.4])])), [1, 2].map((i) => cs.map((c) => c.x).sort((p, q) => p - q)[i] - 50.5).map((x) => rod([70, x + 12, 240], [85.5, x + 12, 240], 8, 7, 24)));
     // The tray of the valve gear, with a bridge over each cylinder that carries the camshafts.
     const tray = layer(rect(-66, 78, x0 + 6, x1 - 6, 4), FLOOR, JOINT + 1);
     const bridges = cs.map((c) => box([-68, c.x - 7, FLOOR - 1], [80, c.x + 7, JOINT]));
@@ -186,12 +188,20 @@ export default function top(P, b) {
   const ROOFLINE = [[JOINT, 86], [292, 85], [304, 72], [311, 56], [311, 30], [300, 17], [299, -9], [310, -18], [312, -44], [304, -61], [292, -72], [JOINT, -74]];
   function camCover(side) {
     const cs = of(side);
-    const shell = poly(ROOFLINE);
-    let c = cut(profileOf2(shell, X.rear, X.front), profileOf2(shell.offset(-3.4, 'Round', 2, 16).add(rect(JOINT - 5, JOINT + 4, -70.6, 82.6)), X.rear + 4, X.front - 4));
+    const sharp = poly(ROOFLINE);
+    const shell = sharp.offset(-6, 'Round', 2, 40).offset(10, 'Round', 2, 40).offset(-4, 'Round', 2, 40).add(rect(JOINT, JOINT + 12, -74, 86));
+    let c = cut(profileOf2(shell, X.rear, X.front), profileOf2(sharp.offset(-3.4, 'Round', 2, 16).add(rect(JOINT - 5, JOINT + 4, -70.6, 82.6)), X.rear + 4, X.front - 4));
     // The flange with its screws, the wells of the coils, ribs over the camshafts, the seat of the fuel pump.
-    c = add(c, layer(cutS(rect(-77, 89, X.rear, X.front, 5), rect(-70, 82, X.rear + 5, X.front - 5, 5)), JOINT, JOINT + 6), cs.map((k) => layer(cutS(disc(16, PLUG_W, k.x, 40), disc(12.4, PLUG_W, k.x, 40)), JOINT + 1, 305)), coverScrews(cs).map(([w, x]) => layer(disc(6.4, w, x, 20), JOINT, JOINT + 8)));
-    c = add(c, cs.flatMap((k) => [-47, 47].map((dx) => cut(profileOf2(shell.offset(1.6, 'Round', 2, 16), Math.min(X.front - 5, Math.max(X.rear + 2, k.x + dx)) - 1.5, Math.min(X.front - 5, Math.max(X.rear + 2, k.x + dx)) + 1.5), layer(rect(-120, 120, -400, 400), 0, JOINT + 8), profileOf2(shell.offset(-1, 'Round', 2, 16), -400, 400)))));
-    c = c.add(layer(disc(17, P.camAt('I')[1], PUMP_X, 40), JOINT + 24, 318));
+    c = add(c, layer(cutS(rect(-77, 89, X.rear, X.front, 5), rect(-70, 82, X.rear + 5, X.front - 5, 5)), JOINT, JOINT + 6), cs.map((k) => layer(cutS(disc(16, PLUG_W, k.x, 40), disc(12.4, PLUG_W, k.x, 40)), JOINT + 1, 305)), cs.map((k) => Manifold.hull([layer(disc(6.6, PLUG_W, k.x - 21, 20), 296, 305.9), layer(disc(9, PLUG_W, k.x - 20, 20), 290, 291)])), coverScrews(cs).map(([w, x]) => layer(disc(6.4, w, x, 20), JOINT, JOINT + 8)));
+    c = add(c, cs.flatMap((k) => [-47, 47].map((dx) => cut(profileOf2(shell.offset(2.5, 'Round', 2, 24), Math.min(X.front - 5, Math.max(X.rear + 2, k.x + dx)) - 2, Math.min(X.front - 5, Math.max(X.rear + 2, k.x + dx)) + 2), layer(rect(-120, 120, -400, 400), 0, JOINT + 8), profileOf2(shell.offset(-1, 'Round', 2, 16), -400, 400)))));
+    c = c.add(cut(Manifold.hull([layer(disc(17.6, P.camAt('I')[1], PUMP_X, 40), 312, 318), layer(disc(21, P.camAt('I')[1], PUMP_X, 40), JOINT + 24, 306)]), rod([P.camAt('I')[1], X.rear, P.camAt('I')[0]], [P.camAt('I')[1], X.front, P.camAt('I')[0]], 26.4, 26.4, 48)));
+    // Along each cam box: a rib on the crown and ribs down the flanks to every screw; from well to well along the valley.
+    const [xa, xb] = [X.rear + 6, X.front - 6];
+    const wells = [xa - 30, ...cs.map((k) => k.x).sort((p, q) => p - q), xb + 30];
+    c = add(c, wells.slice(1).map((x, i) => [wells[i] + 26, x - 26]).filter(([p, q]) => q - p > 12).flatMap(([p, q]) => [ridgeOn([-2, Math.max(xa, p)], [-2, Math.min(xb, q)], 298, 303.4, 4)]));
+    c = add(c, coverScrews(cs).map(([w, x]) => cut(profileOf2(shell.offset(3.2, 'Round', 2, 24).intersect(w > 0 ? rect(JOINT, 340, 58, 120) : rect(JOINT, 340, -120, -48)), x - 2.2, x + 2.2), layer(rect(-120, 120, -400, 400), 0, JOINT + 5), profileOf2(sharp.offset(-1.5, 'Round', 2, 16), -400, 400), layer(disc(6.4, w, x, 20), JOINT, 340))));
+    // Cast pads for the part's number, one on each cam box.
+    c = add(c, [[43, 311, 11], [-31, 311.6, 9]].map(([w, d, h]) => layer(rect(w - h, w + h, cs[1].x - 26, cs[1].x + 26, 3), d - 3, d + 1.1)));
     return toEngine(
       cut(
         c,
@@ -275,12 +285,15 @@ export default function top(P, b) {
   }));
 
   // ------------------------------------------------------------------------------------------------- cases of the gears
-  const rearRooms = () => {
+  const rearList = () => {
     const [i, cI, cE] = [P.idlerPlace('R'), P.camPlace('R', 'I'), P.camPlace('R', 'E')];
     const right = [[[...i, 77], [...cI, 43.5]], [[...cI, 43.5], [...cE, 43.5]], [[...CENTRE, 65], [0, 0, 51]], [[...CENTRE, 65], [...i, 60]]];
     const flip = (l) => l.map(([y, z, r]) => [y, -z, r]);
-    return add2([...right.map((c) => hullYZ(c, 56)), ...right.slice(0, 2).map((c) => hullYZ(flip(c), 56)), hullYZ(flip(right[3]), 56)]);
+    return [...right, ...right.slice(0, 2).map(flip), flip(right[3])];
   };
+  const rearRooms = () => add2(rearList().map((c) => hullYZ(c, 56)));
+  /** Skin of a case over its rooms, 4 mm thick, the outer edge rounded like a casting. */
+  const skinOf = (list, x0, x1) => soft(list.map((c) => (g) => hullYZ(c.map(([y, z, r]) => [y, z, r + 4 + g]), 56)), slab, x0, x1, 7);
   const REAR = [-196, -152];
   const rearScrews = () => {
     const [i, cI, cE] = [P.idlerPlace('R'), P.camPlace('R', 'I'), P.camPlace('R', 'E')];
@@ -299,12 +312,24 @@ export default function top(P, b) {
   function rearWhole() {
     const room = rearRooms();
     const skin = room.offset(4, 'Round', 2, 24);
-    let c = cut(slab(skin, ...REAR), slab(room, REAR[0] + 4, REAR[1] - 3));
+    let c = cut(skinOf(rearList(), REAR[1], REAR[0]), slab(room, REAR[0] + 4, REAR[1] - 3));
     c = add(c, rearScrews().map(([y, z]) => rod([REAR[0] + 6, y, z], [REAR[1], y, z], 6.2, 6.2, 20)), slab(skin.offset(3, 'Round', 2, 24).subtract(room), REAR[1] - 5, REAR[1]));
     c = cut(c, slab(room.offset(-0.01), REAR[0] + 4, REAR[1] - 3));
     // Bosses of the axles, the seal round the crank, webs between them on the outside.
-    c = add(c, [CENTRE, P.idlerPlace('R'), P.idlerPlace('L')].map(([y, z]) => add(rod([REAR[0] - 1, y, z], [REAR[0] + 5, y, z], 15, 15, 32), rod([REAR[1] - 3, y, z], [REAR[1], y, z], 15, 15, 32))), round([[47.5, REAR[0] - 2], [53, REAR[0] - 2], [53, REAR[0] + 4], [47.5, REAR[0] + 4]]));
-    c = add(c, SIDES.flatMap((s) => [[CENTRE, P.idlerPlace(s)], [P.idlerPlace(s), P.camPlace(s, 'I')], [P.idlerPlace(s), P.camPlace(s, 'E')]].map(([a, d]) => rib(a, d, REAR[0] - 2.5, REAR[0]))));
+    c = add(c, [CENTRE, P.idlerPlace('R'), P.idlerPlace('L')].map(([y, z]) => add(rod([REAR[0] - 3.9, y, z], [REAR[0] + 5, y, z], 12.5, 15, 40), rod([REAR[1] - 3, y, z], [REAR[1], y, z], 15, 15, 32))), round([[47.5, REAR[0] - 2], [53, REAR[0] - 2], [53, REAR[0] + 4], [47.5, REAR[0] + 4]]));
+    c = add(c, SIDES.flatMap((s) => [[CENTRE, P.idlerPlace(s)], [P.idlerPlace(s), P.camPlace(s, 'I')], [P.idlerPlace(s), P.camPlace(s, 'E')], [P.camPlace(s, 'I'), P.camPlace(s, 'E')]].map(([a, d]) => ridge(a, d, REAR[0], REAR[0] - 3.6, 5))));
+    // More ribs from every axle to the screws round the edge, covers over the ends of the camshafts.
+    const mid = (a, d, t) => a.map((v, i) => v + (d[i] - v) * t);
+    c = add(c, SIDES.flatMap((s) => {
+      const [i, cI, cE] = [P.idlerPlace(s), P.camPlace(s, 'I'), P.camPlace(s, 'E')];
+      const edge = (o, r, a) => [o[0] + r * Math.sin((a * Math.PI) / 180), o[1] + (s === 'R' ? 1 : -1) * r * Math.cos((a * Math.PI) / 180)];
+      return [
+        ...[-45, -12, 100].map((a) => [mid(i, edge(i, 74, a), 0.22), edge(i, 74, a)]),
+        ...[100, 160, 45].map((a) => [edge(cI, 24, a), edge(cI, 40, a)]),
+        ...[80, 20, -40, -100].map((a) => [edge(cE, 24, a), edge(cE, 40, a)]),
+      ].map(([a, d]) => ridge(a, d, REAR[0], REAR[0] - 3, 3.6));
+    }));
+    c = add(c, SIDES.flatMap((s) => KINDS.map((k) => { const [y, z] = P.camPlace(s, k); return turned([[0, 0], [25, 0], [25, 3], [22, 4.6], [19, 4.6], [17, 3.4], [0, 3.4]], [REAR[0] + 0.5, y, z], [-1, 0, 0], 48); })), ridge([CENTRE[0] - 15, 0], [56, 0], REAR[0], REAR[0] - 3, 4.4));
     return cut(
       c,
       rod([REAR[0] - 5, 0, 0], [REAR[1] + 1, 0, 0], 23, 23, 48),
@@ -315,14 +340,14 @@ export default function top(P, b) {
       rearScrews().map(([y, z]) => rod([REAR[0], y, z], [REAR[1] + 1, y, z], 3.1, 3.1, 12)),
     );
   }
-  const rib = (a, d, x0, x1) => slab(hullYZ([[...a, 3], [...d, 3]], 12), x0, x1);
-  const rearCaseBolts = () => add(rearScrews().map(([y, z]) => hex([REAR[0] + 6, y, z], [-1, 0, 0], 9, 6.5)));
+  const rearCaseBolts = () => add(rearScrews().map(([y, z]) => hex([REAR[0] + 6, y, z], [-1, 0, 0], 9, 6.5)), [CENTRE, P.idlerPlace('R'), P.idlerPlace('L')].map(([y, z]) => hex([REAR[0] - 3.9, y, z], [-1, 0, 0], 13, 5)), SIDES.flatMap((s) => KINDS.flatMap((k) => { const [y, z] = P.camPlace(s, k); return [45, 135, 225, 315].map((a) => [y + 20.5 * Math.sin((a * Math.PI) / 180), z + 20.5 * Math.cos((a * Math.PI) / 180)]).map(([q, w]) => hex([REAR[0] - 4.1, q, w], [-1, 0, 0], 4.4, 2.6, true)); })));
 
   const FC = [188, 228];
-  const frontRooms = () => {
+  const frontList = () => {
     const [mi, m, pi, p] = [P.MACHINE_IDLER, P.MACHINE, P.PUMP_IDLER, P.PUMPS];
-    return add2([discYZ(77, 0, 0, 72), hullYZ([[...mi, 50], [...m, 21]], 56), hullYZ([[0, 0, 60], [...mi, 50]], 56), hullYZ([[...pi, 45], [...p, 55]], 56), hullYZ([[0, 0, 45], [...pi, 45]], 56)]);
+    return [[[0, 0, 77]], [[...mi, 50], [...m, 21]], [[0, 0, 60], [...mi, 50]], [[...pi, 45], [...p, 55]], [[0, 0, 45], [...pi, 45]]];
   };
+  const frontRooms = () => add2(frontList().map((c) => hullYZ(c, 64)));
   const frontScrews = () => {
     const [mi, m, p] = [P.MACHINE_IDLER, P.MACHINE, P.PUMPS];
     const at = ([y, z], r, a) => [y + r * Math.sin((a * Math.PI) / 180), z + r * Math.cos((a * Math.PI) / 180)];
@@ -331,12 +356,15 @@ export default function top(P, b) {
   function frontWhole(lugs) {
     const room = frontRooms();
     const skin = room.offset(4, 'Round', 2, 24);
-    let c = cut(slab(skin, ...FC), slab(room, FC[0] + 4, FC[1] - 4));
+    let c = cut(skinOf(frontList(), ...FC), slab(room, FC[0] + 4, FC[1] - 4), cut(slab(skin, FC[1] - 0.001, FC[1]), slab(skin, FC[0], FC[1] + 1)));
     c = add(c, frontScrews().map(([y, z]) => rod([FC[0], y, z], [FC[1] - 6, y, z], 6.2, 6.2, 20)));
     c = add(c, lugs);
     c = cut(c, slab(room.offset(-0.01), FC[0] + 4, FC[1] - 4));
-    c = add(c, [P.MACHINE_IDLER, P.PUMP_IDLER].map(([y, z]) => rod([FC[1] - 4, y, z], [FC[1] + 1, y, z], 15, 15, 32)), rod([FC[0], ...P.MACHINE_IDLER], [FC[0] + 5, ...P.MACHINE_IDLER], 13, 13, 32), rod([FC[1] - 5, ...P.PUMPS], [FC[1] + 3, ...P.PUMPS], 17, 17, 32), rod([FC[1] - 1, ...P.MACHINE], [FC[1] + 2, ...P.MACHINE], 15, 15, 32), round([[29, FC[1] - 4], [36, FC[1] - 4], [36, FC[1] + 7], [30, FC[1] + 11], [0, FC[1] + 11], [0, FC[1] + 8], [29, FC[1] + 8]]));
-    c = add(c, [[O, P.MACHINE_IDLER], [P.MACHINE_IDLER, P.MACHINE], [O, P.PUMPS]].map(([a, d]) => rib(a, d, FC[1], FC[1] + 2.5)), Array.from({ length: 8 }, (_, i) => rib([36 * Math.sin((i * Math.PI) / 4), 36 * Math.cos((i * Math.PI) / 4)], [78 * Math.sin((i * Math.PI) / 4), 78 * Math.cos((i * Math.PI) / 4)], FC[1], FC[1] + 2.5)));
+    c = add(c, [P.MACHINE_IDLER, P.PUMP_IDLER].map(([y, z]) => rod([FC[1] - 4, y, z], [FC[1] + 4, y, z], 15, 12.5, 40)), rod([FC[0], ...P.MACHINE_IDLER], [FC[0] + 5, ...P.MACHINE_IDLER], 13, 13, 32), rod([FC[1] - 5, ...P.PUMPS], [FC[1] + 4, ...P.PUMPS], 17, 14.5, 40), rod([FC[1] - 1, ...P.MACHINE], [FC[1] + 4, ...P.MACHINE], 15, 13, 40), round([[29, FC[1] - 4], [36, FC[1] - 4], [36, FC[1] + 7], [30, FC[1] + 11], [0, FC[1] + 11], [0, FC[1] + 8], [29, FC[1] + 8]]));
+    c = add(c, [[O, P.MACHINE_IDLER], [P.MACHINE_IDLER, P.MACHINE], [O, P.PUMPS]].map(([a, d]) => ridge(a, d, FC[1], FC[1] + 3.8, 5)), Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6).map((a) => ridge([35 * Math.sin(a), 35 * Math.cos(a)], [73 * Math.sin(a), 73 * Math.cos(a)], FC[1], FC[1] + 3.2, 3.8)));
+    // Round every axle: ribs to the edge; a ring that ties the ribs of the crank together.
+    const rays = ([y, z], r0, r1, n, from) => Array.from({ length: n }, (_, i) => (from + (i * 360) / n) * (Math.PI / 180)).map((a) => ridge([y + r0 * Math.sin(a), z + r0 * Math.cos(a)], [y + r1 * Math.sin(a), z + r1 * Math.cos(a)], FC[1], FC[1] + 3, 3.4));
+    c = add(c, rays(P.MACHINE_IDLER, 14, 45, 6, 30), rays(P.PUMPS, 16, 50, 8, 22), round([[54, FC[1] - 1], [57.4, FC[1] - 1], [56.6, FC[1] + 2.6], [54.8, FC[1] + 2.6]], 0, 0, 72), rod([FC[1] - 1, 0, 0], [FC[1] + 3, 0, 0], 39, 37, 56));
     return cut(
       c,
       rod([FC[0] - 1, 0, 0], [FC[0] + 6, 0, 0], 23, 23, 48),
@@ -349,12 +377,15 @@ export default function top(P, b) {
       frontScrews().map(([y, z]) => rod([FC[0] - 1, y, z], [FC[1], y, z], 3.1, 3.1, 12)),
     );
   }
-  const frontCaseBolts = () => add(frontScrews().map(([y, z]) => hex([FC[1] - 6, y, z], [1, 0, 0], 9, 6.5)));
+  const frontCaseBolts = () => add(frontScrews().map(([y, z]) => hex([FC[1] - 6, y, z], [1, 0, 0], 9, 6.5)), [P.MACHINE_IDLER, P.PUMP_IDLER, P.PUMPS].map(([y, z]) => hex([FC[1] + 4, y, z], [1, 0, 0], 13, 5)));
 
   // --------------------------------------------------------------------------------------------- plugs, coils, injectors
   const plugMetal = (side) => toEngine(add(of(side).map((c) => add(turned([[2.2, 175], [5, 176.6], [5, 188.2], [7.8, 188.2], [7.8, 197], [4, 197], [4, 178], [2.2, 177]], [PLUG_W, c.x, 0], [0, 0, 1], 32), turned([[0, 172.6], [3, 172.9], [4.1, 175], [4.1, 178], [0, 178]], [PLUG_W, c.x, 0], [0, 0, 1], 24), layer(disc(8.6, PLUG_W, c.x, 6), 197, 204)))), side);
   const plugCeramic = (side) => toEngine(add(of(side).map((c) => turned([[0, 178.2], [3.8, 178.2], [3.8, 204], [5.2, 204.2], [5.2, 214], [4.4, 220], [4, 226], [0, 226]], [PLUG_W, c.x, 0], [0, 0, 1], 24))), side);
-  const coils = (side) => toEngine(add(of(side).map((c) => add(cut(turned([[0, 219], [8.4, 219], [9.4, 222], [9.4, 298], [11.8, 299], [11.8, 306], [17.5, 306], [17.5, 311], [15.5, 326], [0, 326]], [PLUG_W, c.x, 0], [0, 0, 1], 32), layer(disc(5.4, PLUG_W, c.x, 24), 210, 227)), box([PLUG_W - 7, c.x + 8, 312], [PLUG_W + 7, c.x + 30, 323])))), side);
+  const coilBolts = (side) => toEngine(add(of(side).map((c) => hex([PLUG_W, c.x - 21, 310.4], [0, 0, 1], 7, 4.6))), side);
+  /** Coil on its plug: the stem, the head with ribs, an ear for the screw, the socket for the wires with its latch. */
+  const coilExtra = (c) => add(cut(Manifold.hull([layer(disc(12, PLUG_W, c.x - 4, 32), 306, 310.4), layer(disc(6.4, PLUG_W, c.x - 21, 24), 306, 310.4)]), layer(disc(2.6, PLUG_W, c.x - 21, 16), 305, 311)), [315, 319, 323].map((d) => layer(disc(17.4 - (d - 311) * 0.12, PLUG_W, c.x, 36), d, d + 1.4)), layer(rect(PLUG_W - 5.6, PLUG_W + 5.6, c.x + 28, c.x + 30.1, 1), 311.4, 323.6), layer(rect(PLUG_W - 2, PLUG_W + 2, c.x + 16, c.x + 28, 0.6), 322.8, 325));
+  const coils = (side) => toEngine(add(of(side).map((c) => add(coilExtra(c), cut(turned([[0, 219], [8.4, 219], [9.4, 222], [9.4, 298], [11.8, 299], [11.8, 306], [17.5, 306], [17.5, 311], [15.5, 326], [0, 326]], [PLUG_W, c.x, 0], [0, 0, 1], 32), layer(disc(5.4, PLUG_W, c.x, 24), 210, 227)), box([PLUG_W - 7, c.x + 8, 312], [PLUG_W + 7, c.x + 30, 323])))), side);
   const injectors = (side) => toEngine(add(of(side).map((c) => add(turned([[0, 0], [2.4, 0], [3, 0.8], [3, 11.6], [6.9, 12.6], [6.9, 33], [9.6, 33], [9.6, 52], [6, 54], [6, 66], [0, 66]], jet(c, 0), minus3(jet(c, 1), jet(c, 0)), 28), rod(jet(c, 43), along(jet(c, 43), [0.342, 0, -0.94], 17), 5.6, 5.6, 16)))), side);
   /** The rail of a bank: fuel at 350 bar for three injectors. */
   const RAIL = jet({ x: 0 }, 74);
@@ -376,6 +407,6 @@ export default function top(P, b) {
     return toEngine(add(bent(smooth(line, 7), 3.4, 12), rod(along(from, [0.3, 0.95, 0], -2), along(from, [0.3, 0.95, 0], 8), 6.6, 6.6, 6), rod([RAIL[0], x, RAIL[2]], [RAIL[0], x + 9, RAIL[2]], 6.6, 6.6, 6)), side);
   };
 
-  return { JOINT, EXIT, INJECT, REAR, FC, PUMP_X, RAIL, PLUG_W, out, jet, phases, flangeScrews, dir3, head, seats, guides, valves, springPistons, followers, followerShafts, camshaft, camCaps, capBolts, camCover, coverBolts, crankGears, nut, centreGear, idler, camGear, machineIdler, pinion, pumpIdler, pumpGear, rearAxles, rearNeedles, frontAxles, frontNeedles, camGearBolts, rearPlate, rearCase, rearCaseBolts, frontPlate, frontCase, frontCaseBolts, plugMetal, plugCeramic, coils, injectors, rail, fuelPump, plunger, fuelPipe, mirrored, yz };
+  return { JOINT, EXIT, INJECT, REAR, FC, PUMP_X, RAIL, PLUG_W, out, jet, phases, flangeScrews, dir3, head, seats, guides, valves, springPistons, followers, followerShafts, camshaft, camCaps, capBolts, camCover, coverBolts, crankGears, nut, centreGear, idler, camGear, machineIdler, pinion, pumpIdler, pumpGear, rearAxles, rearNeedles, frontAxles, frontNeedles, camGearBolts, rearPlate, rearCase, rearCaseBolts, frontPlate, frontCase, frontCaseBolts, plugMetal, plugCeramic, coils, coilBolts, injectors, rail, fuelPump, plunger, fuelPipe, mirrored, yz };
 }
 const minus3 = (a, b) => a.map((v, i) => v - b[i]);

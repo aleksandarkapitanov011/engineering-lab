@@ -12,6 +12,7 @@ import { writeFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { MeshBVH, SAH } from 'three-mesh-bvh';
 import { Manifold, bent, box, cut, light, rod, smooth } from './formula-engine/kit.mjs';
+import { heat } from './formula-engine/heat.mjs';
 
 /** Where the engine stands in the car: middle of the block's length, height of the crankshaft (formula-car/engineBay.ts). */
 const AT = [-1000, 265, 0];
@@ -20,20 +21,25 @@ const SEEN = {
   block: ['block'],
   head: ['headR', 'headL'],
   magnesium: ['sump', 'rearCase', 'frontCase', 'frontPlate', 'rearPlate'],
-  cover: ['camCoverR', 'camCoverL', 'coilsR', 'coilsL', 'tankCap', 'filterCan'],
-  alu: ['compressorHousing', 'backPlate', 'bearingHousing', 'chargePipe', 'oilTank', 'machineHousing', 'machinePlate', 'pumpHousing', 'waterHousing', 'throttlesR', 'throttlesL'],
+  cover: ['camCoverR', 'camCoverL', 'coilsR', 'coilsL', 'filterCan'],
+  cast: ['compressorHousing', 'bearingHousing', 'machineHousing', 'pumpHousing', 'waterHousing', 'throttlesR', 'throttlesL', 'wastegateR', 'wastegateL'],
+  alu: ['backPlate', 'chargePipe', 'oilTank', 'machinePlate'],
   carbon: ['plenum', 'lid', 'intakeDuct'],
-  exhaust: ['exhaustR', 'exhaustL', 'tailPipe', 'link'],
+  exhaust: ['exhaustR', 'exhaustL', 'gatePipeR', 'gatePipeL', 'tailPipe', 'link'],
   hot: ['turbineHousing'],
-  steel: ['mounts', 'rearPosts', 'turboStruts', 'wastegateR', 'wastegateL', 'fuelPumpR', 'fuelPumpL', 'clamps', 'popOff'],
+  steel: ['mounts', 'rearPosts', 'turboStruts', 'fuelPumpR', 'fuelPumpL', 'popOff', 'railR', 'railL', 'fuelPipeR', 'fuelPipeL'],
+  bright: ['clamps', 'hoseClips', 'waterClips', 'tankStraps'],
   bolt: ['coverBoltsR', 'coverBoltsL', 'lidBolts'],
-  oil: ['oilPipes'],
-  water: ['waterPipes'],
-  fuel: ['fuelFeed', 'railR', 'railL', 'fuelPipeR', 'fuelPipeL'],
-  rubber: ['hoses', 'breathers'],
+  oil: ['unions', 'gateEnds', 'levelGlass'],
+  braid: ['oilPipes', 'turboWater', 'gateLines', 'fuelFeed'],
+  silicone: ['waterPipes', 'hoses'],
+  fuel: ['fuelEnds', 'tankCap'],
+  rubber: ['breathers'],
   voltage: ['highVoltage'],
 };
-const ERROR = 0.55;
+const ERROR = 0.7;
+/** Metals that carry the colours of the heat in their corners. */
+const TINTED = ['exhaust', 'hot'];
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
@@ -47,7 +53,8 @@ for (const node of src.getRoot().listNodes()) {
   const v = new THREE.Vector3();
   const points = [];
   for (let i = 0; i < at.getCount(); i++) points.push(v.fromArray(at.getElement(i, [0, 0, 0])).applyMatrix4(m).add(new THREE.Vector3(...AT)).toArray());
-  raw.set(node.getName(), { points, corners: prim.getIndices().getArray() });
+  const paint = prim.getAttribute('COLOR_0');
+  raw.set(node.getName(), { points, corners: prim.getIndices().getArray(), colors: paint && points.map((_, i) => paint.getElement(i, [])) });
 }
 /** What only the car needs, as solids in its frame. */
 const extra = {
@@ -69,24 +76,28 @@ extra.fuelBay = cut(
 );
 for (const [name, solid] of Object.entries(extra)) {
   const { position, index } = light(solid, 0.1, 0.1);
-  raw.set(name, { points: Array.from({ length: position.length / 3 }, (_, i) => [...position.slice(3 * i, 3 * i + 3)]), corners: index });
+  const points = Array.from({ length: position.length / 3 }, (_, i) => [...position.slice(3 * i, 3 * i + 3)]);
+  raw.set(name, { points, corners: index, colors: name === 'link' && points.map((p) => [...heat(p.map((c, k) => c - AT[k])), 1]) });
 }
 
-/** Points welded by place, thinned out. */
-function thin({ points, corners }, error) {
+/** Points welded by place, thinned out; where the metal is tinted, the colours hold on to their corners as well. */
+function thin({ points, corners, colors }, error) {
   const known = new Map();
   const at = [];
-  const to = points.map((p) => {
+  const color = [];
+  const to = points.map((p, i) => {
     const key = p.map((c) => Math.round(c * 50)).join();
     if (!known.has(key)) {
       known.set(key, at.length / 3);
       at.push(...p);
+      if (colors) color.push(...colors[i].slice(0, 3));
     }
     return known.get(key);
   });
   const index = new Uint32Array(Array.from(corners, (c) => to[c]));
   const position = new Float32Array(at);
-  return { position, index: MeshoptSimplifier.simplify(index, position, 3, 0, error, ['ErrorAbsolute'])[0] };
+  if (!colors) return { position, index: MeshoptSimplifier.simplify(index, position, 3, 0, error, ['ErrorAbsolute'])[0] };
+  return { position, color, index: MeshoptSimplifier.simplifyWithAttributes(index, position, 3, new Float32Array(color), 3, [0.8, 0.8, 0.8], null, 0, error, ['ErrorAbsolute'])[0] };
 }
 const thinned = new Map(Object.values(SEEN).flat().concat('fuelBay').map((n) => {
   if (!raw.has(n)) throw new Error(`no ${n}`);
@@ -120,9 +131,10 @@ let total = 0;
 function save(name, names) {
   const pos = [];
   const nor = [];
+  const paint = [];
   const corners = [];
   for (const id of names) {
-    const { position, index } = thinned.get(id);
+    const { position, index, color } = thinned.get(id);
     const p = (i) => new THREE.Vector3(position[3 * i], position[3 * i + 1], position[3 * i + 2]);
     const faces = [];
     for (let i = 0; i < index.length; i += 3) {
@@ -146,6 +158,7 @@ function save(name, names) {
           known.set(key, pos.length / 3);
           pos.push(...p(v).toArray());
           nor.push(...s.toArray());
+          if (TINTED.includes(name)) paint.push(...color.slice(3 * v, 3 * v + 3).map((c) => Math.round(c * 255)), 255);
         }
         corners.push(known.get(key));
       }
@@ -154,6 +167,7 @@ function save(name, names) {
   total += corners.length / 3;
   const attribute = (array, type) => doc.createAccessor().setArray(array).setType(type).setBuffer(buffer);
   const prim = doc.createPrimitive().setAttribute('POSITION', attribute(new Float32Array(pos), 'VEC3')).setAttribute('NORMAL', attribute(new Float32Array(nor), 'VEC3')).setIndices(attribute(pos.length / 3 > 65535 ? new Uint32Array(corners) : new Uint16Array(corners), 'SCALAR'));
+  if (paint.length) prim.setAttribute('COLOR_0', attribute(new Uint8Array(paint), 'VEC4').setNormalized(true));
   scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
 }
 for (const [metal, names] of Object.entries(SEEN)) save(metal, names);

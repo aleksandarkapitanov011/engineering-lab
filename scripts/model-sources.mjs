@@ -13,7 +13,7 @@ export const PACKS = {
   superbike: { parts: 'src/mechanisms/superbike/parts.ts', files: ['public/models/superbike.glb'], step: 0.003 },
   'fighter-jet': { parts: 'src/mechanisms/fighter-jet/parts.ts', files: ['public/models/fighter-jet.glb'], step: 0.009 },
   'formula-car': { parts: 'src/mechanisms/formula-car/parts.ts', files: ['public/models/formula-car.glb', 'public/models/formula-engine-outside.glb'], step: 0.006 },
-  'formula-engine': { parts: 'src/mechanisms/formula-engine/parts.ts', files: ['public/models/formula-engine.glb'], step: 0.002 },
+  'formula-engine': { parts: 'src/mechanisms/formula-engine/parts.ts', files: ['public/models/formula-engine.glb'], step: 0.004 },
   'jet-cockpit': { parts: 'src/mechanisms/jet-cockpit/parts.ts', files: ['public/models/jet-cockpit.glb'], step: 0.002 },
   'jet-engine': { parts: 'src/mechanisms/jet-engine/parts.ts', files: [], step: 0.003 },
 };

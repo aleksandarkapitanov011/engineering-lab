@@ -1,5 +1,5 @@
 /** The bottom end: cylinder block, sump, liners, bearings, crankshaft, con rods, pistons, their screws. */
-import { Manifold, add, along, axes, box, cut, disc, discYZ, hex, hull, hullYZ, layer, poly, profile, rect, rod, round, slab, toEngine, tubeOf, turned, yz } from './kit.mjs';
+import { Manifold, add, along, axes, box, cut, disc, discYZ, hex, hull, hullYZ, layer, poly, profile, profileOf, rect, rod, round, slab, toEngine, tubeOf, turned, yz } from './kit.mjs';
 
 export default function bottom(P) {
   const { BORE, COMP, COUNTER_R, CRANKPIN, CRANK_R, CYLINDERS, DECK, LINER, MAIN, MAIN_X, PIN_AT, PIN_R, PISTON_R, ROD, SQUISH, THROW_X, clock } = P;
@@ -15,6 +15,7 @@ export default function bottom(P) {
   const waterHoles = (side) => of(side).flatMap((c) => [-28, 0, 28].flatMap((a) => [1, -1].map((s) => [s * 48.6 * Math.cos((a * Math.PI) / 180), c.x + 48.6 * Math.sin((a * Math.PI) / 180)])));
 
   /** One bank of the block in its own frame, bores and water jacket cut. */
+  const PLUG = { w: 0, d: 126 };
   function cylinders(side) {
     const cs = of(side);
     const outline = add2([hull([[-44, X.rear + 12, 12], [44, X.rear + 12, 12], [-44, X.front - 12, 12], [44, X.front - 12, 12]]), ...cs.map((c) => disc(56, 0, c.x, 72).intersect(rect(-60, 60, X.rear, X.front)))]);
@@ -22,6 +23,10 @@ export default function bottom(P) {
     // Ribs down the sides at the studs, a lip under the head.
     b = b.add(layer(outline.offset(2.5, 'Round', 2, 24).intersect(rect(-80, 80, X.rear, X.front)), DECK - 9, DECK));
     b = add(b, studs(side).map(([w, x]) => layer(disc(7.5, Math.sign(w) * 51.5, x, 24).intersect(rect(-62, 62, X.rear, X.front)), 88, DECK)));
+    // Ribs along the sides as well; a panel set back in the front face, with ribs across it and the seat of a core plug.
+    b = add(b, [101, 122].map((d) => Manifold.hull([layer(outline.offset(0.6, 'Round', 2, 24).intersect(rect(-80, 80, X.rear, X.front)), d - 2.6, d + 2.6), layer(outline.offset(2.6, 'Round', 2, 24).intersect(rect(-80, 80, X.rear, X.front)), d - 1, d + 1)]).intersect(layer(outline.offset(2.6, 'Round', 2, 24).intersect(rect(-80, 80, X.rear, X.front)), d - 3, d + 3))));
+    const panel = cutS(rect(94, 158, -41, 41, 8), add2([disc(17, PLUG.d, PLUG.w, 40), ...[[0, 90], [45, 135], [135, 45], [90, 0]].map(([a]) => rect(-90, 90, -2, 2).rotate(a).translate([PLUG.d, PLUG.w]))]));
+    b = cut(b, profileOf(panel, X.front - 2, X.front + 1), rod([PLUG.w, X.front - 3, PLUG.d], [PLUG.w, X.front + 1, PLUG.d], 13, 13, 40));
     const jacket = add2(cs.map((c) => cutS(disc(51, 0, c.x, 64), disc(46, 0, c.x, 64)))).subtract(rect(-60, 60, X.rear - 1, X.rear + 5)).subtract(rect(-60, 60, X.front - 5, X.front + 1));
     // Flats for the knock sensors on the outside of each cylinder, the way in for the water at the front.
     b = add(b, cs.map((c) => rod([53, c.x, 118], [61, c.x, 118], 9)), rod([50, cs[0].x + 30, 100], [66, cs[0].x + 30, 100], 13));
@@ -232,7 +237,10 @@ export default function bottom(P) {
   };
   const flywheelBolts = () => add(Array.from({ length: 8 }, (_, i) => clock((i * Math.PI) / 4).map((v) => v * 36)).map(([y, z]) => add(rod([-215, y, z], [-195, y, z], 3.5, 3.5, 12), hex([-214, y, z], [-1, 0, 0], 11, 6))));
 
-  return { X, of, studs, waterHoles, crown, over, block, sump, liners, shells, crankshaft, plugs, conrod, rodShells, rodBolts, piston, rings, wristPin, clips, jets, mainBolts, sumpBolts, headStuds, gasket, flywheel, flywheelBolts, tubeOf, along };
+  /** Pressed cups that close the holes of the sand cores in the front of the block. */
+  const corePlugs = () => add(['R', 'L'].map((s) => toEngine(turned([[0, 0.02], [12.9, 0.02], [12.9, 3], [11.2, 3], [10.6, 1.4], [0, 1.4]], [PLUG.w, X.front - 3, PLUG.d], [0, 1, 0], 40), s)));
+
+  return { X, corePlugs, of, studs, waterHoles, crown, over, block, sump, liners, shells, crankshaft, plugs, conrod, rodShells, rodBolts, piston, rings, wristPin, clips, jets, mainBolts, sumpBolts, headStuds, gasket, flywheel, flywheelBolts, tubeOf, along };
 }
 /** Union and difference of outlines. */
 export function add2(list) {

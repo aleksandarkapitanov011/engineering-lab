@@ -49,7 +49,7 @@ export function turned(pts, at = [0, 0, 0], dir = [1, 0, 0], n = 64) {
 export const tubeOf = (a, b, ro, ri, n = 32) => cut(rod(a, b, ro, ro, n), rod(along(a, unit(minus(b, a)), -1), along(b, unit(minus(b, a)), 1), ri, ri, n));
 
 /** Points along a smooth line through the given ones (Catmull-Rom), about `step` mm apart. */
-export function smooth(pts, step = 8) {
+export function smooth(pts, step = 6) {
   const out = [];
   for (let i = 0; i + 1 < pts.length; i++) {
     const [a, b] = [pts[i], pts[i + 1]];
@@ -69,7 +69,7 @@ export function smooth(pts, step = 8) {
   return thinned(out);
 }
 /** Leaves out points where the line runs on nearly straight and as thick: a pipe needs rings only in its bends. */
-function thinned(line, turn = 7) {
+function thinned(line, turn = 5) {
   const kept = [line[0]];
   for (let i = 1; i + 1 < line.length; i++) {
     const a = kept[kept.length - 1];
@@ -116,7 +116,7 @@ export function bent(pts, r = 5, n = 20) {
   return new Manifold(new Mesh({ numProp: 3, vertProperties: new Float32Array(verts), triVerts: new Uint32Array(tris) }));
 }
 /** A pipe along a smooth line: outside radius, wall. */
-export function pipe(pts, r, wall, { n = 20, step = 8 } = {}) {
+export function pipe(pts, r, wall, { n = 24, step = 6 } = {}) {
   const line = smooth(pts, step);
   const inner = line.map((p) => [...p.slice(0, 3), (p[3] ?? r) - wall]);
   const past = (a, b) => [...along(a, unit(minus(a.slice(0, 3), b.slice(0, 3))), 0.6).slice(0, 3), a[3]];
@@ -150,17 +150,120 @@ export const toEngine = (solid, side) => {
 };
 export const mirrored = (solid) => solid.mirror([0, 0, 1]);
 
-/** Hexagon head of a screw with its washer, standing on `at` along `dir`; `af`: across flats. */
+/** Head of a screw standing on `at` along `dir`: twelve points over a flange, or a socket head; `af`: across flats. */
 export function hex(at, dir, af, h, socket = false) {
-  const top = along(at, unit(dir), h);
-  if (socket) return cut(rod(at, top, af / 2, af / 2, 16), rod(along(at, unit(dir), h * 0.4), along(at, unit(dir), h + 1), af * 0.29, af * 0.29, 6));
-  return add(rod(at, along(at, unit(dir), h * 0.18), af * 0.68, af * 0.68, 16), rod(at, top, af / Math.sqrt(3), af / Math.sqrt(3), 6));
+  const d = unit(dir);
+  const top = along(at, d, h);
+  if (socket) return cut(add(rod(at, along(at, d, h * 0.88), af / 2, af / 2, 20), rod(along(at, d, h * 0.88), top, af / 2, af / 2 - h * 0.12, 20)), rod(along(at, d, h * 0.4), along(at, d, h + 1), af * 0.29, af * 0.29, 6));
+  const r = af / Math.sqrt(3);
+  const star = CrossSection.union([0, 30].map((a) => disc(r, 0, 0, 6).rotate(a)));
+  const z = d;
+  const x = unit(cross(Math.abs(z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], z));
+  const flange = add(rod(at, along(at, d, h * 0.14), af * 0.7, af * 0.7, 20), rod(along(at, d, h * 0.14), along(at, d, h * 0.34), af * 0.7, af * 0.56, 20));
+  return cut(add(flange, axes(star.extrude(h), x, cross(z, x), z, at)), rod(along(at, d, h * 0.72), along(at, d, h + 1), af * 0.27, af * 0.27, 12));
+}
+
+// ------------------------------------------------------------------------------------------------- what makes it a real one
+const ARC = [0, 0.29, 0.62, 1];
+/** Convex outlines (each drawn by `at(grow)`) between two heights, the edge at `h1` rounded off with radius `r`. */
+export const soft = (outlines, place, h0, h1, r) => {
+  const s = Math.sign(h1 - h0);
+  const between = (o, a, b) => place(o, Math.min(a, b), Math.max(a, b));
+  return add(outlines.map((at) => Manifold.hull([between(at(0), h0, h1 - s * r), ...ARC.slice(1).map((q) => between(at(-r * (1 - Math.sqrt(1 - q * q))), h1 - s * r, h1 - s * r * (1 - q)))])));
+};
+/** A rib with sloping sides between two places of the engine's y–z plane, standing on x0. */
+export const ridge = (a, b, x0, x1, w = 5) => Manifold.hull([
+  slab(hullYZ([[...a, w / 2 + 1.6], [...b, w / 2 + 1.6]], 12), Math.min(x0, x0 + (x1 > x0 ? 0.2 : -0.2)), Math.max(x0, x0 + (x1 > x0 ? 0.2 : -0.2))),
+  slab(hullYZ([[...a, w / 2 - 0.4], [...b, w / 2 - 0.4]], 12), Math.min(x1, x1 - (x1 > x0 ? 0.2 : -0.2)), Math.max(x1, x1 - (x1 > x0 ? 0.2 : -0.2))),
+]);
+/** The same on the roof of a bank: [w, x] standing on the height d0. */
+export const ridgeOn = (a, b, d0, d1, w = 4) => Manifold.hull([layer(hull([[...a, w / 2 + 1.2], [...b, w / 2 + 1.2]], 12), d0, d0 + 0.2), layer(hull([[...a, w / 2 - 0.3], [...b, w / 2 - 0.3]], 12), d1 - 0.2, d1)]);
+
+const gap = (a, b) => Math.hypot(...minus(b.slice(0, 3), a.slice(0, 3)));
+/** Length along a line of points, and the place there with the direction and the radius. */
+export const lengthOf = (line) => line.slice(1).reduce((s, p, i) => s + gap(line[i], p), 0);
+export function onLine(line, s) {
+  let left = s < 0 ? lengthOf(line) + s : s;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const l = gap(line[i], line[i + 1]);
+    if (left <= l || i + 2 === line.length) return { i, at: mix(line[i], line[i + 1], Math.min(1, left / l)), dir: unit(minus(line[i + 1].slice(0, 3), line[i].slice(0, 3))) };
+    left -= l;
+  }
+}
+/** The line with more points, `marks` mm along it (from the end where negative): places for the colours beside a weld. */
+export function marked(line, marks) {
+  const total = lengthOf(line);
+  const all = marks.map((m) => (m < 0 ? total + m : m)).filter((m) => m > 0.4 && m < total - 0.4).map((m) => [m, onLine(line, m).at]);
+  let s = 0;
+  const own = line.map((p, i) => [(s += i ? gap(line[i - 1], p) : 0), p]);
+  return [...own.filter(([m], i) => i === 0 || i === own.length - 1 || all.every(([q]) => Math.abs(q - m) > 0.6)), ...all].sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+}
+/** Part of a line between two lengths. */
+export const stretch = (line, s0, s1) => {
+  const [a, b] = [s0, s1].map((s) => (s < 0 ? lengthOf(line) + s : s));
+  let s = 0;
+  return [onLine(line, a).at, ...line.filter((p, i) => ((s += i ? gap(line[i - 1], p) : 0), s > a + 0.5 && s < b - 0.5)), onLine(line, b).at];
+};
+/** A weld round a pipe: a bead with the ripple a welder leaves, drop after drop. */
+export function bead(at, dir, r, h = 1.1, w = 2.1, n = 60) {
+  const z = unit(dir);
+  const x = unit(cross(Math.abs(z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], z));
+  const y = cross(z, x);
+  const across = [[-w, -1.2], [-w * 0.8, h * 0.35], [0, h], [w * 0.8, h * 0.35], [w, -1.2]];
+  const m = across.length;
+  const verts = [];
+  const tris = [];
+  for (let i = 0; i < n; i++) {
+    const a = (2 * Math.PI * i) / n;
+    const drop = i % 2;
+    across.forEach(([l, up]) => {
+      const q = r + (up > 0 ? up * (drop ? 1 : 0.55) : up);
+      const s = l + (up > 0 && drop ? w * 0.22 : 0);
+      verts.push(...[0, 1, 2].map((c) => at[c] + z[c] * s + q * (Math.cos(a) * x[c] + Math.sin(a) * y[c])));
+    });
+    const j = (i + 1) % n;
+    for (let k = 0; k < m; k++) {
+      const [p, q, s, t] = [i * m + k, i * m + ((k + 1) % m), j * m + ((k + 1) % m), j * m + k];
+      tris.push(p, s, q, p, t, s);
+    }
+  }
+  const make = (T) => new Manifold(new Mesh({ numProp: 3, vertProperties: new Float32Array(verts), triVerts: new Uint32Array(T) }));
+  const solid = make(tris);
+  return solid.volume() > 0 ? solid : make(tris.map((_, i) => tris[i - (i % 3) + [0, 2, 1][i % 3]]));
+}
+/** A V-band clamp round `at`: the band, its two trunnions and the T-bolt, which stands towards `up`. `r`: over the flanges. */
+export function vband(at, dir, r, up, w = 5.5) {
+  const z = unit(dir);
+  const k = up[0] * z[0] + up[1] * z[1] + up[2] * z[2];
+  const u = unit(up.map((v, i) => v - k * z[i]));
+  const t = cross(z, u);
+  const p = (a, b, c) => at.map((v, i) => v + z[i] * a + u[i] * b + t[i] * c);
+  const band = cut(turned([[r - 2.5, -w], [r + 0.4, -w], [r + 2.2, -w * 0.45], [r + 2.2, w * 0.45], [r + 0.4, w], [r - 2.5, w]], at, z, 48), Manifold.hull([-1, 1].flatMap((a) => [-3, 3].flatMap((c) => [r - 8, r + 8].map((b) => Manifold.cube(0.02, true).translate(p(a * (w + 2), b, c)))))));
+  const loops = [-1, 1].map((s) => rod(p(-w * 0.62, r + 4.6, s * 6.4), p(w * 0.62, r + 4.6, s * 6.4), 3.5, 3.5, 20));
+  const legs = [-1, 1].map((s) => Manifold.hull([rod(p(-w * 0.62, r + 1.2, s * 4.4), p(w * 0.62, r + 1.2, s * 4.4), 1, 1, 8), rod(p(-w * 0.62, r + 1, s * 12), p(w * 0.62, r + 1, s * 12), 1, 1, 8), rod(p(-w * 0.62, r + 4.6, s * 6.4), p(w * 0.62, r + 4.6, s * 6.4), 2.6, 2.6, 12)]));
+  return { band: add(band, loops, legs), bolt: add(rod(p(0, r + 4.6, -12.4), p(0, r + 4.6, 17.5), 1.7, 1.7, 12), rod(p(0, r + 4.6, 9.7), p(0, r + 4.6, 14.4), 3.5, 3.5, 6), rod(p(0, r + 4.6, -12.6), p(0, r + 4.6, -9.6), 3.2, 3.2, 12)) };
+}
+/** The screwed end of a hose of radius r, from the end of its line: a hexagon, a waist and the sleeve over the braid. */
+export function hoseEnd(line, r, l = 20) {
+  const a = onLine(line, 0.2);
+  const from = a.at.slice(0, 3);
+  const p = (s) => along(from, a.dir, s);
+  return cut(add(rod(p(0), p(l * 0.36), r * 1.42, r * 1.42, 6), bent(stretch(line, l * 0.3, l * 0.55).map((q) => [...q.slice(0, 3), r * 1.08]), 5, 18), bent(stretch(line, l * 0.5, l).map((q) => [...q.slice(0, 3), r * 1.24]), 5, 18), bent(stretch(line, l * 0.84, l * 0.94).map((q) => [...q.slice(0, 3), r * 1.32]), 5, 18)), bent([along(from, a.dir, -1), ...stretch(line, 0.6, l + 3)].map((q) => [...q.slice(0, 3), r]), 5, 18));
+}
+/** A worm-drive clip round a hose. */
+export function clip(at, dir, r, up, w = 4) {
+  const z = unit(dir);
+  const k = up[0] * z[0] + up[1] * z[1] + up[2] * z[2];
+  const u = unit(up.map((v, i) => v - k * z[i]));
+  const t = cross(z, u);
+  const p = (a, b, c) => at.map((v, i) => v + z[i] * a + u[i] * b + t[i] * c);
+  return add(tubeOf(p(-w, 0, 0), p(w, 0, 0), r + 0.9, r, 40), rod(p(0, r + 2.4, -6), p(0, r + 2.4, 6), 3, 3, 14), rod(p(0, r + 2.4, 6), p(0, r + 2.4, 9), 2.9, 2.9, 6));
 }
 
 // ------------------------------------------------------------------------------------------ lighter, with good shading
 const CREASE = Math.cos((36 * Math.PI) / 180);
-/** The solid as a mesh: smooth across shallow angles, then as few triangles as `tolerance` (mm) and the shading allow. */
-export function light(solid, tolerance = 0.05, shading = 0.5) {
+/** The solid as a mesh: smooth across shallow angles, then as few triangles as `tolerance` (mm) and the shading allow. `paint`: colour of a place, rgb 0…1. */
+export function light(solid, tolerance = 0.05, shading = 0.5, paint = null) {
   const { vertProperties: V, triVerts: T, numProp } = solid.simplify(0.01).getMesh();
   const nt = T.length / 3;
   const face = new Float64Array(3 * nt);
@@ -202,14 +305,21 @@ export function light(solid, tolerance = 0.05, shading = 0.5) {
   }
   const P = new Float32Array(pos);
   const Q = new Float32Array(nor);
-  const [slim] = MeshoptSimplifier.simplifyWithAttributes(index, P, 3, Q, 3, [shading, shading, shading], null, 0, tolerance, ['ErrorAbsolute']);
+  const tint = paint && new Float32Array(pos.length);
+  if (paint) for (let i = 0; i < pos.length; i += 3) tint.set(paint([pos[i], pos[i + 1], pos[i + 2]]), i);
+  const wide = paint ? 6 : 3;
+  const A = paint ? new Float32Array(2 * pos.length) : Q;
+  if (paint) for (let i = 0; i < pos.length / 3; i++) for (let c = 0; c < 3; c++) [A[6 * i + c], A[6 * i + 3 + c]] = [Q[3 * i + c], tint[3 * i + c]];
+  const [slim] = MeshoptSimplifier.simplifyWithAttributes(index, P, 3, A, wide, [shading, shading, shading, ...(paint ? [0.6, 0.6, 0.6] : [])], null, 0, tolerance, ['ErrorAbsolute']);
   const [remap, count] = MeshoptSimplifier.compactMesh(slim);
   const position = new Float32Array(3 * count);
   const normals = new Float32Array(3 * count);
+  const color = paint && new Uint8Array(4 * count).fill(255);
   remap.forEach((to, from) => {
     if (to === 0xffffffff) return;
     position.set(P.subarray(3 * from, 3 * from + 3), 3 * to);
     normals.set(Q.subarray(3 * from, 3 * from + 3), 3 * to);
+    if (paint) for (let c = 0; c < 3; c++) color[4 * to + c] = Math.round(255 * Math.min(1, tint[3 * from + c]));
   });
-  return { position, normal: normals, index: slim };
+  return { position, normal: normals, index: slim, color };
 }
