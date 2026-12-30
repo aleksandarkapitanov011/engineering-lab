@@ -56,3 +56,7 @@ turbocharger.glb
   Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
   Changes: the outside of the two housings, the actuator, its bracket and the hose fitting kept, scaled and simplified;
   the passages inside cut by the app, all other parts (bearing housing, back plate, bearings, wheels, shaft) its own.
+
+formula-engine.glb, formula-engine.pack, formula-engine-outside.glb (the engine of the formula car)
+  Made by the app's own scripts (scripts/cast-engine.mjs): nothing in it comes from another model.
+  Licence: own work.

@@ -22,7 +22,8 @@ describe('the engine on its own', () => {
   it('is reached from the jet only, with a pack of its own', () => {
     expect(getMechanism(engine.id)).toBeUndefined();
     expect(engine.preload).toBeDefined();
-    expect(catalogue().filter((m) => m.kind === 'mechanism' && m.closer).map((m) => m.id)).toEqual(['fighter-jet']);
+    expect(catalogue().filter((m) => m.kind === 'mechanism' && m.closer).map((m) => m.id).sort()).toEqual(['fighter-jet', 'formula-car']);
+    expect(catalogue().filter((m) => m.kind === 'mechanism' && m.closer?.some((c) => c.mechanism.id === engine.id)).map((m) => m.id)).toEqual(['fighter-jet']);
     expect(way.startRpm).toBeLessThanOrEqual(engine.maxInputRpm);
     // What the speed is set to when it opens is a speed at which the engine runs by itself.
     const speeds = solveSpeeds(engine.kinematics, way.startRpm!);

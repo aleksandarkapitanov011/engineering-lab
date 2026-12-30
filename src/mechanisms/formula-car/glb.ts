@@ -45,7 +45,7 @@ export function look(ctx: PartBuildContext, name: Look, sheet = false): THREE.Ma
 }
 
 /** The geometry in scene units with plain numbers (the file's are packed into small integers); a mirrored node keeps its outside out. */
-function plain(mesh: THREE.Mesh): THREE.BufferGeometry {
+export function plain(mesh: THREE.Mesh): THREE.BufferGeometry {
   const { attributes, index } = mesh.geometry;
   const m = new THREE.Matrix4().makeScale(S, S, S).multiply(mesh.matrixWorld);
   const normal = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
@@ -61,6 +61,12 @@ function plain(mesh: THREE.Mesh): THREE.BufferGeometry {
       v.toArray(to, 3 * i);
     }
     out.setAttribute(name, new THREE.BufferAttribute(to, 3));
+  }
+  const tint = attributes.color as THREE.BufferAttribute | undefined;
+  if (tint) {
+    const to = new Float32Array(3 * tint.count);
+    for (let i = 0; i < tint.count; i++) v.fromBufferAttribute(tint, i).toArray(to, 3 * i);
+    out.setAttribute('color', new THREE.BufferAttribute(to, 3));
   }
   const corners = Array.from(index!.array);
   if (mesh.matrixWorld.determinant() < 0) for (let i = 0; i < corners.length; i += 3) [corners[i], corners[i + 1]] = [corners[i + 1], corners[i]];
