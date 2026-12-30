@@ -44,9 +44,10 @@ export const GATE = { x: TURB.lever.x, y: TURB.lever.y, z: TURB.lever.z, d: TURB
 export const INLET = { K: 298, bar: 1 };
 export const GAS = { K: 1173, backBar: 1.1 };
 /** Efficiencies, the work coefficient of the wheel, the effective throat of the turbine: assumed, usual for this size. */
-const ASSUMED = { etaC: 0.74, psi: 0.7, etaT: 0.68, etaMech: 0.95, cooler: 0.7, etaEngine: 0.92, airFuel: 13 };
+const ASSUMED = { etaC: 0.74, psi: 0.7, etaT: 0.68, etaMech: 0.95, cooler: 0.7, airFuel: 13 };
 export const THROAT = 450;
-export const ENGINE = { litres: 2, maxRpm: 6500, idle: 1000 };
+/** `etaV`: how full the cylinders get (assumed). */
+export const ENGINE = { litres: 2, maxRpm: 6500, idle: 1000, etaV: 0.92 };
 /**
  * Limits of the checks. Yield of the milled aluminium wheel at 120 °C and of the shaft's steel in shear, pressure on
  * the thrust pads: usual values. Flow: the widest V̇/(d²·U) the wheel takes, assumed (the narrowest: `surgePhi`).
@@ -88,7 +89,7 @@ export interface Turbo extends TurboPoint {
 }
 
 export const turboInput = (c: Config): TurboInput => ({
-  engineL: c.litres, engineRpm: c.engineRpm, etaEngine: ASSUMED.etaEngine, inletK: INLET.K, inletBar: INLET.bar, d2: CWHEEL.d2, etaC: ASSUMED.etaC, psi: ASSUMED.psi,
+  engineL: c.litres, engineRpm: c.engineRpm, etaEngine: ENGINE.etaV, inletK: INLET.K, inletBar: INLET.bar, d2: CWHEEL.d2, etaC: ASSUMED.etaC, psi: ASSUMED.psi,
   cooler: c.cooler, throat: c.throat, etaT: ASSUMED.etaT, gasK: GAS.K, backBar: GAS.backBar, airFuel: ASSUMED.airFuel, etaMech: ASSUMED.etaMech, gateBar: c.gateBar,
 });
 
@@ -98,7 +99,8 @@ export const boostAt = (rpm: number): number => (wheelPressureRatio(tipSpeed(CWH
 export const heatingAt = (rpm: number): number => (ASSUMED.psi * tipSpeed(CWHEEL.d2, rpm) ** 2) / 1005;
 
 /** Stress at the bore of the compressor wheel, MPa: a flat disc has 0,825·ρ·U²; tapered to the rim it has about 0.6 of that (assumed). */
-export const wheelStress = (U: number): number => (0.6 * 0.825 * 2700 * U * U) / 1e6;
+export const WHEEL_SHARE = 0.6;
+export const wheelStress = (U: number): number => (WHEEL_SHARE * 0.825 * 2700 * U * U) / 1e6;
 
 const ring = (R: number, r: number): number => Math.PI * (R * R - r * r);
 /** Net push on a wheel along the shaft, N: half of the pressure change happens in the wheel; its back feels it over the whole disc, the blade side half of it, outside the inlet. */

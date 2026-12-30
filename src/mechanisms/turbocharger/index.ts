@@ -10,15 +10,20 @@ import { assembly } from './assembly';
 import { closeUp } from './closeup';
 import { coverSketch } from './coverSketch';
 import { drawings } from './drawings';
+import { createFatigue } from './fatigue';
 import { createForces } from './forces';
 import { CREDIT, loadTurbo } from './glb';
 import { createLab } from './lab';
 import { lesson } from './lesson';
 import { kinematics } from './model';
+import { createMeasure } from './measure';
 import { motions } from './motion';
+import { createMounting } from './mounting';
+import { createOverload } from './overload';
 import { B0, boostAt, celsius, CWHEEL, heatingAt, INLET, LIMIT, SLOWER, type Turbo } from './params';
 import { makeParts } from './parts';
 import { turboPreview } from './preview';
+import { createStress } from './stress';
 import { theory } from './theory';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -79,6 +84,11 @@ export function mechanismFor(b: Turbo): Mechanism {
     lab: createLab(mechanismFor),
     forces: createForces(b),
     closeUp,
+    stress: createStress(b),
+    mounting: createMounting(b),
+    measure: createMeasure(),
+    overload: createOverload(b),
+    fatigue: createFatigue(b),
   };
 }
 

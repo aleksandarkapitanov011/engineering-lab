@@ -574,13 +574,24 @@ wheel, 84 % more air; full boost from 2350 min⁻¹. Without the valve there is 
   the scrolls, the wheel contours with their gap, ports and bolt holes subtracted, each part is one closed body. `sizes.json`
   is shared by the script and `params.ts`; the script also writes `outlines.json`, the section the drawings use.
 - **Speed on screen**: the slider sets the true speed of a body without parts (`shaft`); the parts belong to `rotor`, turned 20
-  times slower through a link, or the blades would only flicker. Every number uses the true speed (`model.ts`).
+  times slower through a link, or the blades would only flicker. Every number uses the true speed (`model.ts`). The label says
+  “another ×20 slower”, because the app's own slow motion comes on top.
 - `wheels.ts`: the blades. Their feet stand open 0.08 mm inside the hub, because the section fills cut faces and would show any
   buried face as a slit.
 - `motion.ts`: the wastegate opening at its setting; `closeup.ts` + `flow.ts`: the two streams; `forces.ts`: axial pull, torque,
   the pull of the blades; `lab.ts`: engine, wastegate, throat, intercooler. The heat shield can be forgotten in the assembly.
 - 6 theory pages drawn with the model itself, a lesson at three levels, 3 drawings (section 1:1 with the parts list, the shaft and the
   wheels 2:1, the calculation sheet with three turbine housings).
+- **Tools.** `strength.ts` holds the shared model: the wheels as spinning discs with blades hanging on them
+  (`core/engineering/discs.ts`), the clamp of the nut, the burst speed. The fields are analytical, not finite elements; thermal
+  stresses are left out. Assumed: the materials at their temperatures (aluminium Re 330, nickel alloy Re 700 at 750 °C), a burst at
+  85 % of Rm, friction 0.12, the endurance limits, a wheel balanced 0.002 mm off its axis.
+  - `stress.ts`: both wheels and the shaft: 169 MPa at the bore, 224 MPa at the feet of the turbine blades.
+  - `overload.ts`: overspeed with the wastegate stuck: hoses 140, bore yields 158, wheel slips 180, blades 200, wheels burst 256 and
+    267 thousand min⁻¹.
+  - `fatigue.ts`: one acceleration is one cycle; milled against cast wheel, target 8000 h.
+  - `mounting.ts`: torque of the nut, the balance marks, axial play (shown 12 × larger). `measure.ts`: the journal ø8 h6.
+  - Shared with the supercharger: `common/panelPlot.ts` (`linePlot`, `gaugePlot`) and `common/shaftMicrometer.ts`.
 - `tests/turbocharger.test.ts` intersects every pair of parts as solids (the wheels as the bodies they sweep), also with the
   wastegate open.
 
