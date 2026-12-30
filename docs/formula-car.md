@@ -1,7 +1,7 @@
 # Formula car – roadmap and notes (`src/mechanisms/formula-car/`)
 
 „Болид“ / “Formula car”: the next complex model after the [superbike](superbike.md) and the [fighter jet](fighter-jet.md).
-Stage 1 is done on its own branch. Tick a box in the commit that finishes it; when a stage is done, move its facts to the
+Stages 1 and 2 are done on their own branch. Tick a box in the commit that finishes it; when a stage is done, move its facts to the
 notes below the roadmap.
 
 ## Rules for this model
@@ -20,7 +20,8 @@ notes below the roadmap.
 - [x] 0. Trial of the bodywork: source, licence, light file
 - [x] 1. The car in the app: panels cut apart, wheels, colours, section, exploded view, assembly, general drawing, first
   theory page and quiz
-- [ ] 2. Working suspension: uprights, hubs, joints, pushrods, rockers, springs, dampers; steering; motions
+- [x] 2. Working suspension: uprights, hubs, joints, pushrods, rockers, springs, dampers, anti-roll bars, drive shafts;
+  steering; motions over a bump, over a kerb and from lock to lock
 - [ ] 3. Brakes: discs, calipers, brake by wire at the rear
 - [ ] 4. Cockpit: seat, belts, steering wheel, pedals; the inside of the survival cell
 - [ ] 5. Engine: 90° V6 with turbocharger, valve train, intake, exhaust; drawings and theory
@@ -39,20 +40,25 @@ The order may change; each stage waits for the owner's word.
 |---|---|
 | `params.ts` | scale, axles, rims and tyres, size of the car |
 | `glb.ts` | loads `formula-car.glb`, gives each part its materials; the author's credit |
+| `suspension.ts` | the joints (`POINTS`) and where every link goes for a travel of the wheel and of the rack |
+| `suspensionParts.ts` | uprights, hubs, rockers, springs, anti-roll bars, rack, column, drive shafts, gearbox casing; puts them where `suspension.ts` says |
+| `motion.ts` | the three motions and their hump |
 | `wheels.ts` | tyre, rim, cover ring, nut and brake drum, built in code once per axle |
-| `parts.ts` | the 41 parts, their texts, the exploded view, what the buttons take off |
+| `parts.ts` | the 78 parts, their texts, the exploded view, what the buttons take off |
 | `physics.ts` | downforce, grip, speed in a corner |
 | `assembly.ts`, `drawing.ts`, `drawings/`, `theory.ts`, `theoryFigs.ts`, `quiz.ts` | the other tabs |
 
-`tests/formula-car.test.ts` checks the wheels against the bodywork, the numbers and the texts.
+`tests/formula-car.test.ts` checks the wheels against the bodywork, the numbers and the texts;
+`tests/formula-car-suspension.test.ts` checks that every link keeps its length and that nothing runs through anything at rest
+and in the extreme poses.
 
 ## Weight
 
 | | Source | In the app |
 |---|---|---|
-| Triangles | 2,169,985 | 189,000 on screen: 143,000 bodywork, 46,000 wheels and drums |
-| File | 62.9 MB | 0.58 MB (`formula-car.pack`, what a phone downloads) |
-| Draw calls | 112 | 79 for the whole view |
+| Triangles | 2,169,985 | 233,000 on screen: 145,000 bodywork, 88,000 wheels, drums and suspension |
+| File | 62.9 MB | 0.67 MB (`formula-car.pack`, what a phone downloads) |
+| Draw calls | 112 | 149 for the whole view |
 
 The mean shift of the surface against the source is 0.1 mm on the shell and at most 0.2 mm on any part; the largest is
 1.6 mm on the shell, 2.4 mm on the floor and 3.6 mm at one corner of the wind deflector, which is sunk in the shell (measured
@@ -82,6 +88,23 @@ Nose, survival cell, side pods, engine cover, halo and lower fairing are **one s
 along planes: nose at x = 1675; the wall behind the driver at x = −275; the pods below the rim of the cockpit and along the
 channel in their upper side; the halo at its three feet. The joint is 1.2 mm wide and the cut edges are turned in by 6 mm, so
 that a panel does not look like paper. A crumb left by a plane goes to the panel it shares the longest edge with.
+
+Openings for the pushrods, the track rods, the steering column and the drive shafts are cut out of the panels (`OPENINGS`).
+The hatch over the front rockers is a panel of its own.
+
+## The suspension
+
+`corner(axle, travel, rack)` solves one corner: the lower arm turns until the wheel has risen by `travel`; the upper arm and
+the track rod (the toe link at the back) follow with their lengths kept; the pushrod turns the rocker; the rocker moves the
+element between the two rockers and the link of the anti-roll bar. The left side is the mirror image, with the rack's sign
+turned. Everything a motion needs is a matrix from the rest pose.
+
+- The hinges on the body are measured on the ends of the arms in the source. Ball joints, rockers, springs and rack are ours.
+- The rack and the inner end of the toe link stand where the wheel steers least by itself: at most 0.1° over the travel.
+- In the source the rear pushrod ran through the drive shaft; ours stands 90 mm ahead. The fairings of rods and shaft begin
+  outside the skin and only a bare rod goes in. The arms' outer ends are drawn together to stay clear of the drum when steered
+  (`ENDS`, `INNER`). The floor is pressed down by up to 20 mm under the rear lower arm and the toe link (`DENT`).
+- In the assembly the right corner of each axle is put together joint by joint; the left one is on the car already.
 
 ## Source and credit
 
@@ -124,6 +147,11 @@ Frame: mm, x forward, y up, z to the driver's right, ground at y = 0, x = 0 unde
 | Downforce area c·A, grip μ | 3.5 m², 1.7 | **assumed** round values for a car of the class |
 | Weight carried by the air at | 218 km/h | calculated from the above |
 | Corner of 100 m radius | 199 km/h with downforce, 147 km/h without | calculated |
+| Wheel travel up / down; travel of the rack | 25 / 15 mm; ±26 mm | **assumed** |
+| Caster; inclination of the steering axis | 4.7°; 2.3° | calculated from our joints |
+| Steering angle; radius of the corner | about 12.6°; about 15 m | calculated |
+| Torsion springs | ⌀26 × 230 mm, G = 80 GPa | **assumed** |
+| Rate at the wheel, front / rear | 280 / 460 N/mm | calculated from the springs, without the heave element and the tyre |
 | Load on the halo, “more than ten such cars” | about 125 kN | from memory, **not looked up** |
 
 For the engine (stage 5) [2]: 90° V6, 1600 cm³, bore 80 mm, crankshaft 90 mm above the reference plane, turbocharger up to
@@ -136,7 +164,10 @@ For the engine (stage 5) [2]: 90° V6, 1600 cm³, bore 80 mm, crankshaft 90 mm a
 
 - The shell is a skin: behind the driver, in the pods and in the nose there is nothing yet, and the cockpit has only a
   headrest. Its inside shows the colour of the outside.
-- The suspension arms are shapes for the air and stand still; their ends have no joints (stage 2).
+- The roots of the arms are sunk into the skin, as in the source; the hinges inside are not modelled.
+- The steering column ends at the splines: the wheel comes with the cockpit (stage 4). The gearbox is only a casing (stage 7).
+- The brake drum is one piece in the assembly; a real one is split round the arms.
+- The motions hold the body still; body roll and the rates of the heave elements are not calculated.
 - The engine cover is one piece round the rear arms; a real one is split there. In the exploded view it passes them.
 - Panels, winglets and arms are sunk a few millimetres into what carries them, as in the source. Nothing touches the wheels.
 - The rear light stands in its frame with 2 mm of play all round, as in the source.

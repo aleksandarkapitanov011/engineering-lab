@@ -49,9 +49,15 @@ const PARTS = {
   rearWing: [467, 476, 477, 478, 522, 585, 205, 447, 448, 479, 480, 481, 482, 483],
   crashBox: [17, 260, 131],
   exhaust: [18, 19, 449, 450],
-  frontLinks: [553, 554, 543, 544],
+  frontUpperArm: [553],
+  frontLowerArm: [554],
+  frontPushrod: [543],
+  trackRod: [544],
   frontDucts: [546, 547, 548, 549, 565, 566, 567, 571],
-  rearLinks: [555, 556, 557, 558],
+  rearUpperArm: [555],
+  rearLowerArm: [556],
+  shaftCover: [557],
+  rearPushrod: [558],
   rearDucts: [550, 551, 552, 559, 560, 561, 563, 568, 569, 570],
 };
 /** Parts with a right and a left one that are not mirror images: both are kept, under names of their own. */
@@ -63,14 +69,35 @@ const DROPPED = [590];
 const OWNER = new Map(Object.entries(PARTS).flatMap(([part, list]) => list.map((n) => [String(n), part])));
 
 /**
- * The ends of the brake ducts that would stand in our wheels: beyond the radius `r` they go no further out than `z`.
- * (In the source a corner of the rear scoop and two vanes run through the tyre and the rim.)
+ * How far out the brake ducts go: to the face of our brake drum (`face`), and beyond the radius `r` short of our wheels (`z`).
+ * `open`: what would lie flat on the drum's face is left out.
+ * (In the source they end inside the drum, and a corner of the rear scoop and two vanes run through the tyre and the rim.)
  */
-const CLEAR = { frontDucts: { x: 1470.5, r: 205, z: 586 }, rearDucts: { x: -1848.8, r: 204, z: 503 } };
+const CLEAR = {
+  frontDucts: { x: 1470.5, r: 205, z: 586, face: 596.5, open: true },
+  rearDucts: { x: -1848.8, r: 204, z: 499.5, face: 499.5, open: true },
+  shaftCover: { x: -1848.8, r: 204, z: 483, face: 483 },
+};
+/** Where the fairings of the rods and of the drive shaft begin, from the middle plane: outside the skin. A bare rod goes on inside. */
+const INNER = { frontPushrod: 188, trackRod: 182, rearPushrod: 172, shaftCover: 160 };
+/** The floor is pressed down (`by` mm) under the rear lower arm and the toe link, which touch it in the source. */
+const DENT = { parts: ['floor', 'diffuser'], at: [-2045, 285], wide: [150, 85], by: 20 };
+/**
+ * The front arms turn against the wheel when it is steered: towards its ball joint each one is drawn together from the
+ * width of the wheel's hub to `half` (along the car, up), so that its end stays out of the drum. `at`: middle of the end;
+ * `slope`: rise per mm outwards.
+ */
+const ENDS = {
+  frontUpperArm: { from: 515, to: 586, at: [1435, 455], slope: 0, half: [20, 11], wide: [115, 22] },
+  frontLowerArm: { from: 515, to: 586, at: [1447, 308], slope: 0, half: [20, 11], wide: [112, 24] },
+  frontPushrod: { from: 555, to: 594, at: [1427, 340], slope: -0.45, half: [11, 9], wide: [72, 24] },
+  rearPushrod: { from: 420, to: 494, at: [-1757, 284], slope: -0.51, half: [11, 9], wide: [75, 28] },
+  trackRod: { from: 530, to: 574, at: [1565, 320], slope: -0.17, half: [15, 9], wide: [48, 18] },
+};
 const AXLE_Y = 342.1;
 
 /** Largest shift of the surface (mm), and what a turned normal counts for (mm). */
-const TOLERANCE = { shell: 0.9, floor: 0.9, frontWing: 0.5, rearWing: 0.5, engineFin: 0.5, mirrors: 0.4, cockpit: 0.4, windscreen: 0.1, frontDucts: 0.9, rearDucts: 0.9 };
+const TOLERANCE = { shell: 0.9, floor: 0.9, frontWing: 0.5, rearWing: 0.5, engineFin: 0.5, mirrors: 0.4, cockpit: 0.4, windscreen: 0.1, frontDucts: 0.9, rearDucts: 0.9, frontUpperArm: 0.5, frontLowerArm: 0.5, trackRod: 0.5, rearUpperArm: 0.5, rearLowerArm: 0.5 };
 const SHADING = { shell: 1.6, windscreen: 0.3, floor: 1, frontWing: 1.2, rearWing: 1.5, mirrors: 1.5, cockpit: 1.5, rearDucts: 0.6, frontDucts: 0.6 };
 
 /** Our materials: the shell and wing ends take paint, the rest is bare. */
@@ -132,12 +159,33 @@ for (const [id, b] of nodesOf) {
   }
   const { ix, nor } = b;
   const pos = new Float32Array(b.pos);
+  // In the source the rear pushrod runs through the drive shaft and its cover: ours passes ahead of them.
+  if (part === 'rearPushrod') for (let i = 0; i < pos.length; i += 3) pos[i] += 90;
+  if (INNER[part]) for (let i = 2; i < pos.length; i += 3) if (Math.abs(pos[i]) < INNER[part]) pos[i] = Math.sign(pos[i]) * INNER[part];
+  if (DENT.parts.includes(part))
+    for (let i = 0; i < pos.length; i += 3) {
+      const f = Math.min(1, Math.max(0, 1.6 * (1 - Math.hypot((pos[i] - DENT.at[0]) / DENT.wide[0], (Math.abs(pos[i + 2]) - DENT.at[1]) / DENT.wide[1]))));
+      pos[i + 1] -= DENT.by * f * f * (3 - 2 * f);
+    }
   const clear = CLEAR[part];
   if (clear)
     for (let i = 0; i < pos.length; i += 3) {
-      const over = Math.abs(pos[i + 2]) - clear.z;
       const f = Math.min(1, Math.max(0, (Math.hypot(pos[i] - clear.x, pos[i + 1] - AXLE_Y) - clear.r) / 20));
-      if (over > 0) pos[i + 2] -= Math.sign(pos[i + 2]) * over * f * f * (3 - 2 * f);
+      const end = clear.face + (clear.z - clear.face) * f * f * (3 - 2 * f);
+      if (Math.abs(pos[i + 2]) > end) pos[i + 2] = Math.sign(pos[i + 2]) * end;
+    }
+  const tip = ENDS[part];
+  if (tip)
+    for (let i = 0; i < pos.length; i += 3) {
+      const z = Math.abs(pos[i + 2]);
+      const f = Math.min(1, Math.max(0, (z - tip.from) / (tip.to - tip.from)));
+      const s = f * f * (3 - 2 * f);
+      for (const a of [0, 1]) {
+        const middle = tip.at[a] + (a ? tip.slope * (z - tip.to) : 0);
+        const narrow = middle + Math.max(-1, Math.min(1, (pos[i + a] - middle) / tip.wide[a])) * tip.half[a];
+        pos[i + a] += (narrow - pos[i + a]) * s;
+      }
+      if (z > tip.to) pos[i + 2] = Math.sign(pos[i + 2]) * tip.to;
     }
   // Connected bodies, to tell the pairs from what lies across the middle.
   const at = MeshoptSimplifier.generatePositionRemap(pos, 3);
@@ -173,6 +221,8 @@ for (const [id, b] of nodesOf) {
       g.left++;
       continue;
     }
+    // Flat on the drum's face, or in the way of the drive shaft.
+    if (clear?.open && [0, 1, 2].map((c) => 3 * ix[i + c]).every((v) => Math.abs(pos[v + 2]) > clear.face - (Math.hypot(pos[v] - clear.x, pos[v + 1] - AXLE_Y) < 45 ? 12 : 0.6))) continue;
     for (let c = 0; c < 3; c++) {
       const v = 3 * ix[i + c];
       g.pos.push(pos[v], pos[v + 1], pos[v + 2]);
