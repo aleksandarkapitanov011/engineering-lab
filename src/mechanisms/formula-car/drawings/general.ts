@@ -34,7 +34,7 @@ const items: Item[] = [
   { part: 'frontWing', view: top, at: [2300, 200, -600], to: [262, 128] },
   { part: 'floor', view: top, at: [-1100, 100, 700], to: [94, 210] },
   { part: 'diffuser', view: top, at: [-2000, 250, 400], to: [58, 210] },
-  { part: 'frontLinksR', name: L('Предни носачи', 'Front arms'), qty: 2, view: top, at: [1450, 420, 350], to: [182, 210] },
+  { part: 'frontUpperArmR', name: L('Предни горни вилици', 'Front upper wishbones'), qty: 2, view: top, at: [1450, 420, 350], to: [182, 210] },
   { part: 'frontWheelR', name: L('Предно колело', 'Front wheel'), qty: 2, view: top, at: [1470, 600, 760], to: [214, 210] },
   { part: 'rearWheelR', name: L('Задно колело', 'Rear wheel'), qty: 2, view: top, at: [-1849, 600, 726], to: [76, 210] },
 ];
@@ -92,7 +92,7 @@ function render(): string {
     { t: L('Изгледите са 3D моделът в мащаб 1:25; размерите са в mm и са мерени по него.', 'The views are the 3D model at 1:25; the dimensions are in mm and measured on it.') },
     { t: L('Джантите и ширината на гумите са по публикуваните размери за класа.', 'The rims and the width of the tyres follow the published dimensions of the class.') },
   ], 190);
-  s += titleBlock(410, 287, { name: lt(L('Болид – общ вид', 'Formula car – general view')), material: '—', scale: '1:25', number: 'EL-FC-001', author: 'Mechanical Design', date: '2026', sheet: '1/1' });
+  s += titleBlock(410, 287, { name: lt(L('Болид – общ вид', 'Formula car – general view')), material: '—', scale: '1:25', number: 'EL-FC-001', author: 'Mechanical Design', date: '2026', sheet: '1/2' });
   return s + sheetEnd();
 }
 

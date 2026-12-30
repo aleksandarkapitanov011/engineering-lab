@@ -1,5 +1,5 @@
 /** The formula car: wheels, bodywork round them, numbers, and what the user reads. */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
@@ -14,6 +14,19 @@ import { AXLES, CLEARANCE, HEIGHT, RIM, R_TYRE, S, WHEELBASE, WHEELS, WIDTH, X_N
 import { SKIN, WHEEL_PARTS, WINGS } from '../src/mechanisms/formula-car/parts';
 import { G, MASS, MU, V_WEIGHT, WEIGHT, corner, downforce, kmh, wheelRpm } from '../src/mechanisms/formula-car/physics';
 import { R_DRUM, brakeDrum, tyreLine, wheel } from '../src/mechanisms/formula-car/wheels';
+
+/** Nodes of the bodywork's file that the parts ask for. */
+const used = vi.hoisted(() => new Set<string>());
+vi.mock('../src/mechanisms/formula-car/glb', async (original) => {
+  const { Group } = await import('three');
+  return {
+    ...(await original<typeof import('../src/mechanisms/formula-car/glb')>()),
+    bodywork: (nodes: string[]) => {
+      nodes.forEach((n) => used.add(n));
+      return new Group();
+    },
+  };
+});
 
 const car = getMechanism('formula-car')!;
 const ctx = { materials: createMaterialKit() };
@@ -76,7 +89,11 @@ describe('formula car', () => {
     // In the body's frame z points to the left of the car.
     expect(face('L')).toBeGreaterThan(0);
     expect(face('R')).toBeCloseTo(-face('L'));
-    for (const b of car.kinematics.bodies) expect(b.axis).toEqual([0, 0, -1]);
+    for (const b of car.kinematics.bodies) {
+      if (/Wheel/.test(b.id)) expect(b.axis).toEqual([0, 0, -1]);
+      // The drive shafts lie nearly across the car and turn the same way.
+      else expect(new THREE.Vector3(...b.axis).normalize().z).toBeLessThan(-0.95);
+    }
     expect(car.kinematics.links.every((l) => l.kind === 'coupling')).toBe(true);
     expect(kmh(wheelRpm(200))).toBeCloseTo(200);
   });
@@ -88,6 +105,7 @@ describe('formula car', () => {
       const inner = z - WHEELS[axle].width / 2;
       const outer = z + WHEELS[axle].width / 2;
       let checked = 0;
+      let beside = 0;
       for (const [id, corners] of body)
         for (let i = 0; i < corners.length; i += 3)
           for (let k = 0; k < 10; k++) {
@@ -95,13 +113,16 @@ describe('formula car', () => {
             const [a, b] = [[1, 0], [0, 1], [0, 0], [0.5, 0.5], [0.5, 0], [0, 0.5], [0.33, 0.33], [0.6, 0.2], [0.2, 0.6], [0.2, 0.2]][k];
             p.set(0, 0, 0).addScaledVector(corners[i], a).addScaledVector(corners[i + 1], b).addScaledVector(corners[i + 2], 1 - a - b);
             const r = Math.hypot(p.x - x, p.y - R_TYRE);
+            if (r < R_TYRE && Math.abs(p.z) > inner - 40 && Math.abs(p.z) <= inner) beside++;
             if (Math.abs(p.z) < inner || Math.abs(p.z) > outer || r > R_TYRE) continue;
             checked++;
             // Inside the rim the ducts may reach towards the drum; never the barrel, the tyre or the spokes.
             expect(r, `${id} in the ${axle} wheel at ${p.toArray().map(Math.round)}`).toBeLessThan(RIM.seat - 3.5);
             expect(Math.abs(p.z), id).toBeLessThan(outer - 185);
           }
-      expect(checked).toBeGreaterThan(0);
+      // The bodywork does come close; only the front ducts reach into the wheel.
+      expect(beside).toBeGreaterThan(100);
+      if (axle === 'front') expect(checked).toBeGreaterThan(0);
       // The drum clears the barrel and stops short of the wheel's panel.
       const drum = ends(brakeDrum(axle, 'R', ctx));
       expect(R_DRUM).toBeLessThan(RIM.seat - 3.5 - 10);
@@ -139,8 +160,9 @@ describe('formula car', () => {
       for (const p of car.parts) expect(p.meta.func?.[lang]?.length ?? 0, p.id).toBeGreaterThan(40);
     }
     // Every part of the model's file is used.
-    const source = readFileSync(resolve(__dirname, '../src/mechanisms/formula-car/parts.ts'), 'utf8');
-    for (const node of body.keys()) expect(source, node).toMatch(new RegExp(`'${node}'|pair\\('${node.replace(/[RL]$/, '')}'`));
+    for (const p of car.parts) p.build(ctx);
+    expect([...body.keys()].filter((node) => !used.has(node))).toEqual([]);
+    expect([...used].filter((node) => !body.has(node))).toEqual([]);
   });
 
   it('is put together from the survival cell out: every other part has its step', () => {

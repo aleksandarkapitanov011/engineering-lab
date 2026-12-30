@@ -14,7 +14,7 @@ import type { Pt } from '../../core/involute';
 import { spurProfile } from '../../components3d';
 import { circlePath, extrudeCentered, merge, revolve, ringProfile, shapeFromPoints, threadedRod } from '../../three/geom';
 import { buildPedestal } from '../common/pedestal';
-import { BEARING, D, GEAR, GROOVE, HUB_D, HUB_L, J0, OIL, PEDESTAL, SHOULDER_D, Z, type FitJoint } from './params';
+import { BEARING, D, GEAR, GROOVE, HUB_L, J0, OIL, PEDESTAL, SHOULDER_D, Z, type FitJoint } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const PEDESTAL_COLOR = '#4f6f8f';
@@ -64,23 +64,23 @@ function shaft({ materials }: PartBuildContext): THREE.Object3D {
   return g;
 }
 
-/** The gear: the toothed rim (extruded), the web with six holes (extruded) and the hub (revolved). */
-function gear({ materials }: PartBuildContext): THREE.Object3D {
+/** The gear: the toothed rim (extruded), the web with six holes (extruded) and the hub ø`hubD` (revolved). */
+const gear = (hubD: number) => ({ materials }: PartBuildContext): THREE.Object3D => {
   const rim = shapeFromPoints(spurProfile({ m: GEAR.m, z: GEAR.z, b: GEAR.b, alphaDeg: GEAR.alphaDeg }));
   rim.holes.push(circlePath(GEAR.rimInnerD / 2));
   const rimGeo = extrudeCentered(rim, GEAR.b, { bevel: 0.6, curveSegments: 96 });
   const web = new THREE.Shape();
   web.absarc(0, 0, GEAR.rimInnerD / 2 + 0.5, 0, Math.PI * 2, false);
-  web.holes.push(circlePath(HUB_D / 2 - 0.5));
+  web.holes.push(circlePath(hubD / 2 - 0.5));
   for (let i = 0; i < GEAR.holes; i++) {
     const a = (i * 2 * Math.PI) / GEAR.holes + Math.PI / GEAR.holes;
     web.holes.push(circlePath(GEAR.holeD / 2, (GEAR.holePcd / 2) * Math.cos(a), (GEAR.holePcd / 2) * Math.sin(a)));
   }
   const webGeo = extrudeCentered(web, GEAR.web, { bevel: 0.6, curveSegments: 48 });
   // The hub: the bore 0.1 mm over the seat, chamfered at the face that goes on first (z = −30).
-  const hubGeo = revolve(ringProfile(D / 2 + 0.1, HUB_D / 2, -HUB_L / 2, HUB_L / 2, 1.2), 96, undefined, 4);
+  const hubGeo = revolve(ringProfile(D / 2 + 0.1, hubD / 2, -HUB_L / 2, HUB_L / 2, 1.2), 96, undefined, 4);
   return new THREE.Mesh(merge([rimGeo, webGeo, hubGeo]), materials.paint(GEAR_COLOR, 0.8, 0.32));
-}
+};
 
 /** Screw plug G 1/8 with a hex socket, along local +Z: its outer face flush with the shaft end. */
 function oilPlug({ materials }: PartBuildContext): THREE.Object3D {
@@ -154,7 +154,7 @@ export function makeParts(j: FitJoint = J0): PartDef[] {
       position: [0, 0, 0],
       explode: { offset: [0, 0, 200], order: 2 },
       approach: [0, 0, 130],
-      build: gear,
+      build: gear(j.cfg.hubD),
       meta: {
         name: L(`Цилиндрично зъбно колело m ${GEAR.m}, z ${GEAR.z}`, `Spur gear m ${GEAR.m}, z ${GEAR.z}`),
         label: L('Зъбно колело', 'Gear'),
@@ -165,7 +165,7 @@ export function makeParts(j: FitJoint = J0): PartDef[] {
         ),
         dims: [
           { label: L('Делителен диаметър', 'Pitch diameter'), value: `ø${GEAR.d} mm, b ${GEAR.b}` },
-          { label: L('Главина / отвор', 'Hub / bore'), value: `ø${HUB_D} × ${HUB_L}, ø${D} H7 (0 / +${j.hole.upper} µm)` },
+          { label: L('Главина / отвор', 'Hub / bore'), value: `ø${j.cfg.hubD} × ${HUB_L}, ø${D} H7 (0 / +${j.hole.upper} µm)` },
         ],
       },
     },

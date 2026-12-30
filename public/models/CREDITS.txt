@@ -34,7 +34,7 @@ formula-car.glb
   Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
   Changes: wheels left out, simplified, scaled, some brake ducts reshaped, cut into parts for the app.
 
-formula-car.pack (the same bodywork as formula-car.glb with the app's own wheels and brake drums, ready to draw)
+formula-car.pack (the same bodywork as formula-car.glb with the app's own wheels, brake drums and suspension, ready to draw)
   Model by Abu Saif (abuhossain844)
   Source: https://sketchfab.com/3d-models/900b2d93db1b4fd7bfce436067e25287
   Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)

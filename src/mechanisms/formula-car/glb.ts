@@ -27,6 +27,8 @@ const LOOKS = {
   lamp: { color: '#a3120e', metalness: 0, roughness: 0.25, clearcoat: 1 },
   padding: { color: '#26282c', metalness: 0, roughness: 0.92 },
   wood: { color: '#7d5a36', metalness: 0, roughness: 0.75 },
+  alloy: { color: '#9aa0a8', metalness: 0.8, roughness: 0.42 },
+  spring: { color: '#d08a1e', metalness: 0.3, roughness: 0.38, clearcoat: 0.6 },
   rubber: { color: '#17181a', metalness: 0, roughness: 0.82 },
   magnesium: { color: '#4a4e54', metalness: 0.85, roughness: 0.36 },
   nut: { color: '#b3201c', metalness: 0.75, roughness: 0.32, clearcoat: 0.5 },
