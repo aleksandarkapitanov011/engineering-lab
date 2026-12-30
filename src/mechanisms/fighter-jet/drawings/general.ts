@@ -1,11 +1,12 @@
-/** Sheet 1: general view at 1:100 – right side, front and top – with the main dimensions and the parts named. */
-import type { DrawingDef, DrawingNote } from '../../../core/types';
+/** Sheet 2: general view at 1:100 – right side, front and top – with the main dimensions and the parts named. */
+import type { DrawingDef, DrawingNote, LText } from '../../../core/types';
 import { lt } from '../../../i18n';
 import { line, note, sheetEnd, sheetStart, titleBlock } from '../../../ui/svgdraw';
 import { requirements } from '../../helical-bevel/drawings/kit';
 import { L, N, T, balloon, hd, onView, partsList, vd, viewImage, type ListRow, type SheetView } from '../../superbike/drawings/kit';
 import { HEIGHT, LENGTH, MAIN_AXLE, NOSE_AXLE, S, SPAN, TRACK, WHEELBASE, X_NOSE, X_TAIL } from '../params';
 import { makeParts } from '../parts';
+import { SHEETS, TITLE_NOTE } from './sheet';
 
 const k = 0.01;
 const MID = (X_NOSE + X_TAIL) / 2;
@@ -46,7 +47,7 @@ const notes: Record<string, DrawingNote> = {
   views: N(L('Три изгледа', 'Three views'), L('Отдясно, отпред и отгоре, подредени по първия ъгъл на проекция (ISO 5456): изгледът отгоре е под изгледа отстрани.', 'From the right, the front and above, laid out in first-angle projection (ISO 5456): the top view lies under the side view.')),
   size: N(L('Габаритни размери', 'Overall size'), L('Дължина с приемника на въздушно налягане на носа, разпереност и височина до върха на киловете.', 'Length with the pressure probe on the nose, span, and height to the top of the fins.')),
   gear: N(L('База и колея', 'Wheelbase and track'), L('Базата е разстоянието между осите на предния и основния колесник, колеята – между основните колела. Широката колея пази самолета да не се преобърне при завой по земята.', 'The wheelbase is the distance between the nose and main axles, the track that between the main wheels. A wide track keeps the jet from tipping over in a turn on the ground.')),
-  title: N(L('Основен надпис', 'Title block'), L('Наименование, номер на чертежа, мащаб и автор, по ISO 7200.', 'Name, drawing number, scale and author, to ISO 7200.')),
+  title: TITLE_NOTE,
 };
 
 function render(): string {
@@ -93,7 +94,10 @@ function render(): string {
     { t: L('Изгледите са 3D моделът в мащаб 1:100; размерите са в mm и са мерени по него.', 'The views are the 3D model at 1:100; the dimensions are in mm and measured on it.') },
     { t: L('Самолетът е показан на земята, със спуснат колесник и прибрани задкрилки.', 'The jet is shown on the ground, landing gear down and flaps up.') },
   ], 190);
-  s += titleBlock(410, 287, { name: lt(L('Изтребител – общ вид', 'Fighter jet – general view')), material: '—', scale: '1:100', number: 'EL-FJ-001', author: 'Mechanical Design', date: '2026', sheet: '1/1' });
+  const others: [string, LText][] = [['000', L('Задвижване и хидравлика', 'Drives and hydraulics')], ['002', L('Двигател', 'Engine')], ['003', L('Основен колесник', 'Main landing gear')], ['004', L('Преден колесник', 'Nose landing gear')], ['005', L('Крило', 'Wing')]];
+  s += T(262, 114, L('Други чертежи', 'Other drawings'), { size: 3, anchor: 'start', cls: 'label' });
+  others.forEach(([n, t], i) => (s += T(262, 120 + i * 5, L(`EL-FJ-${n}`, `EL-FJ-${n}`), { size: 2.7, anchor: 'start' }) + T(286, 120 + i * 5, t, { size: 2.7, anchor: 'start' })));
+  s += titleBlock(410, 287, { name: lt(L('Изтребител – общ вид', 'Fighter jet – general view')), material: '—', scale: '1:100', number: 'EL-FJ-001', author: 'Mechanical Design', date: '2026', sheet: `2/${SHEETS}` });
   return s + sheetEnd();
 }
 
