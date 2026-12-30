@@ -664,7 +664,20 @@ on cold with the force along the seat; the oil filling the duct and the seat bef
 lesson at three levels, 3 drawings (the assembly at 1:1 with a local section of the shaft end, the detail X at 5:1
 of the seat and the parts list; the gear at 1:1 with the bore H7, its datum, cylindricity and the gear data; the
 calculation sheet with the tolerance zones, the Lamé stresses, the torque against the interference and the tables).
-No Model-tab tools yet.
+The Model tab has five tools, all built from `mechanismFor(j)` in `index.ts` (`FitConfig` now carries the zone,
+the power, μ, the hub diameter and KA). The lab (`lab.ts`) sets the zone n6 … u6, the power, μ (0.08 pressed on
+greased, 0.12 joined with pressure oil, 0.15 shrunk degreased – the model, 0.2; DIN 7190 ranges, estimated), the hub
+ø65 … ø90 (rebuilds the gear) and KA, with seven presets; r6 slips, n6 has no grip at all, u6 needs 267 °C. With equal
+steels σt − σr at the bore is δ·E / d whatever the hub: a thin hub grips less but is not stressed more. Forces
+(`forces.ts`): on the gear Ft and Fr at the top and eight friction arrows round the bore (Σ 2T / d = 16.8 kN); on the
+shaft the friction back, the motor couple and the tooth force handed over; the pressure as eight radial arrows; the
+second bearing is out of the picture, so no reactions. Stresses (`stress.ts`): the hub by Lamé (σt − σr), the shaft
+under the seat uniformly at p with an estimated ×1.6 peak at the hub edges, bending over the bearing and torsion
+outside, the loaded tooth root (YF 2.3, estimated); plots through the hub wall and along the shaft. Overload
+(`overload.ts`): the loosest pair slips at 640 N·m, the tightest at 2531, the shaft yields at the bearing at 3377,
+a tooth breaks at 4226 (Rm 900). Motion `jam` (`motion.ts`): the gear stops with the jammed machine while the shaft
+turns on (hub rate 0), a yellow line across the shaft end and the hub face parts and the edge of the bore glows; the
+line on the hub is put back in line with the shaft's at the start of every run.
 
 ## Superbike – `superbike/`
 

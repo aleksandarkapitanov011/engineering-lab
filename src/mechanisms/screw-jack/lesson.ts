@@ -203,7 +203,7 @@ export const lesson: LessonDef = {
     {
       id: 'hand',
       name: L('Сила на ръката', 'Force of the hand'),
-      expression: 'F_р = T / L',
+      expression: 'F_h = T / L',
       symbols: [
         { symbol: 'T', meaning: L('момент на винта', 'torque on the screw'), unit: 'N·m' },
         { symbol: 'L', meaning: L('рамо до ръката', 'arm to the hand'), unit: 'm' },
@@ -276,7 +276,7 @@ export const lesson: LessonDef = {
     {
       id: 'lever-edges',
       name: L('Лостът в отвора на главата', 'The lever in the hole of the head'),
-      expression: 'R₁,₂ = F_р · (a/r ± 1) / 2;  M = F_р · (a − r);  σ = 32 · M / (π · d³)',
+      expression: 'R₁,₂ = F_h · (a/r ± 1) / 2;  M = F_h · (a − r);  σ = 32 · M / (π · d³)',
       symbols: [
         { symbol: 'a', meaning: L('рамо на ръката от оста', 'arm of the hand from the axis'), unit: 'mm' },
         { symbol: 'r', meaning: L('радиус на главата (половината от отвора)', 'radius of the head (half the hole)'), unit: 'mm' },
@@ -321,8 +321,8 @@ export const lesson: LessonDef = {
         { symbol: 'T', value: 131.9, unit: 'N·m' },
         { symbol: 'L', value: ARM / 1000, unit: 'm' },
       ],
-      steps: [L('F_р = 131,9 / 0,55 = 240 N – колкото тежат 24 kg, срещу 30 000 N товар.', 'F_h = 131.9 / 0.55 = 240 N – the weight of 24 kg, against a 30 000 N load.')],
-      answer: { symbol: 'F_р', value: 239.8, unit: 'N' },
+      steps: [L('F_h = 131,9 / 0,55 = 240 N – колкото тежат 24 kg, срещу 30 000 N товар.', 'F_h = 131.9 / 0.55 = 240 N – the weight of 24 kg, against a 30 000 N load.')],
+      answer: { symbol: 'F_h', value: 239.8, unit: 'N' },
       compute: (g) => g.T / g.L,
     },
     {
@@ -429,17 +429,17 @@ export const lesson: LessonDef = {
       title: L('Силата на ръба на отвора', 'The force on the edge of the hole'),
       level: 'intermediate',
       given: [
-        { symbol: 'F_р', value: 239.8, unit: 'N' },
+        { symbol: 'F_h', value: 239.8, unit: 'N' },
         { symbol: 'a', value: ARM, unit: 'mm' },
         { symbol: 'r', value: SCREW.headR, unit: 'mm' },
       ],
       steps: [
-        L('Моментите около далечния ръб: R₁ · 2r = F_р · (a + r), значи R₁ = F_р · (a/r + 1) / 2.', 'Moments about the far edge: R₁ · 2r = F_h · (a + r), so R₁ = F_h · (a/r + 1) / 2.'),
-        L('R₁ = 239,8 · (550 / 26 + 1) / 2 = 239,8 · 11,08 = 2657 N; далечният ръб R₂ = R₁ − F_р = 2417 N.', 'R₁ = 239.8 · (550 / 26 + 1) / 2 = 239.8 · 11.08 = 2657 N; the far edge R₂ = R₁ − F_h = 2417 N.'),
+        L('Моментите около далечния ръб: R₁ · 2r = F_h · (a + r), значи R₁ = F_h · (a/r + 1) / 2.', 'Moments about the far edge: R₁ · 2r = F_h · (a + r), so R₁ = F_h · (a/r + 1) / 2.'),
+        L('R₁ = 239,8 · (550 / 26 + 1) / 2 = 239,8 · 11,08 = 2657 N; далечният ръб R₂ = R₁ − F_h = 2417 N.', 'R₁ = 239.8 · (550 / 26 + 1) / 2 = 239.8 · 11.08 = 2657 N; the far edge R₂ = R₁ − F_h = 2417 N.'),
         L('Ръбът носи 11 пъти ръката – затова отворът се прави гладък и с фаски.', 'The edge carries 11 times the hand – that is why the hole is made smooth and chamfered.'),
       ],
       answer: { symbol: 'R₁', value: 2657, unit: 'N' },
-      compute: (g) => (g['F_р'] * (g.a / g.r + 1)) / 2,
+      compute: (g) => (g['F_h'] * (g.a / g.r + 1)) / 2,
     },
     {
       id: 'nut-limit',
@@ -546,17 +546,17 @@ export const lesson: LessonDef = {
         `A man pushes with ${HAND_MAX} N on a pipe over the lever, 1.2 m from the axis. The jack needs ${ne(D0.Traise / kN, 2)} N·m for every kN of load. How much can he lift?`,
       ),
       given: [
-        { symbol: 'F_р', value: HAND_MAX, unit: 'N' },
+        { symbol: 'F_h', value: HAND_MAX, unit: 'N' },
         { symbol: 'L', value: 1.2, unit: 'm' },
         { symbol: 't', value: Number((D0.Traise / kN).toFixed(2)), unit: 'N·m/kN' },
       ],
       answer: { symbol: 'F', unit: 'kN' },
-      hint: L('T = F_р · L, после F = T / t', 'T = F_h · L, then F = T / t'),
+      hint: L('T = F_h · L, после F = T / t', 'T = F_h · L, then F = T / t'),
       explain: L(
         `T = 250 · 1,2 = 300 N·m; F = 300 / ${nb(D0.Traise / kN, 2)} = 68 kN – над два пъти номинала. Гайката е на 23 MPa, а лостът вече е огънат (поддава при ${nb(FL.lever, 1)} kN).`,
         `T = 250 · 1.2 = 300 N·m; F = 300 / ${ne(D0.Traise / kN, 2)} = 68 kN – over twice the rating. The nut is at 23 MPa, and the lever is already bent (it gives way at ${ne(FL.lever, 1)} kN).`,
       ),
-      solve: (g) => (g['F_р'] * g.L) / g.t,
+      solve: (g) => (g['F_h'] * g.L) / g.t,
     },
     {
       id: 'lever-yield',
@@ -570,10 +570,10 @@ export const lesson: LessonDef = {
         { symbol: 'd', value: 2 * LEVER.r, unit: 'mm' },
         { symbol: 'a − r', value: ARM - SCREW.headR, unit: 'mm' },
       ],
-      answer: { symbol: 'F_р', unit: 'N' },
-      hint: L('σ = 32 · F_р · (a − r) / (π · d³) = Re', 'σ = 32 · F_h · (a − r) / (π · d³) = Re'),
+      answer: { symbol: 'F_h', unit: 'N' },
+      hint: L('σ = 32 · F_h · (a − r) / (π · d³) = Re', 'σ = 32 · F_h · (a − r) / (π · d³) = Re'),
       explain: L(
-        `F_р = 235 · π · 22³ / (32 · 524) = 469 N – почти два пъти ${nb(D0.hand, 0)} N при номинала. Затова лостът се огъва около ${nb(FL.lever, 0)} kN.`,
+        `F_h = 235 · π · 22³ / (32 · 524) = 469 N – почти два пъти ${nb(D0.hand, 0)} N при номинала. Затова лостът се огъва около ${nb(FL.lever, 0)} kN.`,
         `F_h = 235 · π · 22³ / (32 · 524) = 469 N – almost twice the ${ne(D0.hand, 0)} N at the rating. That is why the lever bends at about ${ne(FL.lever, 0)} kN.`,
       ),
       solve: (g) => (g.Re * Math.PI * g.d ** 3) / (32 * g['a − r']),
@@ -674,7 +674,7 @@ export const lesson: LessonDef = {
       q: L('С колко натискат ръбовете на отвора в главата лоста?', 'How hard do the edges of the hole in the head push on the lever?'),
       options: [L(`Около ${nb(UP.R1 / UP.hand, 0)} пъти колкото ръката`, `About ${ne(UP.R1 / UP.hand, 0)} times the hand`), L('Колкото ръката', 'As hard as the hand'), L('Наполовина на ръката', 'Half the hand')],
       correct: 0,
-      explain: L(`Рамото на ръката е ${ARM} mm, а ръбовете са на ${SCREW.headR} mm от оста: R₁ = F_р·(a/r + 1)/2 = ${nb(UP.R1, 0)} N.`, `The arm of the hand is ${ARM} mm and the edges are ${SCREW.headR} mm from the axis: R₁ = F_h·(a/r + 1)/2 = ${ne(UP.R1, 0)} N.`),
+      explain: L(`Рамото на ръката е ${ARM} mm, а ръбовете са на ${SCREW.headR} mm от оста: R₁ = F_h·(a/r + 1)/2 = ${nb(UP.R1, 0)} N.`, `The arm of the hand is ${ARM} mm and the edges are ${SCREW.headR} mm from the axis: R₁ = F_h·(a/r + 1)/2 = ${ne(UP.R1, 0)} N.`),
     },
     {
       level: 'intermediate',
@@ -688,7 +688,7 @@ export const lesson: LessonDef = {
       q: L('Къде лостът е огънат най-много?', 'Where is the lever bent most?'),
       options: [L('При челото на главата', 'At the face of the head'), L('По средата между главата и ръката', 'Halfway between the head and the hand'), L('Под ръката', 'Under the hand')],
       correct: 0,
-      explain: L(`M = F_р·(a − r) = ${nb(D0.Mlever, 1)} N·m при главата, σ = ${nb(D0.sigmaLever, 0)} MPa; навътре в отвора моментът пада до нула между двата ръба.`, `M = F_h·(a − r) = ${ne(D0.Mlever, 1)} N·m at the head, σ = ${ne(D0.sigmaLever, 0)} MPa; inside the hole the moment falls to nothing between the two edges.`),
+      explain: L(`M = F_h·(a − r) = ${nb(D0.Mlever, 1)} N·m при главата, σ = ${nb(D0.sigmaLever, 0)} MPa; навътре в отвора моментът пада до нула между двата ръба.`, `M = F_h·(a − r) = ${ne(D0.Mlever, 1)} N·m at the head, σ = ${ne(D0.sigmaLever, 0)} MPa; inside the hole the moment falls to nothing between the two edges.`),
     },
   ],
 };
