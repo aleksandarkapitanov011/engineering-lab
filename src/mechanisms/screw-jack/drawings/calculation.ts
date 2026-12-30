@@ -17,14 +17,14 @@ export const calculationNotes: Record<string, DrawingNote> = {
   locking: N(LT('Самоспиране', 'Self-locking'), LT(`Вляво от φ = ρ′ = ${comma(D0.rho, 2)}° товарът не може да завърти винта обратно. Затова самоспиращата резба винаги има η < 50 %.`, `Left of φ = ρ′ = ${D0.rho.toFixed(2)}° the load cannot turn the screw back. That is why a self-locking thread always has η < 50 %.`)),
   one: N(LT('Една заходка', 'One start'), LT(`φ = ${comma(D0.phi, 2)}°, η = ${comma(100 * D0.eff.eta, 1)} %: самоспиращ се.`, `φ = ${D0.phi.toFixed(2)}°, η = ${(100 * D0.eff.eta).toFixed(1)} %: self-locking.`)),
   two: N(LT('Две заходки', 'Two starts'), LT(`φ = ${comma(TWO.phi, 2)}°, η = ${comma(100 * TWO.eff.eta, 1)} %: по-бърз и по-ефективен, но товарът го развива сам.`, `φ = ${TWO.phi.toFixed(2)}°, η = ${(100 * TWO.eff.eta).toFixed(1)} %: faster and more efficient, but the load winds it down by itself.`)),
-  hand: N(LT('Сила на ръката', 'Hand force'), LT(`F_р = (T_р + T_п) / ${ARM} mm. Двете прави растат с товара; лагерът под капачката маха почти целия T_п.`, `F_h = (T_t + T_c) / ${ARM} mm. Both lines grow with the load; a bearing under the cap removes nearly all of T_c.`)),
+  hand: N(LT('Сила на ръката', 'Hand force'), LT(`F_h = (T_р + T_п) / ${ARM} mm. Двете прави растат с товара; лагерът под капачката маха почти целия T_п.`, `F_h = (T_t + T_c) / ${ARM} mm. Both lines grow with the load; a bearing under the cap removes nearly all of T_c.`)),
   handMax: N(LT(`${HAND_MAX} N`, `${HAND_MAX} N`), LT('Колкото човек бута продължително с една ръка. Над нея лостът трябва да е по-дълъг.', 'About what a man can keep pushing with one hand. Above it the lever has to be longer.')),
   thread: N(LT('Резба', 'Thread'), LT('Размерите по ISO 2904 и двата ъгъла, които решават всичко: подемът φ и триенето ρ′ = atan(μ / cos 15°).', 'The sizes to ISO 2904 and the two angles that decide everything: the lead φ and the friction ρ′ = atan(μ / cos 15°).')),
   torque: N(LT('Моменти', 'Torques'), LT('T_р = F·d₂/2·tan(φ + ρ′) в резбата, T_п = μ·F·r_μ в пръстена под капачката. Надолу резбата иска tan(ρ′ − φ).', 'T_t = F·d₂/2·tan(φ + ρ′) in the thread, T_c = μ·F·r_μ in the ring under the cap. Down, the thread needs tan(ρ′ − φ).')),
   nut: N(LT('Гайка', 'Nut'), LT('p = F / (z·π·d₂·H₁): средното налягане по фланковете. От него зависи износването на бронза.', 'p = F / (z·π·d₂·H₁): the mean pressure on the flanks. The wear of the bronze depends on it.')),
   screw: N(LT('Якост на винта', 'Strength of the screw'), LT('Между гайката и главата: натиск F/A₃ и усукване от момента в резбата; σv = √(σ² + 3τ²).', 'Between the nut and the head: compression F/A₃ and torsion from the torque in the thread; σv = √(σ² + 3τ²).')),
   buckling: N(LT('Изкълчване', 'Buckling'), LT(`Винтът е запънат в гайката и свободен при капачката: L_k = 2·L. λ = L_k / (d₃/4). В обхвата на Тетмайер σ_k = ${TETMAJER_LINE.a} − ${comma(TETMAJER_LINE.b, 2)}·λ.`, `The screw is fixed in the nut and free at the cap: L_k = 2·L. λ = L_k / (d₃/4). In the Tetmajer range σ_k = ${TETMAJER_LINE.a} − ${TETMAJER_LINE.b.toFixed(2)}·λ.`)),
-  lever: N(LT('Лост', 'Lever'), LT('Огъване в лоста до главата: M = F_р·(L − R_гл), σ = 32M / (π·d³).', 'Bending in the lever at the head: M = F_h·(L − R_head), σ = 32M / (π·d³).')),
+  lever: N(LT('Лост', 'Lever'), LT('Огъване в лоста до главата: M = F_h·(L − R_гл), σ = 32M / (π·d³).', 'Bending in the lever at the head: M = F_h·(L − R_head), σ = 32M / (π·d³).')),
   assume: N(LT('Допускания', 'Assumptions'), LT('Триенето е постоянно, товарът е по оста; ударите и наклонът на товара са в изискваната сигурност срещу изкълчване.', 'The friction is constant, the load is on the axis; knocks and a tilted load are in the safety asked against buckling.')),
   title: N(LT('Основен надпис', 'Title block'), LT('Изчислителен лист на крика, лист 3 от 3.', 'The calculation sheet of the jack, sheet 3 of 3.')),
 };
@@ -61,7 +61,7 @@ export function calculationSvg(): string {
   s += text(109, 26, T('КПД на резбата при μ = 0,10', 'efficiency of the thread at μ = 0.10'), { size: 3.4, cls: 'label' });
 
   // 2. Hand force against the load.
-  const c2 = chart(34, 150, 150, 80, [0, 40], [0, 400], [0, 10, 20, 30, 40], [0, 100, 200, 300, 400], T('товар F, kN', 'load F, kN'), T('F_р, N', 'F_h, N'));
+  const c2 = chart(34, 150, 150, 80, [0, 40], [0, 400], [0, 10, 20, 30, 40], [0, 100, 200, 300, 400], T('товар F, kN', 'load F, kN'), T('F_h, N', 'F_h, N'));
   s += c2.s;
   const handOf = (kN: number, collar: 'plain' | 'bearing'): number => screwJack({ ...CFG0, load: Math.max(1, kN * 1000), collar }).hand;
   const lineOf = (collar: 'plain' | 'bearing'): [number, number][] => [0, 40].map((v) => [c2.X(v), c2.Y(handOf(v, collar))]);

@@ -52,9 +52,11 @@ export const S_SLIP_REQUIRED = 1.5;
 /** Roughness Rz of the ground shaft and of the fine-turned bore, µm (estimated). */
 export const RZ = { shaft: 4, bore: 6.3 };
 
-/** Minimum yield strengths (EN 10083) for the sizes here: the gear 42CrMo4+QT, the shaft C45+QT. */
-export const GEAR_STEEL = { name: '42CrMo4+QT', Re: 650 };
-export const SHAFT_STEEL = { name: 'C45+QT', Re: 430 };
+/** Minimum strengths (EN 10083) for the sizes here: the gear 42CrMo4+QT, the shaft C45+QT. */
+export const GEAR_STEEL = { name: '42CrMo4+QT', Re: 650, Rm: 900 };
+export const SHAFT_STEEL = { name: 'C45+QT', Re: 430, Rm: 650 };
+/** Form factor of the tooth root for z 60 without profile shift (estimated, ISO 6336 ranges). */
+export const Y_FORM = 2.3;
 /** Highest temperature the gear may be heated to (no tempering, no scale): induction heater or oven. */
 export const HEAT_MAX = 250;
 
@@ -86,14 +88,20 @@ export const PEDESTAL = { R: 56, width: 46, baseW: 180, baseT: 14, axisH: 100 };
 /** Fit zones the lab can choose, as codes: 1 = n6, 2 = p6, 3 = r6, 4 = s6, 5 = u6 (all with H7). */
 export const ZONES: ShaftZone[] = ['n', 'p', 'r', 's', 'u'];
 
-/** One configuration of the joint. */
+/** One configuration of the joint: the fit zone, the drive, the friction of the seat, the hub and the shocks. */
 export interface FitConfig {
   zone: ShaftZone;
   power: number;
   rpm: number;
+  /** Friction coefficient of the finished fit. */
+  mu: number;
+  /** Outside diameter of the hub. */
+  hubD: number;
+  /** Service factor: the torque peaks over the nominal (1 = uniform). */
+  KA: number;
 }
 
-export const DEFAULT_CONFIG: FitConfig = { zone: 's', power: POWER_KW, rpm: RPM };
+export const DEFAULT_CONFIG: FitConfig = { zone: 's', power: POWER_KW, rpm: RPM, mu: MU_SLIP, hubD: HUB_D, KA: 1 };
 
 /** Everything the model and its tools need for one configuration. */
 export function analyse(cfg: FitConfig) {
@@ -103,11 +111,15 @@ export function analyse(cfg: FitConfig) {
   const loss = smoothingLoss(RZ.shaft, RZ.bore);
   const effMin = fit.min - loss;
   const effMax = fit.max - loss;
-  const pMin = fitPressure(effMin, GEOMETRY);
-  const pMax = fitPressure(effMax, GEOMETRY);
+  const geometry = { d: D, D: cfg.hubD };
+  const pMin = fitPressure(effMin, geometry);
+  const pMax = fitPressure(effMax, geometry);
   const T = torqueFromPower(cfg.power, cfg.rpm);
-  const Tslip = slipTorque(pMin, D, L_EFF, MU_SLIP);
-  const hub = hubStresses(pMax, D, HUB_D);
+  /** The torque the joint must hold: the nominal one times the service factor. */
+  const Tpeak = cfg.KA * T;
+  const Tslip = slipTorque(pMin, D, L_EFF, cfg.mu);
+  const hub = hubStresses(pMax, D, cfg.hubD);
+  const Ftooth = (2000 * T) / GEAR.d;
   const heat = shrinkTemperature(fit.max, D, STEEL_ELASTIC.alpha);
   return {
     cfg,
@@ -120,19 +132,26 @@ export function analyse(cfg: FitConfig) {
     pMin,
     pMax,
     /** Pressure at the mean interference: what a fit straight out of the middle of both zones gives. */
-    pMean: fitPressure((effMin + effMax) / 2, GEOMETRY),
+    pMean: fitPressure((effMin + effMax) / 2, geometry),
+    geometry,
     T,
+    Tpeak,
     /** Force on the bore surface round the circumference, F = 2·T / d (N). */
     Ft: (2 * T * 1000) / D,
     Tslip,
-    TslipMax: slipTorque(pMax, D, L_EFF, MU_SLIP),
-    Sslip: Tslip / T,
-    holds: Tslip / T >= S_SLIP_REQUIRED,
+    TslipMax: slipTorque(pMax, D, L_EFF, cfg.mu),
+    Sslip: Tslip / Tpeak,
+    holds: Tslip / Tpeak >= S_SLIP_REQUIRED,
     /** Interference (effective and measured) the torque needs with the asked safety. */
-    effNeeded: interferenceForTorque(T, GEOMETRY, L_EFF, MU_SLIP, S_SLIP_REQUIRED),
-    measuredNeeded: interferenceForTorque(T, GEOMETRY, L_EFF, MU_SLIP, S_SLIP_REQUIRED) + loss,
+    effNeeded: interferenceForTorque(Tpeak, geometry, L_EFF, cfg.mu, S_SLIP_REQUIRED),
+    measuredNeeded: interferenceForTorque(Tpeak, geometry, L_EFF, cfg.mu, S_SLIP_REQUIRED) + loss,
     hub,
     Shub: GEAR_STEEL.Re / hub.tresca,
+    /** The tooth force at the pitch circle and its radial part (α 20°), N. */
+    Ftooth,
+    Fradial: Ftooth * Math.tan((GEAR.alphaDeg * Math.PI) / 180),
+    /** Root stress of the loaded tooth at the peak torque: σF = Ft·YF / (b·m), MPa. */
+    rootStress: (cfg.KA * Ftooth * Y_FORM) / (GEAR.b * GEAR.m),
     /** In a solid shaft σt = σr = −p everywhere: the equivalent stress is p. */
     Sshaft: SHAFT_STEEL.Re / pMax,
     heat,
@@ -141,7 +160,7 @@ export function analyse(cfg: FitConfig) {
     pressForce: axialFitForce(pMax, D, L_EFF, MU_PRESS),
     pressForceMin: axialFitForce(pMin, D, L_EFF, MU_PRESS),
     /** The axial force the finished fit holds at the smallest interference. */
-    holdForce: axialFitForce(pMin, D, L_EFF, MU_SLIP),
+    holdForce: axialFitForce(pMin, D, L_EFF, cfg.mu),
     /** Oil pressure to lift the hub off the shaft: above the largest contact pressure. */
     oilPressure: Math.ceil((1.25 * pMax) / 10) * 10,
   };

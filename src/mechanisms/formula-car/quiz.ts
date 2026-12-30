@@ -32,4 +32,16 @@ export const quiz: QuizQuestion[] = [
     correct: 0,
     explain: L(`Колкото по-ниско е дъното, толкова по-силно засмуква. Дъската опира първа в пътя и по дебелината ѝ след състезанието се вижда дали колата е карана твърде ниско. При ${fmt(V_WEIGHT)} km/h притискащата сила вече е колкото теглото.`, `The lower the floor, the harder it is sucked down. The plank touches the road first, and its thickness after the race shows whether the car ran too low. At ${fmt(V_WEIGHT)} km/h the downforce already equals the weight.`),
   },
+  {
+    q: L('Двете предни колела минават заедно през неравност. Коя част се свива?', 'Both front wheels go over a bump together. Which part is squeezed?'),
+    options: [L('Общият елемент между двете кобилици', 'The heave element between the two rockers'), L('Стабилизиращата щанга', 'The anti-roll bar'), L('Кормилната рейка', 'The steering rack'), L('Горната вилица', 'The upper wishbone')],
+    correct: 0,
+    explain: L('Двете кобилици се завъртат една към друга и свиват елемента. Щангата се завърта цялата, без да се усуква: тя работи само когато едното колело се вдигне повече от другото.', 'The two rockers turn towards each other and squeeze the element. The anti-roll bar turns as a whole without being twisted: it works only when one wheel rises more than the other.'),
+  },
+  {
+    q: L('Защо пружините на болида са в корпуса, а не до колелата?', 'Why are the springs of a formula car inside the body and not beside the wheels?'),
+    options: [L('За да не пречат на въздуха около колата', 'So that they do not disturb the air round the car'), L('За да са на топло', 'To keep them warm'), L('За да се върти колелото по-бързо', 'So that the wheel can turn faster'), L('За да пазят пилота при удар', 'To protect the driver in a crash')],
+    correct: 0,
+    explain: L('Към дъното и крилата трябва да стига спокоен въздух. Навън остават само тънки пръти с форма на крило, а прътът и кобилицата предават движението навътре.', 'The floor and the wings need calm air. Only thin rods shaped like wings stay outside, and the pushrod and the rocker carry the movement inwards.'),
+  },
 ];
