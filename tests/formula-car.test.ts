@@ -9,6 +9,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import '../src/mechanisms';
 import { getMechanism } from '../src/core/registry';
 import { createMaterialKit } from '../src/three/materials';
+import { readBay } from '../src/mechanisms/formula-car/engineBay';
 import { CREDIT } from '../src/mechanisms/formula-car/glb';
 import { AXLES, CLEARANCE, HEIGHT, RIM, R_TYRE, S, WHEELBASE, WHEELS, WIDTH, X_NOSE, X_TAIL, type Axle } from '../src/mechanisms/formula-car/params';
 import { SKIN, WHEEL_PARTS, WINGS } from '../src/mechanisms/formula-car/parts';
@@ -52,6 +53,8 @@ beforeAll(async () => {
     });
     body.set(top.getName(), out);
   }
+  const outside = readFileSync(resolve(__dirname, '../public/models/formula-engine-outside.glb'));
+  await readBay(outside.buffer.slice(outside.byteOffset, outside.byteOffset + outside.length) as ArrayBuffer);
 });
 
 describe('formula car', () => {

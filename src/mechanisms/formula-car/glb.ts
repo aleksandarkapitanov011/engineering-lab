@@ -45,7 +45,7 @@ export function look(ctx: PartBuildContext, name: Look, sheet = false): THREE.Ma
 }
 
 /** The geometry in scene units with plain numbers (the file's are packed into small integers); a mirrored node keeps its outside out. */
-function plain(mesh: THREE.Mesh): THREE.BufferGeometry {
+export function plain(mesh: THREE.Mesh): THREE.BufferGeometry {
   const { attributes, index } = mesh.geometry;
   const m = new THREE.Matrix4().makeScale(S, S, S).multiply(mesh.matrixWorld);
   const normal = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);

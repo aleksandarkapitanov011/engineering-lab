@@ -1,7 +1,7 @@
 # Formula car – roadmap and notes (`src/mechanisms/formula-car/`)
 
 „Болид“ / “Formula car”: the next complex model after the [superbike](superbike.md) and the [fighter jet](fighter-jet.md).
-Stages 1 and 2 are done on their own branch. Tick a box in the commit that finishes it; when a stage is done, move its facts to the
+Stages 1, 2 and 5 are done. Tick a box in the commit that finishes it; when a stage is done, move its facts to the
 notes below the roadmap.
 
 ## Rules for this model
@@ -24,7 +24,8 @@ notes below the roadmap.
   steering; motions over a bump, over a kerb and from lock to lock
 - [ ] 3. Brakes: discs, calipers, brake by wire at the rear
 - [ ] 4. Cockpit: seat, belts, steering wheel, pedals; the inside of the survival cell
-- [ ] 5. Engine: 90° V6 with turbocharger, valve train, intake, exhaust; drawings and theory
+- [x] 5. Engine: 90° V6 with turbocharger, valve train, intake, exhaust, pumps and electric machine; motions, drawings and
+  theory: [formula-engine.md](formula-engine.md)
 - [ ] 6. Hybrid system: electric machine, battery, power electronics
 - [ ] 7. Gearbox, clutch, differential, drive shafts
 - [ ] 8. Radiators, tanks, wiring
@@ -42,9 +43,10 @@ The order may change; each stage waits for the owner's word.
 | `glb.ts` | loads `formula-car.glb`, gives each part its materials; the author's credit |
 | `suspension.ts` | the joints (`POINTS`) and where every link goes for a travel of the wheel and of the rack |
 | `suspensionParts.ts` | uprights, hubs, rockers, springs, anti-roll bars, rack, column, drive shafts, gearbox casing; puts them where `suspension.ts` says |
+| `engineBay.ts` | the light outside of the engine and the bay of the fuel tank it is bolted to |
 | `motion.ts` | the three motions and their hump |
 | `wheels.ts` | tyre, rim, cover ring, nut and brake drum, built in code once per axle |
-| `parts.ts` | the 78 parts, their texts, the exploded view, what the buttons take off |
+| `parts.ts` | the 80 parts, their texts, the exploded view, what the buttons take off |
 | `physics.ts` | downforce, grip, speed in a corner |
 | `assembly.ts`, `drawing.ts`, `drawings/`, `theory.ts`, `theoryFigs.ts`, `quiz.ts` | the other tabs |
 
@@ -56,9 +58,9 @@ and in the extreme poses.
 
 | | Source | In the app |
 |---|---|---|
-| Triangles | 2,169,985 | 233,000 on screen: 145,000 bodywork, 88,000 wheels, drums and suspension |
-| File | 62.9 MB | 0.67 MB (`formula-car.pack`, what a phone downloads) |
-| Draw calls | 112 | 149 for the whole view |
+| Triangles | 2,169,985 | 277,000 on screen: 145,000 bodywork, 88,000 wheels, drums and suspension, 44,000 engine and tank bay |
+| File | 62.9 MB | 0.91 MB (`formula-car.pack`, what a phone downloads) |
+| Draw calls | 112 | about 165 for the whole view |
 
 The mean shift of the surface against the source is 0.1 mm on the shell and at most 0.2 mm on any part; the largest is
 1.6 mm on the shell, 2.4 mm on the floor and 3.6 mm at one corner of the wind deflector, which is sunk in the shell (measured
@@ -104,6 +106,7 @@ turned. Everything a motion needs is a matrix from the rest pose.
 - In the source the rear pushrod ran through the drive shaft; ours stands 90 mm ahead. The fairings of rods and shaft begin
   outside the skin and only a bare rod goes in. The arms' outer ends are drawn together to stay clear of the drum when steered
   (`ENDS`, `INNER`). The floor is pressed down by up to 20 mm under the rear lower arm and the toe link (`DENT`).
+- The two rods that hold the front hinge of the rear upper arm go behind the exhaust pipes.
 - In the assembly the right corner of each axle is put together joint by joint; the left one is on the car already.
 
 ## Source and credit
@@ -154,15 +157,14 @@ Frame: mm, x forward, y up, z to the driver's right, ground at y = 0, x = 0 unde
 | Rate at the wheel, front / rear | 280 / 460 N/mm | calculated from the springs, without the heave element and the tyre |
 | Load on the halo, “more than ten such cars” | about 125 kN | from memory, **not looked up** |
 
-For the engine (stage 5) [2]: 90° V6, 1600 cm³, bore 80 mm, crankshaft 90 mm above the reference plane, turbocharger up to
-150,000 min⁻¹, electric machine 350 kW up to 60,000 min⁻¹, fuel flow 3000 MJ/h.
+The figures of the engine are in [formula-engine.md](formula-engine.md).
 
 1. [Technical regulations 2026, issue 8](https://www.fia.com/sites/default/files/fia_2026_formula_1_technical_regulations_issue_8_-_2024-06-24.pdf)
 2. [Power unit regulations 2026, issue 2](https://www.fia.com/sites/default/files/fia_2026_formula_1_technical_regulations_pu_-_issue_2_-_2023-03-03.pdf)
 
 ## Known gaps
 
-- The shell is a skin: behind the driver, in the pods and in the nose there is nothing yet, and the cockpit has only a
+- The shell is a skin: in the pods and in the nose there is nothing yet, the tank bay behind the driver is a plain box, and the cockpit has only a
   headrest. Its inside shows the colour of the outside.
 - The roots of the arms are sunk into the skin, as in the source; the hinges inside are not modelled.
 - The steering column ends at the splines: the wheel comes with the cockpit (stage 4). The gearbox is only a casing (stage 7).

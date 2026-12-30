@@ -36,6 +36,9 @@ Its engine alone is built in code only: `node scripts/bake-model.mjs jet-engine`
 
 The formula car: `node scripts/compress-formula.mjs <source.glb>` (the source stays outside the repository; it also cuts the
 one skin into panels, `scripts/cut-formula.mjs`), then `node scripts/bake-model.mjs formula-car`.
+Its engine is made from numbers, Node only: `node scripts/cast-engine.mjs` (about 15 s) → `formula-engine.glb`,
+`node scripts/draw-engine.mjs` → the outlines of its drawings, `node scripts/shell-engine.mjs` (about 50 s) →
+`formula-engine-outside.glb`, the light outside for the whole car; then `bake-model.mjs formula-engine` and `formula-car`.
 
 `node scripts/bake-turbo.mjs` (about 16 s, Node only) cuts the castings of the turbocharger out of
 `assets-src/car_turbocharger.glb` into `public/models/turbocharger.glb`, and writes the outlines of its drawings.

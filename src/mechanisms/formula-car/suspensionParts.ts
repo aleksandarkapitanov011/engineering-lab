@@ -372,8 +372,9 @@ export function gearCase(ctx: PartBuildContext): THREE.Group {
     plateX([[z, y, 19], [z, 400, 16]], [[z, y, 13.8]], p.anchor - 4, p.anchor + 8),
     plate([[p.bar[1][0], p.bar[1][1], 13], [p.bar[1][0], 394, 20]], [[p.bar[1][0], p.bar[1][1], 8.2]], 12, 22),
     revolve([[0, 62], [44, 62], [44, 84], [32, 110], [27, 110], [27, 75], [0, 75]], 32).translate(SHAFT[0][0], SHAFT[0][1], 0),
-    rod(v([p.upper[1][0] + 8, 440, 104]), v([p.upper[1][0], p.upper[1][1], p.upper[1][2] - 6]), 11),
-    rod(v([p.upper[1][0] + 100, 440, 118]), v([p.upper[1][0], p.upper[1][1], p.upper[1][2] - 6]), 9),
+    // (Both reach back and down, behind the exhaust of the engine.)
+    rod(v([p.upper[1][0] - 95, 370, 104]), v([p.upper[1][0], p.upper[1][1], p.upper[1][2] - 6]), 11),
+    rod(v([p.upper[1][0] - 50, 300, 108]), v([p.upper[1][0], p.upper[1][1], p.upper[1][2] - 6]), 9),
   ];
   return group(mesh(ctx, 'case', 'carbon', () => [shell()]), mesh(ctx, 'mounts rear', 'alloy', () => [...metal(), ...metal().map(mirrored)]));
 }
