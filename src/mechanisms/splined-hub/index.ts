@@ -1,7 +1,8 @@
 /**
  * Splined joint: a sliding gear on a straight-sided spline 8 × 42 × 48 (ISO 14) of a two-shaft gearbox, shifted by
  * a fork between in mesh and neutral. The spline model of the keys and splines folder of Learn basics. Data module
- * only – its lesson (lesson.ts) fills the Theory tab at three levels.
+ * only – its lesson (lesson.ts) fills the Theory tab at three levels; the Model tab has a lab, the forces, the
+ * stresses, an overload study and the shifting as a motion.
  */
 import type { LText, Mechanism } from '../../core/types';
 import { fmt } from '../../i18n';
@@ -12,6 +13,11 @@ import { theory } from './theory';
 import { lesson } from './lesson';
 import { coverSketch } from './coverSketch';
 import { splinedHubPreview } from './preview';
+import { createLab } from './lab';
+import { createForces } from './forces';
+import { createStress } from './stress';
+import { createOverload } from './overload';
+import { createMotion } from './motion';
 import { A, GEAR1, GEAR2, J0, RPM, type SplineJoint } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -70,9 +76,16 @@ export function mechanismFor(j: SplineJoint): Mechanism {
     },
     section: { normal: [0, 0, -1], constant: 0 },
     maxInputRpm: RPM,
+    forces: createForces(j),
+    stress: createStress(j),
+    overload: createOverload(j),
+    motions: [createMotion(j)],
     coverSketch,
     preview: splinedHubPreview,
   };
 }
 
-export const splinedHub: Mechanism = mechanismFor(J0);
+export const splinedHub: Mechanism = {
+  ...mechanismFor(J0),
+  lab: createLab(mechanismFor),
+};

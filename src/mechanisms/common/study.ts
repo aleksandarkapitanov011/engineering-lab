@@ -374,3 +374,90 @@ export function wohlerPlot(label: LText, curves: WohlerCurve[], points: WohlerPo
     },
   };
 }
+
+const GREY = '#9aa6b2';
+
+/**
+ * Lines in one plot, each with its colour and name, over [x0, x1], with the allowed value dashed in red, marks on
+ * the x axis and an optional shaded span (e.g. where a hub sits).
+ */
+export function curvesPlot(
+  label: LText,
+  x0: number,
+  x1: number,
+  curves: { fn: (x: number) => number; color: string; name: LText; dash?: boolean }[],
+  o: { allow: number; xName: LText; yName: LText; marks: [number, LText][]; shade?: [number, number] },
+): StressPlot {
+  return {
+    label,
+    draw(ctx, w, h) {
+      const pad = { l: 40, r: 12, t: 24, b: 34 };
+      const n = 200;
+      const xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
+      const all = curves.flatMap((c) => xs.map(c.fn));
+      const top = Math.max(o.allow * 1.1, ...all) * 1.08;
+      const bot = Math.min(0, ...all) * 1.08;
+      const X = (x: number): number => pad.l + ((x - x0) / (x1 - x0)) * (w - pad.l - pad.r);
+      const Yv = (v: number): number => h - pad.b - ((v - bot) / (top - bot)) * (h - pad.t - pad.b);
+      ctx.clearRect(0, 0, w, h);
+      ctx.font = '11px system-ui, sans-serif';
+      if (o.shade) {
+        ctx.fillStyle = 'rgba(255,176,32,0.12)';
+        ctx.fillRect(X(o.shade[0]), pad.t, X(o.shade[1]) - X(o.shade[0]), h - pad.t - pad.b);
+      }
+      // Zero line, the allowed value dashed.
+      ctx.strokeStyle = GREY;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, Yv(0));
+      ctx.lineTo(w - pad.r, Yv(0));
+      ctx.stroke();
+      ctx.strokeStyle = '#ff5a3c';
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pad.l, Yv(o.allow));
+      ctx.lineTo(w - pad.r, Yv(o.allow));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#ff5a3c';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${lt(L('допустимо', 'allowed'))} ${nb(o.allow, 0)}`, w - pad.r, Yv(o.allow) - 4);
+      curves.forEach((c, k) => {
+        ctx.strokeStyle = c.color;
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash(c.dash ? [6, 4] : []);
+        ctx.beginPath();
+        xs.forEach((x, i) => (i ? ctx.lineTo(X(x), Yv(c.fn(x))) : ctx.moveTo(X(x), Yv(c.fn(x)))));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = c.color;
+        ctx.textAlign = 'left';
+        ctx.fillText(lt(c.name), pad.l + 8 + k * ((w - pad.l - pad.r) / curves.length), pad.t - 8);
+      });
+      ctx.strokeStyle = GREY;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, pad.t);
+      ctx.lineTo(pad.l, h - pad.b);
+      ctx.lineTo(w - pad.r, h - pad.b);
+      ctx.stroke();
+      ctx.fillStyle = GREY;
+      ctx.textAlign = 'center';
+      for (const [x, t] of o.marks) {
+        ctx.beginPath();
+        ctx.moveTo(X(x), h - pad.b);
+        ctx.lineTo(X(x), h - pad.b + 4);
+        ctx.stroke();
+        ctx.fillText(lt(t), X(x), h - pad.b + 15);
+      }
+      ctx.textAlign = 'right';
+      ctx.fillText(lt(o.xName), w - pad.r, h - pad.b + 29);
+      ctx.textAlign = 'left';
+      ctx.fillText(lt(o.yName), pad.l + 4, h - pad.b + 29);
+      ctx.textAlign = 'right';
+      const span = top - bot;
+      const step = span > 600 ? 200 : span > 250 ? 100 : span > 120 ? 50 : span > 50 ? 20 : 10;
+      for (let v = Math.ceil(bot / step) * step; v < top; v += step) ctx.fillText(nb(v, 0).replace('-', '−'), pad.l - 4, Yv(v) + 4);
+    },
+  };
+}

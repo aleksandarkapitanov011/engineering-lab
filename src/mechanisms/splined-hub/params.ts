@@ -104,31 +104,50 @@ export const P_ALLOW: Record<SplineMode, { p: number; range: [number, number] }>
 /** Friction on oiled, hardened flanks (estimated). */
 export const MU_FLANK = 0.12;
 
-/** One configuration of the joint: the drive, the length of the hub and how the gear is shifted. */
+/** Form factor of the gear teeth for a static check of the root, σF = Ft·YF / (b·m) (estimated for z 40). */
+export const Y_FORM = 2.3;
+
+/**
+ * One configuration of the joint: the drive, the length of the hub, how the gear is shifted, the ISO 14 series of
+ * the spline (the light one is 46 over the teeth instead of 48), the friction of the flanks and the shocks of the
+ * driven machine (KA multiplies the torque the joint carries).
+ */
 export interface SplineConfig {
   power: number;
   rpm: number;
   hubL: number;
   mode: SplineMode;
+  series: 'light' | 'medium';
+  mu: number;
+  KA: number;
 }
 
-export const DEFAULT_CONFIG: SplineConfig = { power: POWER_KW, rpm: RPM, hubL: HUB_L, mode: 'idle' };
+export const DEFAULT_CONFIG: SplineConfig = { power: POWER_KW, rpm: RPM, hubL: HUB_L, mode: 'idle', series: 'medium', mu: MU_FLANK, KA: 1 };
 
 /** Everything the model needs for one configuration. */
 export function analyse(cfg: SplineConfig) {
-  const { N, d, D, B } = SPLINE;
+  const spline = straightSplineFor(SPLINE.d, cfg.series);
+  const { N, d, D, B } = spline;
+  const dm = (D + d) / 2;
   const T = torqueFromPower(cfg.power, cfg.rpm);
-  const p = splineBearingPressure(T, d, D, cfg.hubL, N, CHAMFER, SHARE);
+  /** The torque the joint must carry: the nominal one times the service factor. */
+  const Tpeak = cfg.KA * T;
+  const p = splineBearingPressure(Tpeak, d, D, cfg.hubL, N, CHAMFER, SHARE);
   const allow = P_ALLOW[cfg.mode];
   const S = allow.p / p;
   const key = parallelKeyFor(d);
   const playB = clearance('B');
   return {
     cfg,
+    spline,
+    dm,
+    /** Bearing height of a flank: (D − d)/2 less the two chamfers. */
+    h: (D - d) / 2 - 2 * CHAMFER,
     T,
+    Tpeak,
     /** Force on all the flanks together at the mean diameter, F = 2·T / dm (N), and on one bearing flank. */
-    Fm: (2000 * T) / DM,
-    Fflank: (2000 * T) / DM / (N * SHARE),
+    Fm: (2000 * Tpeak) / dm,
+    Fflank: (2000 * Tpeak) / dm / (N * SHARE),
     p,
     pAllow: allow.p,
     pRange: allow.range,
@@ -136,25 +155,28 @@ export function analyse(cfg: SplineConfig) {
     holds: S >= 1,
     /** Hub length the torque needs at the allowable pressure, and the torque the joint can take. */
     Lneeded: (cfg.hubL * p) / allow.p,
-    Tallow: (T * allow.p) / p,
+    /** The torque (as carried, with the shocks) at which the flanks reach the allowable pressure. */
+    Tallow: (Tpeak * allow.p) / p,
     /** Shear at the root of the teeth – tiny next to the pressure. */
-    tau: splineShearStress(T, d, D, B, cfg.hubL, N, SHARE),
+    tau: splineShearStress(Tpeak, d, D, B, cfg.hubL, N, SHARE),
     /** Torsion of the shaft at the minor diameter, τ = 16·T / (π·d³). */
-    tauShaft: (16 * T * 1000) / (Math.PI * d ** 3),
+    tauShaft: (16 * Tpeak * 1000) / (Math.PI * d ** 3),
     /** Force to shift the gear while it carries the torque. */
-    shiftForce: splineShiftForce(T, d, D, MU_FLANK),
+    shiftForce: splineShiftForce(Tpeak, d, D, cfg.mu),
     /** One parallel key of the same shaft and hub length, for comparison. */
     key,
-    keyP: keyBearingPressure(T, d, key.h, key.t1, cfg.hubL - key.b),
+    keyP: keyBearingPressure(Tpeak, d, key.h, key.t1, cfg.hubL - key.b),
     /** The gear mesh: tooth force at the pitch circle, its radial part, the output. */
     Ftooth: (2000 * T) / GEAR1.d,
     Fradial: ((2000 * T) / GEAR1.d) * Math.tan((GEAR1.alphaDeg * Math.PI) / 180),
+    /** Root stress of the loaded tooth of the sliding gear with the shocks, static: σF = KA·Ft·YF / (b·m), MPa. */
+    rootStress: (((2000 * Tpeak) / GEAR1.d) * Y_FORM) / (GEAR1.b * GEAR1.m),
     n2: (cfg.rpm * GEAR1.z) / GEAR2.z,
     T2: (T * GEAR2.z) / GEAR1.z,
     clearance: { d: clearance('d'), D: clearance('D'), B: playB },
     /** Turning play of the hub from the width clearance (rad) and what it adds to the backlash at the pitch circle (mm). */
-    play: { min: playB.min / 1000 / (DM / 2), max: playB.max / 1000 / (DM / 2) },
-    backlashAdd: { min: ((playB.min / 1000) * GEAR1.d) / DM, max: ((playB.max / 1000) * GEAR1.d) / DM },
+    play: { min: playB.min / 1000 / (dm / 2), max: playB.max / 1000 / (dm / 2) },
+    backlashAdd: { min: ((playB.min / 1000) * GEAR1.d) / dm, max: ((playB.max / 1000) * GEAR1.d) / dm },
   };
 }
 

@@ -155,3 +155,86 @@ describe('splined joint – the notebook and the lesson', () => {
     expect(splinedHub.preview).toBeDefined();
   });
 });
+
+describe('splined joint – the Model-tab tools', () => {
+  it('the flank forces carry the torque, and the mesh forces push the gear back', async () => {
+    const { COLORS, flankAngles, atPhi, turnAt } = await import('../src/mechanisms/splined-hub/forces');
+    const r = splinedHub.forces!.evaluate({ power: 11, KA: 1, load: 0 }, 0);
+    const flanks = r.arrows.filter((a) => a.group === 'gear' && a.color === COLORS.flank);
+    expect(flanks.length).toBe(SPLINE.N);
+    // The torque of the flank forces about the axis: Σ (r × F)·x̂ = T.
+    const T = flanks.reduce((t, a) => t + (a.at[1] * a.dir[2] - a.at[2] * a.dir[1]) * a.magnitude, 0) / 1000;
+    expect(T).toBeCloseTo(J0.T, 6);
+    // The leading flanks sit on the teeth of the shaft, and turn the gear the way the shaft goes.
+    for (const phi of flankAngles(J0)) {
+      const p = atPhi(0, DM / 2, phi);
+      expect(Math.hypot(p[1], p[2])).toBeCloseTo(DM / 2, 9);
+      expect(turnAt(phi)[1] * p[2] - turnAt(phi)[2] * p[1]).toBeLessThan(0);
+    }
+    expect(r.arrows.every((a) => Number.isFinite(a.magnitude) && a.magnitude > 0)).toBe(true);
+    expect(r.checks.every((c) => c.safety >= c.required)).toBe(true);
+    // Shifting under load: the fork pushes with μ·2T / dm, stopped with a few newtons.
+    const fork = (load: number) => splinedHub.forces!.evaluate({ power: 11, KA: 1, load }, 0).arrows.find((a) => a.group === 'fork' && a.color === COLORS.shift)!;
+    expect(fork(1).magnitude).toBeCloseTo(J0.shiftForce, 6);
+    expect(fork(0).magnitude).toBeLessThan(5);
+  });
+
+  it('the pressure along the hub: mean p, the peak at the drive end, the torque handed over', async () => {
+    const { jointFields, peakFactor } = await import('../src/mechanisms/splined-hub/stress');
+    const m = jointFields(J0);
+    const n = 2000;
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += m.pAt(m.zA + ((i + 0.5) * HUB_L) / n);
+    expect(sum / n).toBeCloseTo(J0.p, 3);
+    expect(m.pAt(m.zA)).toBeCloseTo(peakFactor(HUB_L, SPLINE.d) * J0.p, 9);
+    expect(m.torque(m.zA - 1)).toBeCloseTo(J0.T, 9);
+    expect(m.torque(m.zB)).toBeCloseTo(0, 9);
+    // A longer hub has a higher peak: the extra length carries less.
+    expect(peakFactor(90, SPLINE.d)).toBeGreaterThan(peakFactor(HUB_L, SPLINE.d));
+    const r = splinedHub.stress!.evaluate({ view: 2, power: 11, hubL: HUB_L }, 0, {});
+    const shaft = r.fields.find((f) => f.partId === 'shaft')!;
+    expect(shaft.stress([0, 20, Z.bearing])).toBeGreaterThan(shaft.stress([0, 20, 100]));
+    expect(r.checks.every((c) => c.safety >= c.required)).toBe(true);
+  });
+
+  it('the overload: the spline stops doing its job long before anything breaks', async () => {
+    const { failureTorques } = await import('../src/mechanisms/splined-hub/overload');
+    const f = failureTorques(J0);
+    expect(f.idle).toBeCloseTo(J0.Tallow, 6);
+    expect(f.idle).toBeLessThan(f.fixed);
+    expect(f.fixed).toBeLessThan(f.shaft);
+    expect(f.tooth).toBeLessThan(f.shaft);
+    expect(f.shaft).toBeLessThan(f.crush);
+  });
+
+  it('the lab: every preset works it out; under load and the short hub do not hold', () => {
+    const lab = splinedHub.lab!;
+    for (const p of lab.presets) {
+      const r = lab.evaluate(p.values);
+      expect(r.mechanism.parts.length).toBe(splinedHub.parts.length);
+      expect(r.values.every((v) => !/NaN|undefined|Infinity/.test(JSON.stringify(v)))).toBe(true);
+    }
+    const at = (i: number) => lab.evaluate(lab.presets[i].values).warnings;
+    expect(at(0)[0].level).toBe('ok');
+    expect(at(1).some((w) => w.level === 'error')).toBe(true);
+    expect(at(3).some((w) => w.level === 'warn' || w.level === 'error')).toBe(true);
+    expect(at(2)[0].level).toBe('ok');
+    // The light series has lower teeth: more pressure.
+    expect(analyse({ ...DEFAULT_CONFIG, series: 'light' }).p).toBeGreaterThan(J0.p);
+  });
+
+  it('the shifting: the gear goes out and back, the output stands in neutral, the teeth find the gaps', async () => {
+    const { STAGES, shiftAt } = await import('../src/mechanisms/splined-hub/motion');
+    expect(shiftAt(1)).toEqual({ speed: 1, out: 0, meshed: true });
+    expect(shiftAt((STAGES.stop + STAGES.out) / 2).speed).toBe(0);
+    const neutral = shiftAt((STAGES.spin + STAGES.spun) / 2);
+    expect(neutral).toEqual({ speed: 1, out: 1, meshed: false });
+    expect(splinedHub.motions![0].rates!((STAGES.spin + STAGES.spun) / 2).out).toBe(0);
+    expect(shiftAt(STAGES.end - 0.5)).toEqual({ speed: 1, out: 0, meshed: true });
+    // Shifting happens only with the shaft stopped.
+    for (let t = 0; t < STAGES.end; t += 0.05) {
+      const c = shiftAt(t);
+      if (c.out > 0 && c.out < 1) expect(c.speed).toBe(0);
+    }
+  });
+});

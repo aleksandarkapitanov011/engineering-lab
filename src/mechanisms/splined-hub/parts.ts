@@ -75,7 +75,8 @@ export function shaftProfile(): Pt[] {
 
 function shaft({ materials }: PartBuildContext): THREE.Object3D {
   const len = Z.splineEnd - Z.splineStart;
-  const spline = extrudeCentered(splineShape({ ...SPEC, length: len }, 0), len).translate(0, 0, (Z.splineStart + Z.splineEnd) / 2);
+  // Split every 8 mm along its length, so that the stress view can paint the hand-over of the torque along the hub.
+  const spline = extrudeCentered(splineShape({ ...SPEC, length: len }, 0), len, { steps: 14 }).translate(0, 0, (Z.splineStart + Z.splineEnd) / 2);
   return new THREE.Mesh(merge([revolve(shaftProfile(), 64, undefined, 4), creased(spline, 30)]), materials.steel());
 }
 

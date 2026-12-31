@@ -708,8 +708,29 @@ gear to neutral and back, starting again; the flanks painted by p / p_allowed as
 the hub length; the gear rocking in the play of B, ×20, beside one key), a lesson at three levels, 3 drawings (the
 assembly in section A–A with the neutral position dashed and section B–B of the spline at 2:1, the parts list; the
 gear with its splined bore, datum A on d, the symmetry and run-out, the gear and spline data; the calculation sheet
-with p against the hub length, the tolerance zones, the spline against one key and the tables). No Model-tab tools
-yet.
+with p against the hub length, the tolerance zones, the spline against one key and the tables).
+
+Model-tab tools (the entry is `mechanismFor(j)`; the configuration also carries the ISO 14 series, μ of the flanks
+and KA, which multiplies the torque the joint carries; the 3D model keeps its 8 × 42 × 48 and its 54 mm hub):
+
+- Lab (`lab.ts`): the power, the hub length 24 … 90, the way the hub sits (fixed / shifted stopped / under load),
+  the light or the medium series, μ 0.06 / 0.12 / 0.18 and KA, with seven presets. Under load the spline fails
+  (S 0.38), a 30 mm hub, the light series (49 MPa), KA 2 and 22 kW are over the 40 MPa allowed stopped.
+- Forces (`forces.ts`, still): on the gear the mesh force Ft / Fr and the eight flank forces of the shaft round the
+  bore (8 × 2.33 kN, their torque is T); on the shaft the same back, the motor couple and the mesh force handed
+  over; shifting: the force on the fork's boss, μ·2T / dm = 2.24 kN under load against a few newtons stopped, and
+  the friction of the flanks; on the mate the mesh force the other way.
+- Stresses (`stress.ts`): two pictures – the flanks painted by p against p allowed, with the pressure falling along
+  the hub from K·p at the drive end (K = 1 + 0.25·L / d, estimated: 1.32 for the model), and the strength – the
+  shaft twisted up to the hub and handing the torque over along it, bent over its bearing (σv 72 MPa on the ø40
+  journal), the loaded tooth of the gear (224 MPa). The spline of the shaft is split every 8 mm along its length so
+  that the paint follows the hand-over. The plot `curvesPlot` is shared from `common/study.ts`.
+- Overload (`overload.ts`): the flanks wear when shifted at 641 N·m and even fixed at 1604, a gear tooth breaks at
+  1653, the shaft yields at its bearing at 3270; the flanks would be crushed only at about 7160 N·m.
+- Motion `shift` (`motion.ts`): run, stop, the gear and the fork 40 mm out, the shaft running in neutral while the
+  output stands, stop, back in, start. Coming back the gear turns by less than half a pitch inside its body
+  (`rotation.z`) so that its teeth land in the mate's gaps, as chamfered teeth do; it is put back when the motion
+  stops.
 
 ## Superbike – `superbike/`
 
