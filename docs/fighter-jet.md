@@ -48,7 +48,7 @@ Left and right sit in one mesh but are separate bodies, so they can be cut apart
 | Motion: gear change | Landing gear up and down, with doors and locks |
 | Motion: steering | Controls: stabilisers, ailerons, rudders, flaps; nose wheel |
 | – | Nozzles opening for afterburner; canopy; intake doors |
-| Forces: accelerating, drive, braking, cornering | Take-off, climb, turn with load factor, landing |
+| Forces: accelerating, drive, braking, cornering | Take-off, climb, turn with load factor, landing (stage 7) |
 | FEM: 12 parts | 12 parts (stage 8) |
 | Heat: 6 cases | 6 cases (stage 9) |
 | CFD: 50–300 km/h | Air round the jet at take-off and landing speeds (stage 10) |
@@ -106,7 +106,7 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
 - [ ] **Pull request**: all four tabs complete, both languages, offline, checked for collisions
 
 ### 7. Forces – M
-- [ ] Take-off, climb, turn, landing: arrows on the jet, values and checks
+- [x] Take-off, climb, turn, landing: arrows on the jet, values and checks
 
 ### 8. FEM – XL
 - [ ] Wing spar, wing attachment lug, stabiliser shaft, main leg, torque link, wheel axle, actuator rod, fan blade,
@@ -412,6 +412,22 @@ Six A3 sheets, `EL-FJ-000` to `005`: drives and hydraulics, general view, engine
 - **Measured on the model:** span, sweep of 42°, the servo's rod, radii of the blades.
 - **On a phone** the box of a formula holds about 28 characters in a line; a longer one is broken with `<br>`. Texts are made once
   for both languages, so numbers in them come from `n` or `toFixed`, never from `fmt`, which follows the language of the moment.
+
+## The forces (`forces.ts`)
+
+Four situations, one at a time: take-off run, climb, level turn, run after touch-down. Seven inputs; the engines' speed comes from
+the model's slider. The physics is the notebook's (`physics.ts`, `notebook/aero.ts`).
+
+- **Calculated.** Wheel loads from the moments about the main wheels; the steepest climb at a steady speed; bank, radius and drag of the turn;
+  deceleration by air, parachute and wheels. A test adds up the arrows of each situation: they cancel.
+- **Assumed.** Thrust as on the bench less 8% for the intakes, at any speed; centre of gravity 431 mm ahead of the main axle and 1.9 m
+  above the runway, at landing 335 mm ahead (the legs' 90% of `landing.ts`); lift while rolling acts at the centre of gravity;
+  0.7 grip of a braked tyre; idle thrust at landing left out.
+- **Simplified.** In the air the stabilisers balance the moments and are not shown. In the turn the thrust lies along the path. The
+  friction of the rolling wheels (about 3 kN) is given as a value, not as an arrow.
+- **The model stands level** with its wheels down, since the panel shows it at rest: in the air the arrows are drawn in the jet's own axes, so
+  the weight leans, and the landing gear fades.
+- **Places of the arrows.** The drag is drawn above the back, clear of the others, though it is worked out at the height of the centre of gravity.
 
 ## Risks
 
