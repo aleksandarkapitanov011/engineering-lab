@@ -548,9 +548,16 @@ the pulley, 40 m/s belt speed, 1364 N of pressure under each rotor; the bearing 
   with its profile, the calculation sheet with boost and power against the engine speed).
 - `tests/roots-blower.test.ts` measures the surface gap of every pair of parts whose boxes meet, at five angles; the
   pairs that touch on purpose are listed there. 56 meshes, under 120 000 triangles.
+- **Tools.** `strength.ts` holds the shared model: beams for the shafts and rotors, a disc for the speed, ISO 6336 for the
+  tooth, DIN 743 for the shoulder. Analytical fields, not finite elements. Assumed: 42CrMo4 at Re 750, σbW 500, the belt jumping at
+  2400 N, 80 MPa allowed in the rotors, 110 °C hot rotors in a casing at 50 °C.
+  - `stress.ts`: the input shaft 20 MPa of 120 at its front bearing; the parts are sized for the bearings and the gap, not for strength.
+  - `overload.ts`: torque at the pulley: knock at 26, the belt jumps at 110, the balls dent at 140 N·m; shaft, teeth and pins far above.
+  - `fatigue.ts`: ISO 281 lives of three bearings against the belt tension, and the shoulder of the input shaft.
+  - `mounting.ts`: the timing gear turned (the gap closes by 45 mm · angle, the rotors touch at 0.25°; shown 20 × larger), the
+    belt tension, the end gap against the growth of the hot rotors. `measure.ts`: the bearing seat ø25 k5.
 
-Stress, mounting, measuring, overload and fatigue tools come later, as with the other models. A bypass valve is
-explained but not drawn: it sits in the manifold.
+A bypass valve is explained but not drawn: it sits in the manifold.
 
 ## Turbocharger – `turbocharger/` (Learn basics → Car parts)
 
@@ -583,7 +590,7 @@ wheel, 84 % more air; full boost from 2350 min⁻¹. Without the valve there is 
 - 6 theory pages drawn with the model itself, a lesson at three levels, 3 drawings (section 1:1 with the parts list, the shaft and the
   wheels 2:1, the calculation sheet with three turbine housings).
 - **Tools.** `strength.ts` holds the shared model: the wheels as spinning discs with blades hanging on them
-  (`core/engineering/discs.ts`), the clamp of the nut, the burst speed. The fields are analytical, not finite elements; thermal
+  (`core/engineering/discs.ts`, imported by its own path so that the finished models need no new bake), the clamp of the nut, the burst speed. The fields are analytical, not finite elements; thermal
   stresses are left out. Assumed: the materials at their temperatures (aluminium Re 330, nickel alloy Re 700 at 750 °C), a burst at
   85 % of Rm, friction 0.12, the endurance limits, a wheel balanced 0.002 mm off its axis.
   - `stress.ts`: both wheels and the shaft: 169 MPa at the bore, 224 MPa at the feet of the turbine blades.
