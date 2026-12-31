@@ -53,6 +53,8 @@ const LOOKS = {
   // 1000 volts in orange.
   voltage: [{ color: '#d9691a', metalness: 0, roughness: 0.5 }, FINISHES.plastic],
   wire: [{ color: '#202226', metalness: 0, roughness: 0.7 }, { ...OWN.braid, weave: 0.9 }],
+  /** Bare wires of a loom: their colours come with the casting (scripts/formula-engine/wiring.mjs). */
+  strand: [{ color: '#ffffff', metalness: 0, roughness: 0.48 }, null],
   label: [{ color: '#d3b53a', metalness: 0, roughness: 0.6 }, null],
   paper: [{ color: '#c9b78a', metalness: 0, roughness: 0.9 }, null],
 } satisfies Record<string, [THREE.MeshPhysicalMaterialParameters, Finish | null]>;

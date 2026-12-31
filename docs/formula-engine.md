@@ -12,10 +12,10 @@ ports, water jackets, oil drillings and hollow shafts are really there and a sec
 | File | What it holds |
 |---|---|
 | `params.ts` | every dimension and how the crank, valves, followers and gears move; no three.js, the scripts read it too |
-| `scripts/formula-engine/{kit,heat,bottom,top,air,outside,pieces}.mjs` | the pieces: tools; colours of the heat; block and crank; heads and valve gear; intake, turbocharger and exhaust; drives, pumps and pipes; the list |
+| `scripts/formula-engine/{kit,heat,bottom,top,air,outside,wiring,pieces}.mjs` | the pieces: tools; colours of the heat; block and crank; heads and valve gear; intake, turbocharger and exhaust; drives, pumps and pipes; looms and plugs; the list |
 | `glb.ts`, `looks.ts` | the castings and their metals |
 | `build.ts` | bodies, gear links, the poses of pistons, rods, valves, followers and pump plungers |
-| `parts.ts`, `assembly.ts` | 118 parts with their texts; 88 steps (block, crankshaft and the whole left bank stand ready) |
+| `parts.ts`, `assembly.ts` | 119 parts with their texts; 89 steps (block, crankshaft and the whole left bank stand ready) |
 | `motion.ts` | the four strokes with coloured gas, the throttles, the wastegates |
 | `physics.ts` | fuel limit, power, torque, intake pressure |
 | `drawing.ts`, `drawings/`, `outlines.json` | five sheets; the sections are cut from the solids |
@@ -41,9 +41,9 @@ clockwise. The right bank is cylinders 1–3, the left one 4–6, 20 mm further 
 
 | | Engine alone | In the car |
 |---|---|---|
-| Triangles | 746,000 on screen | 65,000 with the tank bay |
-| File | 2.45 MB (`formula-engine.pack`) | part of `formula-car.pack` |
-| Draw calls | 250 | one for each metal |
+| Triangles | 809,000 on screen | 70,000 with the tank bay |
+| File | 2.72 MB (`formula-engine.pack`) | part of `formula-car.pack` |
+| Draw calls | 263 | one for each metal |
 
 `shell-engine.mjs` keeps only the pieces one sees, lets the surface leave the true one by at most 0.7 mm and drops every
 face that no ray from outside reaches.
@@ -58,6 +58,15 @@ face that no ray from outside reaches.
   The colours are drawn by eye [A], not calculated from temperatures.
 - `soft` rounds the outer edge of a case, `ridge` draws a rib with sloping sides, `vband`, `hoseEnd`, `clip` and `bead` make
   clamps, fittings, hose clips and welds. The weight sits in pipes and fittings: count the facets there first.
+
+## Wiring
+
+`wiring.mjs` lays every cable as a line through points and dresses it: `sleeve` (braided loom), `twisted` (bare wires round
+each other; on a longer way only the last 19 mm are bare), `joint` and `tip` (shrunk rubber), `small` and `round` (plugs),
+`label`, `tie`. A driver box for each bank stands on the lid of the plenum [A]; from it go the looms to the coils and
+injectors, to the back, to the front and two to the plugs of the car. The rings of the round plugs and the single wires are
+one casting with colours in its corners. The colours only tell the plugs apart: they follow no standard. `lines()` gives
+every line with its radius, for a check of the room round it before the pieces are cast.
 
 ## Figures and where they come from
 

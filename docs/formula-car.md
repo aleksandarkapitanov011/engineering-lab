@@ -58,8 +58,8 @@ and in the extreme poses.
 
 | | Source | In the app |
 |---|---|---|
-| Triangles | 2,169,985 | 297,000 on screen: 145,000 bodywork, 88,000 wheels, drums and suspension, 65,000 engine and tank bay |
-| File | 62.9 MB | 1.17 MB (`formula-car.pack`, what a phone downloads) |
+| Triangles | 2,169,985 | 302,000 on screen: 145,000 bodywork, 88,000 wheels, drums and suspension, 70,000 engine and tank bay |
+| File | 62.9 MB | 1.22 MB (`formula-car.pack`, what a phone downloads) |
 | Draw calls | 112 | 169 for the whole view |
 
 The mean shift of the surface against the source is 0.1 mm on the shell and at most 0.2 mm on any part; the largest is
