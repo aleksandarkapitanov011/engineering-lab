@@ -54,7 +54,7 @@ Left and right sit in one mesh but are separate bodies, so they can be cut apart
 | CFD: 50–300 km/h | Air round the jet at take-off and landing speeds (stage 10) |
 | Assembly: 36 steps, tools, stars | 46 steps, 22 questions about how it is done, two parts that can be forgotten |
 | 6 drawings | 6 drawings (stage 5) |
-| Theory: 23 pages, quiz of 11 | 23 pages, quiz of 12 or more (stage 6) |
+| Theory: 23 pages, quiz of 11 | 24 pages, quiz of 20 (stage 6) |
 | Loading tips, cover, preview, credit, offline | The same |
 
 ## Stages
@@ -97,12 +97,12 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
       wing with flap and actuator – with notes, tolerances and parts lists
 
 ### 6. Theory and quiz – XL
-- [ ] Flight: lift; drag and the polar; stall; stability and centre of gravity; controls; turn and load factor;
+- [x] Flight: lift; drag and the polar; stall; stability and centre of gravity; controls; turn and load factor;
       take-off; landing; vortices of the leading-edge extension; swept wing and Mach number; shock waves
-- [ ] Engine: how a jet pushes; the gas cycle; compressor; surge; combustion; turbine and its cooling; bypass;
+- [x] Engine: how a jet pushes; the gas cycle; compressor; surge; combustion; turbine and its cooling; bypass;
       afterburner; nozzle; supersonic intake
-- [ ] Systems: hydraulics; landing gear strut
-- [ ] Quiz with explanations
+- [x] Systems: hydraulics; landing gear strut
+- [x] Quiz with explanations
 - [ ] **Pull request**: all four tabs complete, both languages, offline, checked for collisions
 
 ### 7. Forces – M
@@ -390,6 +390,28 @@ Six A3 sheets, `EL-FJ-000` to `005`: drives and hydraulics, general view, engine
   was measured on the model (`FLAP_LINE`): measure it again if the skin is cut differently.
 - **Hydraulics.** The diagram has the nose leg on the right circuit. In the 3D model its return pipe goes to the left one.
 - **Shared.** `sheet.ts` makes an assembly sheet from views, items and requirements; a row is a part of the model or a piece described on the sheet.
+
+## The notebook (`theory.ts`, `notebook/`, `quiz.ts`)
+
+24 pages: 12 on flight, 10 on the engine, hydraulics and the landing gear strut. 20 questions with explanations.
+
+| File | What it holds |
+|---|---|
+| `aero.ts`, `gas.ts`, `oil.ts` | the physics; no number on a page is typed by hand if it can be worked out there |
+| `flight.ts`, `engine.ts` | the pages: texts, formula, notes |
+| `flightFigs.ts`, `forcesFig.ts`, `engineFigs.ts`, `kit.ts` | the moving figures; nine show the 3D model, the others are drawn |
+| `page.ts` | a page's form, the decimal comma in Bulgarian, the numbers of the figures |
+
+- **Calculated.** Drag and its least value, slowest speeds, turns, take-off and landing runs (step by step), who takes the energy
+  after touch-down, shocks and what the ramps save, throat and speed of the jet, the pull on a turbine blade, the use of the jet.
+- **Assumed**, usual for the class: how the lift grows with the angle (Polhamus' formula with rounded factors), the stall at 26°
+  and at 16° without the vortices, 0.3 more lift from flaps and slats, the margin of 5% of the chord, the inertia, the limit n = 9, the drag with
+  the gear down, the parachute (c·S = 9 m²), friction of the tyres 0.025 and 0.3, the surge line 25% above the working line, metal at 980 °C and
+  melting at 1300 °C, a blade of 100 g, ramps of 7° + 8° at M 2, a 60 mm piston at 21 MPa.
+- **Drawn, not calculated:** the air round the wing, how the lift falls after the stall, the path of the vortices, the flame.
+- **Measured on the model:** span, sweep of 42°, the servo's rod, radii of the blades.
+- **On a phone** the box of a formula holds about 28 characters in a line; a longer one is broken with `<br>`. Texts are made once
+  for both languages, so numbers in them come from `n` or `toFixed`, never from `fmt`, which follows the language of the moment.
 
 ## Risks
 

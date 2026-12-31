@@ -1,13 +1,14 @@
-/** Animated figures of the fighter jet's notebook, on the real model with the landing gear left out. */
+/** The first figure of the notebook: the four forces on the model, with the landing gear left out. */
 import * as THREE from 'three';
-import type { IllustrationHandle } from '../../core/types';
-import { fmt, lt } from '../../i18n';
-import { MechanismScene } from '../../three/mechanismScene';
-import { label } from '../../ui/illus';
-import { figure3d, overlayArrow } from '../../ui/illus3d';
-import { fighterJet } from './index';
-import { S } from './params';
-import { WEIGHT, level } from './physics';
+import type { IllustrationHandle } from '../../../core/types';
+import { fmt, lt } from '../../../i18n';
+import { MechanismScene } from '../../../three/mechanismScene';
+import { label } from '../../../ui/illus';
+import { figure3d, overlayArrow } from '../../../ui/illus3d';
+import { fighterJet } from '../index';
+import { S } from '../params';
+import { WEIGHT, level } from '../physics';
+import { angleFor } from './aero';
 
 const T = (bg: string, en: string): string => lt({ bg, en });
 const GEAR = /^(nose(Leg|Wheels|Doors|Bay)|main(Leg|Door)|wheel|bay|lights)/;
@@ -51,8 +52,7 @@ export function forcesFig(host: HTMLElement): IllustrationHandle {
     return (t) => {
       const v = 600 - 300 * Math.cos((2 * Math.PI * t) / 14);
       const f = level(v);
-      // Slender wing with leading-edge extensions: about 0.055 of c_L per degree.
-      const angle = f.cl / 0.055;
+      const angle = angleFor(f.cl);
       jet.rotation.z = THREE.MathUtils.degToRad(angle);
       jet.updateMatrixWorld(true);
       const [x, y] = c.project(cg);
@@ -67,7 +67,7 @@ export function forcesFig(host: HTMLElement): IllustrationHandle {
       put(words.weight, x + 8, y + up + 16, `${T('тежест', 'weight')} ${kN(WEIGHT)}`);
       put(words.thrust, 394, y + 22, `${T('тяга', 'thrust')} ${kN(f.drag)}`);
       put(words.drag, 6, y + 22, `${T('съпротивление', 'drag')} ${kN(f.drag)}`);
-      speed.textContent = `v = ${fmt(Math.round(v / 10) * 10)} km/h   c_L = ${fmt(f.cl, 2)}   α ≈ ${fmt(angle)}°`;
+      speed.textContent = `v = ${fmt(Math.round(v / 10) * 10)} km/h · c_L = ${fmt(f.cl, 2)} · α ≈ ${fmt(angle)}°`;
     };
   });
 }
