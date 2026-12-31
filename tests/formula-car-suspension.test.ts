@@ -6,10 +6,12 @@ import * as THREE from 'three';
 import '../src/mechanisms';
 import { getMechanism } from '../src/core/registry';
 import { readPack } from '../src/three/partsPack';
-import { LOCK, motions, travelAt } from '../src/mechanisms/formula-car/motion';
+import { DIVE, LOCK, motions, travelAt } from '../src/mechanisms/formula-car/motion';
+import { BRAKES, GAP, poseBrakes } from '../src/mechanisms/formula-car/brakes';
 import { AXLES, S, type Axle } from '../src/mechanisms/formula-car/params';
 import { POINTS, RACK, TRAVEL, corner, wheelRate } from '../src/mechanisms/formula-car/suspension';
 import { poseSuspension, type CarPose } from '../src/mechanisms/formula-car/suspensionParts';
+import { MeshBVH } from 'three-mesh-bvh';
 import { audit, setUnit } from '../scripts/collision-audit';
 
 const v = (p: number[]): THREE.Vector3 => new THREE.Vector3(...(p as [number, number, number]));
@@ -85,11 +87,11 @@ beforeAll(async () => {
 });
 
 /** What is sunk into what carries it, as in the source: the arms and the pylons, and panels at their seams. */
-const MOVING = /Arm|Pushrod|Rod|Link|Rocker|Heave|RollBar|Mounts|steering|Upright|Hub|Drum|Ducts|gearCase|Shaft|shaft|Wheel/;
+const MOVING = /Arm|Pushrod|Rod|Link|Rocker|Heave|RollBar|Mounts|steering|Upright|Hub|Drum|Ducts|Disc|Caliper|Pads|Hose|brake|Brake|masterCylinders|gearCase|Shaft|shaft|Wheel/;
 const HELD = [/^(chassis|engineCover|crashBox|tray|gearCase)\|(front|rear)(Upper|Lower)Arm[RL]$/];
 
 /** The car's parts in a pose: ids of the pairs that run through each other. */
-function clashes(pose: CarPose): string[] {
+function clashes(pose: CarPose, brake = 0): string[] {
   const root = new THREE.Group();
   const bodies = new Map(
     car.kinematics.bodies.map((b) => {
@@ -118,10 +120,24 @@ function clashes(pose: CarPose): string[] {
     for (const id of r.bodies ?? []) g.add(bodies.get(id)!);
   }
   poseSuspension(pose, (id) => built.get(id), (id) => rigs.get(id));
+  poseBrakes(brake, (id) => built.get(id));
   root.updateMatrixWorld(true);
   return audit({ root, parts } as never)
     .map((c) => [c.a, c.b].sort((a, b) => Number(MOVING.test(a) && !/gearCase/.test(a)) - Number(MOVING.test(b) && !/gearCase/.test(b))).join('|'))
     .filter((pair) => MOVING.test(pair) && !HELD.some((h) => h.test(pair)));
+}
+
+/** The corners of all triangles of an object, mm. */
+function corners(o: THREE.Object3D): THREE.Vector3[] {
+  o.updateWorldMatrix(true, true);
+  const out: THREE.Vector3[] = [];
+  o.traverse((q) => {
+    const m = q as THREE.Mesh;
+    if (!m.isMesh) return;
+    const at = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry).getAttribute('position');
+    for (let i = 0; i < at.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).divideScalar(S));
+  });
+  return out;
 }
 
 const zero = { R: 0, L: 0 };
@@ -138,6 +154,49 @@ describe('the suspension as it is shown runs through nothing', () => {
     ['steered to the left', { ...REST, rack: -RACK }],
   ])('%s', (_, pose) => {
     expect(clashes(pose)).toEqual([]);
+  });
+
+  it('with the brake on and the nose down', () => {
+    expect(clashes({ front: all(DIVE.front), rear: all(DIVE.rear), rack: 0 }, 1)).toEqual([]);
+  });
+
+  it('closes the pads on the disc, and lets them go', () => {
+    const part = (id: string): THREE.Object3D => built.get(id)!;
+    const built = new Map([...pack].map(([id, o]) => [id, o.clone(true)]));
+    for (const [k, play] of [[0, GAP], [1, 0]] as const) {
+      poseBrakes(k, part);
+      for (const axle of ['front', 'rear'] as Axle[])
+        for (const side of ['R', 'L'] as const)
+          for (const [name, out] of [['in', -1], ['out', 1]] as const) {
+            const pad = new THREE.Box3().setFromObject(part(`${axle}Pads${side}`).getObjectByName(name)!, true);
+            const b = BRAKES[axle];
+            // Distance from the middle of the disc to the near side of the pad, on either side of the car.
+            const near = Math.min(...[pad.min.z, pad.max.z].map((z) => Math.abs(Math.abs(z / S) - b.z)));
+            expect(near - b.t / 2, `${axle} ${side} ${name}`).toBeCloseTo(play, 0);
+            expect(Math.sign(Math.abs(pad.min.z / S) - b.z)).toBe(out);
+          }
+    }
+  });
+
+  it.each<[string, CarPose]>([
+    ['at rest', REST],
+    ['with the wheels up', { front: all(TRAVEL.up), rear: all(TRAVEL.up), rack: 0 }],
+    ['with the wheels down', { front: all(-TRAVEL.down), rear: all(-TRAVEL.down), rack: 0 }],
+    ['steered', { ...REST, rack: RACK }],
+  ])('keeps the brake hoses joined to wishbone and caliper %s', (_, pose) => {
+    const rigs = new Map(motions[0].rigs.map((r) => [r.id, new THREE.Group()]));
+    const built = new Map([...pack].map(([id, o]) => [id, o.clone(true)]));
+    poseSuspension(pose, (id) => built.get(id), (id) => rigs.get(id));
+    for (const axle of ['front', 'rear'] as Axle[])
+      for (const side of ['R', 'L'] as const) {
+        const rig = rigs.get(axle + side)!;
+        rig.add(built.get(`${axle}Caliper${side}`)!);
+        const hose = corners(built.get(`${axle}BrakeHose${side}`)!);
+        for (const id of [`${axle}Caliper${side}`, `${axle}UpperArm${side}`]) {
+          const tree = new MeshBVH(new THREE.BufferGeometry().setFromPoints(corners(built.get(id)!)));
+          expect(Math.min(...hose.map((p) => tree.closestPointToPoint(p)!.distance)), `${id} ${side}`).toBeLessThan(1);
+        }
+      }
   });
 
   it('has a hub in the middle of every wheel', () => {

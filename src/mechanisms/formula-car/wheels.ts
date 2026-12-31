@@ -9,6 +9,7 @@ import { creased, merge, revolve, weld } from '../../three/geom';
 import { look, type Look } from './glb';
 import { AXLES, RIM, R_TYRE, S, WHEELS, type Axle, type Side } from './params';
 import { POINTS } from './suspension';
+import { hoseHole } from './brakes';
 import { mirrored } from './suspensionParts';
 
 type P = [r: number, z: number];
@@ -94,18 +95,21 @@ function nut(axle: Axle): THREE.BufferGeometry {
 }
 
 /** The drum's ends, from the car's middle plane: it takes up the brake duct inside and stops short of the wheel's panel. */
-const DRUM: Record<Axle, [number, number]> = { front: [597, 690], rear: [500, 690] };
+const DRUM: Record<Axle, [number, number]> = { front: [597, 764], rear: [500, 706] };
+/** Where the outer face begins at the hub: further in than the drum's end, because the wheel's panel lies over it like a cone. */
+const FACE: Record<Axle, number> = { front: 719, rear: 706 };
 export const R_DRUM = 212;
 /** Radii of the holes towards the car: for the drive shaft and the joints of the arms. */
-const HOLE = { hub: 43, joint: 18 };
+const HOLE = { hub: 60, shaft: 43, joint: 18 };
 /** Round the brake: closed but for the drive shaft and the joints; it stands still while the wheel turns. */
 function drum(axle: Axle): THREE.BufferGeometry {
   const [z0, z1] = DRUM[axle];
-  const shell = turn([[R_DRUM - 9, z0], [R_DRUM - 8, z0], [R_DRUM, z0 + 8], [R_DRUM, z1 - 8], [R_DRUM - 8, z1], [HOLE.hub, z1], [HOLE.hub, z1 - 3], [R_DRUM - 10, z1 - 3], [R_DRUM - 3, z1 - 10], [R_DRUM - 3, z0 + 10], [R_DRUM - 9, z0 + 3]], 40);
+  const f = FACE[axle];
+  const shell = turn([[R_DRUM - 9, z0], [R_DRUM - 8, z0], [R_DRUM, z0 + 8], [R_DRUM, z1 - 8], [R_DRUM - 8, z1], [106, z1], [68, f], [HOLE.hub, f], [HOLE.hub, f - 3], [69, f - 3], [107, z1 - 3], [R_DRUM - 10, z1 - 3], [R_DRUM - 3, z1 - 10], [R_DRUM - 3, z0 + 10], [R_DRUM - 9, z0 + 3]], 40);
   const { upperBall, lowerBall, rod, push } = POINTS[axle];
   const face = new THREE.Shape().absarc(0, 0, R_DRUM - 8.5, 0, 2 * Math.PI, false);
   const hole = (x: number, y: number, r: number): void => void face.holes.push(new THREE.Path().absarc(x, y, r, 0, 2 * Math.PI, true) as THREE.Path);
-  if (axle === 'rear') hole(0, 0, HOLE.hub); // the drive shaft
+  if (axle === 'rear') hole(0, 0, HOLE.shaft); // the drive shaft
   hole(upperBall[0] - AXLES[axle].x, upperBall[1] - R_TYRE, HOLE.joint);
   if (axle === 'front') {
     // The lower arm and the pushrod end side by side: one long hole.
@@ -114,6 +118,8 @@ function drum(axle: Axle): THREE.BufferGeometry {
     face.holes.push(new THREE.Path().absarc(a.x, a.y, 17, across - Math.PI / 2, across - (3 * Math.PI) / 2, true).absarc(b.x, b.y, 17, across + Math.PI / 2, across - Math.PI / 2, true) as THREE.Path);
   } else for (const [x, y] of [lowerBall, push[1]]) hole(x - AXLES[axle].x, y - R_TYRE, HOLE.joint);
   hole(rod[1][0] - AXLES[axle].x, rod[1][1] - R_TYRE, 13);
+  const [hx, hy, hr] = hoseHole(axle);
+  hole(hx - AXLES[axle].x, hy - R_TYRE, hr);
   return merge([shell, new THREE.ExtrudeGeometry(face, { depth: 3, bevelEnabled: false, curveSegments: 20 }).translate(0, 0, z0)]);
 }
 

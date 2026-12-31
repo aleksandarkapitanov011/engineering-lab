@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import type { IllustrationHandle } from '../../core/types';
 import { fmt, lt } from '../../i18n';
 import { MechanismScene } from '../../three/mechanismScene';
-import { label } from '../../ui/illus';
+import { animated, label, makeRoot, svg } from '../../ui/illus';
 import { figure3d, overlayArrow } from '../../ui/illus3d';
 import { formulaCar } from './index';
-import { motions, rackAt } from './motion';
+import { STOP, motions, pressAt, rackAt, speedAt } from './motion';
 import { S } from './params';
-import { WEIGHT, downforce, sideways } from './physics';
+import { WEIGHT, braking, downforce, sideways } from './physics';
 import { corner } from './suspension';
 import { poseSuspension, type CarPose } from './suspensionParts';
 
@@ -97,3 +97,68 @@ export const steerFig = (host: HTMLElement): IllustrationHandle =>
     const angle = (corner('front', 0, rack).steer * 180) / Math.PI;
     return { car: { front: still, rear: still, rack }, words: `${T('рейка', 'rack')} ${fmt(Math.abs(rack))} mm · ${T('колело', 'wheel')} ${fmt(Math.abs(angle), 1)}°` };
   });
+
+/** The right front brake through a stop, with speed, deceleration and pressure. */
+export const brakeFig = (host: HTMLElement): IllustrationHandle =>
+  figure3d(host, (c) => {
+    const motion = motions.find((m) => m.id === 'brake')!;
+    const scene = MechanismScene.light(formulaCar, ['Disc', 'Caliper', 'Pads', 'BrakeHose', 'Upright', 'Hub', 'UpperArm', 'LowerArm'].map((n) => `front${n}R`));
+    let now = 0;
+    scene.playMotion({ ...motion, id: 'figure', pose: (_, rig, part) => motion.pose(now, rig, part) });
+    scene.update(0);
+    scene.addTo(c.scene);
+    c.view({ x: 1450 * S, y: 372 * S, z: 660 * S }, { x: -0.6, y: 0.4, z: 1 }, 245 * S);
+    const words = label(c.overlay, 14, 22, '', { size: 13, weight: 700, color: 'var(--nb-red)', anchor: 'start' });
+    words.setAttribute('paint-order', 'stroke');
+    words.setAttribute('stroke', '#fffdf6');
+    words.setAttribute('stroke-width', '3.5');
+    return (t) => {
+      now = t % motion.duration!;
+      scene.update(0);
+      const v = STOP.from * speedAt(now);
+      const k = pressAt(now);
+      const b = braking(v);
+      const speed = `v = ${fmt(Math.round(v / 10) * 10)} km/h`;
+      words.textContent = k > 0.5 ? `${speed} · ${fmt(b.g, 1)} g · ${T('отпред', 'front')} ${fmt(Math.round(b.bar.front))} bar` : speed;
+    };
+  });
+
+/** Who slows the rear wheels at each speed: the electric machine below, the discs above it. */
+export function shareFig(host: HTMLElement): IllustrationHandle {
+  const root = makeRoot(host);
+  const [x0, x1, y0, y1] = [52, 384, 246, 34];
+  const [v0, v1, top] = [50, 300, 3000];
+  const x = (v: number): number => x0 + ((v - v0) / (v1 - v0)) * (x1 - x0);
+  const y = (m: number): number => y0 - (m / top) * (y0 - y1);
+  const speeds = Array.from({ length: 101 }, (_, i) => v0 + (i / 100) * (v1 - v0));
+  const curve = (f: (v: number) => number): string => speeds.map((v) => `${x(v).toFixed(1)} ${y(f(v)).toFixed(1)}`).join('L');
+  const need = (v: number): number => braking(v).torque.rear;
+  const machine = (v: number): number => braking(v).machine;
+  const back = [...speeds].reverse().map((v) => `${x(v).toFixed(1)} ${y(machine(v)).toFixed(1)}`).join('L');
+  svg('path', { d: `M${x0} ${y0}L${curve(machine)}L${x1} ${y0}Z`, fill: '#3c78c8', opacity: 0.28 }, root);
+  svg('path', { d: `M${curve(need)}L${back}Z`, fill: '#d9662b', opacity: 0.26 }, root);
+  for (const [f, stroke] of [[need, '#c4501c'], [machine, '#3c78c8']] as const) svg('path', { d: `M${curve(f)}`, fill: 'none', stroke, 'stroke-width': 2.4 }, root);
+  svg('path', { d: `M${x0} ${y1 - 8}V${y0}H${x1 + 6}`, fill: 'none', stroke: 'var(--text)', 'stroke-width': 1.4 }, root);
+  for (const v of [50, 100, 150, 200, 250, 300]) {
+    svg('path', { d: `M${x(v)} ${y0}v4`, stroke: 'var(--text)' }, root);
+    label(root, x(v), y0 + 17, `${v}`, { size: 12 });
+  }
+  for (const m of [1000, 2000, 3000]) {
+    svg('path', { d: `M${x0} ${y(m)}h-4`, stroke: 'var(--text)' }, root);
+    label(root, x0 - 7, y(m) + 4, fmt(m), { size: 12, anchor: 'end' });
+  }
+  label(root, x1, y0 + 34, T('скорост, km/h', 'speed, km/h'), { size: 12, anchor: 'end' });
+  label(root, x0 - 40, y1 - 16, T('момент, N·m', 'torque, N·m'), { size: 12, anchor: 'start' });
+  label(root, x(232), y(1230), T('дискове', 'discs'), { size: 14, weight: 700, color: '#a8400f' });
+  label(root, x(150), y(500), T('електрическа машина', 'electric machine'), { size: 14, weight: 700, color: '#285fa8' });
+  const bar = svg('path', { stroke: 'var(--nb-red)', 'stroke-width': 1.6, 'stroke-dasharray': '4 3' }, root);
+  const words = label(root, x0 + 12, y1 - 1, '', { size: 13, weight: 700, color: 'var(--nb-red)', anchor: 'start' });
+  return animated(root, (t) => {
+    // Down from the highest speed, a short rest, again.
+    const k = Math.min(1, (t % 7) / 5.5);
+    const v = v1 - (v1 - v0 - 20) * k;
+    const b = braking(v);
+    bar.setAttribute('d', `M${x(v).toFixed(1)} ${y0}V${y(b.torque.rear).toFixed(1)}`);
+    words.textContent = `${fmt(Math.round(v / 10) * 10)} km/h: ${T('машината дава', 'the machine gives')} ${fmt(Math.round((100 * b.machine) / b.torque.rear))}%`;
+  });
+}

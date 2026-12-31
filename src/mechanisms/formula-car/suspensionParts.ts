@@ -10,15 +10,16 @@ import { bodywork, look, type Look } from './glb';
 import { AXLES, R_TYRE, S, WHEELS, type Axle, type Side } from './params';
 import { PINS } from './wheels';
 import { BAR, POINTS, carry, corner, type Corner } from './suspension';
+import { BRAKES, lugs, poseHose } from './brakes';
 
-type P3 = [number, number, number];
-type Geo = THREE.BufferGeometry;
-const v = (p: P3 | number[]): THREE.Vector3 => new THREE.Vector3(...(p as P3));
+export type P3 = [number, number, number];
+export type Geo = THREE.BufferGeometry;
+export const v = (p: P3 | number[]): THREE.Vector3 => new THREE.Vector3(...(p as P3));
 
 /* ------------------------------------------------------------------ shapes */
 
 /** A round rod from a to b; `flat`: thinner upwards, like the arms. */
-function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 12, flat = 1): Geo {
+export function rod(a: THREE.Vector3, b: THREE.Vector3, r: number, seg = 12, flat = 1): Geo {
   const g = new THREE.CylinderGeometry(r, r, a.distanceTo(b), seg).rotateX(Math.PI / 2).scale(1, flat, 1);
   return g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), b.clone().sub(a).normalize())).translate(...a.clone().add(b).multiplyScalar(0.5).toArray());
 }
@@ -29,7 +30,7 @@ const between = (a: P3, b: P3, t: number): THREE.Vector3 => v(a).lerp(v(b), t);
 const eye = ([x, y, z]: P3 | number[], r = 8.5): Geo => revolve([[4.2, -5.5], [r, -5.5], [r, 5.5], [4.2, 5.5], [4.2, -5.5]], 20).rotateY(Math.PI / 2).translate(x, y, z);
 /** A rod that begins at the rim of the eye at `a`. */
 const fromEye = (a: P3, b: THREE.Vector3, r: number, seg = 12): Geo => rod(v(a).add(b.clone().sub(v(a)).setLength(6.5)), b, r, seg);
-const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Geo => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+export const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Geo => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
 
 /** Outline round some circles [x, y, r], like a string pulled tight. */
 function hull(circles: [number, number, number][]): THREE.Vector2[] {
@@ -46,7 +47,7 @@ function hull(circles: [number, number, number][]): THREE.Vector2[] {
   return [...half(pts), ...half(pts.reverse())];
 }
 /** A plate with that outline and round holes, from z0 to z1. */
-function plate(circles: [number, number, number][], holes: [number, number, number][], z0: number, z1: number): Geo {
+export function plate(circles: [number, number, number][], holes: [number, number, number][], z0: number, z1: number): Geo {
   const shape = new THREE.Shape(hull(circles));
   for (const [x, y, r] of holes) shape.holes.push(new THREE.Path().absarc(x, y, r, 0, 2 * Math.PI, true) as THREE.Path);
   return new THREE.ExtrudeGeometry(shape, { depth: z1 - z0, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, z0);
@@ -72,7 +73,7 @@ export const mirrored = (g: Geo): Geo => {
 
 const made = new Map<string, Geo>();
 /** Joined, smooth across shallow angles, in scene units; made once. `side`: L for the mirror image of the right one. */
-function mesh(ctx: PartBuildContext, name: string, material: Look, make: () => Geo[], side: Side = 'R'): THREE.Mesh {
+export function mesh(ctx: PartBuildContext, name: string, material: Look, make: () => Geo[], side: Side = 'R'): THREE.Mesh {
   const key = `${name} ${side}`;
   let g = made.get(key);
   if (!g) {
@@ -87,7 +88,7 @@ function mesh(ctx: PartBuildContext, name: string, material: Look, make: () => G
   m.name = `${name.split(' ')[0]}:${material}`;
   return m;
 }
-const group = (...parts: THREE.Object3D[]): THREE.Group => new THREE.Group().add(...parts) as THREE.Group;
+export const group = (...parts: THREE.Object3D[]): THREE.Group => new THREE.Group().add(...parts) as THREE.Group;
 
 /* ------------------------------------------------------------------- links */
 
@@ -129,8 +130,13 @@ export function upright(axle: Axle, side: Side, ctx: PartBuildContext): THREE.Gr
   const { z, r, holes } = UPRIGHT[axle];
   const { x } = AXLES[axle];
   const joints = [p.upperBall, p.lowerBall, p.rod[1], p.push[1]];
+  const ears = lugs(axle); // the caliper is bolted on here
+  const { face } = BRAKES[axle];
+  const discs = (list: [number, number][], d: number): [number, number, number][] => list.map(([a, b]) => [a, b, d]);
   const build = (): Geo[] => [
-    plate([[x, R_TYRE, r], ...joints.map(([a, b]): [number, number, number] => [a, b, 12])], [[x, R_TYRE, BORE], ...holes], ...z),
+    plate([[x, R_TYRE, r], ...joints.map(([a, b]): [number, number, number] => [a, b, 12]), ...(face === z[1] ? discs(ears, 12) : [])], [[x, R_TYRE, BORE], ...holes, ...(face === z[1] ? discs(ears, 5.5) : [])], ...z),
+    // In front the ears are thinner than the upright: the caliper lies closer to the car.
+    ...(face === z[1] ? [] : [plate([[x, R_TYRE, r - 2], ...discs(ears, 12)], [[x, R_TYRE, BORE], ...discs(ears, 5.5)], z[0], face)]),
     // A cup for each ball joint, open towards the arm.
     ...joints.map(([a, b, c]) => revolve([[5, c + 11.5], [5, z[0]], [13, z[0]], [15, c - 1], [12.5, c - 1], [11.5, c + 11.5], [5, c + 11.5]].reverse() as [number, number][], 18).translate(a, b, 0)),
   ];
@@ -381,7 +387,7 @@ export function gearCase(ctx: PartBuildContext): THREE.Group {
 
 /* ------------------------------------------------------------------- pose */
 
-const FLIP = new THREE.Matrix4().makeScale(1, 1, -1);
+export const FLIP = new THREE.Matrix4().makeScale(1, 1, -1);
 /** Puts an object of the car's frame where the move `m` (mm, right side) takes it; the left one moves as in a mirror. */
 export function place(o: THREE.Object3D | undefined, m: THREE.Matrix4, side: Side): void {
   if (!o) return;
@@ -399,6 +405,7 @@ export function poseCorner(axle: Axle, side: Side, c: Corner, part: Find, rig: F
   place(part(axle === 'front' ? `trackRod${side}` : `toeLink${side}`), c.rod, side);
   place(part(id('Rocker'))?.getObjectByName('turn'), c.rocker, side);
   place(rig(axle + side), c.upright, side);
+  poseHose(part(id('BrakeHose')), axle, side, c);
   if (axle === 'rear') {
     const [i, o] = SHAFT.map(v);
     const shaft = carry(i, o, i, o.clone().applyMatrix4(c.upright));

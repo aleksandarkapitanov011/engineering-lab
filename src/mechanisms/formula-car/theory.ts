@@ -1,10 +1,10 @@
 /** The notebook of the formula car. Figures: theoryFigs.ts; numbers: physics.ts. */
 import type { TheoryPage } from '../../core/types';
-import { CL_A, G, MASS, MU, V_WEIGHT, WEIGHT, corner, downforce, sideways } from './physics';
-import { LOCK } from './motion';
+import { C_DISC, CG, CL_A, G, MASS, MU, MU_PAD, P_MACHINE, V_WEIGHT, WEIGHT, braking, corner, discMass, downforce, sideways, stop } from './physics';
+import { LOCK, STOP } from './motion';
 import { WHEELBASE } from './params';
 import { BAR, RACK, corner as suspension, steeringAxis, wheelRate } from './suspension';
-import { cornerFig, rockerFig, steerFig } from './theoryFigs';
+import { brakeFig, cornerFig, rockerFig, shareFig, steerFig } from './theoryFigs';
 
 /** Decimal comma in Bulgarian. */
 const L = (bg: string, en: string) => ({ bg: bg.replace(/(\d)\.(\d)/g, '$1,$2'), en });
@@ -15,6 +15,12 @@ const [slow, fast] = [corner(RADIUS, false), corner(RADIUS)];
 const deg = (r: number): number => (r * 180) / Math.PI;
 const bump = suspension('front', 10);
 const rate = Math.round(wheelRate('front') / 10) * 10;
+
+const [quick, low, down] = [braking(STOP.from), braking(STOP.to), stop(STOP.from, STOP.to)];
+const pct = (k: number): string => (100 * k).toFixed(0);
+const MJ = (j: number): string => (j / 1e6).toFixed(1);
+/** Mean warming of a front disc in the stop, if it kept all the heat. */
+const warm = Math.round(down.front / 2 / (discMass('front') * C_DISC) / 10) * 10;
 
 export const theory: TheoryPage[] = [
   {
@@ -106,5 +112,66 @@ export const theory: TheoryPage[] = [
     },
     formula: 'R = L / tan δ',
     illustration: steerFig,
+  },
+  {
+    id: 'braking',
+    title: L('Спиране: колкото държат гумите', 'Braking: as much as the tyres hold'),
+    sentences: [
+      L(
+        `Накладките стискат диска, но колата я спира ((пътят)): гумата го избутва напред. При ${STOP.from} km/h въздухът притиска колата силно и тя може да забави с **${quick.g.toFixed(1)} g**; при ${STOP.to} km/h – само с ${low.g.toFixed(1)} g.`,
+        `The pads squeeze the disc, but it is ((the road)) that stops the car: the tyre pushes it forwards. At ${STOP.from} km/h the air presses hard and the car can slow at **${quick.g.toFixed(1)} g**; at ${STOP.to} km/h at only ${low.g.toFixed(1)} g.`,
+      ),
+      L(
+        `Затова пилотът удря педала силно и после го ==отпуска постепенно==: от около ${quick.bar.front.toFixed(0)} до ${low.bar.front.toFixed(0)} bar в предните апарати. Ако закъснее, колелото __блокира__ и гумата се плъзга.`,
+        `So the driver hits the pedal hard and then ==eases off gradually==: from about ${quick.bar.front.toFixed(0)} to ${low.bar.front.toFixed(0)} bar in the front calipers. If they are late, the wheel __locks__ and the tyre slides.`,
+      ),
+      L(
+        `При спиране тежестта се прехвърля напред. Предните колела поемат около ${pct(quick.front)}% от силата, затова ((предните дискове са по-големи)) и имат шест бутала вместо четири.`,
+        `Under braking the load shifts forwards. The front wheels take about ${pct(quick.front)}% of the force, so ((the front discs are larger)) and have six pistons instead of four.`,
+      ),
+      L(
+        `От ${STOP.from} до ${STOP.to} km/h се отнемат ${MJ(down.energy)} MJ. Само това спиране загрява целия преден диск средно с около ${warm} °C, а повърхността му – много повече. Въглеродът издържа, стоманата би омекнала.`,
+        `From ${STOP.from} to ${STOP.to} km/h ${MJ(down.energy)} MJ are taken away. This one stop warms the whole front disc by about ${warm} °C on average, and its surface by far more. Carbon withstands that; steel would soften.`,
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 4 – дясната предна спирачка: натискане, нагряване, отпускане', 'fig. 4 – the right front brake: pressed, hot, let go'),
+      formulaNote: L(`M – момент на диска, p – налягане, A – площ на буталата от едната страна, r – радиус на натиска; прието триене μ = ${MU_PAD}`, `M – torque on the disc, p – pressure, A – piston area on one side, r – radius of the push; assumed friction μ = ${MU_PAD}`),
+      sticky: L(
+        `Приети са и височината на центъра на тежестта (${CG.h} mm), и делът на предната ос (${pct(CG.front)}%). Съпротивлението на въздуха не е добавено: истинската кола спира още по-рязко.`,
+        `The height of the centre of mass (${CG.h} mm) and the share of the front axle (${pct(CG.front)}%) are assumed too. The drag of the air is left out: a real car stops even harder.`,
+      ),
+    },
+    formula: 'M = 2 · μ · p · A · r',
+    illustration: brakeFig,
+  },
+  {
+    id: 'by-wire',
+    title: L('Отзад спират двама', 'Two brakes at the back'),
+    sentences: [
+      L(
+        `Задните колела ги спира и **електрическата машина**: работи като генератор и зарежда батерията. Мощността ѝ е най-много ${P_MACHINE / 1000} kW, а ==мощност е момент по скорост==.`,
+        `The rear wheels are also slowed by the **electric machine**: it works as a generator and charges the battery. Its power is at most ${P_MACHINE / 1000} kW, and ==power is torque times speed==.`,
+      ),
+      L(
+        `Затова при ${STOP.from} km/h тя дава само ${pct(quick.machine / quick.torque.rear)}% от нужния момент, а при 100 km/h може да поеме ((целия)). Дисковете трябва да дадат точно разликата.`,
+        `So at ${STOP.from} km/h it gives only ${pct(quick.machine / quick.torque.rear)}% of the torque that is needed, while at 100 km/h it can take ((all of it)). The discs have to give exactly the difference.`,
+      ),
+      L(
+        'Крак не може да следи това. Налягането от педала само ==казва колко да се спира==, а блок с електрически клапани нагласява налягането в задните апарати много пъти в секундата.',
+        'A foot cannot follow that. The pressure from the pedal only ==tells how hard to brake==, and a block with electric valves sets the pressure in the rear calipers many times a second.',
+      ),
+      L(
+        'Ако управлението откаже, клапаните свързват педала __направо__ със задните апарати. Предната верига е отделна и винаги работи само от крака на пилота.',
+        'If the control fails, the valves connect the pedal __directly__ to the rear calipers. The front circuit is separate and always works from the driver’s foot alone.',
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 5 – момент на всяко задно колело при спиране до границата', 'fig. 5 – torque on each rear wheel, braking at the limit'),
+      formulaNote: L('M – момент на едно задно колело, P – мощност на машината, ω – ъглова скорост на колелото', 'M – torque on one rear wheel, P – power of the machine, ω – angular speed of the wheel'),
+      sticky: L('Сметката приема, че батерията има място за цялата енергия. Ако е пълна, спират само дисковете.', 'This assumes that the battery has room for all the energy. When it is full, only the discs brake.'),
+    },
+    formula: 'M = P / (2 · ω)',
+    illustration: shareFig,
   },
 ];
