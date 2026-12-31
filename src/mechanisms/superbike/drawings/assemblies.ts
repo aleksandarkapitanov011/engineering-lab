@@ -6,6 +6,7 @@
  */
 import { line } from '../../../ui/svgdraw';
 import { CLUTCH_PACK, GEARS, IDLER, MAIN, Z_IDLER } from '../gearbox';
+import { STARTER } from '../electrics';
 import { BORE_R, CRANK_R, ROD } from '../engine';
 import { CLUTCH, CLUTCH_F } from '../physics';
 import { CRANK, CS, FORK_OFFSET, FW, F_ROLL, PRIMARY, RAKE_DEG, RW, TRAIL, Z_F, Z_R } from '../params';
@@ -22,7 +23,7 @@ const cross = (p: [number, number], r = 6): string => line(p[0] - r, p[1], p[0] 
 // ------------------------------------------------------------------------------------------------ engine
 
 const ENGINE_GHOST = { ghost: ['engine', 'cylinders'] };
-const ENGINE_PARTS = ['engine', 'crankshaft', 'pistons', 'cylinders', 'valvetrain', 'idler'];
+const ENGINE_PARTS = ['engine', 'crankshaft', 'pistons', 'cylinders', 'valvetrain', 'idler', 'generator', 'starter'];
 const engineViews: AsmView[] = [
   { x: 46, y: 28, k: 0.2, spec: { ink: ENGINE_GHOST, parts: ENGINE_PARTS, dir: 'right', centre: [835, 440, 0], w: 620, h: 720 }, label: L('Изглед отдясно (картерът прозрачен)', 'Right view (crankcase see-through)'), key: 'v-eng' },
   { x: 196, y: 28, k: 0.2, spec: { ink: ENGINE_GHOST, parts: ENGINE_PARTS, dir: 'front', centre: [835, 440, 0], w: 320, h: 720 }, label: L('А', 'A'), key: 'v-engA' },
@@ -44,6 +45,8 @@ export const engineSheet = assemblySheet({
     { part: 'cylinders', at: [960, 600, 0] },
     { part: 'valvetrain', at: [660, 640, 0] },
     { part: 'idler', at: [IDLER.x, IDLER.y, 0] },
+    { part: 'generator', at: [CRANK.x + 54, CRANK.y - 14, -100] },
+    { part: 'starter', at: [STARTER.x, STARTER.y, 0] },
   ],
   extra: (v) => {
     const [main, front] = v;

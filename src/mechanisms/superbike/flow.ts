@@ -34,7 +34,7 @@ const VIEWS: Record<string, FlowLook> = {
 };
 
 /** Parts of the engine that nobody sees from outside: not drawn, the picture is quicker. */
-const INSIDE = ['crankshaft', 'pistons', 'valvetrain', 'idler', 'clutch', 'mainshaft', 'countershaft', 'shifter'];
+const INSIDE = ['crankshaft', 'generator', 'pistons', 'valvetrain', 'idler', 'clutch', 'starter', 'mainshaft', 'countershaft', 'shifter'];
 
 let data: FlowData | null = null;
 let coming: Promise<void> | null = null;
