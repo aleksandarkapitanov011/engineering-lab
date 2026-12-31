@@ -19,6 +19,8 @@ export const plainBearingPreview: Preview3D = {
         const w = new THREE.Group();
         w.rotation.y = Math.PI / 2;
         if (def.body === 'ring') w.position.y = -RING_DROP;
+        // The 400 mm shaft is drawn 280 long in the picture: the block, not the bar, should fill the card.
+        if (def.body === 'shaft') o.scale.z = 0.7;
         w.add(o);
         g.add(w);
       } else g.add(o);

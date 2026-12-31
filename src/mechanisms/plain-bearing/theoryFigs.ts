@@ -50,7 +50,9 @@ export function wedgeFig(host: HTMLElement): IllustrationHandle {
     const cDraw = 12;
     const ladder = pressureLadder([40, 100, 250, 500, 1000]);
     svg('circle', { cx, cy, r: R, fill: 'none', stroke: INK, 'stroke-width': 1.8 }, ov);
-    const press = svg('path', { fill: RED, opacity: 0.22, stroke: RED, 'stroke-width': 1.4 }, ov);
+    // The pressure as a band outside the bore: the outer curve and the bore circle, filled even-odd.
+    const press = svg('path', { fill: RED, 'fill-opacity': 0.25, 'fill-rule': 'evenodd', stroke: RED, 'stroke-width': 1.4 }, ov);
+    const bore = `M${cx - R} ${cy}a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0Z`;
     const journal = svg('circle', { r: R - cDraw, fill: BLUE, opacity: 0.18, stroke: BLUE, 'stroke-width': 1.6 }, ov);
     const centres = line(ov, 0, 0, 0, 0, { stroke: PENCIL, 'stroke-width': 1, 'stroke-dasharray': '4 3' });
     line(ov, cx, cy - R - 26, cx, cy - R - 6, { stroke: INK, 'stroke-width': 2 });
@@ -60,7 +62,7 @@ export function wedgeFig(host: HTMLElement): IllustrationHandle {
     const read = text(ov, 12, 270, '', { size: 13, anchor: 'start' });
     const read2 = text(ov, 12, 288, '', { size: 10, anchor: 'start', color: PENCIL });
     const inCard = text(ov, 315, 280, '', { size: 9, color: RED });
-    f.leader(() => onAxis(f, 0, -D / 2 - 5, 0), T('долна вложка – носи', 'lower shell – carries'), 30, 60, { color: ORANGE });
+    f.leader(() => onAxis(f, 0, -D / 2 - 5, 0), T('долна вложка – носи', 'lower shell – carries'), -14, 44, { color: ORANGE });
     return (t, dt) => {
       // 12 s: at rest on the shell, starting, running at 1000 min⁻¹, stopping.
       const u = t % 12;
@@ -90,7 +92,7 @@ export function wedgeFig(host: HTMLElement): IllustrationHandle {
           const r = R + 4.5 * lv.p[i % nt];
           pts.push([cx + r * Math.cos(ang), cy - r * Math.sin(ang)]);
         }
-        press.setAttribute('d', `${pathOf(pts)}Z`);
+        press.setAttribute('d', `${pathOf(pts)}Z${bore}`);
       }
       read.textContent = n < 1
         ? T('в покой: валът лежи на бабита – метал до метал', 'at rest: the shaft lies on the white metal – metal on metal')
@@ -204,7 +206,7 @@ export function ringFig(host: HTMLElement): IllustrationHandle {
     f.keep(['base', 'cap', 'shellLower', 'shellUpper', 'shaft', 'ring', 'oil'], ['cap']);
     across(f);
     const ov = f.c.overlay;
-    card(ov, 248, 150, 146, 138);
+    card(ov, 248, 96, 146, 138);
     const rm = RING.innerD / 2 + RING.section / 2;
     // Oil carried on the ring: dots round its middle, just in front of the cut.
     const pts = Array.from({ length: 49 }, (_, i) => {
@@ -214,14 +216,14 @@ export function ringFig(host: HTMLElement): IllustrationHandle {
     const dots = flowDots(f.s.root, polyPath(pts), 18, OIL_INK, 2.2);
     const nRing = RPM * RING_RATIO;
     const dip = HOUSING.oilY - (-RING_DROP - RING.innerD / 2 - RING.section);
-    text(ov, 321, 166, T('пръстенът', 'the ring'), { size: 10 });
-    text(ov, 258, 186, T(`вал ${fmt(RPM, 0)} min⁻¹`, `shaft ${fmt(RPM, 0)} min⁻¹`), { size: 9, anchor: 'start' });
-    text(ov, 258, 202, T(`пръстен ≈ ${fmt(nRing, 0)} min⁻¹`, `ring ≈ ${fmt(nRing, 0)} min⁻¹`), { size: 9, anchor: 'start', color: ORANGE });
-    text(ov, 258, 222, T(`слоят тегли ${fmt(J0.point.Q, 2)} l/min`, `the film draws ${fmt(J0.point.Q, 2)} l/min`), { size: 9, anchor: 'start', color: OIL_INK });
-    text(ov, 258, 238, T(`${fmt(100 * J0.point.film.sideShare, 0)} % изтича встрани`, `${fmt(100 * J0.point.film.sideShare, 0)} % leaves at the sides`), { size: 9, anchor: 'start', color: PENCIL });
-    text(ov, 258, 254, T('и пада обратно във ваната', 'and falls back into the sump'), { size: 9, anchor: 'start', color: PENCIL });
-    text(ov, 258, 274, T('без помпа, без тръби', 'no pump, no pipes'), { size: 9, anchor: 'start', color: GREEN });
-    f.leader(() => onAxis(f, -6, -RING_DROP - rm, 0), T('гребе от маслото', 'scoops from the oil'), -40, 18, { color: OIL_INK });
+    text(ov, 321, 112, T('пръстенът', 'the ring'), { size: 10 });
+    text(ov, 258, 132, T(`вал ${fmt(RPM, 0)} min⁻¹`, `shaft ${fmt(RPM, 0)} min⁻¹`), { size: 9, anchor: 'start' });
+    text(ov, 258, 148, T(`пръстен ≈ ${fmt(nRing, 0)} min⁻¹`, `ring ≈ ${fmt(nRing, 0)} min⁻¹`), { size: 9, anchor: 'start', color: ORANGE });
+    text(ov, 258, 168, T(`слоят тегли ${fmt(J0.point.Q, 2)} l/min`, `the film draws ${fmt(J0.point.Q, 2)} l/min`), { size: 9, anchor: 'start', color: OIL_INK });
+    text(ov, 258, 184, T(`${fmt(100 * J0.point.film.sideShare, 0)} % изтича встрани`, `${fmt(100 * J0.point.film.sideShare, 0)} % leaves at the sides`), { size: 9, anchor: 'start', color: PENCIL });
+    text(ov, 258, 200, T('и пада обратно във ваната', 'and falls back into the sump'), { size: 9, anchor: 'start', color: PENCIL });
+    text(ov, 258, 220, T('без помпа, без тръби', 'no pump, no pipes'), { size: 9, anchor: 'start', color: GREEN });
+    f.leader(() => onAxis(f, -6, -RING_DROP - rm, 0), T('гребе от маслото', 'scoops from the oil'), -40, -12, { color: OIL_INK });
     f.leader(() => onAxis(f, -6, D / 2 + 2, 0), T('оставя го на вала', 'leaves it on the shaft'), -60, -30, { color: OIL_INK });
     const read = text(ov, 12, 270, '', { size: 13, anchor: 'start' });
     const read2 = text(ov, 12, 288, '', { size: 10, anchor: 'start', color: PENCIL });
