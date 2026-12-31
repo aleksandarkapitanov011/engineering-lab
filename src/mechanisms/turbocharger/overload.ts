@@ -3,7 +3,7 @@
  * keeps all the gas and nothing holds the speed – the shaft runs up until something gives way. The rubber goes first,
  * from the heat of the air; then the compressor wheel yields at its bore, slips under the nut and bursts.
  */
-import { speedAtStress } from '../../core/engineering';
+import { speedAtStress } from '../../core/engineering/discs';
 import type { LText, StudyDef } from '../../core/types';
 import { failureLoad, overloadStudy } from '../common/study';
 import { celsius, heatingAt, INLET, LIMIT, type Turbo } from './params';

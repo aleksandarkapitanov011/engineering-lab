@@ -1,6 +1,9 @@
 /**
  * Rotating discs: what the speed alone does to a wheel. Elastic flat discs of constant thickness and the average
  * tension that decides when a wheel bursts. Pure functions; mm, kg/m³, min⁻¹, MPa.
+ *
+ * Imported by its own path, not from the index: every module of the index is part of the fingerprint of the models that
+ * ship finished (`scripts/model-sources.mjs`), and they would have to be baked again for formulas they do not use.
  */
 import { assertInRange, assertNonNegative, assertPositive, rpmToRadS } from './units';
 

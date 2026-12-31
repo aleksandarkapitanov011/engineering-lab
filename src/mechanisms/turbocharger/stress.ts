@@ -6,7 +6,8 @@
  * shaft is −z; everything here is the same all round the shaft.
  */
 import type { LabWarning, LText, StressDef, StressPlot, StrengthCheck } from '../../core/types';
-import { spinningDiscGrowth, vonMisesBendingTorsion } from '../../core/engineering';
+import { vonMisesBendingTorsion } from '../../core/engineering';
+import { spinningDiscGrowth } from '../../core/engineering/discs';
 import { linePlot } from '../common/panelPlot';
 import { analyse, COMP, ENGINE, LIMIT, SHAFT, type Turbo } from './params';
 import { ALLOW, ALU, bladeRoot, clamped, COLD, hubRadius, HOT, NICKEL, NUT, peakStress, STEEL, wheelField } from './strength';

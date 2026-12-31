@@ -21,5 +21,4 @@ export * from './transmission';
 export * from './hydraulics';
 export * from './blowers';
 export * from './turbos';
-export * from './discs';
 export * from './materials';

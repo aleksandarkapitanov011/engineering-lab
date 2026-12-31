@@ -6,8 +6,9 @@
  * outwards by itself and by the blades that stand on it. In truth the slices help each other, so the picture is
  * smoothed along the shaft and its peak set to the share of a flat disc that the Forces tool uses (`wheelStress`).
  */
-import { averageHoopStress, spinLoad, spinningDisc, tighteningStresses, threadDiameters, engineAirKgS, torqueFromPower } from '../../core/engineering';
-import { boostAt, CWHEEL, DEFAULT_CONFIG, ENGINE, heatingAt, INLET, SHAFT, THRUST, TWHEEL, WHEEL_SHARE, type Config } from './params';
+import { tighteningStresses, threadDiameters, engineAirKgS, torqueFromPower } from '../../core/engineering';
+import { averageHoopStress, spinLoad, spinningDisc } from '../../core/engineering/discs';
+import { boostAt, CWHEEL, DEFAULT_CONFIG, heatingAt, INLET, SHAFT, THRUST, turboInput, TWHEEL, type Config } from './params';
 
 /** Density kg/m³, Poisson's ratio, yield and tensile strength at the working temperature, MPa: usual values. */
 export const ALU = { rho: 2700, nu: 0.33, Re: 330, Rm: 400 }; // milled wrought alloy at 120 °C
@@ -95,6 +96,8 @@ export const profile = (s: Spec, z: number): number => {
   return profiles.get(s)!(z);
 };
 
+/** Share of a flat disc's stress that a wheel tapered to its rim has: assumed, as in `wheelStress`. */
+const WHEEL_SHARE = 0.6;
 /** Highest stress of a wheel at a speed, MPa: at the bore of the compressor wheel, in the middle of the turbine wheel, where a disc without a bore has half of it. */
 export const peakStress = (s: Spec, rpm: number): number => WHEEL_SHARE * (s.bore > 0 ? 0.825 : 0.4125) * spinLoad(s.mat.rho, rpm) * s.w.r2 ** 2;
 /** Highest tension at the foot of a blade, MPa. */
@@ -145,7 +148,7 @@ export function clamped(M: number): { F: number; sigma: number; holds: number } 
 export function torqueAt(rpm: number, cfg: Config = DEFAULT_CONFIG): number {
   const boost = boostAt(rpm);
   const hot = heatingAt(rpm);
-  const air = engineAirKgS(cfg.litres, cfg.engineRpm, ENGINE.etaV, INLET.bar + boost, INLET.K + (1 - cfg.cooler) * hot);
+  const air = engineAirKgS(cfg.litres, cfg.engineRpm, turboInput(cfg).etaEngine, INLET.bar + boost, INLET.K + (1 - cfg.cooler) * hot);
   return torqueFromPower(1.005 * air * hot, rpm);
 }
 
