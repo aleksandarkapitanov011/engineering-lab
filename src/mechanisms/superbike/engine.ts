@@ -53,6 +53,9 @@ export const CYLS: Cyl[] = [
   { bank: 'R', pin: 'B', z: 60, fire: 380 * deg },
 ];
 
+/** Crank angle (degrees, 0–720) since the cylinder's firing top dead centre. */
+export const cycleDeg = (theta: number, fire: number): number => ((((theta - fire) / deg) % 720) + 720) % 720;
+
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 /** Up the bore of a bank. */
 export const boreAxis = (b: Bank): THREE.Vector3 => V(Math.cos(BANK_ANGLE[b]), Math.sin(BANK_ANGLE[b]), 0);

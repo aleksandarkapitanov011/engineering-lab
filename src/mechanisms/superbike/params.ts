@@ -21,9 +21,10 @@ export const I_TOTAL = I_PRIMARY * I_SIXTH * I_FINAL;
  * are out). `ratio` is the gearbox ratio the drive turns at (in neutral, the last gear's: the wheel rolls on).
  * `pace` is the share of the set speed the drive turns at (the braking motion slows it down). `auto`: the
  * gear shown follows the road speed (riding.ts); off while the gear-change motion sets it. `cut`: the
- * quickshifter is cutting the ignition for a gear change (the dash's QS lamp).
+ * quickshifter is cutting the ignition for a gear change (the dash's QS lamp). `engine`: the engine's speed (min⁻¹)
+ * while the bike stands in neutral and the starting motion runs it; null otherwise.
  */
-export const shift = { gear: '6', ratio: I_SIXTH, pace: 1, auto: true, cut: false };
+export const shift: { gear: string; ratio: number; pace: number; auto: boolean; cut: boolean; engine: number | null } = { gear: '6', ratio: I_SIXTH, pace: 1, auto: true, cut: false, engine: null };
 
 /** Rolling radius of the tyres: 200/60 ZR17 at the back, 120/70 ZR17 at the front. */
 export const R_TYRE = 336;
