@@ -106,8 +106,9 @@ const lines: AssemblyStep[] = [
   step('breathers', ['camCoverR', 'oilTank'], ['Маркучите свързват капаците на главите с резервоара – първо тях.', 'The hoses join the cam covers to the tank – those first.']),
   step('fuelFeed', ['fuelPumpR'], ['Маркучът носи гориво до двете помпи – първо тях.', 'The hose takes fuel to the two pumps – those first.']),
   step('sensors', ['caseBolts', 'rearCase', 'plenum', 'tailPipe'], ['Датчиците се завиват в готовите части – първо тях.', 'The sensors are screwed into the finished parts – those first.'], ['Кабелният сноп е закачен за тях – първо него.', 'The loom is plugged into them – that first.']),
-  step('harnessR', ['coilsR', 'railR', 'sensors'], ['Снопът се закача за бобините, дюзите и датчиците – първо тях.', 'The loom is plugged into the coils, the injectors and the sensors – those first.']),
-  step('harnessL', ['sensors'], ['Снопът се закача за датчиците – първо тях.', 'The loom is plugged into the sensors – those first.']),
+  step('drivers', ['lid'], ['Кутиите се завинтват върху капака на колектора – първо него.', 'The boxes are screwed onto the lid of the plenum – that first.'], ['Кабелните снопове са включени в тях – първо тях.', 'The looms are plugged into them – those first.']),
+  step('harnessR', ['drivers', 'coilsR', 'railR', 'sensors', 'throttlesR'], ['Снопът се закача за управлението, бобините, дюзите и датчиците – първо тях.', 'The loom is plugged into the drivers, the coils, the injectors and the sensors – those first.']),
+  step('harnessL', ['drivers', 'sensors', 'bearingHousing', 'machineHousing'], ['Снопът се закача за управлението, датчиците, турбото и електрическата машина – първо тях.', 'The loom is plugged into the drivers, the sensors, the turbocharger and the electric machine – those first.']),
   step('highVoltage', ['machinePlate'], ['Кабелите се включват накрая, когато машината е затворена: до тях се работи само без напрежение.', 'The cables are joined last, once the machine is closed: nobody works near them with the voltage on.']),
 ];
 

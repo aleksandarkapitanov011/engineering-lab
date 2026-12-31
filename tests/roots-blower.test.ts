@@ -12,7 +12,12 @@ import { createMaterialKit } from '../src/three/materials';
 import { GDT_NOTES } from '../src/ui/gdt';
 import { rootsBlower } from '../src/mechanisms/roots-blower';
 import * as P from '../src/mechanisms/roots-blower/params';
+import { zoneOf } from '../src/mechanisms/common/panelPlot';
+import { fatigueOf } from '../src/mechanisms/roots-blower/fatigue';
+import { END_GAP, gapAt, gaugesOf, GROWTH, mountedOf, TOUCH_DEG } from '../src/mechanisms/roots-blower/mounting';
+import { failureTorques } from '../src/mechanisms/roots-blower/overload';
 import { makeParts } from '../src/mechanisms/roots-blower/parts';
+import * as S from '../src/mechanisms/roots-blower/strength';
 import { kinematics } from '../src/mechanisms/roots-blower/model';
 import { A, ROTOR, X_DRIVE } from '../src/mechanisms/roots-blower/params';
 
@@ -226,5 +231,93 @@ describe('supercharger in the app', () => {
     const f = rootsBlower.forces!;
     expect(f.evaluate({ engineRpm: 5000, beltPull: 1.5 }, 0).warnings.map((w) => w.level)).toEqual(['ok']);
     expect(f.evaluate({ engineRpm: 5000, beltPull: 3 }, 0).warnings[0].text.en).toMatch(/behind the pulley/);
+  });
+});
+
+describe('the tools of the supercharger', () => {
+  it('bends the shafts as worked by hand', () => {
+    // 613 N at 42.5 mm in front of the bearing: 26.0 N·m; ø25: W = 1534 mm³, 17.0 MPa; torsion 18.73 N·m: 6.1 MPa.
+    expect(S.inputMoment(P.B0.Fbelt, S.Z.b)).toBeCloseTo(26.05, 1);
+    const at = S.inputStress(P.B0, S.Z.b);
+    expect(at.sigma).toBeCloseTo(16.98, 1);
+    expect(at.tau).toBeCloseTo(6.1, 1);
+    // The rotors: no moment at the free ends, and the moments of both sides meet at the front bearing.
+    for (const driven of [true, false]) {
+      expect(S.rotorMoment(P.B0, 136.99, driven)).toBeCloseTo(0, 1);
+      expect(S.rotorMoment(P.B0, 115.49, driven)).toBeCloseTo((P.B0.Ft * 21.5) / 1000, 1);
+      expect(S.rotorMoment(P.B0, 115.51, driven)).toBeCloseTo((P.B0.Ft * 21.5) / 1000, 1);
+    }
+  });
+
+  it('paints finite stresses below the allowed ones', () => {
+    const r = rootsBlower.stress!.evaluate({ engineRpm: 5000, beltPull: 1.5 }, 0, {});
+    expect(r.warnings.map((w) => w.level)).toEqual(['ok']);
+    const ids = new Set(rootsBlower.parts.map((p) => p.id));
+    for (const f of r.fields) {
+      expect(ids.has(f.partId)).toBe(true);
+      const [z0, z1] = f.partId === 'inputShaft' ? [131, 296] : [-121, 157];
+      for (let z = z0; z <= z1; z += 3) for (let y = -12; y <= 12; y += 3) {
+        const s = f.stress([1, y, -z]);
+        expect(Number.isFinite(s) && s >= 0 && s < f.allowable, `${f.partId} ${z} ${y}: ${s}`).toBe(true);
+      }
+    }
+  });
+
+  it('lets the belt give way long before the shaft, the teeth and the pins', () => {
+    const f = failureTorques(P.B0);
+    expect(P.B0.T).toBeLessThan(f.knock);
+    expect(f.knock).toBeLessThan(f.jump);
+    expect(f.jump).toBeLessThan(f.dents);
+    for (const t of [f.shaft, f.tooth, f.pins]) expect(t).toBeGreaterThan(5 * f.jump);
+    const k = S.perNm(P.B0);
+    expect([k.Fu, k.Fbelt, k.brg, k.Ft].map((x) => x * P.B0.T)).toEqual([P.B0.Fu, P.B0.Fbelt, P.B0.load.snoutB, P.B0.Ft].map((x) => expect.closeTo(x, 6)));
+    // The torque at the pressure limit against the working point of the engine: T is in proportion to the pressure.
+    expect(f.knock / P.B0.T).toBeCloseTo(P.LIMIT.boostBar / P.B0.boostBar, 1);
+    expect(rootsBlower.overload!.evaluate({ load: 19 }, 0).warnings.map((w) => w.level)).toEqual(['ok']);
+  });
+
+  it('takes an eighth of the life for twice the tension', () => {
+    const life = (pull: number) => fatigueOf(P.B0, 5000, pull, 90).bearings[0].h;
+    expect(life(1.5) / life(3)).toBeCloseTo(8, 6);
+    const f = rootsBlower.fatigue!;
+    expect(f.presets!.map((p) => f.evaluate(p.values, 0).warnings[0].level)).toEqual(['ok', 'error', 'error', 'ok']);
+  });
+
+  it('closes the gap of the turned rotor by the arc of the pitch circle', () => {
+    // The two profiles themselves, the driven one turned out of its place.
+    const p = lobeProfile(ROTOR, 100);
+    const rotor = (a: number, x0: number) => p.map(([x, y]) => [x0 + x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]);
+    for (const deg of [0, 0.1, 0.2]) {
+      let gap = Infinity;
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * ((2 * Math.PI) / 3);
+        const one = rotor(a, X_DRIVE).filter(([x]) => Math.abs(x) < 16);
+        const two = rotor(Math.PI - a + Math.PI / 3 + (deg * Math.PI) / 180, -X_DRIVE).filter(([x]) => Math.abs(x) < 17);
+        for (const [x, y] of one) for (let i = 1; i < two.length; i++) {
+          const [[u, v], [s, t]] = [two[i - 1], two[i]];
+          const [dx, dy] = [s - u, t - v];
+          if (Math.hypot(dx, dy) > 5) continue;
+          const f = Math.min(1, Math.max(0, ((x - u) * dx + (y - v) * dy) / (dx * dx + dy * dy)));
+          gap = Math.min(gap, Math.hypot(x - u - f * dx, y - v - f * dy));
+        }
+      }
+      expect(gap, `${deg}°`).toBeCloseTo(gapAt(deg), 2);
+    }
+    expect(gapAt(TOUCH_DEG)).toBeCloseTo(0, 9);
+  });
+
+  it('knows each mistake of the assembly', () => {
+    const def = rootsBlower.mounting!;
+    expect(def.presets.map((p) => def.evaluate(p.values, 0).warnings.map((w) => w.level).join())).toEqual(['ok', 'error', 'error', 'error', 'error', 'warn']);
+    expect(gaugesOf(P.B0, mountedOf(P.B0, 0, P.B0.cfg.beltPull, END_GAP)).map((g) => zoneOf(g).kind)).toEqual(['ok', 'ok', 'ok']);
+    // 23e-6·(200·90 − 200.6·30) = 0.276 mm
+    expect(GROWTH).toBeCloseTo(0.276, 3);
+  });
+
+  it('judges a bearing seat by its tolerance', () => {
+    const m = rootsBlower.measure!;
+    let seed = 11;
+    const rng = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 20; i++) for (const s of m.samples(5, rng)) expect(s.verdict).toBe(s.actual > 25.0111 ? 'large' : s.actual < 25.0019 ? 'small' : 'ok');
   });
 });

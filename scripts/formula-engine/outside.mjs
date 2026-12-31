@@ -305,38 +305,19 @@ export default function outside(P, b, t, a) {
   };
 
   // --------------------------------------------------------------------------------------------------------------- wiring
-  function harness(side) {
-    const p = (x, w, d) => P.bank(side, x, d, w);
-    const wire = (pts, r) => bent(smooth(pts, 7), r, 10);
-    const cs = [...of(side)].sort((m, n) => n.x - m.x);
-    const trunk = wire([p(cs[2].x + 40, 27, 318), p(cs[1].x, 27, 318), p(cs[0].x + 20, 27, 318), p(192, 28, 315), p(198, 34, 300), p(207, 40, 285)], 4.6);
-    const coil = cs.map((c) => add(wire([p(c.x + 48, 26, 318), p(c.x + 46, 16, 318), p(c.x + 40, 4, 317.5), p(c.x + 31, 3, 317.5)], 2.4), toEngine(box([-4, c.x + 30.2, 313.4], [10, c.x + 39, 321.6]), side)));
-    const down = wire([p(194, 29, 311), p(196, 30, 290), p(196, 30, 262), p(196, 30, 215), p(196, 54, 172), p(178, 73, 152), p(cs[1].x, 74, 151), p(cs[2].x + 10, 74, 151), p(cs[2].x - 24, 74, 151)], 3.6);
-    const low = cs.map((c) => {
-      const plug = t.jet(c, 43);
-      const e = along(plug, [0.342, 0, -0.94], 17.2);
-      const f = along(e, [0.342, 0, -0.94], 9);
-      return add(toEngine(rod(e, f, 6.4, 6.4, 16), side), wire([p(f[1], f[0], f[2] + 1), p(f[1], f[0] - 2, f[2] - 5), p(c.x - 8, 80, 149), p(c.x - 16, 74, 151)], 1.8), wire([p(c.x + 19, 64.8, 118), p(c.x + 27, 65, 119), p(c.x + 30, 68, 134), p(c.x + 24, 73, 149)], 1.8));
-    });
-    const clip = [p(cs[1].x + 60, 27, 311), p(cs[2].x + 58, 27, 311)].map((q) => rod(q, along(q, P.bank(side, 0, 1, 0), 2.2), 7, 7, 16));
-    // The round plug where the engine's wires meet the car's.
-    const end = p(209, 40, 285);
-    const socket = add(rod(along(end, [1, 0, 0], -3), along(end, [1, 0, 0], 8), 8, 11, 24), rod(along(end, [1, 0, 0], 8), along(end, [1, 0, 0], 26), 13, 13, 32), rod(along(end, [1, 0, 0], 13), along(end, [1, 0, 0], 20), 15, 15, 32));
-    return add(trunk, coil, down, low, clip, socket);
-  }
-  /** Shrunk sleeves with numbers on the wires, so that nobody plugs them the wrong way round. */
-  const loomLabels = (side) => {
-    const p = (x, w, d) => P.bank(side, x, d, w);
-    const cs = [...of(side)].sort((m, n) => n.x - m.x);
-    return add(cs.slice(0, 2).map((c) => rod(p(c.x + 14, 27, 318), p(c.x + 26, 27, 318), 5, 5, 16)), rod(p(cs[1].x - 6, 74, 151), p(cs[1].x + 5, 74, 151), 4, 4, 16));
-  };
   /** Three thick cables of the electric machine. */
   const highVoltage = () => add([0, 1, 2].map((i) => {
     const z = -197 + i * 10;
-    return add(bent(smooth([[176, 50, z], [190, 50, z], [222, 49, z - 4], [262, 42, z - 6]], 8), 4.4, 16), rod([174.2, 50, z], [182, 50, z], 4.9, 4.9, 6));
+    return add(bent(smooth([[176, 50, z], [190, 50, z], [222, 49, z - 4], [262, 42, z - 6]], 8), 4.4, 16), Array.from({ length: 9 }, (_, k) => { const l = smooth([[176, 50, z], [190, 50, z], [222, 49, z - 4], [262, 42, z - 6]], 4); const q = onLine(l, 17 + k * 5.4); return rod(along(q.at, q.dir, -1.5), along(q.at, q.dir, 1.5), 4.85, 4.85, 16); }));
   }), cut(add(Manifold.hull([box([252, 32, -209], [280, 48, -177]), box([254, 31, -211], [278, 49, -175])]), [257, 263, 269].map((x) => cut(box([x, 29.8, -212.2], [x + 2.4, 50.2, -173.8]), box([x - 1, 32, -210], [x + 4, 48, -176]))), Manifold.hull([box([256, 49, -199], [272, 51, -187]), box([256, 49, -199], [260, 54, -187])]), Manifold.hull([box([280, 32, -209], [284, 48, -177])])), [0, 1, 2].map((i) => rod([272, 40, -202 + i * 9], [285, 40, -202 + i * 9], 3.2, 3.2, 16))),
-  // Collars that seal each cable on both of its ends.
-  [0, 1, 2].map((i) => add(rod([182.2, 50, -197 + i * 10], [189, 50, -197 + i * 10], 4.85, 4.7, 20), rod([246, 43.4 - 0.7, -203 + i * 10], [252, 42, -203 + i * 10], 4.9, 4.9, 20))));
+  // Collars that seal each cable at the plug.
+  [0, 1, 2].map((i) => add(rod([246, 43.4 - 0.7, -203 + i * 10], [252, 42, -203 + i * 10], 4.9, 4.9, 20))));
+
+  /** Metal glands where the shields of the three cables meet the housing, and their labels. */
+  const glands = () => add([0, 1, 2].map((i) => {
+    const z = -197 + i * 10;
+    return cut(add(rod([174.1, 50, z], [180, 50, z], 4.95, 4.95, 6), rod([180, 50, z], [188, 50, z], 4.9, 4.75, 24)), rod([173, 50, z], [177, 50, z], 4.45, 4.45, 20));
+  }));
 
   // --------------------------------------------------------------------------------------------------------------- mounts
   const MOUNT = { front: [[-62, 222], [180, 300], [350, 150]], rear: [[-65, 125], [200, 150]] };
@@ -374,5 +355,5 @@ export default function outside(P, b, t, a) {
     return cut(slab(hullYZ([[...from, s > 0 ? 20 : 21], [MOUNT.front[0][0], s * MOUNT.front[0][1], 15]], 32), 214, P.FACE));
   };
 
-  return { M, STAGES, GEROTOR, OUTER, TANK, MOUNT, machineHousing, machinePlate, machineBolts, stator, windings, machineShaft, magnets, sleeve, machineBearings, inners, outers, pumpShaft, pumpHousing, waterHousing, impeller, pumpBolts, filterCan, filterStar, oilTank, tankCap, tankStraps, levelGlass, waterClips, fuelEnds, loomLabels, oil, unions, breathers, water, fuelFeed, sensors, blanks, harness, highVoltage, mounts, rearPosts, studs, turboStruts, frontLug, hull, layer };
+  return { M, STAGES, GEROTOR, OUTER, TANK, MOUNT, machineHousing, machinePlate, machineBolts, stator, windings, machineShaft, magnets, sleeve, machineBearings, inners, outers, pumpShaft, pumpHousing, waterHousing, impeller, pumpBolts, filterCan, filterStar, oilTank, tankCap, tankStraps, levelGlass, waterClips, fuelEnds, oil, unions, breathers, water, fuelFeed, sensors, blanks, glands, highVoltage, mounts, rearPosts, studs, turboStruts, frontLug, hull, layer };
 }
