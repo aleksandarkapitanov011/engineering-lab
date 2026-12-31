@@ -4,12 +4,14 @@ import bottom from './bottom.mjs';
 import { cut, disc, layer, profile } from './kit.mjs';
 import outside from './outside.mjs';
 import top from './top.mjs';
+import wiring from './wiring.mjs';
 
 export function pieces(P) {
   const b = bottom(P);
   const t = top(P, b);
   const a = air(P, b, t);
   const o = outside(P, b, t, a);
+  const w = wiring(P, b, t, a, o);
   const sides = (name, make, ...how) => Object.fromEntries(['R', 'L'].map((s) => [name + s, [() => make(s), ...how]]));
   let gap;
   /** How far the crown stays under the chamber's roof so that the ratio comes out right. */
@@ -151,9 +153,18 @@ export function pieces(P) {
     sensors: [o.sensors],
     blanks: [o.blanks],
     corePlugs: [b.corePlugs],
-    ...sides('harness', o.harness, 0.08),
-    ...sides('loomLabels', o.loomLabels),
+    ...sides('harness', w.sleeves, 0.12, 0.04),
+    ...sides('loomBoots', w.boots, 0.12, 0.04),
+    ...sides('loomPlugs', w.plugs, 0.12, 0.05),
+    ...sides('loomLabels', w.labels),
+    ...sides('loomClips', w.clips),
+    ...Object.fromEntries(['R', 'L'].map((s) => [`wires${s}`, [() => w.wires(s), 0.08, 0.03, w.paint(s)]])),
+    drivers: [w.drivers],
+    driverFeet: [w.driverFeet],
+    driverBolts: [w.driverBolts],
+    combs: [w.combs],
     highVoltage: [o.highVoltage],
+    glands: [o.glands],
     mounts: [o.mounts],
     rearPosts: [o.rearPosts],
     mountStuds: [o.studs],
@@ -170,13 +181,20 @@ export function pieces(P) {
     waterPipes: ['waterHousing', 'machineHousing', 'head*'], hoses: ['chargePipe', 'lid', 'intakeDuct', 'compressorHousing'], chargePipe: ['compressorHousing', 'lid', 'backPlate'], gateBoltsR: ['wastegateR'], gateBoltsL: ['wastegateL'], sensors: ['exhaust*', 'compressorHousing', 'block', 'lid', 'plenum', 'rail*', 'rearCase', 'rearCaseBolts'],
     exhaustR: ['turbineHousing', 'headR'], exhaustL: ['turbineHousing', 'headL'], clamps: ['exhaust*', 'turbineHousing', 'tailPipe', 'bearingHousing', 'backPlate', 'compressorHousing', 'chargePipe', 'wastegate*', 'gatePipe*'], rearPosts: ['rearCase', 'rearCaseBolts'], turboStruts: ['bearingHousing', 'rearPosts'], crankNut: ['crankshaft'], crankGears: ['crankshaft'], plugMetalR: ['plugCeramicR'], plugMetalL: ['plugCeramicL'],
     headR: ['headStudsR'], headL: ['headStudsL'], pumpHousing: ['pumpBolts'], breathers: ['oilTank', 'coverBolts*'], oilJets: ['block'], sump: ['sumpBolts'], machinePlate: ['machineBolts'], waterHousing: ['block'],
-    rearCase: ['rearAxles'], rearPlate: ['rearAxles'], frontCase: ['frontAxles'], frontPlate: ['frontAxles'], harnessR: ['camCoverR', 'sensors', 'loomLabelsR', 'coilsR'], harnessL: ['camCoverL', 'sensors', 'loomLabelsL', 'coilsL'], mounts: ['camCover*'], highVoltage: ['machineHousing'],
+    rearCase: ['rearAxles'], rearPlate: ['rearAxles'], frontCase: ['frontAxles'], frontPlate: ['frontAxles'], ...Object.fromEntries(['R', 'L'].flatMap((s) => [
+      [`harness${s}`, [`loomPlugs${s}`, `loomBoots${s}`, `loomLabels${s}`, `wires${s}`]],
+      [`wires${s}`, [`loomBoots${s}`, `loomPlugs${s}`, 'sensors', `injectors${s}`, `coils${s}`]],
+      [`loomBoots${s}`, [`loomPlugs${s}`, 'sensors', `injectors${s}`, `coils${s}`, 'tailProbe', 'speedSensor', `throttleMotor${s}`, `loomLabels${s}`]],
+      [`loomPlugs${s}`, ['drivers', 'machineHousing']],
+      [`loomClips${s}`, [`loomPlugs${s}`, 'mounts', `camCover${s}`, `harness${s}`]],
+      [`loomLabels${s}`, [`loomPlugs${s}`]],
+    ])), combs: ['plenum'], drivers: ['driverBolts'], driverFeet: ['lid'], mounts: ['camCover*'], highVoltage: ['machineHousing', 'glands'], glands: ['machineHousing'],
   };
   const made = new Map();
   /** The solid as first shaped, then with the others let in. */
   const raw = (name) => made.get(name) ?? made.set(name, list[name][0]()).get(name);
   const fitted = Object.fromEntries(Object.entries(list).map(([name, [, ...how]]) => [name, [() => (LET_IN[name] ? cut(raw(name), both(LET_IN[name]).map(raw)) : raw(name)), ...how]]));
-  return { list: fitted, facts: () => ({ crownGap: Math.round(crownGap() * 1000) / 1000 }) };
+  return { list: fitted, lines: w.lines, facts: () => ({ crownGap: Math.round(crownGap() * 1000) / 1000 }) };
 }
 
 /** Volume of the chamber (cm³) over the deck, then the height of the crown that leaves CHAMBER at top dead centre. */

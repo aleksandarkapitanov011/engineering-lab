@@ -21,7 +21,7 @@ const SEEN = {
   block: ['block'],
   head: ['headR', 'headL'],
   magnesium: ['sump', 'rearCase', 'frontCase', 'frontPlate', 'rearPlate'],
-  cover: ['camCoverR', 'camCoverL', 'coilsR', 'coilsL', 'filterCan'],
+  cover: ['camCoverR', 'camCoverL', 'coilsR', 'coilsL', 'filterCan', 'drivers'],
   cast: ['compressorHousing', 'bearingHousing', 'machineHousing', 'pumpHousing', 'waterHousing', 'throttlesR', 'throttlesL', 'wastegateR', 'wastegateL'],
   alu: ['backPlate', 'chargePipe', 'oilTank', 'machinePlate'],
   carbon: ['plenum', 'lid', 'intakeDuct'],
@@ -34,7 +34,7 @@ const SEEN = {
   braid: ['oilPipes', 'turboWater', 'gateLines', 'fuelFeed'],
   silicone: ['waterPipes', 'hoses'],
   fuel: ['fuelEnds', 'tankCap'],
-  rubber: ['breathers'],
+  rubber: ['breathers', 'harnessR', 'harnessL'],
   voltage: ['highVoltage'],
 };
 const ERROR = 0.7;
