@@ -6,6 +6,9 @@
  *   a.audit(window.__lab.scene)            // parts that cut into each other in the current pose
  *   a.floating(window.__lab.scene)          // pieces that touch nothing
  *
+ * For another pose set `scene.inputAngle` (radians of the input shaft) and call `scene.update(0)`: `scene.update(dt)`
+ * alone does not turn the shaft, so the audit would measure the same pose again.
+ *
  * Everything is measured in the mechanism's millimetres. A collision is a pair of triangles from two parts that
  * cross at an angle (faces lying flat on each other, a washer on its seat, are contact, not collision); each
  * pair of parts is reported with how many triangles cross and where. A floating piece is a connected piece of a

@@ -10,8 +10,9 @@
  */
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
+import { STARTER_STUD } from './electrics';
 import { STEER_AT, STEER_DIR } from './fork';
-import { ABS_R_AT, BRANCHES, CLAMPS, LEADS, LOOMS, SINGLES } from './harnessRoutes';
+import { ABS_R_AT, BRANCHES, CLAMPS, LEADS, LOOMS, SINGLES, STARTER_LEAD } from './harnessRoutes';
 import { S } from './params';
 import { between, hexAt, mergeAll } from './rearBrake';
 import { PIVOT } from './swingarm';
@@ -54,9 +55,9 @@ const bundle = (n: number): number => R * (n > 7 ? 4.65 : 3.1);
 /* ------------------------------------------------------------------ shapes */
 
 /** A cable: a tube along the points, its ends closed (a section shows it solid). */
-function cable(pts: THREE.Vector3[], r: number, seg = 7): THREE.BufferGeometry {
+function cable(pts: THREE.Vector3[], r: number, seg = 7, step = 8): THREE.BufferGeometry {
   const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-  const n = Math.max(6, Math.round(c.getLength() / 8));
+  const n = Math.max(6, Math.round(c.getLength() / step));
   const g = new THREE.TubeGeometry(c, n, r, seg);
   const p = Array.from(g.attributes.position.array);
   const nor = Array.from(g.attributes.normal.array);
@@ -224,6 +225,11 @@ export function harness(k: MaterialKit): THREE.Group {
   const end = vec(SINGLES.starter[SINGLES.starter.length - 1]);
   still.brass.push(between(6.5, stud, stud.clone().setZ(103), 20), between(4.4, end, stud.clone().setZ(102.5), 12));
   still.steel.push(hexAt(5, 4, stud.clone().setZ(105), V(0, 0, 1)));
+  // From there on in to the motor (electrics.ts): round the back of the rear cylinder block, over the exhaust and
+  // down in front of it, to the stud on the starter.
+  const inner = [...STARTER_LEAD, STARTER_STUD].map(vec);
+  still.orange.push(cable(inner, 1.7, 9, 3));
+  brass(still, vec(STARTER_STUD), heading([...inner].reverse()), 1.7);
   // Battery to fuse box: a short link.
   const link = [V(341, 812, 18), V(333, 813, 17.6), V(330, 825, 16), V(329, 836, 14.8), V(321, 838, 14)];
   still.orange.push(cable(link, 3, 9));

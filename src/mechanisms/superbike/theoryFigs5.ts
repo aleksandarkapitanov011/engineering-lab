@@ -2,7 +2,7 @@
  * Animated figure of the superbike notebook, page 24: the way of the current along the bike's real cables, in four
  * stages – the battery turns the starter (the voltmeter drops); the generator charges it through the regulator; the
  * fuses feed the engine computer; the coils, each flashing at its cylinder's firing, and the lamps.
- * The generator is drawn here only: the model has none.
+ * The generator and the starter are the bike's own (electrics.ts).
  */
 import * as THREE from 'three';
 import type { IllustrationHandle } from '../../core/types';
@@ -10,9 +10,10 @@ import { fmt } from '../../i18n';
 import { svg } from '../../ui/illus';
 import { figure3d } from '../../ui/illus3d';
 import { CYLS } from './engine';
-import { BRANCHES, LOOMS, SINGLES } from './harnessRoutes';
-import { CRANK, S } from './params';
-import { ELECTRIC, MAGNETS } from './physicsCurrent';
+import { STARTER, STARTER_STUD, turnStarter } from './electrics';
+import { BRANCHES, LOOMS, SINGLES, STARTER_LEAD } from './harnessRoutes';
+import { PRIMARY, S } from './params';
+import { ELECTRIC } from './physicsCurrent';
 import { BLUE, INK, ORANGE, P, RED, T, bike, cycleDeg, line, pin, smooth, text, turn } from './theoryFigs';
 import { panel } from './theoryFigs2';
 import { ghost } from './theoryFigs3';
@@ -28,36 +29,13 @@ const along = (loom: 'rear' | 'front', a: number, b: number): THREE.Vector3[] =>
 
 export function currentFig(host: HTMLElement): IllustrationHandle {
   return figure3d(host, (c) => {
-    const s = bike(c, ['wiring', 'crankshaft', 'pistons', 'frame', 'wheelF', 'wheelR', 'fork', 'swingarm', 'nose', 'tail']);
+    const s = bike(c, ['wiring', 'crankshaft', 'generator', 'starter', 'idler', 'clutch', 'pistons', 'frame', 'wheelF', 'wheelR', 'fork', 'swingarm', 'nose', 'tail']);
     for (const id of ['frame', 'wheelF', 'wheelR', 'fork', 'swingarm', 'nose', 'tail'])
       s.parts.get(id)!.wrapper.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) ghost(o as THREE.Mesh, 0.07);
       });
 
-    // The generator on the left end of the crank: magnets turning round still coils.
-    const gen = new THREE.Group();
-    gen.position.copy(P(CRANK.x, CRANK.y, -118));
-    gen.scale.setScalar(S);
-    const copper = new THREE.MeshStandardMaterial({ color: '#c8702c', metalness: 0.6, roughness: 0.35 });
-    const iron = new THREE.MeshStandardMaterial({ color: '#7d848d', metalness: 0.7, roughness: 0.4 });
-    for (let i = 0; i < MAGNETS; i++) {
-      const a = (i * 2 * Math.PI) / MAGNETS;
-      const coil = new THREE.Mesh(new THREE.CapsuleGeometry(6.4, 13, 4, 12), copper);
-      coil.position.set(32 * Math.cos(a), 32 * Math.sin(a), 0);
-      coil.rotation.z = a - Math.PI / 2;
-      gen.add(coil);
-    }
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(20, 20, 18, 32).rotateX(Math.PI / 2), iron);
-    const rotor = new THREE.Group();
-    const poles = ['#c43a2c', '#3c78c8'].map((color) => new THREE.MeshStandardMaterial({ color, metalness: 0.3, roughness: 0.5 }));
-    for (let i = 0; i < MAGNETS; i++) {
-      const m = new THREE.Mesh(new THREE.TorusGeometry(53, 4.5, 8, 8, (2 * Math.PI) / MAGNETS - 0.06), poles[i % 2]);
-      m.scale.z = 2;
-      m.rotation.z = (i * 2 * Math.PI) / MAGNETS;
-      rotor.add(m);
-    }
-    gen.add(hub, rotor);
-    c.scene.add(gen);
+    const motor = s.parts.get('starter')!.wrapper;
 
     // The current: bright beads along the cables, one draw call a cable.
     const at = new THREE.Vector3();
@@ -81,7 +59,7 @@ export function currentFig(host: HTMLElement): IllustrationHandle {
         list.instanceMatrix.needsUpdate = true;
       };
     };
-    const starter = beads(curveOf(SINGLES.starter.map(v3)), '#ff7a1a');
+    const starter = beads(curveOf([...SINGLES.starter, ...STARTER_LEAD, STARTER_STUD].map(v3)), '#ff7a1a');
     // The three phases, over the cables harness.ts lays between the engine's posts and the regulator.
     const phases = ([[808, 540, 574], [818, 526, 558], [830, 512, 542]] as const).map(([x, y, y1]) =>
       beads(curveOf([P(x - 12, 505, -122), P(x, y, -126), P(x, y + 13, -140), P(x + 5, y1 - 4, -151), P(851, y1, -152)]), '#ff9a2e', 18),
@@ -106,7 +84,7 @@ export function currentFig(host: HTMLElement): IllustrationHandle {
     const say = (at: THREE.Vector3, bg: string, en: string, stage: number[], p: Parameters<typeof pin>[3] = {}): { el: SVGTextElement; stage: number[] } => ({ el: pin(c, at, T(bg, en), { size: 16, ...p }), stage });
     const names = [
       say(P(392, 835, 0), 'акумулатор', 'battery', [0, 1, 2], { color: ORANGE, dy: -12 }),
-      say(P(645, 622, 104), 'стартер', 'starter', [0], { color: RED, dx: 30, dy: 26 }),
+      say(P(STARTER.x, STARTER.y - 20, 30), 'стартер', 'starter', [0], { color: RED, dy: 26 }),
       say(P(830, 405, -120), 'генератор', 'generator', [1], { color: RED }),
       say(P(905, 600, -152), 'регулатор', 'regulator', [1], { color: BLUE, dx: -30, dy: -8 }),
       say(P(270, 850, 0), 'предпазители', 'fuses', [2], { color: RED, dx: 8, dy: 34 }),
@@ -150,7 +128,7 @@ export function currentFig(host: HTMLElement): IllustrationHandle {
       const on = (q: number): number => (q === i ? 1 - k : q === j ? k : 0);
       const now = k > 0.5 ? j : i;
       turn(s, dt, now === 0 ? 12 : 34);
-      rotor.rotation.z = s.inputAngle;
+      if (now === 0) turnStarter(motor, (s.inputAngle * PRIMARY.z1) / PRIMARY.z2);
       const dir = views[i].dir.clone().lerp(views[j].dir, k);
       if (dir.length() < 0.95) dir.x -= 1 - dir.length(); // round behind the bike, not through it
       c.view(views[i].target.clone().lerp(views[j].target, k), dir.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.08 * Math.sin(t * 0.5)), views[i].r + (views[j].r - views[i].r) * k);

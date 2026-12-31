@@ -36,6 +36,8 @@ import { shockLinkage } from './linkage';
 import { radiatorPack, overflowBottle, waterOutlet } from './radiator';
 import { FRONT_TYRE, REAR_TYRE, fitTyre } from './tyres';
 import { CRANK_R, ROD, crankshaft, cylinders, drivePistons, driveValvetrain, pistons, valvetrain } from './engine';
+import { GENERATOR, STARTER_GEARS, driveGenerator, driveStarter, generator, starter } from './electrics';
+import { ELECTRIC } from './physicsCurrent';
 import { COUNTER_SPIN, GEARS, Z_IDLER, clutch, countershaft, idler, mainShaft, shifter } from './gearbox';
 import { CRANK, PRIMARY, RAKE_DEG, RW, R_TYRE, F_TYRE, S, Z_F, Z_R } from './params';
 import { headlights } from './headlights';
@@ -86,6 +88,16 @@ export function makeParts(): PartDef[] {
       explode: { offset: sc(-10, -460, -590), order: 4 },
     },
     {
+      id: 'generator',
+      meta: meta(['Генератор', 'Generator'], ['Стоманена чаша с магнити, медни бобини', 'Steel cup with magnets, copper coils'], ['Прави тока за мотора, докато двигателят работи. Чашата с магнитите стои на левия край на коляновия вал и се върти с него. Медните бобини вътре в нея не се движат. Всеки магнит, който минава покрай бобина, движи ток в жицата ѝ. По трите оранжеви кабела токът отива в регулатора, а оттам – към акумулатора.', 'Makes the bike’s current while the engine runs. The cup with the magnets sits on the left end of the crankshaft and turns with it. The copper coils inside it stand still. Every magnet that passes a coil drives a current in its wire. Along the three orange cables the current goes to the regulator, and from there to the battery.'], [['Магнити', 'Magnets', `${GENERATOR.magnets}`], ['Бобини', 'Coils', `${GENERATOR.coils}`], ['След регулатора', 'After the regulator', `≈ ${Math.round(ELECTRIC.regulated)} V`]]),
+      build: (c) => generator(c.materials),
+      body: 'crank',
+      drive: driveGenerator, // the cup turns, the coils stand still
+      castShadow: false, // inside the engine
+      position: [0, 0, 0],
+      explode: { offset: sc(-10, -460, -800), order: 4 },
+    },
+    {
       id: 'pistons',
       meta: meta(['Бутала и мотовилки', 'Pistons and con rods'], ['Кован алуминий, титанови мотовилки', 'Forged aluminium, titanium con rods'], ['Налягането на горенето бута буталата; мотовилките предават силата на шийките на коляновия вал. Две мотовилки (преден и заден цилиндър) седят една до друга на обща шийка.', 'The combustion pressure pushes the pistons; the con rods pass the force to the crank pins. Two rods (front and rear cylinder) sit side by side on one pin.'], [['Диаметър', 'Bore', '81 mm'], ['Мотовилка', 'Con rod', `${ROD} mm`]], ['Бутала', 'Pistons']),
       build: (c) => pistons(c.materials),
@@ -130,6 +142,16 @@ export function makeParts(): PartDef[] {
       castShadow: false, // inside the engine
       position: [0, 0, 0],
       explode: { offset: sc(0, -120, 520), order: 4 },
+    },
+    {
+      id: 'starter',
+      meta: meta(['Стартер', 'Starter motor'], ['Електромотор, стоманени зъбни колела', 'Electric motor, steel gears'], ['Електромотор, който завърта двигателя, за да запали. Стои напречно под задните цилиндри. Малкото му зъбно колело върти едно двойно, то – коша на съединителя, а оттам се завърта и коляновият вал. В двойното колело има свободен ход: щом двигателят запали, външната му половина се върти сама с него, а стартерът спира.', 'The electric motor that turns the engine over so that it can fire. It lies across the bike under the rear cylinders. Its small gear turns a double wheel, that one the clutch basket, and from there the crankshaft turns too. There is a freewheel in the double wheel: once the engine fires, its outer half runs on with the engine by itself, and the starter stops.'], [['Напрежение', 'Voltage', `${ELECTRIC.battery} V`], ['Ток', 'Current', `≈ ${ELECTRIC.starter} A`], ['Зъби', 'Teeth', `${STARTER_GEARS.pinion} · ${STARTER_GEARS.inner}/${STARTER_GEARS.outer} · ${PRIMARY.z2}`]], ['Стартер', 'Starter']),
+      build: (c) => starter(c.materials),
+      body: 'main',
+      drive: driveStarter, // only the wheel in mesh with the clutch turns: the freewheel lets the motor stand
+      castShadow: false, // inside the engine
+      position: [0, 0, 0],
+      explode: { offset: sc(130, -150, 230), order: 4 },
     },
     {
       id: 'mainshaft',
