@@ -28,6 +28,7 @@ tests/             Vitest
 android/           Capacitor Android project
 scripts/           compress-model.mjs (superbike GLB), bake-model.mjs (finished superbike.pack), icons.mjs,
                    bake-flow.mjs + cfd/ (the air round the superbike: superbike.flow), bake-turbo.mjs (the turbocharger's castings),
+                   bake-car-suspension.mjs + car-suspension/ (the suspension's parts from its sizes, and their clearances),
                    cast-engine.mjs + formula-engine/ (the formula car's engine from its dimensions)
 public/            manifest, icons, models/superbike.pack (finished parts) and .glb (original), pictures/ (shipped catalogue pictures)
 ```

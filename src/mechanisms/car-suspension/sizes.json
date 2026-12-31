@@ -1,0 +1,29 @@
+{
+  "points": {
+    "lowerFront": [-450, -125, 90],
+    "lowerRear": [-450, -125, -190],
+    "lowerBall": [-82, -130, 6],
+    "upperFront": [-420, 352, 70],
+    "upperRear": [-420, 345, -160],
+    "upperBall": [-157, 385, -45],
+    "tieOuter": [-84, -75, 138],
+    "tieInner": [-440, -76, 138],
+    "wheel": [-45, 0, 0],
+    "tyreR": 335,
+    "damperLow": [-255, -90, -25],
+    "damperTop": [-330, 500, -25],
+    "linkLow": [-358, -90, -140],
+    "linkTop": [-358, 45, -140],
+    "barAxis": [-400, 30, -270]
+  },
+  "disc": { "r": 160, "ri": 97, "x0": -52, "x1": -24, "plate": 8, "hatR": 78, "hatFace": 0, "hatT": 7, "vanes": 37 },
+  "hub": { "flangeR": 69.5, "x0": -19, "x1": -7, "spigotR": 33.5, "studPcd": 114.3, "studR": 6, "studs": 5, "boltR": 57, "face": -74, "back": -106 },
+  "spring": { "d": 15, "D": 95, "turns": 5.6, "s0": 330, "s1": 545 },
+  "damper": { "tubeR": 26, "rodR": 11, "tubeEnd": 395 },
+  "rack": 64,
+  "hose": { "clip": [-178, 192, -52], "body": [-470, 205, -178] },
+  "lines": {
+    "brakeHose": { "r": 5, "from": [-178, 192, -52], "out": [-60, 34, -86], "to": [-462, 172, -175], "into": [40, -120, 4] },
+    "sensorCable": { "r": 2.6, "from": [-172, 179, -52], "out": [-64, -12, -84], "to": [-462, 193, -157], "into": [46, -120, 2] }
+  }
+}

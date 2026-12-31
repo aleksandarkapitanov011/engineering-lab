@@ -60,3 +60,7 @@ turbocharger.glb
 formula-engine.glb, formula-engine.pack, formula-engine-outside.glb (the engine of the formula car)
   Made by the app's own scripts (scripts/cast-engine.mjs): nothing in it comes from another model.
   Licence: own work.
+
+car-suspension.glb (the front suspension)
+  Made by the app's own scripts (scripts/bake-car-suspension.mjs): nothing in it comes from another model.
+  Licence: own work.

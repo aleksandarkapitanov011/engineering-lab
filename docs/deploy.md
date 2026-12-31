@@ -42,3 +42,4 @@ Its engine is made from numbers, Node only: `node scripts/cast-engine.mjs` (abou
 
 `node scripts/bake-turbo.mjs` (about 16 s, Node only) cuts the castings of the turbocharger out of
 `assets-src/car_turbocharger.glb` into `public/models/turbocharger.glb`, and writes the outlines of its drawings.
+`node scripts/bake-car-suspension.mjs` (about 10 s, Node only, no source file) makes `public/models/car-suspension.glb` from its sizes.

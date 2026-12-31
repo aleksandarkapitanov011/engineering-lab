@@ -713,3 +713,25 @@ helpers the drives share).
 
 None. The catalogue lists only models that can be opened: the planned entries ("coming soon") and the folders
 that had only planned entries (mechanisms, fluids, motors, structures) were taken out, with their pictures.
+
+## Front suspension – `car-suspension/` (Learn basics → Car parts, in progress)
+
+The left front corner of a rear-wheel-drive car: double wishbones with a tall knuckle, coil-over, brake, steering, anti-roll
+bar. Shapes and motions are done; it is **not registered in the catalogue yet**: assembly, drawings, theory and tools come next.
+Everything is our own shape, made from the numbers in `sizes.json`; no file by another author is used. The sizes are estimates for
+a tyre 235/45 R18 (not drawn, but its space is checked).
+
+- Frame: mm, x outwards, y up, z forwards, the wheel's seat at x = 0. The hub and the disc are the body `wheel` (axis x).
+- `core/engineering/wishbones.ts`: the linkage in closed form (`poseAt`, `poseAtRise`, `motionRatio`, `steeringAxis`). At rest:
+  inclination 8.3°, caster 5.7°, scrub radius 7 mm, trail 26 mm, 0.53 mm of spring per mm of wheel. Over ±80 mm the camber goes
+  from +1.0° to −1.7° and the toe stays within 0.05°. It is imported by its own path, not through the engineering index
+  (that file is part of the fingerprint of the shipped packs). Do not export a function called `then` from a module: `import()` calls it.
+- `scripts/bake-car-suspension.mjs` (about 10 s) makes `public/models/car-suspension.glb`. Forgings are distance fields that melt into
+  each other (`scripts/car-suspension/kit.mjs`), then cut with exact tools; the cut faces are a mesh of their own (`part-cut`),
+  the skin takes its normals from the field.
+- `node scripts/bake-car-suspension.mjs --check` (about 15 s) moves the exact solids through 13 positions of travel and steering, with the
+  tyre, and lists every pair that overlaps. Run it after any change of a size. Smallest gaps: lower arm–disc 4 mm, lower arm–tyre
+  6 mm at full lock over a bump, spring–upper arm 10 mm.
+- `motion.ts`: over bumps and steering. `hoses.ts` bends the brake hose and the sensor's cable every frame; the spring and the bellows
+  are stretched by a scale. The springs of the bushes and the twist of the anti-roll bar are not shown.
+- 79 meshes, about 141 000 triangles, 0.9 MB.
