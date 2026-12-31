@@ -131,8 +131,8 @@ describe('splined joint – the drawings', () => {
 });
 
 describe('splined joint – the notebook and the lesson', () => {
-  it('has five theory pages and a lesson whose printed answers match the engineering library', () => {
-    expect(splinedHub.theory.map((t) => t.id)).toEqual(['spline', 'centring', 'shift', 'length', 'key']);
+  it('has seven theory pages and a lesson whose printed answers match the engineering library', () => {
+    expect(splinedHub.theory.map((t) => t.id)).toEqual(['spline', 'centring', 'shift', 'length', 'key', 'ladder', 'along']);
     expect(checkLesson(splinedHub.lesson!)).toEqual([]);
     expect(splinedHub.quiz).toBe(splinedHub.lesson!.quiz);
     for (const l of ['beginner', 'intermediate', 'engineer'] as const) expect(lessonAt(splinedHub.lesson!, l).quiz.length).toBeGreaterThanOrEqual(3);

@@ -1,16 +1,25 @@
 /**
  * Notebook pages of the splined joint: what a spline does that a key cannot, centring on the minor diameter and the
  * ISO 14 sliding fit, shifting the gear with the shaft stopped, the length of the hub against the flank pressure, and
- * the spline set beside one key with the play its width clearance leaves. The figures (theoryFigs.ts) are drawn with
- * the model itself; every number comes from params.ts.
+ * the spline set beside one key with the play its width clearance leaves; then, after the Model-tab tools, what gives
+ * way first when the torque climbs and how the pressure spreads along the hub. The figures (theoryFigs.ts) are drawn
+ * with the model itself; every number comes from params.ts and the tools.
  */
 import type { TheoryPage } from '../../core/types';
 import { L } from '../common/notebook3d';
-import { CHAMFER, DM, GEAR1, GEAR2, H_BEAR, HUB_L, J0, MU_FLANK, P_ALLOW, SHAFT_STEEL, SHARE, SPLINE, TOL, TRAVEL, analyse, DEFAULT_CONFIG } from './params';
-import { centringFig, keyFig, lengthFig, shiftFig, splineFig } from './theoryFigs';
+import { CHAMFER, DM, GEAR1, GEAR2, GEAR_STEEL, H_BEAR, HUB_L, J0, MU_FLANK, P_ALLOW, SHAFT_STEEL, SHARE, SPLINE, TOL, TRAVEL, analyse, DEFAULT_CONFIG } from './params';
+import { alongFig, centringFig, keyFig, ladderFig, lengthFig, shiftFig, splineFig } from './theoryFigs';
+import { failureTorques } from './overload';
+import { jointFields } from './stress';
 
 const LOAD = analyse({ ...DEFAULT_CONFIG, mode: 'load' });
 const FIXED = analyse({ ...DEFAULT_CONFIG, mode: 'fixed' });
+const FAIL = failureTorques(J0);
+const M0 = jointFields(J0);
+const LONG = analyse({ ...DEFAULT_CONFIG, hubL: 90 });
+const M90 = jointFields(LONG);
+/** Share of the torque the last third of a hub carries. */
+const lastThird = (m: ReturnType<typeof jointFields>, L: number): number => 100 * (1 - m.handed(m.zA + (2 * L) / 3));
 const f0 = (x: number): string => x.toFixed(0);
 const f1 = (x: number): string => x.toFixed(1);
 const f2 = (x: number): string => x.toFixed(2);
@@ -161,5 +170,63 @@ export const theory: TheoryPage[] = [
     },
     formula: 'p = 2T / (d·(h − t₁)·l),  Δφ = s<sub>B</sub> / (d<sub>m</sub>/2)',
     illustration: keyFig,
+  },
+  {
+    id: 'ladder',
+    title: L('Кое поддава първо', 'What gives way first'),
+    sentences: [
+      L(
+        `Работната машина се заклинва и моментът расте. Първи стигат границата си __фланговете__: над ==${f0(FAIL.idle)} N·m== (${f1(FAIL.idle / J0.T)}·T) натискът е над позволените ${P_ALLOW.idle.p} MPa за превключване.`,
+        `The driven machine jams and the torque climbs. The __flanks__ reach their limit first: past ==${f0(FAIL.idle)} N·m== (${f1(FAIL.idle / J0.T)}·T) the pressure is over the ${P_ALLOW.idle.p} MPa allowed for shifting.`,
+      ),
+      L(
+        `Над ${f0(FAIL.fixed)} N·m и неподвижна главина би се износила. Това е граница на работата, не на якостта – шлиците не се чупят, а __се изтъркват__ и започват да тракат.`,
+        `Past ${f0(FAIL.fixed)} N·m even a fixed hub would wear. That is a limit of the job, not of the strength – the spline does not break, it __wears away__ and starts to rattle.`,
+      ),
+      L(
+        `Счупва се зъб на колелото при ${f0(FAIL.tooth)} N·m, а валът се провлича при лагера при ${f0(FAIL.shaft)} N·m. Фланговете биха се смачкали чак при **${f0(FAIL.crush)} N·m**.`,
+        `A gear tooth breaks at ${f0(FAIL.tooth)} N·m, and the shaft yields at its bearing at ${f0(FAIL.shaft)} N·m. The flanks would be crushed only at **${f0(FAIL.crush)} N·m**.`,
+      ),
+      L(
+        `Валът е натоварен най-много при лагера, на шийката ø40 (${f0(M0.surface(-10))} MPa при T), а не при шлиците: там моментът и огъването са най-големи, а диаметърът е по-малък.`,
+        `The shaft is worked hardest at the bearing, on the ø40 journal (${f0(M0.surface(-10))} MPa at T), not at the spline: the torque and the bending are largest there and the diameter smaller.`,
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 6 – моментът расте; всеки детайл е оцветен спрямо своята граница', 'fig. 6 – the torque climbs; every part is coloured against its own limit'),
+      formulaNote: L(`σF = Ft·YF / (b·m) = Rm ${GEAR_STEEL.Rm} MPa; σv = √(σb² + 3τ²) = Re ${SHAFT_STEEL.Re} MPa; YF ориентировъчно`, `σF = Ft·YF / (b·m) = Rm ${GEAR_STEEL.Rm} MPa; σv = √(σb² + 3τ²) = Re ${SHAFT_STEEL.Re} MPa; YF estimated`),
+      sticky: L('Шлиците се оразмеряват за износване, не за счупване: позволеният натиск е далеч под якостта на стоманата.', 'A spline is sized against wear, not breaking: the allowable pressure is far below the strength of the steel.'),
+    },
+    formula: 'T<sub>wear</sub> < T<sub>tooth</sub> < T<sub>shaft</sub> < T<sub>crush</sub>',
+    illustration: ladderFig,
+  },
+  {
+    id: 'along',
+    title: L('По дължината на главината', 'Along the hub'),
+    sentences: [
+      L(
+        'Моментът влиза в главината откъм задвижването. Валът се усуква по дължината ѝ, затова фланговете в този край се натискат __най-силно__, а в другия – малко.',
+        'The torque comes into the hub from the drive end. The shaft twists along it, so the flanks at that end are pressed __hardest__ and at the other end little.',
+      ),
+      L(
+        `В модела краят откъм вала носи ==${f2(M0.K)}·p = ${f1(M0.K * J0.p)} MPa==, а последната трета на главината – само ${f0(lastThird(M0, HUB_L))} % от момента.`,
+        `In the model the end towards the drive carries ==${f2(M0.K)}·p = ${f1(M0.K * J0.p)} MPa==, and the last third of the hub only ${f0(lastThird(M0, HUB_L))} % of the torque.`,
+      ),
+      L(
+        `Главина 90 mm сваля средния натиск на ${f1(LONG.p)} MPa, но краят ѝ е ${f2(M90.K)}·p, а последната трета носи ${f0(lastThird(M90, 90))} %. Затова **над около 1,5·D** по-дълга главина помага все по-малко.`,
+        `A 90 mm hub brings the mean pressure down to ${f1(LONG.p)} MPa, but its end is at ${f2(M90.K)}·p and the last third carries ${f0(lastThird(M90, 90))} %. That is why **beyond about 1.5·D** a longer hub helps less and less.`,
+      ),
+      L(
+        'Ако трябва повече момент, по-добре е по-голям диаметър или повече зъби, отколкото по-дълга главина. Неравномерността се взима в коефициента φ – затова в сметката той е 0,75, а не 1.',
+        'If more torque is needed, a larger diameter or more teeth do better than a longer hub. The unevenness is taken into the factor φ – that is why it is 0.75 in the sum, not 1.',
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 7 – фланговете, оцветени по натиска; p по главината при дължина 30 … 90 mm', 'fig. 7 – the flanks coloured by their pressure; p along the hub for a length of 30 … 90 mm'),
+      formulaNote: L('p(z) – права линия от K·p до (2 − K)·p, K = 1 + 0,25·L / d – ориентировъчно', 'p(z) – a straight line from K·p to (2 − K)·p, K = 1 + 0.25·L / d – estimated'),
+      sticky: L('Износените шлици се познават по това: стъпало по фланговете откъм задвижването, а другият край е почти нов.', 'Worn splines give themselves away: a step in the flanks at the drive end, while the other end is almost new.'),
+    },
+    formula: 'p<sub>max</sub> = K·p,  K = 1 + 0.25·L / d',
+    illustration: alongFig,
   },
 ];

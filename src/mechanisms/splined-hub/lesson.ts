@@ -8,6 +8,8 @@ import type { LessonDef, Level, Paragraph } from '../../core/education';
 import type { LText } from '../../core/types';
 import { keyBearingPressure, splineBearingPressure, splineShearStress, splineShiftForce, torqueFromPower } from '../../core/engineering';
 import { CHAMFER, COLLAR, DEFAULT_CONFIG, DM, GEAR1, GEAR2, GEAR_STEEL, HUB_L, J0, MU_FLANK, P_ALLOW, POWER_KW, RPM, SHAFT_STEEL, SHARE, SPLINE, TOL, TRAVEL, analyse } from './params';
+import { failureTorques } from './overload';
+import { jointFields } from './stress';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const p = (bg: string, en: string, level: Level = 'beginner'): Paragraph => ({ text: L(bg, en), level });
@@ -15,6 +17,9 @@ const nb = (v: number, d = 0): string => v.toFixed(d).replace('.', ',');
 const ne = (v: number, d = 0): string => v.toFixed(d);
 const LOAD = analyse({ ...DEFAULT_CONFIG, mode: 'load' });
 const SHORT = analyse({ ...DEFAULT_CONFIG, hubL: 30 });
+const LIGHT = analyse({ ...DEFAULT_CONFIG, series: 'light' });
+const FAIL = failureTorques(J0);
+const M0 = jointFields(J0);
 const { N, d, D, B } = SPLINE;
 const fitHub = `${N} × ${d} ${TOL.d.hole.name} × ${D} ${TOL.D.hole.name} × ${B} ${TOL.B.hole.name}`;
 const deg = (r: number): number => (r * 180) / Math.PI;
@@ -478,6 +483,87 @@ export const lesson: LessonDef = {
       ],
       correct: 0,
       explain: L(`Хлабината ${J0.clearance.B.min} … ${J0.clearance.B.max} µm е на dm/2 = ${nb(DM / 2, 1)} mm; на делителния кръг се умножава с ${GEAR1.d}/${DM} = ${nb(GEAR1.d / DM, 2)}.`, `The ${J0.clearance.B.min} … ${J0.clearance.B.max} µm clearance is at dm/2 = ${ne(DM / 2, 1)} mm; at the pitch circle it is multiplied by ${GEAR1.d}/${DM} = ${ne(GEAR1.d / DM, 2)}.`),
+    },
+    {
+      level: 'beginner',
+      q: L('Работната машина се заклинва и моментът расте. Какво поддава първо?', 'The driven machine jams and the torque climbs. What gives way first?'),
+      options: [
+        L('Фланговете на шлиците започват да се износват', 'The flanks of the spline start to wear'),
+        L('Шлиците се срязват', 'The splines shear off'),
+        L('Валът се пречупва', 'The shaft snaps'),
+      ],
+      correct: 0,
+      explain: L(
+        `Над ${nb(FAIL.idle, 0)} N·m натискът е над позволения за превключване; зъб на колелото се чупи чак при ${nb(FAIL.tooth, 0)}, валът се провлича при ${nb(FAIL.shaft, 0)} N·m.`,
+        `Past ${ne(FAIL.idle, 0)} N·m the pressure is over what is allowed for shifting; a gear tooth breaks only at ${ne(FAIL.tooth, 0)} and the shaft yields at ${ne(FAIL.shaft, 0)} N·m.`,
+      ),
+    },
+    {
+      level: 'beginner',
+      q: L('В неутрално валът се върти, а изходящият вал стои. Защо?', 'In neutral the shaft turns and the output shaft stands. Why?'),
+      options: [
+        L('Зъбите на плъзгащото се колело са встрани от насрещното', 'The teeth of the sliding gear are beside its mate'),
+        L('Шлиците се превъртат в главината', 'The spline slips in the hub'),
+        L('Вилката спира колелото', 'The fork stops the gear'),
+      ],
+      correct: 0,
+      explain: L(`Вилката е преместила колелото ${TRAVEL} mm: то се върти с вала, но не докосва насрещното.`, `The fork has moved the gear ${TRAVEL} mm: it turns with the shaft but does not touch its mate.`),
+    },
+    {
+      level: 'intermediate',
+      q: L('При връщане в зацепване колелото се завърта леко. Защо?', 'Coming back into mesh the gear turns a little. Why?'),
+      options: [
+        L('Зъбите му стъпват върху зъбите на насрещното и фаските го водят към междините', 'Its teeth land on the mate’s teeth and the chamfers lead it into the gaps'),
+        L('Хлабината по B е твърде голяма', 'The clearance at B is too large'),
+        L('Вилката го завърта', 'The fork turns it'),
+      ],
+      correct: 0,
+      explain: L(
+        'В неутрално колелото се е въртяло, а насрещното е стояло – зъбите вече не са срещу междините. Затова зъбите на плъзгащите се колела имат фаски от страната на влизане.',
+        'In neutral the gear has turned while its mate stood – the teeth are no longer opposite the gaps. That is why the teeth of sliding gears are chamfered on the side they come in from.',
+      ),
+    },
+    {
+      level: 'intermediate',
+      q: L('Стига ли леката серия 8 × 42 × 46 за превключване на спрял вал?', 'Is the light series 8 × 42 × 46 enough for shifting with the shaft stopped?'),
+      options: [
+        L(`Не: натискът става ${nb(LIGHT.p, 1)} MPa – над ${P_ALLOW.idle.p}`, `No: the pressure becomes ${ne(LIGHT.p, 1)} MPa – over ${P_ALLOW.idle.p}`),
+        L('Да – валът е същият', 'Yes – the shaft is the same'),
+        L('Да – зъбите са същите на брой', 'Yes – there are as many teeth'),
+      ],
+      correct: 0,
+      explain: L(
+        `Зъбите са с 1 mm по-ниски: носещата височина пада от ${nb(J0.h, 1)} на ${nb(LIGHT.h, 1)} mm и натискът расте с ${nb(100 * (LIGHT.p / J0.p - 1), 0)} %.`,
+        `The teeth are 1 mm lower: the bearing height falls from ${ne(J0.h, 1)} to ${ne(LIGHT.h, 1)} mm and the pressure grows by ${ne(100 * (LIGHT.p / J0.p - 1), 0)} %.`,
+      ),
+    },
+    {
+      level: 'engineer',
+      q: L('Защо двойно по-дълга главина не сваля върховия натиск наполовина?', 'Why does a hub twice as long not halve the peak pressure?'),
+      options: [
+        L('Валът се усуква по нея и натискът се събира в края откъм задвижването', 'The shaft twists along it and the pressure gathers at the drive end'),
+        L('Защото шлиците се срязват', 'Because the splines shear'),
+        L('Защото φ расте до 1', 'Because φ grows to 1'),
+      ],
+      correct: 0,
+      explain: L(
+        `При L ${HUB_L} краят носи ${nb(M0.K, 2)}·p; коефициентът K = 1 + 0,25·L / d расте с дължината, затова над около 1,5·D допълнителната дължина почти не носи.`,
+        `With L ${HUB_L} the end carries ${ne(M0.K, 2)}·p; the factor K = 1 + 0.25·L / d grows with the length, so beyond about 1.5·D the extra length hardly carries.`,
+      ),
+    },
+    {
+      level: 'engineer',
+      q: L('Къде валът на модела е натоварен най-много?', 'Where is the shaft of the model worked hardest?'),
+      options: [
+        L(`На шийката ø40 при лагера – ${nb(M0.surface(-10), 0)} MPa`, `On the ø40 journal at the bearing – ${ne(M0.surface(-10), 0)} MPa`),
+        L('В шлиците под главината', 'In the splines under the hub'),
+        L('В края при челната шайба', 'At the end by the washer'),
+      ],
+      correct: 0,
+      explain: L(
+        `Там е целият момент (τ ${nb(M0.torsion(-10), 1)} MPa) и най-голямото огъване от силата в зъбите, на по-малък диаметър. Под главината моментът постепенно минава в колелото.`,
+        `The whole torque is there (τ ${ne(M0.torsion(-10), 1)} MPa) and the largest bending from the tooth force, on a smaller diameter. Under the hub the torque passes into the gear bit by bit.`,
+      ),
     },
   ],
 };

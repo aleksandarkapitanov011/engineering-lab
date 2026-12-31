@@ -3,14 +3,18 @@
  * slid onto the splines beside the eight flanks that share the torque, the joint cut open beside the tolerance zones
  * of d, D and B, the fork shifting the gear out of mesh and back with the shaft stopped, the flanks painted by their
  * pressure as the torque grows beside the pressure against the hub length, and the gear rocking in the play of the
- * width B beside the pressure of one key. Every number comes from params.ts.
+ * width B beside the pressure of one key; then, for the Model-tab tools, the torque of a jam climbing until the
+ * flanks, a tooth and the shaft give way one after another, and the pressure along the hub for hubs of every length.
+ * Every number comes from params.ts and the tools' own fields.
  */
 import * as THREE from 'three';
 import type { IllustrationHandle } from '../../core/types';
 import { svg } from '../../ui/illus';
 import { BLUE, GREEN, INK, ORANGE, PENCIL, RED, T, V, card, fmt, frame, inkPlot, line, pathOf, ramp, text, modelFigure, type ModelFig } from '../common/notebook3d';
 import { splinedHub } from './index';
-import { COLLAR, GEAR1, HUB_L, HUB_Z, J0, P_ALLOW, SHARE, SPLINE, TOL, TRAVEL, Z } from './params';
+import { COLLAR, GEAR1, GEAR_STEEL, HUB_L, HUB_Z, J0, P_ALLOW, SHAFT_STEEL, SHARE, SPLINE, TOL, TRAVEL, Z, analyse } from './params';
+import { failureTorques } from './overload';
+import { jointFields, jointStressFields } from './stress';
 
 const model = () => splinedHub;
 const RI = SPLINE.d / 2;
@@ -309,3 +313,121 @@ export function keyFig(host: HTMLElement): IllustrationHandle {
   });
 }
 
+// ------------------------------------------------------------------ 6. What gives way first
+
+export function ladderFig(host: HTMLElement): IllustrationHandle {
+  return modelFigure(host, model, (f) => {
+    f.section(true);
+    f.keep(['wall', 'shaft', 'gear']);
+    const fail = failureTorques(J0);
+    const ov = f.c.overlay;
+    card(ov, 228, 150, 166, 138);
+    const g0 = 242;
+    const g1 = 382;
+    const tMax = 3600;
+    const gx = (v: number): number => g0 + ((g1 - g0) * v) / tMax;
+    svg('rect', { x: g0, y: 196, width: g1 - g0, height: 12, fill: 'none', stroke: PENCIL, 'stroke-width': 0.8 }, ov);
+    const bar = svg('rect', { x: g0, y: 196, width: 0, height: 12, fill: GREEN, opacity: 0.7 }, ov);
+    const rungs: [number, string, string][] = [
+      [fail.idle, BLUE, T('спряло', 'stopped')],
+      [fail.fixed, BLUE, T('неподв.', 'fixed')],
+      [fail.tooth, RED, T('зъб', 'tooth')],
+      [fail.shaft, ORANGE, T('вал', 'shaft')],
+    ];
+    rungs.forEach(([v, c, lab], i) => {
+      line(ov, gx(v), 190, gx(v), 214, { stroke: c, 'stroke-width': 1.4 });
+      text(ov, gx(v), i % 2 ? 226 : 186, lab, { size: 8.5, color: c });
+    });
+    text(ov, 311, 168, T('момент, N·m – кое поддава', 'torque, N·m – what gives way'), { size: 10 });
+    text(ov, 236, 246, T(`флангове: ${fmt(fail.idle, 0)} … ${fmt(fail.fixed, 0)}`, `flanks: ${fmt(fail.idle, 0)} … ${fmt(fail.fixed, 0)}`), { size: 9, anchor: 'start', color: BLUE });
+    text(ov, 236, 262, T(`зъбът се чупи: ${fmt(fail.tooth, 0)}`, `a tooth breaks: ${fmt(fail.tooth, 0)}`), { size: 9, anchor: 'start', color: RED });
+    text(ov, 236, 278, T(`вал при лагера: ${fmt(fail.shaft, 0)}`, `shaft at the bearing: ${fmt(fail.shaft, 0)}`), { size: 9, anchor: 'start', color: ORANGE });
+    const read = text(ov, 12, 270, '', { size: 13, anchor: 'start' });
+    const read2 = text(ov, 12, 288, '', { size: 10, anchor: 'start', color: PENCIL });
+    f.leader(() => at(f, 'gear', V(0, RO, HUB_Z.start + 4)), T('флангове', 'flanks'), -20, -60, { color: BLUE });
+    let painted = -1;
+    return (t) => {
+      f.turn(0);
+      // 14 s: the torque of a jam climbs to past the yield of the shaft, holds and lets go. Every part is painted by
+      // its own limit: the flanks by the pressure allowed stopped, the teeth by Rm, the shaft by Re.
+      const u = t % 14;
+      const k = u < 10 ? ramp(0, 10, u) : u < 12 ? 1 : 1 - ramp(12, 14, u);
+      const torque = Math.max(J0.T * 0.05, 1.08 * fail.shaft * k);
+      const step = Math.round((torque / fail.shaft) * 16);
+      if (step !== painted) {
+        painted = step;
+        const j = analyse({ ...J0.cfg, KA: Math.max(0.05, (fail.shaft * step) / 16 / J0.T) });
+        const [, toothField] = jointStressFields(j, true);
+        const [, flankField] = jointStressFields({ ...j, pAllow: P_ALLOW.idle.p }, false);
+        const m = jointFields(j);
+        f.stress(
+          new Map([
+            ['shaft', (q: [number, number, number]) => Math.max(0.01, m.surface(q[2]) * Math.min(1, Math.hypot(q[0], q[1]) / (m.dAt(q[2]) / 2)) / SHAFT_STEEL.Re)],
+            ['gear', (q: [number, number, number]) => Math.max(flankField.stress(q) / P_ALLOW.idle.p, toothField.stress(q) / GEAR_STEEL.Rm)],
+          ]),
+          1,
+        );
+      }
+      bar.setAttribute('width', (gx(Math.min(tMax, torque)) - g0).toFixed(1));
+      const past = rungs.filter(([v]) => torque >= v);
+      bar.setAttribute('fill', past.length ? past[past.length - 1][1] : GREEN);
+      read.textContent = `${fmt(torque, 0)} N·m – ${fmt(torque / J0.T, 1)}·T`;
+      read2.textContent =
+        torque >= fail.shaft
+          ? T('валът се провлича при лагера', 'the shaft yields at the bearing')
+          : torque >= fail.tooth
+            ? T('зъб на колелото се чупи', 'a gear tooth breaks')
+            : torque >= fail.fixed
+              ? T('фланговете се износват и неподвижни', 'the flanks wear even when fixed')
+              : torque >= fail.idle
+                ? T('фланговете се износват при превключване', 'the flanks wear when shifted')
+                : T('всичко държи', 'everything holds');
+      f.stage.textContent = T('6 · кое поддава първо', '6 · what gives way first');
+      frame(f, onAxis(f, 20, 10, 0), V(0.3, 0.25, 1), 150, 0.36, -0.05);
+    };
+  });
+}
+
+// ------------------------------------------------------------------ 7. Along the hub
+
+export function alongFig(host: HTMLElement): IllustrationHandle {
+  return modelFigure(host, model, (f) => {
+    f.section(true);
+    f.keep(['wall', 'shaft', 'gear']);
+    // The model's 54 mm hub, painted by its flank pressure against what is allowed stopped.
+    f.fields(jointStressFields(J0, false), 1);
+    const ov = f.c.overlay;
+    card(ov, 226, 104, 168, 184);
+    const pl = inkPlot(ov, { x0: 256, x1: 382, y0: 250, y1: 132, xMin: 0, xMax: 90, yMax: 60, xTicks: [0, 30, 54, 90], yTicks: [0, 20, 40, 60], xLabel: T('от вала, mm', 'from the drive, mm'), yLabel: 'p, MPa', size: 8 });
+    line(ov, pl.x(0), pl.y(P_ALLOW.idle.p), pl.x(90), pl.y(P_ALLOW.idle.p), { stroke: GREEN, 'stroke-width': 1.4, 'stroke-dasharray': '5 3' });
+    text(ov, pl.x(88), pl.y(P_ALLOW.idle.p) - 4, T(`позв. ${P_ALLOW.idle.p}`, `allowed ${P_ALLOW.idle.p}`), { size: 8.5, anchor: 'end', color: GREEN });
+    const curve = svg('path', { fill: 'none', stroke: RED, 'stroke-width': 2 }, ov);
+    const mean = svg('path', { fill: 'none', stroke: ORANGE, 'stroke-width': 1.4, 'stroke-dasharray': '4 2' }, ov);
+    const read = text(ov, 12, 270, '', { size: 13, anchor: 'start' });
+    const read2 = text(ov, 12, 288, '', { size: 10, anchor: 'start', color: PENCIL });
+    const note = text(ov, 310, 278, '', { size: 8.5, color: PENCIL });
+    f.leader(() => at(f, 'gear', V(0, RO, HUB_Z.start + 2)), T('откъм вала – най-много', 'towards the drive – the most'), -10, -70, { color: RED });
+    f.leader(() => at(f, 'gear', V(0, RO, HUB_Z.end - 2)), T('краят – малко', 'the end – little'), 16, -56, { color: BLUE });
+    return (t) => {
+      f.turn(0);
+      // The hub length sweeps 30 … 90 mm on the plot; the model keeps its 54 mm hub.
+      const L = 60 - 30 * Math.cos(t * 0.4);
+      const j = analyse({ ...J0.cfg, hubL: L });
+      const m = jointFields(j);
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= 30; i++) {
+        const z = (L * i) / 30;
+        pts.push([pl.x(z), pl.y(Math.min(60, m.pAt(m.zA + z)))]);
+      }
+      curve.setAttribute('d', pathOf(pts));
+      mean.setAttribute('d', pathOf([[pl.x(0), pl.y(j.p)], [pl.x(L), pl.y(j.p)]]));
+      const last = 1 - m.handed(m.zA + (2 * L) / 3);
+      read.textContent = T(`L ${fmt(L, 0)}: p ${fmt(j.p, 1)}, откъм вала ${fmt(m.K * j.p, 1)}`, `L ${fmt(L, 0)}: p ${fmt(j.p, 1)}, at the drive ${fmt(m.K * j.p, 1)}`);
+      read.setAttribute('fill', m.K * j.p > P_ALLOW.idle.p ? RED : INK);
+      read2.textContent = T(`последната трета носи ${fmt(100 * last, 0)} % от момента`, `the last third carries ${fmt(100 * last, 0)} % of the torque`);
+      note.textContent = T(`K = 1 + 0,25·L/d = ${fmt(m.K, 2)}`, `K = 1 + 0.25·L/d = ${fmt(m.K, 2)}`);
+      f.stage.textContent = T('7 · по дължината на главината', '7 · along the hub');
+      frame(f, onAxis(f, 40, 15, 0), V(0.3, 0.25, 1), 125, 0.36, -0.04);
+    };
+  });
+}
