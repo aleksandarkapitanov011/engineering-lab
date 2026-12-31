@@ -15,6 +15,7 @@
  */
 import * as THREE from 'three';
 import type { MaterialKit } from '../../three/materials';
+import { GENERATOR } from './electrics';
 import { BORE_R, CYLS } from './engine';
 import { castCase } from './look';
 import { CRANK, S } from './params';
@@ -359,7 +360,10 @@ function caseSides(): THREE.BufferGeometry[] {
     plate(
       [
         [777, 518],
-        [834, 518],
+        ...Array.from({ length: 13 }, (_, i): [number, number] => {
+          const a = ((140 - i * 6) * Math.PI) / 180; // round the generator's cup (electrics.ts), 2.5 mm off it
+          return [CRANK.x + (GENERATOR.r + 2.5) * Math.cos(a), CRANK.y + (GENERATOR.r + 2.5) * Math.sin(a)];
+        }),
         [863, 543],
         [848, 558],
         [812, 557],

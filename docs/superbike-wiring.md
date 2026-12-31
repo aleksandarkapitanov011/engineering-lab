@@ -17,7 +17,8 @@ No makers' names. About 47 000 triangles in 15 meshes.
   the others leave on the way (`BRANCHES`): ignition coils, injectors, coolant temperature, fans, tail light, gear sensor.
   The cables lie in a round bundle (`SLOTS`); those that run furthest from the computer lie innermost.
 - On their own (`SINGLES`): regulator → battery, battery → starter terminal, lamps, dash. The generator's three phases
-  come out of the engine by three insulated posts and go to the regulator.
+  come out of the engine by three insulated posts and go to the regulator. From the starter's terminal a thinner lead
+  (`STARTER_LEAD`) runs in to the stud on the motor (`electrics.ts`).
 - The crank and gear sensors' short wires are part of the `frame` (`wiring.ts`), the brake-light wire of `rearBrake.ts`.
 
 To see it: the buttons "Fairings" and "Tank and seat" make what covers it see-through, then hide it.
