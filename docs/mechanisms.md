@@ -732,6 +732,39 @@ and KA, which multiplies the torque the joint carries; the 3D model keeps its 8 
   (`rotation.z`) so that its teeth land in the mate's gaps, as chamfered teeth do; it is put back when the motion
   stops.
 
+## Plain bearing – `plain-bearing/` (Learn basics → Bearings)
+
+A plummer block with an oil ring: a hydrodynamic journal bearing ø80 × 60 (B/D 0.75) under 10 kN at 1000 min⁻¹ on
+ISO VG 68, in a cast-iron housing 280 high and 120 long on a foot 400 × 110 with two slots for M20, the cap held by
+two M16 × 70, 8.8 (VDI 2230, 70 % of the yield, μ 0.12: 180 N·m). Two steel shells ø100 lined with 1.5 mm of
+SnSb8Cu4 white metal (ISO 4381), the lower one carrying, the upper one with a 70° window for a brass ring ø130 × 8 ×
+10 that hangs on the shaft and dips 10 mm into about 0.4 l of oil; a C45+QT shaft ø80 g6 / ø70, seals at both ends,
+a sight glass and a drain plug. Published data: the ISO 286 limits (bore +0.070 / +0.090, g6 −10 / −29 µm: a
+clearance of 80 … 119 µm, ψ 1.24 ‰), the ISO 3448 viscosity grades, the DIN 31652-1 housing area A = π·H·(B_H +
+H/2) and the white metal; α 15 W/(m²·K), the ring slip 0.5, h_lim 7 µm, p_lim 5 MPa and T_lim 80 °C are estimated.
+
+Numbers from `core/engineering/plainBearings.ts`: the film is solved from the Reynolds equation on a 96 × 10 grid
+(`solveFilm`, the film cut off where the pressure would fall below ambient, checked against the Raimondi–Boyd tables for L/D 1 in
+`tests/plain-bearings.test.ts`), tabulated against ε (`filmTable`) and read back from So (`filmFor`); the viscosity
+from ISO VG by Ubbelohde–Walther (`oilViscosityNu`); the working point from the heat balance μ·F·v = α·A·(T − T_a)
+(`heatBalance`); the transition speed where h₀ = h_lim (`transitionSpeed`). The model: p̄ 2.08 MPa, v 4.19 m/s, the
+oil at 71 °C (η 0.0162 Pa·s), So 1.90, ε 0.74, β 40°, h₀ 12.8 µm (1.8 × h_lim), μ 0.0034, 141 W of friction,
+1.35 N·m, 0.61 l/min drawn through the gap (80 % leaves at the sides), p_max 6.4 MPa, mixed friction below 417 min⁻¹.
+Cold (30 °C) it starts on a 32.9 µm film with 572 W of friction; at 1500 min⁻¹ the oil would reach 88 °C – over
+T_lim; VG 32 thins the film to 10.2 µm.
+
+The housing, the shells, the seals, the cap, the bolts and the oil are static (only the base is pre-installed in the
+assembly); the shaft is on the body `shaft`, the ring on `ring` 25 mm below it, driven on its bore (internal gear
+40/130, which is the slip). The assembly order: the lower shell, the shaft lowered by crane onto the oiled shell
+(pushing it in over the dry white metal is wrong), the split ring screwed round the shaft, the upper shell, the
+seals, the cap, the bolts to 180 N·m in turn, the oil to the line (too much or VG 22 is wrong). 5 theory pages drawn
+with the model (`theoryFigs.ts`: the bearing cut across as it starts, beside the journal in its clearance ×250 with
+the film pressure round it; the speed sweeping So along ε(So); the warm-up from cold over five hours with the housing
+coloured by its temperature; the ring cut through, carrying oil dots up; μ against n with the mixed-friction field),
+a lesson at three levels, 3 drawings (the assembly in section A–A along the shaft and B–B across it through the
+ring, the parts list; the lower shell with the lining, the window and the joint face; the calculation sheet with the
+heat balance, h₀ against n, the polar pressure plot and the tables).
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
