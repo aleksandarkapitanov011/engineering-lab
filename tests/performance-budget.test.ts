@@ -34,7 +34,7 @@ const BUDGET: Record<string, { triangles: number; meshes: number }> = {
 const MAX = { triangles: 300000, meshes: 150 };
 
 /** Size of the 3D files in public/models, bytes. */
-const FILE_BUDGET: Record<string, number> = { 'superbike.glb': 3_400_000, 'superbike.pack': 5_400_000, 'superbike.flow': 900_000, 'fighter-jet.glb': 2_600_000, 'fighter-jet.pack': 4_000_000, 'jet-engine.pack': 1_500_000, 'formula-car.glb': 720_000, 'formula-car.pack': 1_250_000, 'formula-engine.glb': 5_400_000, 'formula-engine-outside.glb': 780_000, 'formula-engine.pack': 2_750_000, 'turbocharger.glb': 520_000 };
+const FILE_BUDGET: Record<string, number> = { 'superbike.glb': 3_400_000, 'superbike.pack': 5_400_000, 'superbike.flow': 900_000, 'fighter-jet.glb': 2_600_000, 'fighter-jet.pack': 4_000_000, 'jet-engine.pack': 1_500_000, 'formula-car.glb': 720_000, 'formula-car.pack': 1_400_000, 'formula-engine.glb': 5_400_000, 'formula-engine-outside.glb': 780_000, 'formula-engine.pack': 2_750_000, 'turbocharger.glb': 520_000 };
 
 function measure(m: Mechanism): { triangles: number; meshes: number } {
   let triangles = 0;

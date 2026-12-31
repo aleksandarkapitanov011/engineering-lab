@@ -92,7 +92,7 @@ function render(): string {
     { t: L('Изгледите са 3D моделът в мащаб 1:25; размерите са в mm и са мерени по него.', 'The views are the 3D model at 1:25; the dimensions are in mm and measured on it.') },
     { t: L('Джантите и ширината на гумите са по публикуваните размери за класа.', 'The rims and the width of the tyres follow the published dimensions of the class.') },
   ], 190);
-  s += titleBlock(410, 287, { name: lt(L('Болид – общ вид', 'Formula car – general view')), material: '—', scale: '1:25', number: 'EL-FC-001', author: 'Mechanical Design', date: '2026', sheet: '1/2' });
+  s += titleBlock(410, 287, { name: lt(L('Болид – общ вид', 'Formula car – general view')), material: '—', scale: '1:25', number: 'EL-FC-001', author: 'Mechanical Design', date: '2026', sheet: '1/3' });
   return s + sheetEnd();
 }
 

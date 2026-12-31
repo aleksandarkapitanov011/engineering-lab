@@ -4,11 +4,14 @@ import type { PartBuildContext, PartDef, PartMeta, Vec3 } from '../../core/types
 import { engine, fuelBay } from './engineBay';
 import { bodywork } from './glb';
 import { CLEARANCE, HEIGHT, LENGTH, R_TYRE, S, WHEELBASE, WHEELS, WIDTH, type Axle, type Side } from './params';
+import { BRAKES, GAP, PEDAL, RATIO, brakeDisc, brakeHose, brakeLines, brakePedal, caliper, masterCylinders, pads, rearBrakeControl } from './brakes';
+import { discMass, pistonArea } from './physics';
 import { BAR } from './suspension';
 import { arm, driveShaft, frontMounts, gearCase, heaveElement, hub, pushrod, rocker, rollBar, steeringColumn, steeringRack, toeLink, trackRod, upright } from './suspensionParts';
 import { brakeDrum, wheel } from './wheels';
 
-const L = (bg: string, en: string) => ({ bg, en });
+/** Decimal comma in Bulgarian. */
+const L = (bg: string, en: string) => ({ bg: bg.replace(/(\d)\.(\d)/g, '$1,$2'), en });
 type Pair = [string, string];
 type Dim = [string, string, string];
 type Offset = [number, number, number];
@@ -132,6 +135,41 @@ function suspension(): PartDef[] {
   ];
 }
 
+function brakes(): PartDef[] {
+  const CC: Pair = ['Въглеродни нишки във въглерод; камбана от титан', 'Carbon fibre in carbon; titanium bell'];
+  const NAME = { front: { bg: ['предна', 'преден', 'предни'], en: 'front' }, rear: { bg: ['задна', 'заден', 'задни'], en: 'rear' } };
+  const out = (['front', 'rear'] as Axle[]).flatMap((axle) => {
+    const b = BRAKES[axle];
+    const { bg, en } = NAME[axle];
+    const far = axle === 'front' ? 0 : 40;
+    return [
+      ...turning(`${axle}Disc`, [`${bg[1]} спирачен диск`, `${en} brake disc`], CC, [
+        'Върти се с колелото. Накладките го стискат и движението става на топлина: дискът се нажежава до червено. Охлажда го въздухът, който минава през дупките по ръба му. Титановата камбана го държи за главината, но пропуска малко топлина към нея.',
+        'Turns with the wheel. The pads squeeze it and motion becomes heat: the disc glows red. Air that passes through the holes in its rim cools it. The titanium bell holds it on the hub but lets little heat through.',
+      ], 640 - far, 3, (s) => `${axle}Wheel${s}`, (s, c) => brakeDisc(axle, s, c), [['Диаметър × дебелина', 'Diameter × thickness', `${b.D} × ${b.t} mm`], ['Маса без камбаната', 'Mass without the bell', `${discMass(axle).toFixed(1)} kg`]]).map((p) => ({ ...p, meta: { ...p.meta, name: L(p.meta.name.bg.replace('Дясна', 'Десен').replace('Лява', 'Ляв'), p.meta.name.en ?? '') } })),
+      ...twins(`${axle}Caliper`, 'm', [`${bg[1]} спирачен апарат`, `${en} brake caliper`], ['Алуминиева сплав, фрезована от един къс; титанови бутала', 'Aluminium alloy, milled from one block; titanium pistons'], [
+        'Закрепен е за шенкела и не се върти. Налягането на течността бута буталата от двете му страни еднакво силно, а те притискат накладките към диска.',
+        'It is bolted to the upright and does not turn. The pressure of the fluid pushes the pistons on both sides equally hard, and they press the pads onto the disc.',
+      ], [-330, 0, 520], 3, (s, c) => caliper(axle, s, c), [['Бутала', 'Pistons', `${2 * b.pistons.length} × ⌀${b.piston} mm`], ['Площ от едната страна', 'Area on one side', `${(pistonArea(axle) / 100).toFixed(1)} cm²`]]),
+      ...twins(`${axle}Pads`, 'p', [`${bg[2]} накладки`, `${en} brake pads`], ['Въглеродни нишки във въглерод', 'Carbon fibre in carbon'], [
+        `Две плочи от същия материал като диска. На ${GAP} mm от него са, докато пилотът не натисне педала. Държат добре едва когато са горещи, затова на загряващата обиколка се спира нарочно.`,
+        `Two plates of the same material as the disc. They stand ${GAP} mm away from it until the driver presses the pedal. They only grip well when hot, so drivers brake on purpose on the warm-up lap.`,
+      ], [-560, 0, 520], 2, (s, c) => pads(axle, s, c), [['Дебелина', 'Thickness', `${b.pad.t} mm`]]),
+      ...twins(`${axle}BrakeHose`, 'm', [`${bg[1]} спирачен маркуч`, `${en} brake hose`], ['Пластмасова тръба в оплетка от стоманени нишки', 'Plastic tube in a braid of steel wire'], [
+        'Течността идва по тръба, скрита в горната вилица. Последното парче е гъвкаво, за да следва колелото, когато то се вдига и завива.',
+        'The fluid comes through a pipe hidden in the upper wishbone. The last piece is flexible so that it can follow the wheel as it rises and steers.',
+      ], [-180, 190, 420], 4, (s, c) => brakeHose(axle, s, c)),
+    ];
+  });
+  return [
+    ...out,
+    single('brakePedal', meta(['Спирачен педал', 'Brake pedal'], ['Алуминиева сплав и въглеродни нишки', 'Aluminium alloy and carbon fibre'], ['Пилотът го натиска с левия крак. Пръчката в средата му дели силата между двете помпи: ако се премести настрани, едната ос спира по-силно от другата.', 'The driver presses it with the left foot. The bar through it shares the force between the two cylinders: moved sideways, it makes one axle brake harder than the other.'], [['Предавка на лоста', 'Lever ratio', `${RATIO.toFixed(1)} : 1`]]), [-160, 520, 0], 5, brakePedal),
+    single('masterCylinders', meta(['Главни спирачни помпи', 'Brake master cylinders'], ALLOY, ['Две отделни помпи: едната за предните колела, другата за задните. Ако едната верига изтече, другата продължава да спира. Двете малки казанчета държат запаса от течност.', 'Two separate cylinders: one for the front wheels, one for the rear. If one circuit leaks, the other still brakes. The two small tanks hold the spare fluid.'], [['Диаметър на буталата', 'Piston diameter', `⌀${PEDAL.bore} mm`]]), [120, 420, 0], 5, masterCylinders),
+    single('brakeLines', meta(['Спирачни тръби', 'Brake lines'], ['Титанови тръби с алуминиеви съединения', 'Titanium pipes with aluminium unions'], ['Отпред тръбата се разделя към двете вилици. Дългата минава през кабината и покрай двигателя до задната верига. Течността почти не се свива, затова силата стига до колелата веднага.', 'In front the pipe splits towards the two wishbones. The long one runs through the cockpit and past the engine to the rear circuit. The fluid hardly gives, so the force reaches the wheels at once.']), [0, 200, -500], 5, brakeLines),
+    single('rearBrakeControl', meta(['Управление на задните спирачки', 'Rear brake control'], ['Алуминиев блок с електрически клапани', 'Aluminium block with electric valves'], ['Отзад спира и електрическата машина, и то различно силно според скоростта. Затова компютър нагласява налягането в задните апарати, за да усеща пилотът винаги еднаква спирачка. Ако управлението откаже, помпата от педала действа направо.', 'At the back the electric machine brakes as well, more or less hard depending on the speed. So a computer sets the pressure in the rear calipers to give the driver the same brake every time. If the control fails, the cylinder at the pedal acts directly.']), [0, 260, -520], 5, rearBrakeControl),
+  ];
+}
+
 export function makeParts(): PartDef[] {
   return [
     part('chassis', ['chassis'], meta(['Носещо тяло', 'Survival cell'], SANDWICH, ['Една черупка, в която седи пилотът и за която се закача всичко друго: носът и предното окачване отпред, двигателят отзад. Не се огъва и не се мачка при удар; енергията поемат носът и частта зад скоростната кутия.', 'One shell in which the driver sits and to which everything else is fixed: the nose and the front suspension ahead, the engine behind. It does not bend or crush in a crash; the nose and the structure behind the gearbox take the energy.'], [['База', 'Wheelbase', `${WHEELBASE.toFixed(0)} mm`]]), [0, 0, 0], 9, { fixed: true }),
@@ -160,6 +198,7 @@ export function makeParts(): PartDef[] {
     part('exhaust', ['exhaust'], meta(['Изпускателна тръба', 'Exhaust pipe'], ['Никелова сплав', 'Nickel alloy'], ['Извежда газовете след турбината. Тръбата е една, защото и турбината е една.', 'Leads the gases away after the turbine. There is one pipe because there is one turbine.']), [-750, 250, 0], 4),
     part('hatch', ['hatch'], meta(['Капак на окачването', 'Suspension hatch'], CARBON, ['Под него са кобилиците, пружините и щангата на предното окачване. Сваля се за настройка, без да се разглобява друго.', 'Under it are the rockers, springs and anti-roll bar of the front suspension. It comes off for adjustment without taking anything else apart.']), [150, 620, 0], 3),
     ...suspension(),
+    ...brakes(),
     ...drums('front', ['преден барабан', 'front brake drum']),
     ...drums('rear', ['заден барабан', 'rear brake drum']),
     ...wheels('front', ['предно колело', 'front wheel'], ['Завива и поема повечето от спирането. Гумата няма шарки: на сух път най-добре държи тази, която допира с цялата си ширина. Спиците са затворени с плоча, за да не минава въздух през колелото.', 'Steers and does most of the braking. The tyre has no pattern: on a dry road the one that touches with its whole width grips best. A panel closes the spokes so that no air passes through the wheel.']),
