@@ -9,13 +9,18 @@ import { assembly } from './assembly';
 import { createCloseUp } from './closeup';
 import { coverSketch } from './coverSketch';
 import { drawings } from './drawings';
+import { createFatigue } from './fatigue';
 import { createForces } from './forces';
 import { createLab } from './lab';
 import { lesson } from './lesson';
+import { createMeasure } from './measure';
 import { kinematics } from './model';
+import { createMounting } from './mounting';
+import { createOverload } from './overload';
 import { analyse, B0, LIMIT, X_DRIVE, type Blower } from './params';
 import { makeParts } from './parts';
 import { rootsBlowerPreview } from './preview';
+import { createStress } from './stress';
 import { theory } from './theory';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
@@ -69,6 +74,11 @@ export function mechanismFor(b: Blower): Mechanism {
     lab: createLab(mechanismFor),
     forces: createForces(b),
     closeUp: createCloseUp(b),
+    stress: createStress(b),
+    mounting: createMounting(b),
+    measure: createMeasure(),
+    overload: createOverload(b),
+    fatigue: createFatigue(b),
   };
 }
 
