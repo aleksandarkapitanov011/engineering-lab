@@ -22,6 +22,7 @@ import { clearFinalDrive } from './guards';
 import { PIVOT, REAR_DISC_Z, clearArmTop } from './swingarm';
 import { DRUM, IDLER, MAIN, R_DRUM } from './gearbox';
 import { topEndRooms } from './engine';
+import { GENERATOR, STARTER, STARTER_WHEEL } from './electrics';
 
 export const CREDIT = {
   author: 'ROY',
@@ -520,6 +521,7 @@ function mergedPart(id: string): { geometry: THREE.BufferGeometry; material: THR
   });
   // The engine's shell out of the room its moving parts take, all its meshes at once (clearMovingRoom).
   // The gold covers (Material.030, dropCoverBacks) keep their own shape, but what stands on them is held.
+  if (id === 'engine') for (const l of list) if (l.material.name === 'Material.035') carveElectricRoom(l.geometry);
   if (id === 'engine') clearMovingRoom(list.map((l) => l.geometry), list.map((l) => l.material.name !== 'Material.030'));
   list = list.filter((l) => !l.geometry.index || l.geometry.index.count > 0); // a material whose pieces all went
   // Several of the model's materials share a name: a piece is in one of them.
@@ -1301,6 +1303,90 @@ const MOVING_ROOM = (() => {
   return [...train, ...top];
 })();
 
+/**
+ * The room of the generator and of the starter, its gears and their cover (electrics.ts, gearCase.ts): a cylinder
+ * round each, along the crank (mm, bike frame).
+ */
+const ELECTRIC_ROOM: { c: { x: number; y: number }; r: number; z0: number; z1: number }[] = [
+  { c: CRANK, r: GENERATOR.r + 1.5, z0: -117.5, z1: -83 },
+  { c: STARTER, r: STARTER.r + 1.5, z0: -62, z1: 60 },
+  // Up to inside their cover's wall, which hides the cut's edge.
+  { c: STARTER, r: 15.8, z0: 60, z1: 93.6 },
+  { c: STARTER_WHEEL, r: 31.8, z0: 75, z1: 93.6 },
+];
+
+/**
+ * Makes that room in the engine's shell `geo`. Its walls there are wide faces that reach far past the room and
+ * close the case, so they are not left out whole, as clearMovingRoom does: each face that reaches in is split in
+ * four, and again, down to `fine` mm, and only what lies inside goes. A small piece (a bolt, a boss, the cap over
+ * the gearbox: up to `small` mm from corner to corner) that reaches in goes whole.
+ */
+function carveElectricRoom(geo: THREE.BufferGeometry, fine = 1.6, small = 95): void {
+  const index = geo.index;
+  if (!index) return;
+  type Vert = number[]; // every attribute of a corner, the position first
+  const names = ['position', ...Object.keys(geo.attributes).filter((n) => n !== 'position')];
+  const attrs = names.map((n) => geo.attributes[n]);
+  const read = (i: number): Vert => attrs.flatMap((a) => Array.from({ length: a.itemSize }, (_, j) => a.getComponent(i, j)));
+  const mid = (a: Vert, b: Vert): Vert => a.map((v, i) => (v + b[i]) / 2);
+  const length = (a: Vert, b: Vert): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / S;
+  const inside = (x: number, y: number, z: number): boolean => ELECTRIC_ROOM.some((r) => z > r.z0 && z < r.z1 && Math.hypot(x - r.c.x, y - r.c.y) < r.r);
+  // How much of a face lies inside, over points at most 3 mm apart: none, all, or some.
+  const reach = (t: Vert[]): 'none' | 'all' | 'some' => {
+    const n = Math.max(2, Math.ceil(Math.max(length(t[0], t[1]), length(t[1], t[2]), length(t[2], t[0])) / 3));
+    let hits = 0;
+    let count = 0;
+    for (let u = 0; u <= n; u++)
+      for (let v = 0; u + v <= n; v++) {
+        const at = (k: number): number => (t[0][k] * u + t[1][k] * v + t[2][k] * (n - u - v)) / n / S;
+        count++;
+        if (inside(at(0), at(1), at(2))) hits++;
+      }
+    return hits === 0 ? 'none' : hits === count ? 'all' : 'some';
+  };
+  const src = [...index.array];
+  const pieces = pieceIds(geo, src);
+  const boxes = new Map<number, THREE.Box3>();
+  const p = geo.attributes.position;
+  const v = new THREE.Vector3();
+  src.forEach((i, j) => {
+    const id = pieces[Math.floor(j / 3)];
+    (boxes.get(id) ?? boxes.set(id, new THREE.Box3()).get(id)!).expandByPoint(v.fromBufferAttribute(p, i));
+  });
+  const state = pieces.map((_, t) => reach([read(src[t * 3]), read(src[t * 3 + 1]), read(src[t * 3 + 2])]));
+  const gone = new Set(pieces.filter((id, t) => state[t] !== 'none' && boxes.get(id)!.getSize(v).length() / S < small));
+  const keep: number[] = [];
+  const added: Vert[] = [];
+  const split = (t: Vert[], how: 'none' | 'all' | 'some'): void => {
+    if (how === 'all') return;
+    if (how === 'none') {
+      for (const c of t) keep.push(p.count + added.push(c) - 1);
+      return;
+    }
+    if (Math.max(length(t[0], t[1]), length(t[1], t[2]), length(t[2], t[0])) < fine) return;
+    const [a, b, c] = t;
+    const [ab, bc, ca] = [mid(a, b), mid(b, c), mid(c, a)];
+    for (const q of [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]) split(q, reach(q));
+  };
+  pieces.forEach((id, t) => {
+    if (gone.has(id)) return;
+    const c = [src[t * 3], src[t * 3 + 1], src[t * 3 + 2]];
+    if (state[t] === 'none') keep.push(...c);
+    else split(c.map(read), state[t]);
+  });
+  let from = 0;
+  names.forEach((n, k) => {
+    const a = attrs[k];
+    const size = a.itemSize;
+    const out = new Float32Array((a.count + added.length) * size);
+    for (let i = 0; i < a.count; i++) for (let j = 0; j < size; j++) out[i * size + j] = a.getComponent(i, j);
+    added.forEach((q, i) => q.slice(from, from + size).forEach((x, j) => (out[(a.count + i) * size + j] = x)));
+    geo.setAttribute(n, new THREE.BufferAttribute(out, size));
+    from += size;
+  });
+  geo.setIndex(keep);
+}
+
 const roomD = new THREE.Vector3();
 /** Whether a point (mm) lies in the room the engine's moving parts take (MOVING_ROOM). */
 function inMovingRoom(x: number, y: number, z: number): boolean {
@@ -1492,7 +1578,10 @@ function dropCoverBacks(geo: THREE.BufferGeometry): void {
     keep.push(a[i], a[i + 1], a[i + 2]);
     for (let j = 0; j < 3; j++) if (!out(a[i + j])) seated.add(a[i + j]);
   }
-  for (const v of seated) p.setZ(v, Math.sign(p.getZ(v)) * 100 * S);
+  // The left one's wall crosses the generator, which sits higher than the cover: there it ends inside the
+  // crankcase's wall (cylinderBlock.ts, caseSides).
+  const byGenerator = (v: number): boolean => p.getZ(v) < 0 && Math.hypot(p.getX(v) / S - CRANK.x, p.getY(v) / S - CRANK.y) < GENERATOR.r + 8;
+  for (const v of seated) p.setZ(v, byGenerator(v) ? -121 * S : Math.sign(p.getZ(v)) * 100 * S);
   p.needsUpdate = true;
   geo.setIndex(keep);
   geo.computeBoundingBox();

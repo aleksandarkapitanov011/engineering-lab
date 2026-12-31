@@ -54,6 +54,9 @@ export const LEADS: Record<'switchR' | 'switchL' | 'absF' | 'absR', readonly F[]
 /** Where the rear sensor's lead joins the rear loom. */
 export const ABS_R_AT = 0.512;
 
+/** From the starter's terminal on the crankcase in to the motor's stud (electrics.ts): 1.7 mm thick, at least 1.9 mm to everything else. */
+export const STARTER_LEAD: readonly P[] = [[653, 609.5, 101.4], [648, 604.5, 103], [639.1, 607.1, 101.4], [637.3, 593.9, 98.4], [628, 592.6, 92.5], [627.4, 598.4, 88.1], [629.6, 596.5, 68.9], [627.9, 592.9, 64.2], [627.9, 592.3, 53], [628.7, 591.6, 50.8], [651.3, 562.7, 33.5]];
+
 /** Clamps: a point of the cable, the way to the metal it is screwed to, how far that is, and the share of the length. */
 export const CLAMPS: Record<'rear' | 'front' | 'charge' | 'starter' | 'absR', readonly (readonly number[])[]> = {
   rear: [[561.8, 644.8, 86.8, -0.91, 0.04, -0.41, 10.2, 0.534], [703.5, 625.9, 127.9, 0.32, 0.1, -0.94, 10.7, 0.76]],

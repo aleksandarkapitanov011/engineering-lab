@@ -6,6 +6,8 @@ The source model is mostly an outer shell. These modules add or replace parts (a
 |---|---|
 | `engine.ts` | Inside the V4: counter-rotating crankshaft with crank pins 70° apart, 4 pistons and con rods, liners, heads with camshafts, valves, springs, spark plugs. The firing order is shown in the notebook only (no sparks in the main model). |
 | `gearbox.ts` | Primary drive, clutch, six-speed gearbox: shift drum with grooves, three forks, dog rings (`setShifter`, `setDogRings`, `DRUM_GEARS`, `DRUM_STEP`, `GEARS`). |
+| `electrics.ts` | Generator on the crank's left end (18 coils stand still, 12 magnets turn: `driveGenerator`) and starter under the rear cylinders. The starter's pinion (16) drives the inner gear (32) of a double wheel; its outer gear (30) is always in mesh with the clutch gear and turns with it (`driveStarter`), the freewheel lets the motor stand; `turnStarter` turns the motor too (theory page 24). |
+| `gearCase.ts` | The gearbox's case where the model leaves it open: lid, side cover, back and left wall, floor, the wall round the clutch and the starter's gear cover. |
 | `chain.ts`, `sprocketData.ts` | 520 chain (ISO 606), 15T / 41T sprockets; links run round and seat in both sprockets; slack-run sag. |
 | `guards.ts` | Front sprocket cover, top chain guard, the "shark fin" under the lower run. |
 | `swingarm.ts` | Double-sided aluminium swingarm (replaces the model's single-sided one), cross tube (`CROSS_AT = 28`), rear caliper; exports `armStations`, `PIVOT`. |
