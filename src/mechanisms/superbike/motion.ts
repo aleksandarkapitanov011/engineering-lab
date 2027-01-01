@@ -24,6 +24,7 @@ import { setHoseTravel, setPads } from './brakes';
 import { setMasterRod, setPedal } from './rearBrake';
 import { setChainArm } from './chain';
 import { wheelLoads } from './physics';
+import { starting } from './starting';
 
 const L = (bg: string, en: string) => ({ bg, en });
 
@@ -369,6 +370,7 @@ function bendHoses(hoses: THREE.Object3D, f: number): void {
 }
 
 export const motions: MotionDef[] = [
+  starting,
   {
     id: 'bump',
     label: L('Неравност', 'Bump'),

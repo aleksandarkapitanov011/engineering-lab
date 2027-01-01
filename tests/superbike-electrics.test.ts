@@ -54,14 +54,14 @@ describe('superbike starter', () => {
     driveStarter(s, 0.6);
     expect(turnOf(s, 'starter-wheel')).toBeCloseTo((-0.6 * PRIMARY.z2) / STARTER_GEARS.outer, 9);
     expect(turnOf(s, 'starter-inner')).toBe(0);
-    expect(turnOf(s, 'starter:pinion')).toBe(0);
+    expect(turnOf(s, 'starter-pinion')).toBe(0);
   });
 
   it('turns the motor’s gear the way the clutch goes, and faster, when it starts the engine', () => {
     const s = starter(createMaterialKit());
     turnStarter(s, 0.6);
     expect(turnOf(s, 'starter-inner')).toBeCloseTo(0.6 * STARTER_WHEEL_RATE, 9);
-    expect(turnOf(s, 'starter:pinion') / 0.6).toBeGreaterThan(3);
+    expect(turnOf(s, 'starter-pinion') / 0.6).toBeGreaterThan(3);
   });
 
   it('gets its cable: from the terminal on the crankcase to the stud on the motor', () => {
