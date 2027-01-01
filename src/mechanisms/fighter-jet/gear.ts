@@ -37,7 +37,7 @@ export const MAIN = {
   stroke: 150,
 } as const;
 /** Pins of the torque links on the barrel and on the foot, and their length. */
-const LINK = { a: onLeg(862, 86), b: onLeg(432, 80), l: 242 };
+export const LINK = { a: onLeg(862, 86), b: onLeg(432, 80), l: 242 };
 /**
  * The jack: ball on the frame at the rear end of its channel, ball on the leg. It pushes the leg up as it grows longer. It is
  * thin, because the slot in the skin through which it passes is only 85 mm wide and the jack swings sideways in it.
@@ -297,11 +297,15 @@ export function mainLeg(w: Side): Detail[] {
       // The brake's own pipe, from the lower link to the disc pack.
       pressure: [wire([[b[0] + 4, b[1] - 20, s * (TOP[2] - 52)], [b[0] + 30, b[1] - 62, s * (TOP[2] - 60)], [foot[0] - 20, foot[1] - 74, s * (TOP[2] - 40)], [foot[0], foot[1] - 72, s * (TOP[2] + 20)], [foot[0], foot[1] - 60, s * (TOP[2] + 46)]], 5)],
     })),
-    moving('upperLink', () => ({ gear: [-1, 1].map((i) => bar(a, k, 20, 16, ...span(i * 38 - 8, i * 38 + 8))), steel: [rod(plus(k, [0, 0, -s], 50), plus(k, [0, 0, s], 50), 9, 10)], pressure: [linkPipe(a, k, s, 53)] })),
-    moving('lowerLink', () => ({ gear: [-1, 1].map((i) => bar(b, k, 20, 16, ...span(i * 22 - 7, i * 22 + 7))), pressure: [linkPipe(b, k, s, 38)] })),
+    // (Without the plate between its bars a link would fold sideways like a parallelogram: stressGear.ts.)
+    moving('upperLink', () => ({ gear: [...[-1, 1].map((i) => bar(a, k, 20, 16, ...span(i * 38 - 8, i * 38 + 8))), bar(between(a, k, WEB.upper[0]), between(a, k, WEB.upper[1]), WEB.r, WEB.r, ...span(-31, 31))], steel: [rod(plus(k, [0, 0, -s], 50), plus(k, [0, 0, s], 50), 9, 10)], pressure: [linkPipe(a, k, s, 53)] })),
+    moving('lowerLink', () => ({ gear: [...[-1, 1].map((i) => bar(b, k, 20, 16, ...span(i * 22 - 7, i * 22 + 7))), bar(between(b, k, WEB.lower[0]), between(b, k, WEB.lower[1]), WEB.r, WEB.r, ...span(-16, 16))], pressure: [linkPipe(b, k, s, 38)] })),
     ...jackPieces(JACK, s, ['jackBarrel', 'jackRod'], [0, 1, 0]),
   ];
 }
+/** The plate between the two bars of a torque link: from and to (parts of the link's length), half its thickness. */
+export const WEB = { upper: [0.18, 0.8], lower: [0.17, 0.85], r: 7 };
+const between = (a: V3, b: V3, f: number): V3 => [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)];
 const ends = (x: number, w: number): [number, number] => [x - w / 2, x + w / 2];
 /** A stiff pipe along a torque link, with a turning joint at each pin. */
 function linkPipe(a: V3, b: V3, s: number, off: number): THREE.BufferGeometry {
