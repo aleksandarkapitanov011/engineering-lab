@@ -100,6 +100,17 @@ describe('parts of the suspension', () => {
     expect(box('hose').min.y).toBeGreaterThan(40); // (the sensor in the knuckle)
   });
 
+  it('hang on the parts a car has there: subframe, rail and shock tower', () => {
+    const box = (id: string): THREE.Box3 => new THREE.Box3().setFromObject(built.get(id)!);
+    const at = (p: V3): THREE.Vector3 => new THREE.Vector3(...p);
+    for (const q of [P.lowerFront, P.lowerRear]) expect(box('subframe').containsPoint(at(q))).toBe(true);
+    for (const q of [P.upperFront, P.upperRear]) expect(box('tower').containsPoint(at(q))).toBe(true);
+    // the rack and the anti-roll bar rest on the subframe, the tower on the rail, the rail on the subframe
+    for (const id of ['rack', 'barClamp', 'rail']) expect(box(id).intersectsBox(box('subframe')), id).toBe(true);
+    expect(box('tower').intersectsBox(box('rail'))).toBe(true);
+    for (const id of ['subframe', 'rail', 'tower']) expect(parts.find((p) => p.id === id)!.fixed, id).toBe(true);
+  });
+
   it('are each moved by one rig at most, and only by parts that exist', () => {
     const moved = RIGS.flatMap((r) => r.parts);
     expect(new Set(moved).size).toBe(moved.length);

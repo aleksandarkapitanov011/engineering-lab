@@ -726,12 +726,16 @@ a tyre 235/45 R18 (not drawn, but its space is checked).
   inclination 8.3°, caster 5.7°, scrub radius 7 mm, trail 26 mm, 0.53 mm of spring per mm of wheel. Over ±80 mm the camber goes
   from +1.0° to −1.7° and the toe stays within 0.05°. It is imported by its own path, not through the engineering index
   (that file is part of the fingerprint of the shipped packs). Do not export a function called `then` from a module: `import()` calls it.
-- `scripts/bake-car-suspension.mjs` (about 10 s) makes `public/models/car-suspension.glb`. Forgings are distance fields that melt into
+- What the suspension hangs on is what a car has there, cut off where it goes on: a pressed-steel **subframe** (lower arm, rack,
+  anti-roll bar), the **chassis rail** of the body it is bolted to, and a cast aluminium **shock tower** riveted to the rail (top mount
+  and both bushes of the upper arm). No test-rig frame of square tube: the owner turned it down (2027-01-01), as no car has one.
+- `scripts/bake-car-suspension.mjs` (about 30 s) makes `public/models/car-suspension.glb`. Forgings are distance fields that melt into
   each other (`scripts/car-suspension/kit.mjs`), then cut with exact tools; the cut faces are a mesh of their own (`part-cut`),
   the skin takes its normals from the field.
-- `node scripts/bake-car-suspension.mjs --check` (about 15 s) moves the exact solids through 13 positions of travel and steering, with the
+- `node scripts/bake-car-suspension.mjs --check` (about 40 s) moves the exact solids through 13 positions of travel and steering, with the
   tyre, and lists every pair that overlaps. Run it after any change of a size. Smallest gaps: lower arm–disc 4 mm, lower arm–tyre
   6 mm at full lock over a bump, spring–upper arm 10 mm.
 - `motion.ts`: over bumps and steering. `hoses.ts` bends the brake hose and the sensor's cable every frame; the spring and the bellows
   are stretched by a scale. The springs of the bushes and the twist of the anti-roll bar are not shown.
-- 79 meshes, about 141 000 triangles, 0.9 MB.
+- 84 meshes, about 147 000 triangles, 0.95 MB (the tests allow 150 000 and 1 MB). `solid(…, edge, tolerance, shading)` sets how far the
+  skin of each forging is simplified; too low a `shading` shows as blotches in the reflections.

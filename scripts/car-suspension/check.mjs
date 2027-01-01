@@ -17,11 +17,11 @@ const RIG = {
   bar: ['antiRollBar'],
 };
 const JOINED = [
-  'lowerArm lowerBushes', 'upperArm upperBushes', 'lowerBushes lowerBolts', 'upperBushes upperBolts', 'frame lowerBolts', 'frame upperBolts', 'frame lowerBushes', 'frame upperBushes',
+  'lowerArm lowerBushes', 'upperArm upperBushes', 'lowerBushes lowerBolts', 'upperBushes upperBolts', 'subframe lowerBolts', 'tower upperBolts', 'subframe lowerBushes', 'tower upperBushes',
   'lowerArm lowerBallJoint', 'upperArm upperBallJoint', 'knuckle lowerBallJoint', 'knuckle upperBallJoint', 'knuckle knucklePins', 'knucklePins lowerBallJoint', 'knucklePins upperBallJoint',
   'knuckle bearing', 'bearing hub', 'hub disc', 'discScrew disc', 'discScrew hub', 'caliper pistons', 'caliper pads', 'pads pistons', 'caliper caliperBolts', 'caliperBolts knuckle', 'caliper caliperFittings', 'caliper lines', 'knuckle lines',
-  'damper damperBolt', 'lowerArm damperBolt', 'damper damperRod', 'damper spring', 'topMount damperRod', 'topMount frame', 'topMount spring', 'knuckle tieRod', 'tieRod rackBar', 'rackBar rack', 'rack bellows', 'bellows tieRod', 'bellows rackBar',
-  'rack frame', 'dropLink lowerArm', 'dropLink antiRollBar', 'barClamp antiRollBar', 'barClamp frame', 'tyre hub', 'lines brakeHose', 'lines sensorCable',
+  'damper damperBolt', 'lowerArm damperBolt', 'damper damperRod', 'damper spring', 'topMount damperRod', 'topMount tower', 'topMount spring', 'knuckle tieRod', 'tieRod rackBar', 'rackBar rack', 'rack bellows', 'bellows tieRod', 'bellows rackBar',
+  'rack subframe', 'dropLink lowerArm', 'dropLink antiRollBar', 'barClamp antiRollBar', 'barClamp subframe', 'bodyBolts subframe', 'bodyBolts rail', 'bodyBolts tower', 'tyre hub', 'lines brakeHose', 'lines sensorCable',
 ];
 const NEAR = new Set(JOINED.flatMap((p) => [p, p.split(' ').reverse().join(' ')]));
 

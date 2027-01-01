@@ -12,8 +12,8 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { meshopt } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { readFileSync, statSync } from 'node:fs';
-import { Manifold, add, along, axes, ball, bent, box, cut, disc, hex, hull, pipe, rect, rod, smooth, turned } from './formula-engine/kit.mjs';
-import { beam, block, both, cone, drum, less, light, machined, melt, solid, unit, whole } from './car-suspension/kit.mjs';
+import { Manifold, add, along, axes, ball, bent, box, cut, disc, hex, hull, pipe, poly, rect, rod, smooth, turned } from './formula-engine/kit.mjs';
+import { beam, block, both, cone, drum, less, light, machined, melt, once, solid, unit, whole } from './car-suspension/kit.mjs';
 
 const D = JSON.parse(readFileSync(new URL('../src/mechanisms/car-suspension/sizes.json', import.meta.url), 'utf8'));
 const P = D.points;
@@ -42,12 +42,12 @@ const plate = (section, at, U, V, t0, t1) => axes(section.extrude(t1 - t0), U, V
 /** A bolt from its head at `a` through to `b`; the thread shows as a few rings at the end. */
 function bolt(a, b, r, { af = r * 3.1, h = r * 1.25, thread = 0 } = {}) {
   const dir = between(a, b);
-  const list = [hex(a, dir.map((v) => -v), af, h), rod(along(a, dir, -0.2), along(b, dir, -r * 0.35), r, r, 20), rod(along(b, dir, -r * 0.35), b, r, r * 0.72, 20)];
-  if (thread) list[1] = add(rod(along(a, dir, -0.2), along(b, dir, -thread), r, r, 20), screw(along(b, dir, -thread), dir, r, thread - r * 0.35));
+  const list = [hex(a, dir.map((v) => -v), af, h), rod(along(a, dir, -0.2), along(b, dir, -r * 0.35), r, r, 14), rod(along(b, dir, -r * 0.35), b, r, r * 0.72, 14)];
+  if (thread) list[1] = add(rod(along(a, dir, -0.2), along(b, dir, -thread), r, r, 14), screw(along(b, dir, -thread), dir, r, thread - r * 0.35));
   return add(list);
 }
 /** Rings that stand for a thread. */
-function screw(at, dir, r, l, pitch = 2.4, n = 14) {
+function screw(at, dir, r, l, pitch = 3.4, n = 12) {
   const k = Math.max(1, Math.round(l / pitch));
   const pts = [[0, 0]];
   for (let i = 0; i < k; i++) pts.push([r * 0.86, (i * l) / k], [r, ((i + 0.5) * l) / k]);
@@ -59,8 +59,8 @@ function nut(at, dir, r, af = r * 3.1, h = r * 1.7) {
   const u = unit(cross(Math.abs(dir[1]) < 0.9 ? Y : X, dir));
   const v = cross(dir, u);
   const six = axes(disc(af / Math.sqrt(3), 0, 0, 6).extrude(h), u, v, dir, at);
-  const round = turned([[0, 0], [af * 0.72, 0], [af * 0.72, h * 0.14], [af * 0.6, h * 0.3], [af * 0.6, h * 0.86], [af * 0.5, h], [0, h]], at, dir, 18);
-  return cut(add(round.intersect(add(six, rod(at, along(at, dir, h * 0.24), af, af, 24)))), rod(along(at, dir, -1), along(at, dir, h + 1), r * 0.9, r * 0.9, 20));
+  const round = turned([[0, 0], [af * 0.72, 0], [af * 0.72, h * 0.14], [af * 0.6, h * 0.3], [af * 0.6, h * 0.86], [af * 0.5, h], [0, h]], at, dir, 14);
+  return cut(add(round.intersect(add(six, rod(at, along(at, dir, h * 0.24), af, af, 14)))), rod(along(at, dir, -1), along(at, dir, h + 1), r * 0.9, r * 0.9, 12));
 }
 /** Rubber bellows over a ball joint, from radius r0 at `at` to r1 at height h along `dir`. */
 const boot = (at, dir, r0, r1, h) => turned([[r1 - 1.5, 0], [r0 - 1, 0], [r0, h * 0.12], [r0 * 0.93, h * 0.28], [r0 * 0.99, h * 0.45], [(r0 + r1) / 2, h * 0.68], [(r0 + r1) / 2 + 1, h * 0.8], [r1, h], [r1 - 1.5, h]], at, dir, 32);
@@ -98,7 +98,7 @@ part('knuckle', () => {
     // hollows between the bolts of the bearing
     ...[90, 270].map((a) => drum(polar(62, a, 0), X, 12, H.back - 4, H.back + 9, 4)),
   );
-  const forging = solid(f, [-232, -118, -122], [-58, 388, 172], 2.6);
+  const forging = solid(f, [-232, -118, -122], [-58, 388, 172], 2.6, 0.34);
   const taper = (at, dir, r0, r1, l) => turned([[0, 0], [r0, 0], [r1, l], [0, l]], at, dir, 28);
   return machined(
     forging,
@@ -222,7 +222,7 @@ part('caliper', () => {
     // a hollow along the back
     ...[-84, 2].map((x) => cone([x, -40, -199], [x, 40, -199], 12)),
   );
-  const forging = solid(f, [-112, -100, -192], [28, 100, -98], 3);
+  const forging = solid(f, [-112, -100, -192], [28, 100, -98], 3, 0.5);
   return machined(
     forging,
     turned([[0, D.disc.x0 - 4.5], [D.disc.r + 4, D.disc.x0 - 4.5], [D.disc.r + 4, D.disc.x1 + 4.5], [0, D.disc.x1 + 4.5]], [0, 0, 0], X, 128),
@@ -291,7 +291,7 @@ part('lowerArm', () => {
     ),
     drum([-168, -134, -4], Y, 17, -30, 30, 3),
   );
-  const forging = solid(f, [-482, -160, -222], [-54, -64, 122], 2.6);
+  const forging = solid(f, [-482, -160, -222], [-54, -64, 122], 2.6, 0.5);
   return machined(
     forging,
     rod([F[0], F[1], F[2] - 40], [F[0], F[1], F[2] + 40], 21, 21, 40),
@@ -327,7 +327,7 @@ part('upperArm', () => {
     beam([[B[0] - 6, B[1] + 3, B[2] - 3, 14, 11], [-200, 388, -77, 13, 11], [-258, 381, -122, 12, 11], [-328, 366, -150, 11.5, 11], [R[0], R[1], R[2], 13, 11]], Z, { r: 4.5, pocket: [4.5, 6.5], from: 0.16, to: 0.86 }),
   ];
   const f = melt(12, ...legs, melt(8, beam([[-196, 390, -80, 9, 6], [-206, 390, -44, 9, 6], [-196, 390, -8, 9, 6]], X, { r: 3 })), drum(B, KING, 20, -8, 17, 4), drum(F, Z, 18, -16, 16, 3), drum(R, Z, 18, -16, 16, 3));
-  const forging = solid(f, [-444, 322, -186], [-132, 412, 96], 2.4);
+  const forging = solid(f, [-444, 322, -186], [-132, 412, 96], 2.4, 0.34);
   return machined(
     forging,
     [F, R].flatMap((q) => [rod([q[0], q[1], q[2] - 40], [q[0], q[1], q[2] + 40], 14.5, 14.5, 36), ...[1, -1].map((s) => rod([q[0], q[1], q[2] + 15.6 * s], [q[0], q[1], q[2] + 28 * s], 20, 20, 36))]),
@@ -359,13 +359,13 @@ const S = D.spring;
 part('damper', () => {
   const r = D.damper.tubeR;
   const thread = [[22, 214]];
-  for (let y = 224; y <= 352; y += 4.5) thread.push([r - 0.2, y], [r + 1.6, y + 1.8], [r + 1.6, y + 2.7]);
+  for (let y = 224; y <= 351; y += 5.2) thread.push([r - 0.2, y], [r + 1.6, y + 2.6]);
   const body = add(
     cut(rod([LOW[0], LOW[1], LOW[2] - 17], [LOW[0], LOW[1], LOW[2] + 17], 21, 21, 44), rod([LOW[0], LOW[1], LOW[2] - 30], [LOW[0], LOW[1], LOW[2] + 30], 15, 15, 36)),
     turned([[0, 18.5], [15, 18.5], [18, 24], [r - 1, 34], [r, 38], [r, 214], [0, 214]], LOW, E, 44),
   );
   const sleeve = turned([[0, 212], [r + 0.4, 212], ...thread.slice(1), [r, 356], [r, 389], [r - 2, 393], [0, 393]], LOW, E, 26);
-  const collar = (a, b, R) => cut(turned([[r - 1, a], [R - 1.2, a], [R, a + 1.2], [R, b - 1.2], [R - 1.2, b], [r - 1, b]], LOW, E, 48), around(8).map((d) => { const [c, n] = [Math.cos((d * Math.PI) / 180), Math.sin((d * Math.PI) / 180)]; const o = OUT.map((v, i) => v * c + Z[i] * n); return rod(along(along(LOW, E, a - 1), o, R + 1), along(along(LOW, E, b + 1), o, R + 1), 4, 4, 12); }));
+  const collar = (a, b, R) => cut(turned([[r - 1, a], [R - 1.2, a], [R, a + 1.2], [R, b - 1.2], [R - 1.2, b], [r - 1, b]], LOW, E, 48), around(8).map((d) => { const [c, n] = [Math.cos((d * Math.PI) / 180), Math.sin((d * Math.PI) / 180)]; const o = OUT.map((v, i) => v * c + Z[i] * n); return rod(along(along(LOW, E, a - 1), o, R + 1), along(along(LOW, E, b + 1), o, R + 1), 4, 4, 8); }));
   const seat = turned([[r - 1, 318], [44, 318], [55, 326.5], [56, 328], [56, 330], [38.2, 330], [37.6, 337], [r - 1, 337]], LOW, E, 56);
   const eye = bush(LOW, 14.9, 10, 15, 18.4, 7.3);
   return {
@@ -468,49 +468,150 @@ part('dropLink', () => {
 });
 
 // ------------------------------------------------------------------------------------------ The body's side of the joints
-part('frame', () => {
-  // a hollow section with rounded corners
-  const tube = (x0, x1, y0, y1, z0, z1, axis) => {
-    const [lo, hi] = [[x0, y0, z0], [x1, y1, z1]];
-    const [i, j] = [(axis + 1) % 3, (axis + 2) % 3];
-    const dir = (k) => [0, 1, 2].map((q) => (q === k ? 1 : 0));
-    const at = dir(axis).map((v) => v * lo[axis]);
-    return axes(cut2(rect(lo[i], hi[i], lo[j], hi[j], 7), rect(lo[i] + 3, hi[i] - 3, lo[j] + 3, hi[j] - 3, 4)).extrude(hi[axis] - lo[axis]), dir(i), dir(j), dir(axis), at);
-  };
-  const [F, R, U, V] = [P.lowerFront, P.lowerRear, P.upperFront, P.upperRear];
-  // an ear for a bush, seen along z: round at the bolt, square at the tube
-  const ear = (q, r, x, y0, y1, z0, z1, hole) => cut((hull([[q[0], q[1], r], [x + 4, y0 + 4, 4], [x + 4, y1 - 4, 4]], 28)).extrude(z1 - z0).translate([0, 0, z0]), rod([q[0], q[1], z0 - 1], [q[0], q[1], z1 + 1], hole, hole, 20));
-  const pair = (q, r, x, y0, y1, h, hole) => [ear(q, r, x, y0, y1, q[2] + h, q[2] + h + 6, hole), ear(q, r, x, y0, y1, q[2] - h - 6, q[2] - h, hole)];
-  const post = (z) => tube(-505, -471, -101, 480, z - 17, z + 17, 1);
-  const topAt = s(577);
-  const topPlate = plate(hull([[0, 0, 66], ...[[-150, 92], [-150, -138]].map(([u, w]) => [u, w + 0, 16])], 40), topAt, OUT, Z, -6.2, 1.8);
-  const upTo = (z) => Manifold.hull([box([-505, 470, z - 17], [-471, 480, z + 17]), plate(rect(-172, -140, z + 25 - 17, z + 25 + 17), topAt, OUT, Z, -1, 0.5)]);
-  const gusset = (z) => Manifold.hull([box([-472, 440, z - 2], [-471, 444, z + 2]), plate(rect(-140, -139, z + 23, z + 27), topAt, OUT, Z, -1, 0), plate(rect(-72, -70, z + 23, z + 27), topAt, OUT, Z, -1, 0)]);
-  const welded = add(
-    tube(-522, -482, -150, -100, -236, 166, 2),
-    axes(rect(-522, -482, -150, -100, 7).extrude(3), X, Y, Z, [0, 0, 163.2]), axes(rect(-522, -482, -150, -100, 7).extrude(3), X, Y, Z, [0, 0, -236.2]),
-    pair(F, 20, -486, -148, -104, 22.2, 6.6), pair(R, 21, -486, -149, -102, 24.2, 6.6),
-    post(70), post(-160),
-    pair(U, 15, -475, 328, 374, 19.2, 5.5), pair(V, 15, -475, 321, 367, 19.2, 5.5),
-    upTo(70), upTo(-160), gusset(70), gusset(-160), topPlate,
-    tube(-500, -476, 180, 206, -146, 56, 2),
-    // arm and saddle of the anti-roll bar
-    tube(-503, -473, 15, 45, -240, -174, 2), box([-520, -8, -250], [-456, 68, -238]),
+/** Directions round the axis of the coil-over, 120° apart: the studs of the top mount. */
+const studs = around(3, 60).map((d) => OUT.map((v, i) => v * Math.cos((d * Math.PI) / 180) + Z[i] * Math.sin((d * Math.PI) / 180)));
+const BAR = { x: -488, y: 30, z: -270, bolt: 28, base: 10 };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const RAIL = { x0: -562, x1: -489.5, y0: 128, y1: 226, z0: -374, z1: 240 };
+/** Where the subframe is bolted to the rail from below: [z, the two bolts fore and aft of it]. */
+const MOUNTS = [[204, 23], [-340, 23]];
+/** Black pressed steel: a side member that sweeps up to the body at both ends, two cross members cut off short. */
+part('subframe', () => {
+  const [F, R] = [P.lowerFront, P.lowerRear];
+  const x = -516;
+  const side = [[x, 120, 206, 24, 15], [x, 62, 206, 24, 16], [x, -20, 203, 25, 18], [x, -88, 186, 27, 20], [x, -121, 138, 28, 22], [x, -124, 60, 28, 20], [x, -125, -60, 28, 19], [x, -124, -160, 28, 20], [x, -108, -214, 27, 21], [x, -58, -258, 26, 21], [x, -22, -300, 25, 18], [x, 24, -334, 24, 16], [x, 76, -341, 24, 15], [x, 120, -341, 24, 15]];
+  const cross1 = [[x, -121, 138, 26, 21], [-580, -124, 136, 25, 20], [-690, -126, 134, 25, 20]];
+  const cross2 = [[x, -124, -170, 28, 19], [-580, -126, -186, 25, 19], [-690, -126, -190, 25, 19]];
+  const ears = (q, r, h) => [1, -1].map((s) => melt(9, drum(q, Z, r, ...(s > 0 ? [h, h + 6.4] : [-h - 6.4, -h]), 1.5), beam([[q[0], q[1], q[2] + s * (h + 3.2), r, 3.2], [-478, q[1] - 2, q[2] + s * (h + 3.2), r + 4, 3.2], [-500, q[1] - 2, q[2] + s * (h + 3.2), r + 6, 3.2]], Y, { r: 1.5 })));
+  const body = melt(22, beam(side, X, { r: 9 }), beam(cross1, Z, { r: 9 }), beam(cross2, Z, { r: 9 }));
+  const f = less(
+    4,
+    melt(
+      8,
+      body,
+      ...ears(F, 19, 22.2), ...ears(R, 21, 24.2),
+      // seats of the rack, of the anti-roll bar and of the body
+      block([-512, -122, 92], [-474, -97, 184], 5),
+      block([-514, -40, -312], [-474, BAR.base + 1, -228], 6),
+      ...MOUNTS.map(([z]) => block([-544, 115, z - 34], [-490, RAIL.y0 + 1, z + 34], 5)),
+    ),
+    // holes that save weight and let the water out
+    ...[[-64, 13], [-2, 13]].map(([z, r]) => drum([x, -124, z], Y, r, -40, 40, 2)),
+    drum([x, 46, 205], Z, 10, -40, 40, 2), drum([x, 64, -338], Z, 9, -40, 40, 2),
   );
+  const forging = solid(f, [-668, -158, -384], [-426, 136, 246], 4.8, 0.8, 0.4);
+  return machined(
+    forging,
+    // cut off on the centre side: the cross members are hollow
+    box([-700, -170, -260], [-652, -60, 200]),
+    axes(rect(-21, 21, -16, 16, 6).extrude(40), Z, Y, [-1, 0, 0], [-620, -125.5, 134.8]),
+    axes(rect(-21, 21, -15, 15, 6).extrude(40), Z, Y, [-1, 0, 0], [-620, -126, -188.5]),
+    [[F, 22.1, 26], [R, 24.1, 28]].flatMap(([q, h, r]) => [rod([q[0], q[1], q[2] - h], [q[0], q[1], q[2] + h], r, r, 40), rod([q[0], q[1], q[2] - 60], [q[0], q[1], q[2] + 60], 6.6, 6.6, 20), ...[1, -1].map((s) => rod([q[0], q[1], q[2] + s * (h + 6.1)], [q[0], q[1], q[2] + s * (h + 30)], 13, 13, 28))]),
+    // seats of the rack (its clamp stands at y −98), the bar and the rail
+    box([-514, -98, 88], [-470, -80, 186]),
+    rod([-700, RACK.y, RACK.z], [-460, RACK.y, RACK.z], 25, 25, 48),
+    [1, -1].map((q) => rod([-488, -96, RACK.z + 33 * q], [-488, -112, RACK.z + 33 * q], 4.4, 4.4, 16)),
+    box([-516, BAR.base, -300 - 12], [-470, BAR.base + 9, -226]),
+    [1, -1].map((q) => rod([BAR.x, BAR.base + 2, BAR.z + BAR.bolt * q], [BAR.x, -20, BAR.z + BAR.bolt * q], 4.4, 4.4, 16)),
+    MOUNTS.map(([z]) => box([-560, RAIL.y0 - 0.3, z - 50], [-480, RAIL.y0 + 20, z + 50])),
+    MOUNTS.flatMap(([z, d]) => [1, -1].map((s) => [rod([-517, 100, z + d * s], [-517, 140, z + d * s], 5.6, 5.6, 18), rod([-517, 92, z + d * s], [-517, 115.6, z + d * s], 11, 11, 28)])),
+  );
+});
+/** The chassis rail of the body, cut off behind: a welded box with the plate for the bumper in front. */
+part('rail', () => {
+  const { x0, x1, y0, y1, z0, z1 } = RAIL;
+  const along = (section, a, b) => axes(section.extrude(b - a), X, Y, Z, [0, 0, a]);
+  // a pressed groove stiffens the side towards the engine
+  const groove = (y) => poly([[x0 - 1, y - 32], [x0 + 6, y - 25], [x0 + 6, y + 25], [x0 - 1, y + 32]]);
+  const box2 = cut2(rect(x0, x1, y0, y1, 9), groove((y0 + y1) / 2));
+  const shell = cut2(sum2(box2, rect(x0, x0 + 3.2, y1 - 12, y1 + 17)), box2.offset(-2.6, 'Round', 2, 16));
   return {
     paint: whole(cut(
-      welded,
-      rod(s(560), s(600), 31, 31, 48),
-      around(3, 60).map((d) => { const o = OUT.map((v, i) => v * Math.cos((d * Math.PI) / 180) + Z[i] * Math.sin((d * Math.PI) / 180)); return rod(along(s(560), o, 50), along(s(600), o, 50), 4.6, 4.6, 16); }),
-      [1, -1].map((q) => rod([-488, 30 + 28 * q, -260], [-488, 30 + 28 * q, -230], 4.4, 4.4, 16)),
+      add(along(shell, z0, z1), along(rect(x0 - 12, x1 + 5, y0 - 8, y1 + 22, 8), z1 - 0.2, z1 + 5)),
+      along(rect(x0 + 14, x1 - 14, y0 + 16, y1 - 16, 10), z1 - 2, z1 + 8),
+      [[x0 - 3, y0 + 1], [x1 - 4, y0 + 1], [x0 - 3, y1 + 12], [x1 - 4, y1 + 12]].map(([a, b]) => rod([a, b, z1 - 2], [a, b, z1 + 8], 4.6, 4.6, 16)),
+      [[y0 + 50, 176, 15], [y0 + 50, -292, 17], [y0 + 50, -344, 9]].map(([y, z, r]) => rod([x1 - 5, y, z], [x1 + 5, y, z], r, r, 32)),
     )),
+    // spot welds along the flange
+    spot: whole(add(Array.from({ length: 13 }, (_, i) => rod([x0 + 3, y1 + 9, z0 + 30 + 47 * i], [x0 + 3.6, y1 + 9, z0 + 30 + 47 * i], 3.4, 2.8, 8)))),
   };
 });
-part('barClamp', () => ({
-  rubber: whole(cut(axes(sum2(disc(18.5, 0, 0, 36), rect(-18.5, 18.5, 0, 20)).extrude(30), Y, Z, X, [-503, 30, -270]), rod([-560, 30, -270], [-400, 30, -270], 11.6, 11.6, 28))),
-  steel: whole(cut(axes(sum2(cut2(sum2(disc(21.8, 0, 0, 40), rect(-21.8, 21.8, 0, 19.5)), disc(18.6, 0, 0, 40), rect(-18.6, 18.6, 0, 30)), rect(20, 40, 16.4, 19.8), rect(-40, -20, 16.4, 19.8)).extrude(24), Y, Z, X, [-500, 30, -270]), [1, -1].map((q) => rod([-488, 30 + 28 * q, -260], [-488, 30 + 28 * q, -230], 4.4, 4.4, 16)))),
-  zinc: whole(add([1, -1].map((q) => bolt([-488, 30 + 28 * q, -253.8], [-488, 30 + 28 * q, -226], 4, { af: 13 })))),
+/** Shock tower: one thin aluminium casting that takes the top mount and both bushes of the upper arm to the rail. */
+part('tower', () => {
+  const [U, V] = [P.upperFront, P.upperRear];
+  const smax = (k, ...v) => v.reduce((a, b) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + (h * h * k) / 4; });
+  // the outside of a bowl that is open towards the wheel: a slanted back, two splayed sides, a top square to the coil-over
+  const bowl = once((p) => smax(
+    26,
+    dot(p, E) - dot(LOW, E) - 583,
+    smax(40, -(p[0] - RAIL.x1), -0.9615 * (p[0] + 468) + 0.2747 * (p[1] - 350)),
+    smax(50, 0.946 * (p[2] - 55) + 0.324 * (p[1] - 490), p[2] - 132),
+    smax(50, -0.867 * (p[2] + 105) + 0.498 * (p[1] - 490), -p[2] - 226),
+  ));
+  // its edge: round the top mount, back along the sides over the arm, down to the rail
+  const edge = once((p) => {
+    const e = [p[0] - LOW[0], p[1] - LOW[1], p[2] - LOW[2]];
+    const [u, w] = [dot(e, OUT), e[2]];
+    const over = 0.534 * (p[0] + 262) - 0.8456 * (p[1] - 488);
+    const back = Math.max(p[0] + 452, p[0] + 479 - 0.32 * (p[1] - 172));
+    const k = 46;
+    const h = Math.max(k - Math.abs(over - back), 0) / k;
+    return smax(10, Math.min(over, back) - (h * h * k) / 4, u > 0 ? Math.hypot(u, w) - 73 : Math.abs(w) - 73 + 1.2 * u, 146 - p[1]);
+  });
+  const shell = (p) => { const b = bowl(p); return smax(3, b, -b - 6, edge(p)); };
+  const rim = (p) => { const [b, e] = [bowl(p), edge(p)]; return smax(6, b - 4, -b - 7, e, -e - 8); };
+  // ribs on the outside, spreading from the top
+  const rib = (a, b, on) => {
+    const d = unit([b[0] - a[0], b[1] - a[1]]);
+    return (p) => {
+      const q = on === 'side' ? [p[0], p[1]] : [p[2], p[1]];
+      const e = [q[0] - a[0], q[1] - a[1]];
+      const g = bowl(p);
+      const t = e[0] * d[0] + e[1] * d[1];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return smax(5, Math.abs(e[0] * d[1] - e[1] * d[0]) - 3.6, g - Math.min(9, 0.12 * Math.max(0, Math.min(t, l - t)) + 1), -g - 3, edge(p) + 2, on === 'side' ? 45 - Math.abs(p[2] + 30) : p[0] + 425);
+    };
+  };
+  const ears = (q) => [1, -1].map((s) => melt(10, drum(q, Z, 15, ...(s > 0 ? [19.2, 25.4] : [-25.4, -19.2]), 1.5), beam([[q[0], q[1], q[2] + s * 22.3, 15, 3.1], [-450, q[1] - 3, q[2] + s * 22.3, 20, 3.1], [-484, q[1] - 8, q[2] + s * 22.3, 30, 3.1]], Y, { r: 1.5 })));
+  const f = less(
+    4,
+    melt(
+      7,
+      shell, rim,
+      rib([-345, 500], [-470, 330], 'side'), rib([-395, 500], [-484, 250], 'side'), rib([-320, 500], [-400, 405], 'side'),
+      rib([-10, 490], [20, 175], 'back'), rib([-45, 490], [-100, 175], 'back'),
+      ...[...ears(U), ...ears(V)].map((e) => both(3, e, (p) => bowl(p) + 1.5)),
+      // the seat of the mount is thicker, with a collar
+      drum(LOW, E, 42, 575, 588, 3),
+    ),
+    drum([-480, 292, -45], X, 27, -40, 50, 3), drum([-480, 262, 72], X, 15, -40, 50, 3), drum([-480, 262, -150], X, 17, -40, 50, 3),
+  );
+  const forging = solid(f, [-504, 138, -244], [-246, 512, 152], 3.4, 0.75, 0.42);
+  return machined(
+    forging,
+    // flat where it lies on the rail
+    box([RAIL.x0, RAIL.y0, -260], [RAIL.x1, RAIL.y1 + 4, 200]),
+    rod(s(540), s(600), 31, 31, 56),
+    rod(s(560), s(575.2), 62, 62, 56),
+    studs.map((o) => [rod(along(s(560), o, 50), along(s(600), o, 50), 4.6, 4.6, 16), rod(along(s(583), o, 50), along(s(600), o, 50), 10.5, 10.5, 28)]),
+    [U, V].flatMap((q) => [rod([q[0], q[1], q[2] - 19.1], [q[0], q[1], q[2] + 19.1], 22, 22, 36), rod([q[0], q[1], q[2] - 40], [q[0], q[1], q[2] + 40], 5.5, 5.5, 18), ...[1, -1].map((s) => rod([q[0], q[1], q[2] + 25.1 * s], [q[0], q[1], q[2] + 48 * s], 11, 11, 28))]),
+  );
+});
+/** What holds the three together: the bolts of the subframe, the rivets of the tower. */
+part('bodyBolts', () => ({
+  zinc: whole(add(MOUNTS.flatMap(([z, d]) => [1, -1].map((s) => bolt([-517, 115.4, z + d * s], [-517, 142, z + d * s], 5, { af: 16 }))))),
+  steel: whole(add(Array.from({ length: 7 }, (_, i) => turned([[0, -5], [7, -5], [7, 0.4], [5.4, 1.8], [0, 2.2]], [RAIL.x1 + 7.8, 176, -192 + 46 * i], X, 12)))),
 }));
+part('barClamp', () => {
+  // (drawn with the bar's axis along x and the seat below)
+  const lay = (section, x0, l) => axes(section.extrude(l), Z, [0, -1, 0], X, [x0, BAR.y, BAR.z]);
+  const holes = [1, -1].map((q) => rod([BAR.x, 30, BAR.z + BAR.bolt * q], [BAR.x, 0, BAR.z + BAR.bolt * q], 4.4, 4.4, 16));
+  return {
+    rubber: whole(cut(lay(sum2(disc(18.5, 0, 0, 36), rect(-18.5, 18.5, 0, 20)), -503, 30), rod([-560, BAR.y, BAR.z], [-400, BAR.y, BAR.z], 11.6, 11.6, 28))),
+    steel: whole(cut(lay(sum2(cut2(sum2(disc(21.8, 0, 0, 40), rect(-21.8, 21.8, 0, 19.5)), disc(18.6, 0, 0, 40), rect(-18.6, 18.6, 0, 30)), rect(20, 40, 16.4, 19.8), rect(-40, -20, 16.4, 19.8)), -500, 24), holes)),
+    zinc: whole(add([1, -1].map((q) => bolt([BAR.x, BAR.y - 16.2, BAR.z + BAR.bolt * q], [BAR.x, -14, BAR.z + BAR.bolt * q], 4, { af: 13 })))),
+  };
+});
 
 // ------------------------------------------------------------------------------------------------------- Brake hose ends
 part('lines', () => {

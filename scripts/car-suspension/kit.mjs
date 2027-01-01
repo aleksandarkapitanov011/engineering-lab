@@ -26,6 +26,11 @@ export const melt = (k, ...f) => (p) => f.reduce((d, g) => smin(d, g(p), k), 1e3
 export const less = (k, f, ...g) => (p) => g.reduce((d, h) => smax(d, -h(p), k), f(p));
 /** What both have in common. */
 export const both = (k, f, g) => (p) => smax(f(p), g(p), k);
+/** A field that several others ask about the same point: worked out once. */
+export const once = (f) => {
+  let [at, d] = [null, 0];
+  return (p) => (p === at ? d : ((at = p), (d = f(p))));
+};
 /** A round bar from a to b. */
 export const cone = (a, b, ra, rb = ra) => {
   const d = sub(b, a);
@@ -69,7 +74,12 @@ export function beam(pts, side, { r = 5, pocket, from = 0.12, to = 0.88, faces =
     seg.push({ a, d, l, T, W, N: cross(T, W), w: [a[3], b[3]], h: [a[4], b[4]], run });
     run += l;
   }
+  // far away only the distance to the box round the beam is taken: more than anything here melts over, and quick
+  const reach = max(...line.map((a) => hypot(a[3], a[4])));
+  const [lo, hi] = [min, max].map((m) => [0, 1, 2].map((i) => m(...line.map((a) => a[i]))));
   return (p) => {
+    const off = hypot(...[0, 1, 2].map((i) => max(lo[i] - p[i], p[i] - hi[i], 0))) - reach;
+    if (off > 30) return off;
     let best = null;
     let near = 1e9;
     for (const s of seg) {
@@ -95,10 +105,13 @@ export function beam(pts, side, { r = 5, pocket, from = 0.12, to = 0.88, faces =
     return d;
   };
 }
-/** The solid inside a field; `edge`: size of the mesh it is taken from. */
-export const solid = (f, lo, hi, edge = 3) => {
+/**
+ * The solid inside a field; `edge`: size of the mesh it is taken from; `tolerance`, `shading`: how
+ * far its skin may be simplified, and how much its shine counts in that.
+ */
+export const solid = (f, lo, hi, edge = 3, tolerance = 0.4, shading = 0.45) => {
   const s = Manifold.levelSet((p) => -f(p), { min: lo, max: hi }, edge, 0, 0.02).asOriginal();
-  fields.set(s.originalID(), f);
+  fields.set(s.originalID(), { f, tolerance, shading });
   return s;
 };
 const fields = new Map();
@@ -110,14 +123,16 @@ export function machined(forging, ...tools) {
   const raw = id ? forging : forging.asOriginal();
   // (a cutter may leave a crumb: only the forging itself is kept)
   const out = raw.subtract(Manifold.union(tools.flat(9))).decompose().reduce((a, b) => (a.volume() > b.volume() ? a : b));
-  const m = out.getMesh();
+  // (the line where skin and cut face meet is locked below, so it is thinned out here, on both sides at once)
+  const m = out.simplify(0.02).getMesh();
   const rough = [];
   const cut = [];
   for (let r = 0; r < m.runOriginalID.length; r++) {
     const list = m.runOriginalID[r] === raw.originalID() ? rough : cut;
     for (let i = m.runIndex[r]; i < m.runIndex[r + 1]; i++) list.push(m.triVerts[i]);
   }
-  return { solid: out, rough: { m, tris: rough, tolerance: 0.32, lock: true, field: fields.get(raw.originalID()) }, cut: { m, tris: cut, tolerance: 0.05, lock: true } };
+  const { f, tolerance, shading } = fields.get(raw.originalID()) ?? { tolerance: 0.4 };
+  return { solid: out, rough: { m, tris: rough, tolerance, lock: true, field: f, shading }, cut: { m, tris: cut, tolerance: 0.05, lock: true } };
 }
 export const whole = (s, tolerance = 0.03) => {
   const m = s.getMesh();
@@ -133,7 +148,7 @@ const slope = (f, p, h = 0.9) => [0, 1, 2].map((i) => {
   return f(a) - f(b);
 });
 /** A light mesh with normals: smooth where the faces meet at less than `crease` degrees. */
-export function light({ m, tris, tolerance, lock, field }, crease = 32, shading = field ? 0.45 : 0.4) {
+export function light({ m, tris, tolerance, lock, field, shading = 0.4 }, crease = 32) {
   const V = m.vertProperties;
   const np = m.numProp;
   const nt = tris.length / 3;
@@ -162,10 +177,12 @@ export function light({ m, tris, tolerance, lock, field }, crease = 32, shading 
   const nor = [];
   const index = new Uint32Array(3 * nt);
   const known = new Map();
+  const slopes = new Map();
   for (let i = 0; i < nt; i++)
     for (let k = 0; k < 3; k++) {
       const v = ids[3 * i + k];
-      const sum = field ? slope(field, [V[v * np], V[v * np + 1], V[v * np + 2]]) : [0, 0, 0];
+      if (field && !slopes.has(v)) slopes.set(v, slope(field, [V[v * np], V[v * np + 1], V[v * np + 2]]));
+      const sum = field ? slopes.get(v) : [0, 0, 0];
       if (!field) for (const j of around.get(v)) if (dot(face[j].u, face[i].u) > cos) for (let q = 0; q < 3; q++) sum[q] += face[j].n[q];
       const l = hypot(...sum) || 1;
       const s = sum.map((q) => q / l);

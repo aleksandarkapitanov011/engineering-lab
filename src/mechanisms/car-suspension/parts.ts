@@ -89,11 +89,25 @@ interface Row {
 }
 const rows: Row[] = [
   {
-    id: 'frame', build: baked('frame'), fixed: true,
-    name: L('Носеща рамка на каросерията', 'Body frame'), label: L('Рамка', 'Frame'),
-    material: L('Заварени стоманени профили', 'Welded steel tube'),
-    func: L('Замества каросерията на колата: на нея се закрепват двата носача, амортисьорът, рейката и стабилизиращата щанга.', 'Stands for the body of the car: both arms, the shock absorber, the rack and the anti-roll bar are fixed to it.'),
-    dims: [d('Профил', 'Tube', '40 × 50 × 3 mm')], explode: [[0, 0, 0], 0],
+    id: 'subframe', build: baked('subframe'), fixed: true,
+    name: L('Подрамник', 'Front subframe'), label: L('Подрамник', 'Subframe'),
+    material: L('Пресована и заварена стоманена ламарина', 'Pressed and welded sheet steel'),
+    func: L('Носи долния носач, кормилната рейка и стабилизиращата щанга. Закрепва се с болтове отдолу за каросерията. Напречните греди продължават към другото колело; тук са отрязани.', 'Carries the lower arm, the steering rack and the anti-roll bar. It is bolted to the body from below. Its cross members go on to the other wheel; here they are cut off.'),
+    dims: [], explode: [[0, 0, 0], 0],
+  },
+  {
+    id: 'rail', build: baked('rail', 'bodyBolts'), fixed: true,
+    name: L('Надлъжна греда на каросерията', 'Chassis rail of the body'), label: L('Греда', 'Rail'),
+    material: L('Стоманена ламарина, точкова заварка', 'Sheet steel, spot-welded'),
+    func: L('Част от каросерията. Отдолу държи подрамника, отстрани – гнездото на амортисьора. Отпред за плочата се закрепва бронята. Задният край е отрязан.', 'A part of the body. It holds the subframe below and the shock tower at its side. The bumper is fixed to the plate in front. The rear end is cut off.'),
+    dims: [d('Профил', 'Section', '72 × 98 mm')], explode: [[0, 0, 0], 0],
+  },
+  {
+    id: 'tower', build: baked('tower'), fixed: true,
+    name: L('Гнездо на амортисьора', 'Shock tower'), label: L('Гнездо', 'Shock tower'),
+    material: L('Лята алуминиева сплав', 'Cast aluminium alloy'),
+    func: L('Тънка отливка с ребра, занитена за гредата. Отгоре държи амортисьора, отстрани – горния носач, и предава силите им на каросерията.', 'A thin ribbed casting riveted to the rail. It holds the shock absorber at the top and the upper arm at its side, and passes their forces to the body.'),
+    dims: [d('Стена', 'Wall', '6 mm')], explode: [[0, 0, 0], 0],
   },
   {
     id: 'lowerArm', build: baked('lowerArm', 'lowerBushes'),
@@ -122,7 +136,7 @@ const rows: Row[] = [
   {
     id: 'upperBolts', build: baked('upperBolts'),
     name: L('Болтове на горния носач', 'Bolts of the upper arm'), label: L('Болтове М10', 'M10 bolts'), material: BOLT,
-    func: L('Държат втулките на горния носач към рамката.', 'Hold the bushes of the upper arm to the frame.'),
+    func: L('Държат втулките на горния носач към гнездото на амортисьора.', 'Hold the bushes of the upper arm to the shock tower.'),
     dims: [d('Резба', 'Thread', 'M10 × 1,25')], explode: [[-40, 150, 170], 3],
   },
   {
@@ -242,8 +256,8 @@ const rows: Row[] = [
   {
     id: 'barClamp', build: baked('barClamp'),
     name: L('Скоба с тампон', 'Clamp with rubber bush'), material: L('Стомана и гума', 'Steel and rubber'),
-    func: L('Държи щангата към каросерията, а тя може да се усуква в гумата.', 'Holds the bar to the body, while the bar can twist in the rubber.'),
-    dims: [], explode: [[0, 0, -260], 0],
+    func: L('Държи щангата към подрамника, а тя може да се усуква в гумата.', 'Holds the bar to the subframe, while the bar can twist in the rubber.'),
+    dims: [], explode: [[0, 90, -190], 0],
   },
   {
     id: 'dropLink', build: baked('dropLink'),
