@@ -200,8 +200,12 @@ export function starter(k: MaterialKit): THREE.Group {
     mesh(mergeList([ring(0, r, z0, z0 + 10), ring(0, r, z1 - 10, z1), ring(0, 13, z1, 76), ...ears]), alu, 'starter:caps'),
     mesh(mergeList(bolts), k.steel(), 'starter:bolts'),
     mesh(ring(0, 5, 75, 84, 28), k.bearingSteel(), 'starter:shaft'),
-    mesh(spur(G.pinion, G.module, 77.6, 81.6, 4.9, phasePinion), k.steel(), 'starter:pinion'),
   );
+  // In a group of its own: the scene joins the pieces of one group that share a material, and the bolts stand still.
+  const pinion = new THREE.Group();
+  pinion.name = 'starter-pinion';
+  pinion.add(mesh(spur(G.pinion, G.module, 77.6, 81.6, 4.9, phasePinion), k.steel(), 'starter:pinion'));
+  motor.add(pinion);
   // Terminal: an insulating boot on the body's back, a brass stud and nut.
   const t = TERMINAL.a;
   const out = V(Math.cos(t), Math.sin(t), 0);
@@ -228,7 +232,7 @@ export function starter(k: MaterialKit): THREE.Group {
 /** While it starts the engine, the motor's gear and the inner wheel turn with the clutch (at `theta`) too. */
 export function turnStarter(obj: THREE.Object3D, theta: number): void {
   const w = obj.getObjectByName('starter-inner');
-  const p = obj.getObjectByName('starter:pinion');
+  const p = obj.getObjectByName('starter-pinion');
   if (w) w.rotation.z = theta * STARTER_WHEEL_RATE;
   if (p) p.rotation.z = (-theta * STARTER_WHEEL_RATE * STARTER_GEARS.inner) / STARTER_GEARS.pinion;
 }

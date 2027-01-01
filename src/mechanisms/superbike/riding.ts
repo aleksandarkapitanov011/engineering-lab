@@ -40,6 +40,7 @@ export function gearFor(wheelRpm: number): number {
 
 /** Gear, engine speed and road speed at a rear-wheel speed of `wheelRpm` (min⁻¹). */
 export function riding(wheelRpm: number): Riding {
+  if (shift.engine !== null) return { gear: 'N', ratio: 0, rpm: shift.engine, kmh: 0, shiftLight: false };
   const w = Math.abs(wheelRpm);
   const v = kmh(w);
   if (!shift.auto) return { gear: shift.gear, ratio: shift.ratio, rpm: w * I_PRIMARY * shift.ratio * I_FINAL, kmh: v, shiftLight: false };
@@ -50,6 +51,9 @@ export function riding(wheelRpm: number): Riding {
   const up = g < GEARS.length ? (SHIFT_FLOOR * gearRatio(g)) / gearRatio(g + 1) : Infinity;
   return { gear: String(g), ratio: gearRatio(g), rpm, kmh: v, shiftLight: rpm >= up - 250 };
 }
+
+/** The same with the crank at `crankRpm` on the slider; 0 there (or paused): the bike's engine stands as well. */
+export const ridingAt = (crankRpm: number): Riding => (shift.engine !== null && !crankRpm ? { gear: 'N', ratio: 0, rpm: 0, kmh: 0, shiftLight: false } : riding(wheelFromCrank(crankRpm)));
 
 /** The rear wheel's speed (min⁻¹) with the crank at `crankRpm` on the slider: through the drive's own gear. */
 export const wheelFromCrank = (crankRpm: number): number => (Math.abs(crankRpm) * shift.pace) / (I_PRIMARY * shift.ratio * I_FINAL);

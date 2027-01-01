@@ -92,6 +92,13 @@ export interface PaintDef {
  * A motion the Model tab can play on the assembled mechanism (e.g. the rear wheel riding over a bump): parts and
  * kinematic bodies are gathered into rigs that pose() moves; it may also move details inside a part.
  */
+/** A place of the camera for a motion: what it looks at, from which side, and the size of what to frame (scene units). */
+export interface MotionView {
+  target: Vec3;
+  dir: Vec3;
+  radius: number;
+}
+
 export interface MotionDef {
   id: string;
   label: LText;
@@ -100,7 +107,12 @@ export interface MotionDef {
   /** Optional: a caption that changes with time t (e.g. the stage of a working cycle with its numbers); wins over `caption`. */
   captionAt?(t: number): LText;
   /** Optional: where the camera turns when the motion starts (radius: size of what to frame, mm). */
-  view?: { target: Vec3; dir: Vec3; radius: number };
+  view?: MotionView;
+  /**
+   * Optional: where the camera looks at time t. It goes round to each new view (the same object = the same view),
+   * until the reader turns the model by hand: then it stays with them until the motion is started again. Wins over `view`.
+   */
+  viewAt?(t: number): MotionView;
   /** Name of the button's icon (ui/icons.ts); a bump by default. */
   icon?: string;
   /** Groups of parts (and kinematic bodies with all their parts) that move together. */

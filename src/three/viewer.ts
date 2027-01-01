@@ -76,6 +76,19 @@ export function webglAvailable(): boolean {
   }
 }
 
+const _from = new THREE.Spherical();
+const _to = new THREE.Spherical();
+const _v = new THREE.Vector3();
+/** The camera a share k of the way from p0 to p1 on an arc round the point looked at (`target` at k). */
+export function roundPoint(out: THREE.Vector3, tw: { p0: THREE.Vector3; p1: THREE.Vector3; t0: THREE.Vector3; t1: THREE.Vector3 }, target: THREE.Vector3, k: number): THREE.Vector3 {
+  _from.setFromVector3(_v.subVectors(tw.p0, tw.t0));
+  _to.setFromVector3(_v.subVectors(tw.p1, tw.t1));
+  // The shorter way round.
+  const turn = THREE.MathUtils.euclideanModulo(_to.theta - _from.theta + Math.PI, 2 * Math.PI) - Math.PI;
+  _from.set(THREE.MathUtils.lerp(_from.radius, _to.radius, k), THREE.MathUtils.lerp(_from.phi, _to.phi, k), _from.theta + turn * k);
+  return out.setFromSpherical(_from).add(target);
+}
+
 export class Viewer {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -88,7 +101,7 @@ export class Viewer {
   private needsRender = true;
   private raf = 0;
   private last = performance.now();
-  private tween: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; t0: THREE.Vector3; t1: THREE.Vector3 } | null =
+  private tween: { t: number; dur: number; p0: THREE.Vector3; p1: THREE.Vector3; t0: THREE.Vector3; t1: THREE.Vector3; round: boolean } | null =
     null;
   private readonly ro: ResizeObserver;
   private grid: THREE.GridHelper | null = null;
@@ -649,7 +662,11 @@ export class Viewer {
     return [d.x, d.y, d.z];
   }
 
-  viewFrom(dir: Vec3, target: Vec3, radius: number, animate = true): void {
+  /**
+   * Looks at `target` from the side `dir`, far enough to fit `radius`. With `round` (s) the camera takes that long
+   * and goes round the model on an arc, not straight through it: for the turn from one side to the other.
+   */
+  viewFrom(dir: Vec3, target: Vec3, radius: number, animate = true, round?: number): void {
     const d = new THREE.Vector3(...dir).normalize();
     const tgt = new THREE.Vector3(...target);
     const dist = this.fitDistance(radius);
@@ -672,13 +689,19 @@ export class Viewer {
     }
     this.tween = {
       t: 0,
-      dur: 0.7,
+      dur: round ?? 0.7,
       p0: this.camera.position.clone(),
       p1: pos,
       t0: this.controls.target.clone(),
       t1: tgt,
+      round: round !== undefined,
     };
     this.requestRender();
+  }
+
+  /** Leaves the camera where it is on its way to a view. */
+  stopTurning(): void {
+    this.tween = null;
   }
 
   raycast(clientX: number, clientY: number, objects: THREE.Object3D[]): THREE.Intersection[] {
@@ -779,8 +802,9 @@ export class Viewer {
       const tw = this.tween;
       tw.t = Math.min(1, tw.t + dt / tw.dur);
       const k = tw.t < 0.5 ? 4 * tw.t ** 3 : 1 - (-2 * tw.t + 2) ** 3 / 2;
-      this.camera.position.lerpVectors(tw.p0, tw.p1, k);
       this.controls.target.lerpVectors(tw.t0, tw.t1, k);
+      if (tw.round) roundPoint(this.camera.position, tw, this.controls.target, k);
+      else this.camera.position.lerpVectors(tw.p0, tw.p1, k);
       if (tw.t >= 1) this.tween = null;
       active = true;
     }

@@ -59,8 +59,15 @@ chain and for rear wheel → front wheel (ratio of the rolling radii).
 { id, label, caption?, icon?, duration,
   rigs: { id, parts[], bodies? }[],   // groups of parts that move together
   pose(t, rig, part),                 // t = 0 is the rest pose; sets rig transforms and anything inside parts
-  rates?(t) }                         // speed multipliers of bodies (e.g. another gear)
+  rates?(t),                          // speed multipliers of bodies (e.g. another gear)
+  captionAt?(t),                      // the caption, stage by stage
+  view?,                              // where the camera goes at the start
+  viewAt?(t) }                        // where it looks at time t; wins over `view`
 ```
+
+`viewAt` returns the same object for as long as a view lasts. At a new one the camera goes round the model to it
+(1.6 s, on an arc). Once the reader turns the model by hand it stays with them until the motion is started again;
+switched off, the whole model comes back into view from the same side.
 
 ## Assembly
 

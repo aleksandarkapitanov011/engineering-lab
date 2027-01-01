@@ -12,7 +12,7 @@ import { fmt, lt } from '../../i18n';
 import { MechanismScene } from '../../three/mechanismScene';
 import { animated, arcPath, arrowDefs, label, makeRoot, svg } from '../../ui/illus';
 import { figure3d, overlayArrow, type Fig3DContext } from '../../ui/illus3d';
-import { CYLS, pinDistance } from './engine';
+import { CYLS, pinDistance, cycleDeg } from './engine';
 import { GEARS, IDLER, MAIN, Z_IDLER } from './gearbox';
 import { superbike } from './index';
 import { CRANK, CS, FORK_OFFSET, FW, F_ROLL, I_TOTAL, PRIMARY, RAKE_DEG, RW, R_ROLL, S, SIXTH, TRAIL, Z_F, Z_R } from './params';
@@ -158,8 +158,7 @@ export const STROKES = [
   { name: L('всмукване', 'intake'), color: '#5d93d0' },
   { name: L('сгъстяване', 'compression'), color: '#9a9a9a' },
 ];
-/** Crank angle (degrees, 0–720) since the cylinder's firing top dead centre. */
-export const cycleDeg = (theta: number, fire: number): number => ((((theta - fire) / deg) % 720) + 720) % 720;
+export { cycleDeg };
 
 export function engineFig(host: HTMLElement): IllustrationHandle {
   return figure3d(host, (c) => {

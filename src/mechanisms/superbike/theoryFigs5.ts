@@ -10,9 +10,10 @@ import { fmt } from '../../i18n';
 import { svg } from '../../ui/illus';
 import { figure3d } from '../../ui/illus3d';
 import { CYLS } from './engine';
-import { STARTER, STARTER_STUD, turnStarter } from './electrics';
-import { BRANCHES, LOOMS, SINGLES, STARTER_LEAD } from './harnessRoutes';
-import { PRIMARY, S } from './params';
+import { beadsAlong, chargePath, phasePaths, starterPath } from './beads';
+import { STARTER, turnStarter } from './electrics';
+import { BRANCHES, LOOMS, SINGLES } from './harnessRoutes';
+import { PRIMARY } from './params';
 import { ELECTRIC } from './physicsCurrent';
 import { BLUE, INK, ORANGE, P, RED, T, bike, cycleDeg, line, pin, smooth, text, turn } from './theoryFigs';
 import { panel } from './theoryFigs2';
@@ -38,33 +39,14 @@ export function currentFig(host: HTMLElement): IllustrationHandle {
     const motor = s.parts.get('starter')!.wrapper;
 
     // The current: bright beads along the cables, one draw call a cable.
-    const at = new THREE.Vector3();
-    const place = new THREE.Matrix4();
     const beads = (path: THREE.CatmullRomCurve3, color: string, gap = 34): ((t: number, on: number, swing?: boolean) => void) => {
-      const n = Math.max(2, Math.round(path.getLength() / S / gap));
-      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false });
-      const list = new THREE.InstancedMesh(new THREE.SphereGeometry(6.2 * S, 12, 10), mat, n);
-      list.renderOrder = 10;
-      list.frustumCulled = false;
-      c.scene.add(list);
-      return (t, on, swing) => {
-        mat.opacity = on;
-        list.visible = on > 0.03;
-        if (!list.visible) return;
-        for (let i = 0; i < n; i++) {
-          // Alternating current only swings to and fro; direct current runs on.
-          const q = swing ? (i + 0.5 + 0.32 * Math.sin(t * 9)) / n : ((i + t * 1.7) % n) / n;
-          list.setMatrixAt(i, place.setPosition(path.getPointAt(q, at)));
-        }
-        list.instanceMatrix.needsUpdate = true;
-      };
+      const b = beadsAlong(path, color, gap);
+      c.scene.add(b.mesh);
+      return b.run;
     };
-    const starter = beads(curveOf([...SINGLES.starter, ...STARTER_LEAD, STARTER_STUD].map(v3)), '#ff7a1a');
-    // The three phases, over the cables harness.ts lays between the engine's posts and the regulator.
-    const phases = ([[808, 540, 574], [818, 526, 558], [830, 512, 542]] as const).map(([x, y, y1]) =>
-      beads(curveOf([P(x - 12, 505, -122), P(x, y, -126), P(x, y + 13, -140), P(x + 5, y1 - 4, -151), P(851, y1, -152)]), '#ff9a2e', 18),
-    );
-    const charge = beads(curveOf(SINGLES.charge.map(v3)), '#ff7a1a');
+    const starter = beads(starterPath(), '#ff7a1a');
+    const phases = phasePaths().map((p) => beads(p, '#ff9a2e', 18));
+    const charge = beads(chargePath(), '#ff7a1a');
     const feed = beads(curveOf([P(341, 812, 18), P(329, 836, 15), ...along('rear', 0, 1)]), '#ff7a1a');
     const coils = [['coilF1', 'front'], ['coilR1', 'rear'], ['coilF2', 'front'], ['coilR2', 'rear']].map(([id, loom]) => {
       const b = BRANCHES[id];

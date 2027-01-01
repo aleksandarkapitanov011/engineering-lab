@@ -18,7 +18,7 @@ import { between, hexAt, mergeAll } from './rearBrake';
 import { PIVOT } from './swingarm';
 
 type Colour = 'orange' | 'blue' | 'black';
-type Bin = Colour | 'tie' | 'brass' | 'boot' | 'shell' | 'fins' | 'steel' | 'label';
+type Bin = Colour | 'power' | 'box' | 'tie' | 'brass' | 'boot' | 'shell' | 'steel' | 'label';
 type LeadId = keyof typeof LEADS;
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const vec = (p: readonly number[]): THREE.Vector3 => V(p[0], p[1], p[2]);
@@ -125,7 +125,7 @@ class Loom {
 /* ------------------------------------------------------------------ the wiring */
 
 export function harness(k: MaterialKit): THREE.Group {
-  const make = (): Record<Bin, THREE.BufferGeometry[]> => ({ orange: [], blue: [], black: [], tie: [], brass: [], boot: [], shell: [], fins: [], steel: [], label: [] });
+  const make = (): Record<Bin, THREE.BufferGeometry[]> => ({ orange: [], power: [], box: [], blue: [], black: [], tie: [], brass: [], boot: [], shell: [], steel: [], label: [] });
   const still = make();
   /** What bends (setHarness). */
   const flex = make();
@@ -215,7 +215,7 @@ export function harness(k: MaterialKit): THREE.Group {
   const lines = { charge: 3.4, starter: 4, lampL: 2, lampR: 2, dash: 2 };
   for (const [id, r] of Object.entries(lines) as [keyof typeof lines, number][]) {
     const pts = SINGLES[id].map(vec);
-    still[id === 'charge' || id === 'starter' ? 'orange' : 'blue'].push(cable(pts, r, 9));
+    still[id === 'charge' || id === 'starter' ? 'power' : 'blue'].push(cable(pts, r, 9));
     brass(still, pts[0], heading(pts), r);
     if (id !== 'starter') brass(still, pts[pts.length - 1], heading([...pts].reverse()), r);
     if (id === 'charge' || id === 'starter') clamps(still, id, along(pts), () => r);
@@ -228,7 +228,7 @@ export function harness(k: MaterialKit): THREE.Group {
   // From there on in to the motor (electrics.ts): round the back of the rear cylinder block, over the exhaust and
   // down in front of it, to the stud on the starter.
   const inner = [...STARTER_LEAD, STARTER_STUD].map(vec);
-  still.orange.push(cable(inner, 1.7, 9, 3));
+  still.power.push(cable(inner, 1.7, 9, 3));
   brass(still, vec(STARTER_STUD), heading([...inner].reverse()), 1.7);
   // Battery to fuse box: a short link.
   const link = [V(341, 812, 18), V(333, 813, 17.6), V(330, 825, 16), V(329, 836, 14.8), V(321, 838, 14)];
@@ -239,7 +239,7 @@ export function harness(k: MaterialKit): THREE.Group {
     still.steel.push(hexAt(4.2, 3.4, V(x, y, -137.6), V(0, 0, 1)));
     still.brass.push(between(5.2, V(x, y, -131), V(x, y, -136), 18));
     const pts = [V(851, y1, -152), V(836, y1, -152), V(x + 5, y1 - 4, -150), V(x, y1 - 12, -145), V(x, y + 13, -137), V(x, y + 4, -133.6)];
-    still.orange.push(cable(pts, 3, 9));
+    still.power.push(cable(pts, 3, 9));
     brass(still, V(850.5, y1, -152), V(-1, 0, 0), 3);
   });
 
@@ -253,8 +253,9 @@ export function harness(k: MaterialKit): THREE.Group {
       }
   };
   // The battery on its tray, a rubber strap over it; the tray's arms stand on the tail's rails.
-  still.shell.push(box(V(392, 804, 0), [104, 40, 74]), block(118, 3, 78, 388, 782.5, 0));
-  still.orange.push(box(V(392, 827, 0), [104, 8, 74]));
+  still.box.push(box(V(392, 804, 0), [104, 40, 74]));
+  still.shell.push(block(118, 3, 78, 388, 782.5, 0));
+  still.power.push(box(V(392, 827, 0), [104, 8, 74]));
   screws(still.steel, V(392, 831, 0), 46, 31, 'y', 1);
   for (const z of [-1, 1]) {
     still.label.push(block(34, 16, 0.6, 385, 803, z * 37.2));
@@ -267,11 +268,12 @@ export function harness(k: MaterialKit): THREE.Group {
   still.shell.push(box(V(286, 836, 0), [72, 24, 56]), block(3, 41, 36, 330.5, 802.5, -10), block(72, 3, 52, 286, 822.8, 0), block(11, 3, 36, 326.5, 822.8, -10));
   for (let i = 0; i < 4; i++) for (const z of [-14, 14]) still.orange.push(block(8, 3, 14, 262 + i * 16, 849, z));
   // The engine computer, and the regulator with its deep cooling fins.
-  still.shell.push(box(V(888, 548, 147), [100, 80, 20]), box(V(896, 556, -148), [92, 72, 12]));
-  for (let i = -3; i <= 3; i++) still.fins.push(block(74, 3, 4, 884, 548 + i * 9, 158.4));
+  still.shell.push(box(V(888, 548, 147), [100, 80, 20]));
+  still.box.push(box(V(896, 556, -148), [92, 72, 12]));
+  for (let i = -3; i <= 3; i++) still.shell.push(block(74, 3, 4, 884, 548 + i * 9, 158.4));
   still.label.push(block(13, 17, 0.8, 929, 542, 157));
   screws(still.steel, V(888, 548, 157), 44, 34, 'z', 1);
-  for (let i = -5; i <= 5; i++) still.fins.push(block(2.6, 62, 10, 896 + i * 7.2, 556, -158));
+  for (let i = -5; i <= 5; i++) still.box.push(block(2.6, 62, 10, 896 + i * 7.2, 556, -158));
   screws(still.steel, V(896, 556, -154), 41.5, 31, 'z', -1);
   // The plates that hold those two: along the outer face of the frame's leg, which leans out as it rises.
   const lean = Math.atan2(0.32, 0.95);
@@ -298,13 +300,16 @@ export function harness(k: MaterialKit): THREE.Group {
 
   const paint: Record<Bin, () => THREE.Material> = {
     orange: () => k.paint('#e8702a', 0, 0.42),
+    // Apart from the rest, so that it stays in sight while the engine is started (starting.ts): the thick cables
+    // and the battery's lid; the battery and the regulator with its fins.
+    power: () => k.paint('#e8702a', 0, 0.42),
+    box: () => k.paint('#26292e', 0.35, 0.5),
     blue: () => k.paint('#4f9fdb', 0, 0.42),
     black: () => k.paint('#17181b', 0, 0.5),
     tie: () => k.paint('#eef0f2', 0, 0.45),
     brass: () => k.paint('#c9973c', 0.85, 0.3),
     boot: () => k.paint('#111214', 0, 0.7),
     shell: () => k.paint('#26292e', 0.35, 0.5),
-    fins: () => k.paint('#34383f', 0.5, 0.45),
     steel: () => k.steel(),
     label: () => k.paint('#f2f3f4', 0, 0.6),
   };

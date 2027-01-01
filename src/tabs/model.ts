@@ -7,7 +7,7 @@
 import type * as THREE from 'three';
 import type { AppContext, TabSpec, TabView } from '../app/context';
 import { createLoadingScreen, type LoadingScreen } from '../app/loading';
-import type { CloserDef, CloseUpDef, CloseUpOverlay, FlowDef, FlowOverlay3D, FlowState, ForceGroup, ForcesDef, LabDef, LabResult, LabValue, LText, MeasureOverlay, Mechanism, MountingDef, MountingOverlay, MountingResult, PaintDef, PartDef, StressDef, StressPlot, StressResult, StudyDef, StudyResult } from '../core/types';
+import type { CloserDef, CloseUpDef, CloseUpOverlay, FlowDef, FlowOverlay3D, FlowState, ForceGroup, ForcesDef, LabDef, LabResult, LabValue, LText, MeasureOverlay, Mechanism, MotionView, MountingDef, MountingOverlay, MountingResult, PaintDef, PartDef, StressDef, StressPlot, StressResult, StudyDef, StudyResult } from '../core/types';
 import { solveSpeeds } from '../core/kinematics';
 import { fmt, lt, t, tr } from '../i18n';
 import { Viewer, webglAvailable } from '../three/viewer';
@@ -27,6 +27,8 @@ import { SLOWED_DEFAULT, playback } from '../three/playback';
 
 /** Extra slow motion in the close-up so the contact can be followed by eye. */
 const CLOSEUP_SLOWDOWN = 10;
+/** A motion that moves the camera takes it round to the next view this slowly (s). */
+const VIEW_ROUND = 1.6;
 /** Colour (sRGB) of the places of a part that its stress analysis leaves out, and how solid they are drawn. */
 const NOT_WORKED_OUT: [number, number, number, number] = [0.45, 0.5, 0.58, 0.16];
 
@@ -1010,6 +1012,8 @@ function createModelView(base: Mechanism, ctx: AppContext, passages: Passage[] =
   });
   // Motions (e.g. the suspension over a bump): one plays at a time, looping, until its button is pressed again.
   let motionId: string | null = null;
+  /** The view a motion last sent the camera to; 'hand': the reader has turned the model, so it leaves the camera alone. */
+  let motionView: MotionView | 'hand' | null = null;
   const motionBtns = (base.motions ?? []).map((mo) => {
     const b = toolBtn((icons as Record<string, string>)[mo.icon ?? 'bump'] ?? icons.bump, lt(mo.label));
     b.dataset.motion = mo.id;
@@ -1031,6 +1035,10 @@ function createModelView(base: Mechanism, ctx: AppContext, passages: Passage[] =
       viewer.viewFrom(def.view.dir, def.view.target, def.view.radius, true);
       markView(null);
     }
+    // A motion that led the camera leaves it close up: back to the whole model from the same side.
+    if (!def && motionView && motionView !== 'hand') updateInsets(true);
+    motionView = null;
+    updateReadouts(); // (a motion may have changed them; at rest they are the slider's again)
     viewer?.requestRender();
   };
   const applyToggles = (): void => {
@@ -1951,6 +1959,13 @@ function createModelView(base: Mechanism, ctx: AppContext, passages: Passage[] =
               const text = lt(mo.captionAt(mt));
               if (hint.textContent !== text) hint.textContent = text;
             }
+            const look = mt === null || motionView === 'hand' ? undefined : mo?.viewAt?.(mt);
+            if (look && look !== motionView) {
+              motionView = look;
+              updateInsets();
+              v.viewFrom(look.dir, look.target, look.radius, true, VIEW_ROUND);
+              markView(null);
+            }
             readoutClock += dt;
             if (readoutClock > 0.25) {
               readoutClock = 0;
@@ -1972,7 +1987,13 @@ function createModelView(base: Mechanism, ctx: AppContext, passages: Passage[] =
         }),
         (() => {
           // Turning the model by hand leaves the named view.
-          const leave = (): void => markView(null);
+          const leave = (): void => {
+            markView(null);
+            if (motionView) {
+              motionView = 'hand';
+              v.stopTurning();
+            }
+          };
           v.controls.addEventListener('start', leave);
           return () => v.controls.removeEventListener('start', leave);
         })(),
