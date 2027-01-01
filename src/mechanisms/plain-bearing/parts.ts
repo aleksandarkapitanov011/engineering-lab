@@ -106,13 +106,12 @@ const backProfile = (): Pt[] => [
   [R_LINING, X_FLANGE],
   [R_LINING, -X_FLANGE],
 ];
-const liningProfile = (z0: number, z1: number): Pt[] => [
-  [R_BORE, z0],
-  [R_LINING, z0],
-  [R_LINING, z1],
-  [R_BORE, z1],
-  [R_BORE, z0],
-];
+/** The lining: its bore face split every `step` mm when given, so that the paint of the film pressure can follow it across the width. */
+const liningProfile = (z0: number, z1: number, step = 0): Pt[] => {
+  const n = step > 0 ? Math.max(1, Math.round((z1 - z0) / step)) : 1;
+  const bore: Pt[] = Array.from({ length: n + 1 }, (_, i) => [R_BORE, z1 - ((z1 - z0) * i) / n] as Pt);
+  return [[R_BORE, z0], [R_LINING, z0], [R_LINING, z1], ...bore];
+};
 const backPart = (z0: number, z1: number): Pt[] => [
   [R_LINING, z0],
   [R_BACK, z0],
@@ -131,7 +130,7 @@ function shellLower({ materials }: PartBuildContext): THREE.Object3D {
   const g = new THREE.Group();
   const a0 = -Math.PI / 2;
   const a1 = Math.PI / 2;
-  g.add(new THREE.Mesh(toX(arcRevolve(liningProfile(-X_SHELL, X_SHELL), a0, a1, 96)), doubleSided(materials.paint(LINING_COLOR, 0.7, 0.35))));
+  g.add(new THREE.Mesh(toX(arcRevolve(liningProfile(-X_SHELL, X_SHELL, 3), a0, a1, 96)), doubleSided(materials.paint(LINING_COLOR, 0.7, 0.35))));
   g.add(new THREE.Mesh(toX(arcRevolve(backProfile(), a0, a1, 96)), doubleSided(materials.steel())));
   return g;
 }

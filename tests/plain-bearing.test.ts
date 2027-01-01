@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createMaterialKit } from '../src/three/materials';
-import { ALPHA, AREA, B, CAP_BOLT, CLEARANCE, D, DEFAULT_CONFIG, HOUSING, J0, LIMITS, LOAD, PSI, RING, RING_DROP, RING_RATIO, RPM, SHELL, analyse, ringClearAngle } from '../src/mechanisms/plain-bearing/params';
+import { ALPHA, AREA, B, CAP_BOLT, CLEARANCE, D, DEFAULT_CONFIG, HOUSING, J0, LIMITS, LOAD, PSI, RING, RING_DROP, RING_RATIO, RPM, SHELL, analyse, ringClearAngle, transitionAt } from '../src/mechanisms/plain-bearing/params';
 import { OIL_LITRES, makeParts } from '../src/mechanisms/plain-bearing/parts';
 import { assembly } from '../src/mechanisms/plain-bearing/assembly';
 import { drawings } from '../src/mechanisms/plain-bearing/drawings';
@@ -12,9 +12,14 @@ import { bearingMass, heatCapacity } from '../src/mechanisms/plain-bearing/drawi
 import { shellMass } from '../src/mechanisms/plain-bearing/drawings/shell';
 import { warmUp } from '../src/mechanisms/plain-bearing/theoryFigs';
 import { GDT_NOTES } from '../src/ui/gdt';
-import { setLang } from '../src/i18n';
+import { lt, setLang } from '../src/i18n';
 import { checkLesson, lessonAt } from '../src/core/education';
 import { plainBearing } from '../src/mechanisms/plain-bearing';
+import { dirAt, filmOf } from '../src/mechanisms/plain-bearing/film';
+import { COLORS as FORCE_COLORS, RING_MASS } from '../src/mechanisms/plain-bearing/forces';
+import { failureLoads } from '../src/mechanisms/plain-bearing/overload';
+import { checksOf, labConfig } from '../src/mechanisms/plain-bearing/lab';
+import { STAGES, speedAt, warmingOf } from '../src/mechanisms/plain-bearing/motion';
 
 describe('plain bearing – the calculation', () => {
   it('works out the design point by hand', () => {
@@ -155,5 +160,111 @@ describe('plain bearing – the notebook and the lesson', () => {
   it('has a cover sketch and a catalogue picture', () => {
     expect(plainBearing.coverSketch!()).toContain('<svg');
     expect(plainBearing.preview).toBeDefined();
+  });
+});
+
+describe('plain bearing – the Model-tab tools', () => {
+  it('the film carries the load: its pressure sums to F against the load, whichever way the load is', () => {
+    for (const dir of ['down', 'up'] as const) {
+      const f = filmOf(J0, dir);
+      let Fy = 0;
+      let Fz = 0;
+      const n = 180;
+      const m = 20;
+      for (let i = 0; i < n; i++)
+        for (let k = 0; k < m; k++) {
+          const psi = (2 * Math.PI * (i + 0.5)) / n;
+          const p = f.p(psi, -1 + (2 * (k + 0.5)) / m);
+          const u = dirAt(psi);
+          const dA = (D / 2) * ((2 * Math.PI) / n) * (B / m);
+          Fy -= p * u[1] * dA;
+          Fz -= p * u[2] * dA;
+        }
+      expect(Fy * (dir === 'down' ? 1 : -1)).toBeCloseTo(LOAD, -2);
+      expect(Math.abs(Fz)).toBeLessThan(0.01 * LOAD);
+      // The thinnest film is off the load in the direction of rotation, as thin as the working point says.
+      expect(f.h(f.psiMin)).toBeCloseTo(J0.point.h0, 6);
+      expect(f.psiMin - f.psiLoad).toBeCloseTo((J0.point.film.beta * Math.PI) / 180, 6);
+      expect(f.pMax).toBeCloseTo(J0.pMax, 0);
+      // No pressure at the sides.
+      expect(f.p(f.psiPeak, 1)).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('the forces: the pressure arrows stand round the loaded side, the bolts carry the load only towards the cap', () => {
+    const down = plainBearing.forces!.evaluate({ load: 10, rpm: 1000, dir: 0 }, 0);
+    const film = down.arrows.filter((a) => a.group === 'shaft' && a.color === FORCE_COLORS.film);
+    expect(film.length).toBeGreaterThan(8);
+    // Pushing the journal up, all of them.
+    for (const a of film) expect(a.dir[1]).toBeGreaterThan(-0.2);
+    const sum = film.reduce((s, a) => s + a.dir[1] * a.magnitude, 0);
+    expect(sum).toBeGreaterThan(0);
+    expect(down.arrows.some((a) => a.group === 'cap' && a.label.includes('F/2'))).toBe(false);
+    const up = plainBearing.forces!.evaluate({ load: 10, rpm: 1000, dir: 1 }, 0);
+    expect(up.arrows.filter((a) => a.group === 'shaft' && a.color === FORCE_COLORS.film).every((a) => a.dir[1] < 0.2)).toBe(true);
+    expect(up.arrows.some((a) => a.group === 'cap' && a.label.includes('F/2'))).toBe(true);
+    expect(up.warnings.some((w) => w.level === 'warn')).toBe(true);
+    expect(down.checks.every((c) => c.safety >= c.required)).toBe(true);
+    expect(RING_MASS).toBeGreaterThan(0.2);
+    expect(RING_MASS).toBeLessThan(0.4);
+  });
+
+  it('the stress view paints the lining by the film and leaves the steel back out', () => {
+    const r = plainBearing.stress!.evaluate({ load: 10, rpm: 1000, width: 60 }, 0, {});
+    const lining = r.fields.find((f) => f.partId === 'shellLower')!;
+    const f = filmOf(J0);
+    const bore = (psi: number, x = 0): [number, number, number] => [x, (D / 2 + 0.05) * Math.cos(psi), (D / 2 + 0.05) * Math.sin(psi)];
+    expect(lining.stress(bore(f.psiPeak))).toBeCloseTo(f.pMax, 1);
+    expect(lining.stress(bore(f.psiPeak, B / 2))).toBeLessThan(0.05);
+    expect(lining.stress([0, -SHELL.outerD / 2, 0])).toBe(0);
+    expect(r.plots).toHaveLength(2);
+    expect(r.checks[0].safety).toBeGreaterThan(2);
+  });
+
+  it('under overload the film goes first and the bearing seizes last', () => {
+    const f = failureLoads(J0);
+    expect(f.mixed).toBeGreaterThan(1.5 * LOAD);
+    expect(f.mixed).toBeLessThan(f.pressure);
+    expect(f.pressure).toBeLessThan(f.temperature);
+    expect(f.temperature).toBeLessThan(f.lining);
+    expect(f.lining).toBeLessThan(f.seizure);
+    expect(analyse({ ...DEFAULT_CONFIG, load: f.mixed }).point.h0).toBeCloseTo(LIMITS.hLim, 2);
+    const r = plainBearing.overload!.evaluate({ load: f.mixed / 1000 + 1 }, 0);
+    expect(r.marks?.some((m) => m.partId === 'shellLower')).toBe(true);
+  });
+
+  it('the lab: the model by default, too hot when fast, thin film when heavy, unsteady when light', () => {
+    const lab = plainBearing.lab!;
+    const def = Object.fromEntries(lab.params.map((p) => [p.id, p.default]));
+    expect(labConfig(def)).toEqual(DEFAULT_CONFIG);
+    const level = (o: Record<string, number>) => checksOf(analyse(labConfig({ ...def, ...o }))).map((w) => w.level);
+    expect(level({})[0]).toBe('ok');
+    expect(level({ rpm: 3000 })).toContain('error');
+    expect(level({ load: 20, rpm: 100 })).toContain('error');
+    expect(level({ load: 2 })).toContain('warn');
+    for (const pr of lab.presets) {
+      const r = lab.evaluate({ ...def, ...pr.values });
+      expect(r.values.length).toBeGreaterThan(8);
+      expect(r.mechanism?.maxInputRpm).toBe(labConfig({ ...def, ...pr.values }).rpm);
+    }
+  });
+
+  it('the start and stop: metal on metal at rest, floats cold at a few dozen min⁻¹, mixed friction much sooner when stopped warm', () => {
+    const m = plainBearing.motions![0];
+    expect(m.rates!(0.5)).toEqual({ shaft: 0, ring: 0 });
+    expect(m.rates!((STAGES.warm + STAGES.run) / 2).shaft).toBe(1);
+    // The ring starts after the shaft.
+    const t = STAGES.rest + 0.3;
+    expect(m.rates!(t).ring).toBeLessThan(m.rates!(t).shaft);
+    expect(speedAt(STAGES.end - 0.1)).toBe(0);
+    const warm = warmingOf(J0);
+    expect(warm[warm.length - 1].T).toBeGreaterThan(J0.cfg.ambient + 0.97 * (J0.point.T - J0.cfg.ambient));
+    expect(warm[warm.length - 1].s / 3600).toBeGreaterThan(0.5);
+    expect(transitionAt(J0.cfg, J0.point.T)).toBeGreaterThan(4 * transitionAt(J0.cfg, J0.cfg.ambient));
+    for (const lang of ['bg', 'en'] as const) {
+      setLang(lang);
+      for (let s = 0; s < STAGES.end; s += 0.5) expect(lt(m.captionAt!(s)).length).toBeGreaterThan(20);
+    }
+    setLang('bg');
   });
 });

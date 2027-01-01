@@ -114,10 +114,19 @@ export const SHAFT = { d1: 70, halfLength: 200, journalHalf: 62 };
 
 /** Limits for the white metal SnSb8Cu4 with mineral oil (estimated after ISO 7902-3). */
 export const LIMITS = { hLim: 7, pLim: 5, TLim: 80 };
+/**
+ * Below this film the peaks of the ground journal (Rz 2) and of the bored white metal meet all along the loaded
+ * line: the lining is smeared and welds to the shaft – the bearing seizes (estimated, µm).
+ */
+export const SEIZE_H = 3;
+/** Below this eccentricity ratio a plain circular bearing runs unsteadily – the journal whirls at half its speed (textbook value). */
+export const WHIRL_EPS = 0.4;
 
 /** Materials. */
 export const SHAFT_STEEL = { name: 'C45+QT', Re: 490, Rm: 700 };
 export const LINING = { name: 'SnSb8Cu4 (ISO 4381)', hardness: 'HB 25…30' };
+/** Compressive yield of the white metal, MPa: it softens as it warms (estimated, about 45 MPa at 20 °C, 25 at 100 °C). */
+export const liningYield = (T: number): number => Math.max(5, 45 - 0.25 * (T - 20));
 
 /** The design rule for the relative clearance, ψ ≈ 0.8·∜v ‰ (v in m/s; an empirical guide value). */
 export const psiGuide = (v: number): number => 0.8e-3 * v ** 0.25;
@@ -129,9 +138,11 @@ export interface BearingConfig {
   psi: number;
   width: number;
   ambient: number;
+  /** Heat-transfer coefficient of the housing, W/(m²·K). */
+  alpha: number;
 }
 
-export const DEFAULT_CONFIG: BearingConfig = { load: LOAD, rpm: RPM, vg: OIL.vg, psi: PSI.mean, width: B, ambient: AMBIENT };
+export const DEFAULT_CONFIG: BearingConfig = { load: LOAD, rpm: RPM, vg: OIL.vg, psi: PSI.mean, width: B, ambient: AMBIENT, alpha: ALPHA };
 
 export interface PlainBearing {
   cfg: BearingConfig;
@@ -161,7 +172,7 @@ export interface PlainBearing {
 }
 
 export function analyse(cfg: BearingConfig = DEFAULT_CONFIG): PlainBearing {
-  const point = heatBalance(cfg.load, cfg.width, D, cfg.psi, cfg.vg, cfg.rpm, { area: AREA, alpha: ALPHA, ambient: cfg.ambient });
+  const point = heatBalance(cfg.load, cfg.width, D, cfg.psi, cfg.vg, cfg.rpm, { area: AREA, alpha: cfg.alpha, ambient: cfg.ambient });
   const pMean = cfg.load / (cfg.width * D);
   const v = (Math.PI * D * cfg.rpm) / 60000;
   return {
@@ -175,12 +186,15 @@ export function analyse(cfg: BearingConfig = DEFAULT_CONFIG): PlainBearing {
     Sh: point.h0 / LIMITS.hLim,
     Sp: LIMITS.pLim / pMean,
     Tf: (point.mu * cfg.load * D) / 2000,
-    heatPerK: ALPHA * AREA,
+    heatPerK: cfg.alpha * AREA,
     psiGuide: psiGuide(v),
     eta40: oilViscosity(cfg.vg, 40),
     cold: bearingAt(cfg.load, cfg.width, D, cfg.psi, cfg.vg, cfg.rpm, cfg.ambient),
   };
 }
+
+/** The speed below which the film of this bearing is thinner than h_lim with the oil at T, min⁻¹. */
+export const transitionAt = (cfg: BearingConfig, T: number): number => transitionSpeed(cfg.load, cfg.width, D, cfg.psi, cfg.vg, T, LIMITS.hLim);
 
 /** The design point. */
 export const J0 = analyse();

@@ -1,7 +1,8 @@
 /**
  * Plain bearing: a plummer block with an oil ring, a hydrodynamic journal bearing ø80 × 60 under 10 kN at
  * 1000 min⁻¹. The plain-bearing model of the bearings folder of Learn basics. Data module only – its lesson
- * (lesson.ts) fills the Theory tab at three levels, its notebook (theory.ts) is drawn with the model.
+ * (lesson.ts) fills the Theory tab at three levels, its notebook (theory.ts) is drawn with the model; the Model tab
+ * has a lab, the forces, the pressure of the film, an overload study and the start and stop as a motion.
  */
 import type { LText, Mechanism } from '../../core/types';
 import { fmt } from '../../i18n';
@@ -12,7 +13,12 @@ import { theory } from './theory';
 import { lesson } from './lesson';
 import { coverSketch } from './coverSketch';
 import { plainBearingPreview } from './preview';
-import { D, J0, RING, RING_DROP, RPM, type PlainBearing } from './params';
+import { createLab } from './lab';
+import { createForces } from './forces';
+import { createStress } from './stress';
+import { createOverload } from './overload';
+import { createMotion } from './motion';
+import { D, J0, RING, RING_DROP, type PlainBearing } from './params';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const line = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
@@ -69,10 +75,17 @@ export function mechanismFor(j: PlainBearing): Mechanism {
       },
     },
     section: { normal: [0, 0, -1], constant: 0 },
-    maxInputRpm: RPM,
+    maxInputRpm: j.cfg.rpm,
+    forces: createForces(j),
+    stress: createStress(j),
+    overload: createOverload(j),
+    motions: [createMotion(j)],
     coverSketch,
     preview: plainBearingPreview,
   };
 }
 
-export const plainBearing: Mechanism = mechanismFor(J0);
+export const plainBearing: Mechanism = {
+  ...mechanismFor(J0),
+  lab: createLab(mechanismFor),
+};

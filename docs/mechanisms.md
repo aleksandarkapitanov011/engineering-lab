@@ -765,6 +765,33 @@ a lesson at three levels, 3 drawings (the assembly in section A–A along the sh
 ring, the parts list; the lower shell with the lining, the window and the joint face; the calculation sheet with the
 heat balance, h₀ against n, the polar pressure plot and the tables).
 
+Model-tab tools (the entry is `mechanismFor(j)`; the configuration also carries α of the housing, and the slider of
+the speed follows the lab's n; the 3D model keeps its ø80 × 60 shells). `film.ts` places the film of a working point
+in the housing: the Reynolds field solved again at its ε (cached), ψ round the shaft axis from straight up towards
++z, the way the shaft turns, the thinnest film at ψ_F + β – its pressure sums to the load (tested):
+
+- Lab (`lab.ts`): the load 2 … 30 kN, n 100 … 3000, VG 22 … 100, ψ 0.8 / 1.24 / 1.6 / 2.0 / 3.0 ‰, B 30 … 90, the
+  air 10 … 50 °C and α 8 / 15 / 30 W/(m²·K), with nine presets. 20 kN falls under h_lim (6.9 µm), so does 20 kN at
+  100 min⁻¹ (4.8 µm); 3000 min⁻¹ runs at 129 °C (102 °C even with α 30); VG 22 and B 40 keep a thin margin; a
+  50 °C room reaches 83 °C; 2 kN leaves ε 0.33 – under the 0.4 of oil whirl. The lining's yield σ0.2(T) is
+  estimated at 45 MPa cold, 25 MPa at 100 °C.
+- Forces (`forces.ts`, still): on the shaft the load, the film pressure every 10° at mid-width (the length follows
+  p, the peak 6.4 MPa), the drag μ·F = 34 N and the couple of the drive; on the shell the same back and the housing;
+  on the housing the foot F/2 each; the cap bolts' preload 70 kN in a group of its own (it would dwarf the load);
+  the ring's weight 2.9 N on the top of the shaft.
+  The load can be turned towards the cap: the film then sits in the upper shell with its window and the cap bolts
+  carry F/2 each (a warning).
+- Pressure (`stress.ts`): the lining of the lower shell painted by the film (the back is left out; its bore face is
+  split every 3 mm across the width so that the paint can follow the pressure to the sides), the scale
+  σ0.2(T) / 2; plots round the bore (p and h with h_lim, from the bottom with the turn) and across the width at the
+  peak against F / (B·D). The film carries over 199°, the peak 3.1 times the mean, 17° past the bottom.
+- Overload (`overload.ts`, each load finds its temperature again): mixed friction at 19.8 kN, p̄ over 5 MPa at 24,
+  the oil over 80 °C at 25.8, the white metal yields under the peak at 31.0, the film is 3 µm (seizure, estimated)
+  at 43.7 kN.
+- Motion `start` (`motion.ts`): at rest on the white metal, a cold start that floats above 68 min⁻¹, the warm-up
+  (1.7 h worked out in 30 s steps with the heat capacity of the iron and the oil, shown in 5 s), running warm, and a
+  warm stop that falls into mixed friction below 417 min⁻¹. The ring follows the shaft 0.6 s late.
+
 ## Superbike – `superbike/`
 
 The featured model and current focus: [superbike.md](superbike.md).
