@@ -77,6 +77,10 @@ export const C_DISC = 1500;
 /** Push of the foot (N) for these pressures: both cylinders push back on the balance bar. */
 export const footForce = (front: number, rear: number): number => ((front + rear) * 0.1 * Math.PI * PEDAL.bore ** 2) / 4 / RATIO;
 
+/** Assumed mass (kg) of the driver with helmet and suit, and the force (N) with which the belts hold them when braking at the limit at `v` km/h. */
+export const DRIVER = 75;
+export const beltForce = (v: number): number => DRIVER * G * braking(v).g;
+
 /** Road speed (km/h) at a speed of the wheels (min⁻¹), rolling without slip, and back. */
 export const kmh = (rpm: number): number => (rpm * 2 * Math.PI * R_TYRE * 60) / 1e6;
 export const wheelRpm = (v: number): number => (v * 1e6) / (2 * Math.PI * R_TYRE * 60);

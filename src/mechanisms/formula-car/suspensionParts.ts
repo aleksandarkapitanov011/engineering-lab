@@ -285,9 +285,9 @@ export function steeringRack(ctx: PartBuildContext): THREE.Group {
   );
 }
 /** The column runs from the pinion above the rack back to the steering wheel. */
-const COLUMN = {
+export const COLUMN = {
   from: [1572, 418, 0] as P3,
-  to: [478, 604, 0] as P3,
+  to: [440, 610.46, 0] as P3,
   get dir(): THREE.Vector3 {
     return v(this.to).sub(v(this.from)).normalize();
   },
@@ -315,12 +315,14 @@ export function steeringColumn(ctx: PartBuildContext): THREE.Group {
   g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), COLUMN.dir);
   return stand;
 }
-/** Rack `rack` mm to the right; the column turns with it. */
-export function poseSteering(rackPart: THREE.Object3D | undefined, column: THREE.Object3D | undefined, rack: number): void {
+/** Rack `rack` mm to the right; the column and the steering wheel turn with it. */
+export function poseSteering(rackPart: THREE.Object3D | undefined, turning: (THREE.Object3D | undefined)[], rack: number): void {
   const slide = rackPart?.getObjectByName('slide');
   if (slide) slide.position.z = rack * S;
-  const turn = column?.getObjectByName('turn');
-  if (turn) turn.rotation.z = -rack / PINION;
+  for (const o of turning) {
+    const turn = o?.getObjectByName('turn');
+    if (turn) turn.rotation.z = -rack / PINION;
+  }
 }
 
 /* ------------------------------------------------ what it all stands on */
@@ -435,6 +437,6 @@ export function poseSuspension(p: CarPose, part: Find, rig: Find): Record<Axle, 
     poseCorner(axle, 'L', L, part, rig);
     poseHeave(part(`${axle}Heave`), axle, L.heave.clone().setZ(-L.heave.z), R.heave);
   }
-  poseSteering(part('steeringRack'), part('steeringColumn'), p.rack);
+  poseSteering(part('steeringRack'), [part('steeringColumn'), part('steeringWheel')], p.rack);
   return out;
 }

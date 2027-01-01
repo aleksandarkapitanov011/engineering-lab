@@ -98,7 +98,7 @@ function render(): string {
     { t: L('Местата на носачите са мерени по 3D модела; шарнирите, кобилиците и пружините са проектирани тук.', 'The places of the arms are measured on the 3D model; joints, rockers and springs are designed here.') },
     { t: L('Размерът на торсионната пружина е приет; стойностите в таблицата са пресметнати.', 'The size of the torsion spring is assumed; the values in the table are calculated.') },
   ], 190);
-  s += titleBlock(410, 287, { name: lt(L('Предно окачване', 'Front suspension')), material: '—', scale: '1:5', number: 'EL-FC-002', author: 'Mechanical Design', date: '2026', sheet: '2/3' });
+  s += titleBlock(410, 287, { name: lt(L('Предно окачване', 'Front suspension')), material: '—', scale: '1:5', number: 'EL-FC-002', author: 'Mechanical Design', date: '2026', sheet: '2/4' });
   return s + sheetEnd();
 }
 

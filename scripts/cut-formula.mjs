@@ -48,15 +48,27 @@ const PANELS = {
 /** How far round a place `where` is asked. */
 const NEAR = [[0, 0, 0], ...[-60, 60].flatMap((v) => [[v, 0, 0], [0, v, 0], [0, 0, v]])];
 
+/** Outline (z, y) of the opening for the driver's legs: a rectangle with round corners. */
+const LEGS = [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([a, b], q) => Array.from({ length: 6 }, (_, i) => [84 * a + 48 * Math.cos(((q + i / 5) * Math.PI) / 2), 475 + 45 * b + 48 * Math.sin(((q + i / 5) * Math.PI) / 2)]));
+/** The floor in the source runs through the survival cell from side to side; ours ends between the cell's inner and outer walls. Seen from above (x, z). */
+const SIDE = [[-268, 300], [100, 252], [300, 207], [460, 170], [560, 130]];
+export const CELL = { axis: 1, pts: [...SIDE, ...SIDE.map(([x, z]) => [x, -z]).reverse()].reverse(), range: [70, 290] };
+
+/** The side pods of the source reach through the wall beside the driver: what stands inside the cockpit goes. Seen from above (x, z). */
+const BESIDE = [[-268, 276], [100, 242], [460, 198]];
+const INSIDE = { axis: 1, pts: [...BESIDE, ...BESIDE.map(([x, z]) => [x, -z]).reverse()].reverse(), range: [140, 660] };
+
 /**
- * Openings in the panels for what passes through them: seen along `axis` (0: x, 2: z, on both sides), a circle round `at`
- * with radius `r`, or a convex outline `pts`; `range`: how far along the axis (|z|, or x).
+ * Openings in the panels for what passes through them: seen along `axis` (0: x, 1: y, 2: z, on both sides), a circle round `at`
+ * with radius `r`, or a convex outline `pts`; `range`: how far along the axis (|z|, or x, y).
  */
 const OPENINGS = {
+  podR: [INSIDE],
+  podL: [INSIDE],
   chassis: [
     { axis: 2, at: [1387, 531], r: 20, range: [120, 210] }, // front pushrods
     { axis: 2, at: [1583.6, 391], r: 15, range: [120, 200] }, // track rods
-    { axis: 0, at: [0, 529.4], r: 16, range: [895, 940] }, // steering column, seen as (z, y)
+    { axis: 0, pts: LEGS, range: [840, 945] }, // the wall ahead of the knees: legs and steering column pass it
   ],
   hatch: [{ axis: 2, pts: [[1470, 500], [1584, 500], [1584, 563], [1470, 561]], range: [120, 210] }], // front legs of the upper arms
   engineCover: [
@@ -242,10 +254,10 @@ export function cutShell({ p, n, I }) {
 }
 
 /** Takes an opening out of a panel: every triangle is cut along the outline, one side after the other, and what is left inside goes. */
-function open(o, { axis, at, r, pts, range }) {
+export function open(o, { axis, at, r, pts, range }) {
   const ring = pts ?? Array.from({ length: 16 }, (_, i) => [at[0] + r * Math.cos((i * Math.PI) / 8), at[1] + r * Math.sin((i * Math.PI) / 8)]);
-  const [u, v] = axis === 0 ? [2, 1] : [0, 1];
-  const along = (c) => (axis === 0 ? o.at[3 * c] : Math.abs(o.at[3 * c + 2]));
+  const [u, v] = [[2, 1], [0, 2], [0, 1]][axis];
+  const along = (c) => (axis === 2 ? Math.abs(o.at[3 * c + 2]) : o.at[3 * c + axis]);
   const out = (c, i) => {
     const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
     return (o.at[3 * c + u] - a[0]) * (b[1] - a[1]) - (o.at[3 * c + v] - a[1]) * (b[0] - a[0]);

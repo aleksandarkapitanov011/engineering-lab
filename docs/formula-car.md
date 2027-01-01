@@ -1,7 +1,7 @@
 # Formula car – roadmap and notes (`src/mechanisms/formula-car/`)
 
 „Болид“ / “Formula car”: the next complex model after the [superbike](superbike.md) and the [fighter jet](fighter-jet.md).
-Stages 1, 2, 3 and 5 are done. Tick a box in the commit that finishes it; when a stage is done, move its facts to the
+Stages 1 to 5 are done. Tick a box in the commit that finishes it; when a stage is done, move its facts to the
 notes below the roadmap.
 
 ## Rules for this model
@@ -24,7 +24,8 @@ notes below the roadmap.
   steering; motions over a bump, over a kerb and from lock to lock
 - [x] 3. Brakes: discs, calipers, pads, hoses, pedal with two master cylinders, lines, brake by wire at the rear; a motion,
   a drawing and two pages of theory
-- [ ] 4. Cockpit: seat, belts, steering wheel, pedals; the inside of the survival cell
+- [x] 4. Cockpit: seat, belts, steering wheel, throttle pedal, padding, fire extinguisher; the inside of the survival cell;
+  two motions, a drawing and two pages of theory
 - [x] 5. Engine: 90° V6 with turbocharger, valve train, intake, exhaust, pumps and electric machine; motions, drawings and
   theory: [formula-engine.md](formula-engine.md)
 - [ ] 6. Hybrid system: electric machine, battery, power electronics
@@ -45,24 +46,26 @@ The order may change; each stage waits for the owner's word.
 | `suspension.ts` | the joints (`POINTS`) and where every link goes for a travel of the wheel and of the rack |
 | `suspensionParts.ts` | uprights, hubs, rockers, springs, anti-roll bars, rack, column, drive shafts, gearbox casing; puts them where `suspension.ts` says |
 | `brakes.ts` | discs, calipers, pads, hoses that bend with the wheel, pedal, master cylinders, lines, rear control; puts them where the brake is on |
+| `cockpit.ts` | steering wheel and its display, seat, belts, throttle pedal, heel rest, padding, floor pan, extinguisher |
 | `engineBay.ts` | the light outside of the engine and the bay of the fuel tank it is bolted to |
-| `motion.ts` | the four motions, the hump, the stop that is shown |
+| `motion.ts` | the six motions, the hump, the stop and the run through the gears that are shown |
 | `wheels.ts` | tyre, rim, cover ring, nut and brake drum, built in code once per axle |
-| `parts.ts` | the 100 parts, their texts, the exploded view, what the buttons take off |
+| `parts.ts` | the 108 parts, their texts, the exploded view, what the buttons take off |
 | `physics.ts` | downforce, grip, speed in a corner, braking |
 | `assembly.ts`, `drawing.ts`, `drawings/`, `theory.ts`, `theoryFigs.ts`, `quiz.ts` | the other tabs |
 
 `tests/formula-car.test.ts` checks the wheels against the bodywork, the numbers and the texts;
 `tests/formula-car-suspension.test.ts` checks that every link keeps its length and that nothing runs through anything at rest
-and in the extreme poses; `tests/formula-car-brakes.test.ts` checks the brakes against the published limits and the energy.
+and in the extreme poses; `tests/formula-car-brakes.test.ts` checks the brakes against the published limits and the energy;
+`tests/formula-car-cockpit.test.ts` checks the cockpit, its two motions and the way of the steering wheel out of the car.
 
 ## Weight
 
 | | Source | In the app |
 |---|---|---|
-| Triangles | 2,169,985 | 352,000 on screen: 145,000 bodywork, 88,000 wheels, drums and suspension, 49,000 brakes, 70,000 engine and tank bay |
-| File | 62.9 MB | 1.33 MB (`formula-car.pack`, what a phone downloads) |
-| Draw calls | 112 | 218 for the whole view |
+| Triangles | 2,169,985 | 368,000 on screen: 146,000 bodywork, 88,000 wheels, drums and suspension, 49,000 brakes, 15,000 cockpit, 70,000 engine and tank bay |
+| File | 62.9 MB | 1.39 MB (`formula-car.pack`, what a phone downloads) |
+| Draw calls | 112 | 246 for the whole view |
 
 The mean shift of the surface against the source is 0.1 mm on the shell and at most 0.2 mm on any part; the largest is
 1.6 mm on the shell, 2.4 mm on the floor and 3.6 mm at one corner of the wind deflector, which is sunk in the shell (measured
@@ -93,7 +96,7 @@ along planes: nose at x = 1675; the wall behind the driver at x = −275; the po
 channel in their upper side; the halo at its three feet. The joint is 1.2 mm wide and the cut edges are turned in by 6 mm, so
 that a panel does not look like paper. A crumb left by a plane goes to the panel it shares the longest edge with.
 
-Openings for the pushrods, the track rods, the steering column and the drive shafts are cut out of the panels (`OPENINGS`).
+Openings for the pushrods, the track rods, the driver’s legs and the drive shafts are cut out of the panels (`OPENINGS`).
 The hatch over the front rockers is a panel of its own.
 
 ## The suspension
@@ -125,6 +128,22 @@ turned. Everything a motion needs is a matrix from the rest pose.
   cone. Drum and wheel are at least 5 mm apart (tested).
 - The holes in the rim of the disc are drawn as shallow dark cones, three rows of 60; a real disc has about a thousand.
 - In the motion the stop from 300 to 80 km/h is stretched from about 2 s to 4 s; the pads move by their true 1 mm.
+
+## The cockpit
+
+- The source has an empty tub: the floor of the car runs right through it and its front is closed by a wall. `cut-formula.mjs`
+  cuts the floor between the two walls of the cell (`CELL`), opens the wall for the legs and the column (`LEGS`) and takes
+  away the parts of the pods that reached inside (`INSIDE`). `compress-formula.mjs` parts the skin of the tub from the
+  painted shell at y = 632, so that the cockpit is bare carbon.
+- `cockpitFloor` is a pan whose rim ends just inside the lower edge of the tub (`PAN`, measured).
+- The seat is a grid laid along a middle line (`SEAT`): `seatAt(s, l, up)` gives a place on it, and the belts are laid with
+  the same function, so they follow the seat at 1 to 3 mm. They pass through real slots and end at plates on the cell.
+- The steering wheel is built in its own frame: z runs along the column towards the driver, 0 at the end of the column. The
+  column was cut short for it. Everything turns with the column through the group `turn`.
+- Display: at rest dashes, in the motion `poseDash` adds seven-segment figures and lights, made once and shared.
+- The steering wheel comes off along the column and goes up through the halo. The way was checked against all that is round
+  it, from the ring's first pull to above the car.
+- No driver is modelled. The layout of the buttons is ours.
 
 ## Source and credit
 
@@ -184,6 +203,14 @@ Frame: mm, x forward, y up, z to the driver's right, ground at y = 0, x = 0 unde
 | Electric machine on the rear axle | up to 350 kW | published [2] |
 | From 300 to 80 km/h | 2.6 MJ in 2.1 s, 24 % of it into the machine | calculated, as if the battery had room for all of it |
 | Mass of a disc without bell, front / rear | 2.8 / 2.0 kg | calculated, 15 % taken off for the holes |
+| Steering wheel: width × height | 260 × 140 mm | **assumed**; it turns freely in the cell (tested) |
+| Turn of the steering wheel, straight to full lock; ratio | 186°; about 15 : 1 | calculated from rack, pinion (radius 8 mm) and our joints |
+| Back of the seat to the road | 45° | ours, from the room in the cell |
+| Padding round the legs | 25 mm | the published minimum, to 100 mm behind the pedals [4]; ours ends about 130 mm behind them |
+| Out of the car; steering wheel back on | 7 s; 12 s in all | published [4] |
+| Mass of the driver | 75 kg | **assumed** |
+| Force on the belts at 300 km/h | 3.6 kN | calculated, as if the legs took nothing |
+| Speeds at which the gears change | 95 to 330 km/h | **assumed**, an example |
 | Load on the halo, “more than ten such cars” | about 125 kN | from memory, **not looked up** |
 
 The figures of the engine are in [formula-engine.md](formula-engine.md).
@@ -194,12 +221,18 @@ The figures of the engine are in [formula-engine.md](formula-engine.md).
 3. Technical regulations 2026, section C, issue 20 of 2026-08-05, articles C11.1 to C11.6, read at
    <https://tracinginsights.com/fia-docs/regulations/2026/technical/c11-1> and the pages after it
 
+4. The same issue, articles C10.5, C12.5, C12.6, C12.8, C14.1 and C14.5, read at
+   <https://tracinginsights.com/fia-docs/regulations/2026/technical/c12-5> and its neighbours
+
 ## Known gaps
 
-- The shell is a skin: in the pods and in the nose there is nothing yet, the tank bay behind the driver is a plain box, and the cockpit has only a
-  headrest. Its inside shows the colour of the outside.
+- The shell is a skin: in the pods and in the nose there is nothing yet and the tank bay behind the driver is a plain box. Ahead of the
+  knees and in the nose the inside shows the colour of the outside.
 - The roots of the arms are sunk into the skin, as in the source; the hinges inside are not modelled.
-- The steering column ends at the splines: the wheel comes with the cockpit (stage 4). The gearbox is only a casing (stage 7).
+- The gearbox is only a casing (stage 7). The clutch paddles do not move yet.
+- The cockpit has no wires: those of the steering wheel, the pedal sensors and the extinguisher come with stage 8. The handle
+  that sets the extinguisher off from outside is missing.
+- The belts have no driver to hold: they lie on the empty seat.
 - The brake drum is one piece in the assembly; a real one is split round the arms. No air ducts lead from it to the disc.
 - The brake lines are not drawn inside the wishbones. The pads carry no wear sensors, the calipers no temperature sensors.
 - The heat of the discs is a mean over the whole disc; how it spreads and cools comes with stage 10.

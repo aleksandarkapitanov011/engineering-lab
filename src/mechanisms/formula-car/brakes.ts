@@ -248,7 +248,7 @@ export function pads(axle: Axle, side: Side, ctx: PartBuildContext): THREE.Group
 /* ------------------------------------------------------------------- hoses */
 
 /** A tube along a smooth line through these places. */
-function tube(places: (THREE.Vector3 | P3)[], r: number, seg = 8, step = 9): Geo {
+export function tube(places: (THREE.Vector3 | P3)[], r: number, seg = 8, step = 9): Geo {
   const pts = places.map((p) => (Array.isArray(p) ? v(p) : p));
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
   const n = Math.max(6, Math.round(curve.getLength() / step));

@@ -5,6 +5,7 @@ import { engine, fuelBay } from './engineBay';
 import { bodywork } from './glb';
 import { CLEARANCE, HEIGHT, LENGTH, R_TYRE, S, WHEELBASE, WHEELS, WIDTH, type Axle, type Side } from './params';
 import { BRAKES, GAP, PEDAL, RATIO, brakeDisc, brakeHose, brakeLines, brakePedal, caliper, masterCylinders, pads, rearBrakeControl } from './brakes';
+import { PADDING, RECLINE, STEER, cockpitFloor, extinguisher, harness, heelRest, legPadding, seat, steeringWheel, throttlePedal } from './cockpit';
 import { discMass, pistonArea } from './physics';
 import { BAR } from './suspension';
 import { arm, driveShaft, frontMounts, gearCase, heaveElement, hub, pushrod, rocker, rollBar, steeringColumn, steeringRack, toeLink, trackRod, upright } from './suspensionParts';
@@ -170,6 +171,19 @@ function brakes(): PartDef[] {
   ];
 }
 
+function cockpit(): PartDef[] {
+  return [
+    single('steeringWheel', meta(['Волан', 'Steering wheel'], ['Плоча от въглеродни нишки, дръжки с велур, екран', 'Carbon fibre plate, suede grips, a display'], ['С него пилотът завива, сменя предавките и настройва колата, без да пуска ръцете си. Отзад са две пера за предавките и две за съединителя. Десният педал е газ, левият – спирачка, трети няма. Подредбата на бутоните, копчетата и екрана е наша: всеки пилот си я избира сам.', 'With it the driver steers, changes gear and sets up the car without taking the hands off. Behind it are two paddles for the gears and two for the clutch. The right pedal is the throttle, the left one the brake; there is no third. The layout of buttons, dials and display is ours: every driver arranges them to taste.'], [['Ширина', 'Width', `${STEER.width} mm`], ['Височина', 'Height', `${STEER.height} mm`]]), [-60, 640, 0], 1, steeringWheel),
+    single('seat', meta(['Седалка', 'Seat'], CARBON, ['Отлива се по тялото на пилота, затова е само за него. Краката му са вдигнати почти до раменете: така тежестта е ниско, а колата – ниска. Седалката само го държи на място; пазят го коланите и носещото тяло. Държат я два болта, за да могат лекарите да извадят пилота заедно с нея.', 'Moulded to the driver’s body, so it fits nobody else. The feet lie almost as high as the shoulders: so the weight is low and the car too. The seat only keeps the driver in place; the belts and the survival cell protect. Two bolts hold it, so that the doctors can lift the driver out together with it.'], [['Наклон на гърба спрямо пътя', 'Angle of the back to the road', `${RECLINE.toFixed(0)}°`], ['Дебелина', 'Thickness', '5 mm']]), [-120, 420, 0], 4, seat),
+    single('harness', meta(['Колани', 'Safety belts'], ['Лента от здрави полимерни нишки; титанови и стоманени закопчалки', 'Webbing of strong polymer fibre; titanium and steel fittings'], ['Шест ленти се събират в една кръгла закопчалка: две над раменете, две през таза и две между краката, за да не се плъзне тялото напред под колана. Едно завъртане ги отваря всички наведнъж.', 'Six straps meet in one round buckle: two over the shoulders, two over the hips and two between the legs, which keep the body from sliding forwards under the belt. One turn opens them all at once.'], [['Точки на закрепване', 'Anchor points', '6']]), [-120, 560, 0], 3, harness),
+    single('throttlePedal', meta(['Педал за газ', 'Throttle pedal'], ['Алуминиева сплав и въглеродни нишки', 'Aluminium alloy and carbon fibre'], ['Пилотът го натиска с десния крак. Към двигателя няма жило: два датчика мерят ъгъла, а компютърът решава колко въздух, гориво и ток да даде. Датчиците са два, за да се забележи веднага, ако единият сгреши.', 'The driver presses it with the right foot. No cable leads to the engine: two sensors measure the angle, and a computer decides how much air, fuel and current to give. There are two of them so that a fault in one is noticed at once.']), [-160, 520, 200], 5, throttlePedal),
+    single('heelRest', meta(['Опора за петите', 'Heel rest'], CARBON, ['Държи петите на едно място, за да стъпва всеки крак точно върху своя педал, когато колата се тресе.', 'Keeps the heels in one place, so that each foot meets its own pedal when the car shakes.']), [-60, 300, 0], 5, heelRest),
+    single('legPadding', meta(['Подложки за краката', 'Leg padding'], ['Твърда пяна, която поема удар', 'Firm foam that takes up a shock'], ['Обграждат краката отстрани и отгоре. При удар коленете и глезените опират в тях, а не в твърдата стена.', 'Surrounds the legs at the sides and above. In a crash the knees and ankles meet it instead of the hard wall.'], [['Дебелина', 'Thickness', `${PADDING} mm`]]), [260, 430, 0], 4, legPadding),
+    single('extinguisher', meta(['Пожарогасител', 'Fire extinguisher'], ['Алуминиева бутилка, стоманена тръба', 'Aluminium bottle, steel pipe'], ['Стои под коленете и гаси само в кабината: дюзата гледа към тялото на пилота. Пуска го или той с бутон, или спасителите отвън с дръжка.', 'Stands under the knees and puts out fire in the cockpit only: its nozzle points at the driver’s body. Either the driver sets it off with a button or the rescuers from outside with a handle.']), [220, 330, 0], 5, extinguisher),
+    single('cockpitFloor', meta(['Под на кабината', 'Cockpit floor'], SANDWICH, ['Затваря носещото тяло отдолу, под седалката. За него се хващат четири от шестте колана.', 'Closes the survival cell from below, under the seat. Four of the six belts are fixed to it.']), [0, 180, 0], 6, cockpitFloor, { fixed: true }),
+  ];
+}
+
 export function makeParts(): PartDef[] {
   return [
     part('chassis', ['chassis'], meta(['Носещо тяло', 'Survival cell'], SANDWICH, ['Една черупка, в която седи пилотът и за която се закача всичко друго: носът и предното окачване отпред, двигателят отзад. Не се огъва и не се мачка при удар; енергията поемат носът и частта зад скоростната кутия.', 'One shell in which the driver sits and to which everything else is fixed: the nose and the front suspension ahead, the engine behind. It does not bend or crush in a crash; the nose and the structure behind the gearbox take the energy.'], [['База', 'Wheelbase', `${WHEELBASE.toFixed(0)} mm`]]), [0, 0, 0], 9, { fixed: true }),
@@ -199,6 +213,7 @@ export function makeParts(): PartDef[] {
     part('hatch', ['hatch'], meta(['Капак на окачването', 'Suspension hatch'], CARBON, ['Под него са кобилиците, пружините и щангата на предното окачване. Сваля се за настройка, без да се разглобява друго.', 'Under it are the rockers, springs and anti-roll bar of the front suspension. It comes off for adjustment without taking anything else apart.']), [150, 620, 0], 3),
     ...suspension(),
     ...brakes(),
+    ...cockpit(),
     ...drums('front', ['преден барабан', 'front brake drum']),
     ...drums('rear', ['заден барабан', 'rear brake drum']),
     ...wheels('front', ['предно колело', 'front wheel'], ['Завива и поема повечето от спирането. Гумата няма шарки: на сух път най-добре държи тази, която допира с цялата си ширина. Спиците са затворени с плоча, за да не минава въздух през колелото.', 'Steers and does most of the braking. The tyre has no pattern: on a dry road the one that touches with its whole width grips best. A panel closes the spokes so that no air passes through the wheel.']),

@@ -1,6 +1,6 @@
 import type { QuizQuestion } from '../../core/types';
 import { fmt } from '../../i18n';
-import { V_WEIGHT, braking, corner, downforce } from './physics';
+import { V_WEIGHT, beltForce, braking, corner, downforce } from './physics';
 
 const L = (bg: string, en: string) => ({ bg, en });
 const kN = (v: number): string => `${fmt(downforce(v) / 1000, 1)} kN`;
@@ -70,6 +70,34 @@ export const quiz: QuizQuestion[] = [
     explain: L(
       'Моментът на машината се мени със скоростта. Компютърът нагласява налягането така, че педалът да действа винаги еднакво. Система против блокиране в този клас не е разрешена.',
       'The torque of the machine changes with the speed. The computer sets the pressure so that the pedal always works the same. An anti-lock system is not allowed in this class.',
+    ),
+  },
+  {
+    q: L('Защо два от коланите минават между краката?', 'Why do two of the belts pass between the legs?'),
+    options: [
+      L('Пилотът почти лежи и при спиране би се изхлузил под колана през таза', 'The driver almost lies down and would slip out under the lap belt when braking'),
+      L('За да държат седалката за пода', 'To hold the seat to the floor'),
+      L('За да не се мести пилотът настрани в завой', 'To keep the driver from moving sideways in a corner'),
+      L('Резервни са, ако раменните се скъсат', 'They are spares in case the shoulder belts tear'),
+    ],
+    correct: 0,
+    explain: L(
+      `При ${fmt(braking(300).g, 1)} g тялото натиска коланите с около ${fmt(beltForce(300) / 1000, 1)} kN. Лентите между краката държат закопчалката долу, за да остане коланът върху таза.`,
+      `At ${fmt(braking(300).g, 1)} g the body presses on the belts with about ${fmt(beltForce(300) / 1000, 1)} kN. The straps between the legs hold the buckle down, so that the belt stays on the hips.`,
+    ),
+  },
+  {
+    q: L('Къде е съединителят на болида?', 'Where is the clutch of the car?'),
+    options: [
+      L('Перо зад волана, под пръстите', 'A paddle behind the steering wheel, under the fingers'),
+      L('Трети педал вляво', 'A third pedal on the left'),
+      L('Няма съединител', 'There is no clutch'),
+      L('Лост отстрани на седалката', 'A lever beside the seat'),
+    ],
+    correct: 0,
+    explain: L(
+      'Ползва се почти само при тръгване. Така за краката остават два педала: десният е газ, левият – спирачка.',
+      'It is used almost only to set off. That leaves two pedals for the feet: the throttle on the right and the brake on the left.',
     ),
   },
 ];

@@ -86,6 +86,7 @@ export const formulaCar: Mechanism = {
     L('Най-ниската част на болида е дървена дъска: по нея личи дали колата е карана твърде ниско.', 'The lowest part of the car is a wooden plank: it shows whether the car ran too low.'),
     L('Гумите за сухо време нямат шарки: колкото по-голяма площ допира пътя, толкова по-добре.', 'Tyres for dry weather have no pattern: the more of them touches the road, the better.'),
     L('Всяко колело се държи с една-единствена гайка.', 'Each wheel is held by one single nut.'),
+    L('Болидът има само два педала: съединителят е перо зад волана.', 'The car has only two pedals: the clutch is a paddle behind the steering wheel.'),
   ],
   preview: picture,
   cover: picture,

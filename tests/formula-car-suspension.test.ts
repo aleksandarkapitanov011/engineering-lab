@@ -87,7 +87,7 @@ beforeAll(async () => {
 });
 
 /** What is sunk into what carries it, as in the source: the arms and the pylons, and panels at their seams. */
-const MOVING = /Arm|Pushrod|Rod|Link|Rocker|Heave|RollBar|Mounts|steering|Upright|Hub|Drum|Ducts|Disc|Caliper|Pads|Hose|brake|Brake|masterCylinders|gearCase|Shaft|shaft|Wheel/;
+const MOVING = /Arm|Pushrod|Rod|Link|Rocker|Heave|RollBar|Mounts|steering|Upright|Hub|Drum|Ducts|Disc|Caliper|Pads|Hose|brake|Brake|masterCylinders|gearCase|Shaft|shaft|Wheel|seat|harness|throttle|heelRest|legPadding|extinguisher|cockpitFloor/;
 const HELD = [/^(chassis|engineCover|crashBox|tray|gearCase)\|(front|rear)(Upper|Lower)Arm[RL]$/];
 
 /** The car's parts in a pose: ids of the pairs that run through each other. */

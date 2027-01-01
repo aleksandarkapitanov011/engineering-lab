@@ -39,6 +39,12 @@ const LOOKS = {
   braid: { color: '#7d8186', metalness: 0.75, roughness: 0.5 },
   anodised: { color: '#1f4f94', metalness: 0.85, roughness: 0.32 },
   tank: { color: '#d8d3c0', metalness: 0, roughness: 0.4 },
+  /** Cockpit: suede on the grips, glass over the display, coloured buttons and marks, the seat, the belts. */
+  grip: { color: '#232529', metalness: 0, roughness: 0.95 },
+  screen: { color: '#050608', metalness: 0, roughness: 0.12, clearcoat: 1 },
+  signs: { color: '#ffffff', metalness: 0, roughness: 0.45, vertexColors: true },
+  seat: { color: '#2c2f34', metalness: 0, roughness: 0.55, clearcoat: 0.25 },
+  webbing: { color: '#8c1f22', metalness: 0, roughness: 0.85 },
   nut: { color: '#b3201c', metalness: 0.75, roughness: 0.32, clearcoat: 0.5 },
 } satisfies Record<string, THREE.MeshPhysicalMaterialParameters>;
 export type Look = keyof typeof LOOKS;

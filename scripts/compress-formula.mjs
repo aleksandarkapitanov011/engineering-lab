@@ -18,7 +18,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { statSync } from 'node:fs';
-import { cutShell } from './cut-formula.mjs';
+import { CELL, cutShell, open } from './cut-formula.mjs';
 
 const [src = 'assets-src/formula_car.glb', out = 'public/models/formula-car.glb'] = process.argv.slice(2);
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
@@ -334,11 +334,62 @@ function store(name, look, side, bodies) {
   panels[name] = (panels[name] ?? 0) + I.length / 3;
 }
 
+/** The skin of the survival cell in two: the painted outside with the rim, and below `RIM_Y` the cockpit's walls of bare carbon. */
+const RIM_Y = 632.013;
+function lining({ p, n, I }) {
+  const at = [...p];
+  const normal = [...n];
+  const list = [];
+  const between = (a, b) => {
+    const f = (RIM_Y - at[3 * a + 1]) / (at[3 * b + 1] - at[3 * a + 1]);
+    for (const q of [at, normal]) for (let k = 0; k < 3; k++) q.push(q[3 * a + k] + (q[3 * b + k] - q[3 * a + k]) * f);
+    return at.length / 3 - 1;
+  };
+  for (let t = 0; t < I.length; t += 3) {
+    const tri = [I[t], I[t + 1], I[t + 2]];
+    const up = tri.map((c) => at[3 * c + 1] > RIM_Y);
+    const one = up.findIndex((u, k) => u !== up[(k + 1) % 3] && u !== up[(k + 2) % 3]); // alone on its side of the cut
+    const near = tri.every((c) => at[3 * c] > -268 && at[3 * c] < 945 && Math.abs(at[3 * c + 2]) < 285);
+    if (one < 0 || !near) {
+      list.push(tri);
+      continue;
+    }
+    const [a, b, c] = [0, 1, 2].map((k) => tri[(one + k) % 3]);
+    const [ab, ac] = [between(a, b), between(a, c)];
+    list.push([a, ab, ac], [ab, b, c], [ab, c, ac]);
+  }
+  // What hangs together with the wall beside the seat without going over the cut.
+  const place = (c) => [0, 1, 2].map((a) => Math.round(at[3 * c + a] * 20)).join();
+  const high = (t) => t.reduce((m, c) => m + at[3 * c + 1], 0) / 3 > RIM_Y;
+  const on = new Map();
+  for (const t of list) if (!high(t)) for (const c of t) (on.get(place(c)) ?? on.set(place(c), []).get(place(c))).push(t);
+  const far = (t) => Math.hypot(...[300, 400, 207].map((v, a) => t.reduce((m, c) => m + at[3 * c + a], 0) / 3 - v));
+  const inside = new Set([list.reduce((m, t) => (far(t) < far(m) ? t : m))]);
+  for (const t of inside) for (const c of t) for (const next of on.get(place(c)) ?? []) inside.add(next);
+  return [list.filter((t) => !inside.has(t)), [...inside]].map((half) => {
+    const to = new Map();
+    const index = Uint32Array.from(half.flat(), (i) => to.get(i) ?? (to.set(i, to.size), to.size - 1));
+    const pick = (from) => Float32Array.from([...to.keys()].flatMap((i) => from.slice(3 * i, 3 * i + 3)));
+    return { p: pick(at), n: pick(normal), I: index };
+  });
+}
+
 for (const [k, bodies] of [...groups].sort()) {
   const [part, look, side] = k.split('|');
   const name = part + side;
   const done = [...bodies.values()].map((g) => lighten(g, part.replace(/[RL]$/, '')));
-  if (part === 'shell') for (const [panel, b] of Object.entries(cutShell(done[0]))) store(panel, look, '', [b]);
+  if (part === 'floor')
+    for (const b of done) {
+      const o = { at: [...b.p], normal: [...b.n], I: [...b.I] };
+      open(o, CELL);
+      Object.assign(b, { p: new Float32Array(o.at), n: new Float32Array(o.normal), I: new Uint32Array(o.I) });
+    }
+  if (part === 'shell')
+    for (const [panel, b] of Object.entries(cutShell(done[0]))) {
+      const [out, inside] = panel === 'chassis' ? lining(b) : [b];
+      store(panel, look, '', [out]);
+      if (inside) store(panel, 'carbon', '', [inside]);
+    }
   else store(name, look, side, done);
   const times = side ? 2 : 1;
   const size = done.reduce((s, b) => s + b.I.length, 0);

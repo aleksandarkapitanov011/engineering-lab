@@ -5,10 +5,11 @@ import { fmt, lt } from '../../i18n';
 import { MechanismScene } from '../../three/mechanismScene';
 import { animated, label, makeRoot, svg } from '../../ui/illus';
 import { figure3d, overlayArrow } from '../../ui/illus3d';
+import { poseBrakes } from './brakes';
 import { formulaCar } from './index';
-import { STOP, motions, pressAt, rackAt, speedAt } from './motion';
+import { STOP, dashAt, motions, pressAt, rackAt, speedAt } from './motion';
 import { S } from './params';
-import { WEIGHT, braking, downforce, sideways } from './physics';
+import { WEIGHT, beltForce, braking, downforce, sideways } from './physics';
 import { corner } from './suspension';
 import { poseSuspension, type CarPose } from './suspensionParts';
 
@@ -120,6 +121,52 @@ export const brakeFig = (host: HTMLElement): IllustrationHandle =>
       const b = braking(v);
       const speed = `v = ${fmt(Math.round(v / 10) * 10)} km/h`;
       words.textContent = k > 0.5 ? `${speed} · ${fmt(b.g, 1)} g · ${T('отпред', 'front')} ${fmt(Math.round(b.bar.front))} bar` : speed;
+    };
+  });
+
+/** Words in the upper left corner of a figure. */
+function corner3d(overlay: SVGSVGElement | SVGGElement): SVGTextElement {
+  const words = label(overlay as never, 14, 22, '', { size: 13, weight: 700, color: 'var(--nb-red)', anchor: 'start' });
+  words.setAttribute('paint-order', 'stroke');
+  words.setAttribute('stroke', '#fffdf6');
+  words.setAttribute('stroke-width', '3.5');
+  return words;
+}
+/** The driver's place from the side through a stop: the force the belts carry. */
+export const seatFig = (host: HTMLElement): IllustrationHandle =>
+  figure3d(host, (c) => {
+    const scene = MechanismScene.light(formulaCar, ['seat', 'harness', 'headrest', 'steeringWheel', 'steeringColumn', 'throttlePedal', 'brakePedal', 'masterCylinders', 'heelRest', 'extinguisher', 'cockpitFloor']);
+    let k = 0;
+    scene.playMotion({ id: 'figure', label: { bg: '', en: '' }, rigs: [], duration: 8, pose: (_, _rig, part) => poseBrakes(k, part) });
+    scene.update(0);
+    scene.addTo(c.scene);
+    c.view({ x: 500 * S, y: 430 * S, z: 0 }, { x: 0.12, y: 0.42, z: 1 }, 830 * S);
+    const words = corner3d(c.overlay);
+    return (t) => {
+      const now = t % 8;
+      k = pressAt(now);
+      scene.update(0);
+      const v = STOP.from * speedAt(now);
+      const speed = `v = ${fmt(Math.round(v / 10) * 10)} km/h`;
+      words.textContent = k > 0.5 ? `${speed} · ${fmt(braking(v).g, 1)} g · ${T('колани', 'belts')} ${fmt(beltForce(v) / 1000, 1)} kN` : speed;
+    };
+  });
+/** The steering wheel as the driver sees it, changing up. */
+export const wheelFig = (host: HTMLElement): IllustrationHandle =>
+  figure3d(host, (c) => {
+    const motion = motions.find((m) => m.id === 'gears')!;
+    const scene = MechanismScene.light(formulaCar, ['steeringWheel', 'steeringColumn']);
+    let now = 0;
+    scene.playMotion({ ...motion, id: 'figure', pose: (_, rig, part) => motion.pose(now, rig, part) });
+    scene.update(0);
+    scene.addTo(c.scene);
+    c.view({ x: 440 * S, y: 612 * S, z: 0 }, { x: -1, y: 0.3, z: 0.35 }, 165 * S);
+    const words = corner3d(c.overlay);
+    return (t) => {
+      now = (t % motion.duration) + 0.001;
+      scene.update(0);
+      const d = dashAt(now);
+      words.textContent = `${T('предавка', 'gear')} ${d.gear} · ${fmt(Math.round(d.speed / 5) * 5)} km/h`;
     };
   });
 

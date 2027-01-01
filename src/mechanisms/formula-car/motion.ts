@@ -1,14 +1,15 @@
 /**
- * Motions of the Model tab: a hump under both wheels of an axle, a kerb under the right wheels only, and steering from lock
- * to lock. The body stays where it is, as if held level; suspension.ts says where every link goes, suspensionParts.ts puts
+ * Motions of the Model tab: a hump under both wheels of an axle, a kerb under the right wheels only, steering from lock to
+ * lock, a stop from high speed, changing up through the gears, and the steering wheel taken off to let the driver out. The body stays where it is, as if held level; suspension.ts says where every link goes, suspensionParts.ts puts
  * it there. While a motion plays, the covers over the rockers are off.
  */
 import * as THREE from 'three';
 import type { MotionDef } from '../../core/types';
 import { BRAKES, poseBrakes } from './brakes';
+import { poseDash, posePaddle, poseRelease, poseThrottle, type Dash } from './cockpit';
 import { AXLES, R_TYRE, S, WHEELBASE, type Axle, type Side } from './params';
 import { P_MACHINE, braking, stop } from './physics';
-import { poseSuspension, type CarPose } from './suspensionParts';
+import { COLUMN, PINION, poseSuspension, type CarPose } from './suspensionParts';
 import { RACK, TRAVEL, corner } from './suspension';
 
 /** Decimal comma in Bulgarian. */
@@ -50,6 +51,9 @@ export const LOCK = ((): { inner: number; outer: number; radius: number } => {
   const [inner, outer] = [corner('front', 0, RACK).steer, -corner('front', 0, -RACK).steer];
   return { inner: deg(inner), outer: deg(outer), radius: WHEELBASE / Math.tan((inner + outer) / 2) / 1000 };
 })();
+
+/** Turn (°) of the steering wheel from straight ahead to full lock. */
+export const TURN = ((RACK / PINION) * 180) / Math.PI;
 
 /** The hump under the wheels of the sides `sides`, its middle at x; null: none. */
 function placeHump(rig: THREE.Object3D | undefined, sides: Side[], x: number | null): void {
@@ -141,6 +145,8 @@ function glow(rig: THREE.Object3D | undefined, axle: Axle, heat: number): void {
   m.color.copy(DULL).lerp(BRIGHT, h * h);
   m.opacity = 0.92 * Math.sqrt(h);
 }
+/** Taken off to look over the driver's shoulder. */
+const BEHIND = ['headrest', 'halo', 'windscreen', 'engineCover', 'engineFin', 'hoop', 'camera'];
 /** Taken off while the car brakes: what stands before the right brakes. */
 const BEFORE = ['frontWheelR', 'rearWheelR', 'frontDrumR', 'rearDrumR'];
 /** The nose dips: travel (mm) of the front and the rear wheels with the brake on. */
@@ -152,6 +158,49 @@ const brakeCaption = (t: number): ReturnType<typeof L> => {
   if (t < 3) return L(`Буталата притискат накладките от двете страни на диска: около ${HARD.bar.front.toFixed(0)} bar отпред и ${HARD.g.toFixed(1)} g забавяне`, `The pistons press the pads on both sides of the disc: about ${HARD.bar.front.toFixed(0)} bar in front and ${HARD.g.toFixed(1)} g`);
   if (t < BRAKE_T.off) return L(`Към ${STOP.to} km/h въздухът вече не притиска колата: пилотът отпуска педала до около ${SLOW.bar.front.toFixed(0)} bar, иначе колелата блокират`, `Towards ${STOP.to} km/h the air no longer presses the car down: the driver eases off to about ${SLOW.bar.front.toFixed(0)} bar, or the wheels lock`);
   return L(`Готово: ${(WHOLE.energy / 1e6).toFixed(1)} MJ за ${WHOLE.t.toFixed(1)} s. ${((100 * WHOLE.machine) / WHOLE.energy).toFixed(0)}% от тях е взела електрическата машина (до ${P_MACHINE / 1000} kW), останалото е топлина в дисковете`, `Done: ${(WHOLE.energy / 1e6).toFixed(1)} MJ in ${WHOLE.t.toFixed(1)} s. The electric machine took ${((100 * WHOLE.machine) / WHOLE.energy).toFixed(0)}% of it (up to ${P_MACHINE / 1000} kW); the rest is heat in the discs`);
+};
+
+/* ----------------------------------------------------------- at the wheel */
+
+/** Speed (km/h) at which each gear is changed up, the eighth's being the top speed: assumed, real ones differ with the track. */
+export const GEARS = [95, 130, 165, 200, 235, 270, 300, 330];
+/** The gear at the start of the run, and the times (s) at which the next ones are taken; then the driver lets go. */
+const RUN = { from: 2, shifts: [2.4, 4.4, 6.6], off: 8.4, end: 9.4 };
+/** What the display shows at time t. */
+export function dashAt(t: number): Dash {
+  const times = [0.5, ...RUN.shifts, RUN.off + 0.4];
+  const i = Math.max(0, times.findIndex((_, k) => k === times.length - 2 || t < times[k + 1]));
+  const gear = RUN.from + i;
+  const [low, high] = [GEARS[gear - 2], GEARS[gear - 1]];
+  const u = THREE.MathUtils.clamp((t - times[i]) / (times[i + 1] - times[i]), 0, 1);
+  const on = rise(t, 0.3, 0.7) * (1 - rise(t, RUN.off, RUN.off + 0.3));
+  return { gear, speed: low + (high - low) * u, lights: on ? Math.min(15, Math.floor(16 * u)) : 0, throttle: on };
+}
+/** How far the right paddle is pulled: a short pull before every change. */
+export const pullAt = (t: number): number => Math.max(...RUN.shifts.map((s) => rise(t, s - 0.22, s - 0.04) * (1 - rise(t, s + 0.06, s + 0.28))));
+const gasCaption = (t: number): ReturnType<typeof L> => {
+  if (t < 0.5) return L('Десният крак натиска педала за газ докрай. Датчиците под него казват на компютъра колко', 'The right foot presses the throttle to the floor. The sensors on it tell the computer how far');
+  const near = RUN.shifts.find((s) => t > s - 0.45 && t < s + 0.5);
+  if (near) return L(`Всички лампички светят: дясното перо се дърпа с пръсти и влиза ${RUN.from + 1 + RUN.shifts.indexOf(near)}-а предавка. Педалът за газ остава натиснат`, `All the lights are on: the fingers pull the right paddle, and gear ${RUN.from + 1 + RUN.shifts.indexOf(near)} goes in. The throttle stays down`);
+  if (t > RUN.off) return L('Кракът отпуска педала и лампичките угасват. Лявото перо връща предавките надолу', 'The foot lets go and the lights go out. The left paddle takes the gears back down');
+  return L('Оборотите растат и лампичките светват една след друга: зелени, червени, сини. Така пилотът сменя, без да гледа числа. Скоростите тук са примерни', 'The revs rise and the lights come on one after the other: green, red, blue. So the driver changes gear without reading numbers. The speeds here are an example');
+};
+
+/** Taking the steering wheel off: times (s) at which the ring is pulled, the wheel is off the splines, above the car, let back, on. */
+const OFF = { ring: [0.5, 1], out: 1.8, above: 4.2, stay: 6, back: 8.4, on: 9.2, end: 10 };
+/** The way of the steering wheel (mm, from its place): off the splines along the column, towards the driver, up through the halo. */
+const WAY = new THREE.CatmullRomCurve3([[62, 0], [140, 12], [215, 60], [262, 180], [280, 420]].map(([back, up], i) => (i ? new THREE.Vector3(-back, up, 0) : COLUMN.dir.clone().multiplyScalar(back))), false, 'centripetal');
+/** Where the steering wheel is at time t (mm from its place), and how far its ring is pulled. */
+export function wheelOff(t: number): { at: THREE.Vector3; ring: number } {
+  const ring = rise(t, OFF.ring[0], OFF.ring[1]) * (1 - rise(t, OFF.out, OFF.out + 0.3)) + rise(t, OFF.back - 0.3, OFF.back) * (1 - rise(t, OFF.on, OFF.on + 0.3));
+  const k = rise(t, OFF.ring[1], OFF.out) * (1 - rise(t, OFF.back, OFF.on));
+  const up = rise(t, OFF.out, OFF.above) * (1 - rise(t, OFF.stay, OFF.back));
+  return { at: up > 0 ? WAY.getPointAt(up) : COLUMN.dir.clone().multiplyScalar(62 * k), ring };
+}
+const offCaption = (t: number): ReturnType<typeof L> => {
+  if (t < OFF.out) return L('Синият пръстен зад волана се дърпа към пилота и ключалката пуска. Воланът се плъзга от шлиците на вала', 'The blue ring behind the wheel is pulled towards the driver and the lock lets go. The wheel slides off the splines of the column');
+  if (t < OFF.stay) return L('Без волана има място за краката. Правилата искат пилотът да излезе за най-много 7 секунди, без чужда помощ', 'Without the wheel there is room for the legs. The rules want the driver out within 7 seconds, without help');
+  return L('После воланът се връща на мястото си – общо за 12 секунди, за да може колата да се избута и насочва', 'Then the wheel goes back on – within 12 seconds in all, so that the car can be pushed and steered away');
 };
 
 export const motions: MotionDef[] = [
@@ -210,5 +259,40 @@ export const motions: MotionDef[] = [
     },
     // (The bodies turn at their own speed again when the motion stops.)
     rates: (t) => Object.fromEntries(['frontWheelR', 'frontWheelL', 'rearWheelR', 'rearWheelL', 'driveShaftR', 'driveShaftL'].map((id) => [id, speedAt(t)])),
+  },
+  {
+    id: 'gears',
+    label: L('Газ и предавки', 'Throttle and gears'),
+    icon: 'cycle',
+    caption: gasCaption(0),
+    captionAt: gasCaption,
+    view: { target: [440 * S, 618 * S, 0], dir: [-1, 0.5, 0.16], radius: 165 * S },
+    duration: RUN.end,
+    rigs: [],
+    pose: (t, _rig, part) => {
+      const d = t === 0 ? null : dashAt(t);
+      poseThrottle(part('throttlePedal'), d?.throttle ?? 0);
+      posePaddle(part('steeringWheel'), 'up', t === 0 ? 0 : pullAt(t));
+      poseDash(part('steeringWheel'), d);
+      for (const id of BEHIND) {
+        const o = part(id);
+        if (o) o.visible = t === 0;
+      }
+    },
+  },
+  {
+    id: 'wheelOff',
+    label: L('Сваляне на волана', 'Wheel off'),
+    icon: 'cycle',
+    caption: offCaption(0),
+    captionAt: offCaption,
+    view: { target: [300 * S, 720 * S, 0], dir: [-0.75, 0.75, 0.8], radius: 430 * S },
+    duration: OFF.end,
+    rigs: [{ id: 'hands', parts: ['steeringWheel'] }],
+    pose: (t, rig, part) => {
+      const { at, ring } = wheelOff(t);
+      rig('hands')?.position.copy(at).multiplyScalar(S);
+      poseRelease(part('steeringWheel'), t === 0 ? 0 : ring);
+    },
   },
 ];

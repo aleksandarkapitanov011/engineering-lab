@@ -1,10 +1,11 @@
 /** The notebook of the formula car. Figures: theoryFigs.ts; numbers: physics.ts. */
 import type { TheoryPage } from '../../core/types';
-import { C_DISC, CG, CL_A, G, MASS, MU, MU_PAD, P_MACHINE, V_WEIGHT, WEIGHT, braking, corner, discMass, downforce, sideways, stop } from './physics';
-import { LOCK, STOP } from './motion';
+import { C_DISC, CG, DRIVER, CL_A, G, MASS, MU, MU_PAD, P_MACHINE, V_WEIGHT, WEIGHT, beltForce, braking, corner, discMass, downforce, sideways, stop } from './physics';
+import { PADDING, RECLINE } from './cockpit';
+import { LOCK, STOP, TURN } from './motion';
 import { WHEELBASE } from './params';
 import { BAR, RACK, corner as suspension, steeringAxis, wheelRate } from './suspension';
-import { brakeFig, cornerFig, rockerFig, shareFig, steerFig } from './theoryFigs';
+import { brakeFig, cornerFig, rockerFig, seatFig, shareFig, steerFig, wheelFig } from './theoryFigs';
 
 /** Decimal comma in Bulgarian. */
 const L = (bg: string, en: string) => ({ bg: bg.replace(/(\d)\.(\d)/g, '$1,$2'), en });
@@ -21,6 +22,9 @@ const pct = (k: number): string => (100 * k).toFixed(0);
 const MJ = (j: number): string => (j / 1e6).toFixed(1);
 /** Mean warming of a front disc in the stop, if it kept all the heat. */
 const warm = Math.round(down.front / 2 / (discMass('front') * C_DISC) / 10) * 10;
+
+/** Turn of the steering wheel for a turn of the front wheels. */
+const ratio = TURN / ((LOCK.inner + LOCK.outer) / 2);
 
 export const theory: TheoryPage[] = [
   {
@@ -173,5 +177,63 @@ export const theory: TheoryPage[] = [
     },
     formula: 'M = P / (2 · ω)',
     illustration: shareFig,
+  },
+  {
+    id: 'driver',
+    title: L('Пилотът лежи', 'The driver lies down'),
+    sentences: [
+      L(
+        `Гърбът е на ${RECLINE.toFixed(0)}° спрямо пътя, а петите са почти колкото раменете. Така ==тежестта е ниско== и над колата стърчи само каската.`,
+        `The back is at ${RECLINE.toFixed(0)}° to the road, and the heels lie almost as high as the shoulders. So ==the weight is low== and only the helmet stands out of the car.`,
+      ),
+      L(
+        `Когато колата спира с ${quick.g.toFixed(1)} g, пилотът продължава напред. Спират го ((коланите)): при ${DRIVER} kg това са **${kN(beltForce(STOP.from))} kN**, колкото да държиш ${Math.round(beltForce(STOP.from) / G / 10) * 10} kg.`,
+        `When the car slows at ${quick.g.toFixed(1)} g, the driver keeps going forwards. ((The belts)) stop them: at ${DRIVER} kg that takes **${kN(beltForce(STOP.from))} kN**, as much as holding ${Math.round(beltForce(STOP.from) / G / 10) * 10} kg.`,
+      ),
+      L(
+        'Лентите са шест, защото всяка има своя работа: над раменете, през таза и ((между краката)). Без последните две лежащото тяло би се __изхлузило__ напред под колана.',
+        'There are six straps because each has its own job: over the shoulders, over the hips and ((between the legs)). Without the last two the lying body would __slip out__ forwards under the belt.',
+      ),
+      L(
+        `Седалката е по тялото на един човек и се вади ==заедно с него==. Около краката има поне ${PADDING} mm пяна. Сам пилотът трябва да може да излезе за 7 секунди.`,
+        `The seat fits one person’s body and comes out ==together with them==. There are at least ${PADDING} mm of foam round the legs. On their own, the driver must be able to get out within 7 seconds.`,
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 6 – мястото на пилота отстрани, докато кракът натиска спирачката', 'fig. 6 – the driver’s place from the side while the foot presses the brake'),
+      formulaNote: L('F – сила върху коланите, m – маса на пилота, a – забавяне', 'F – force on the belts, m – mass of the driver, a – deceleration'),
+      sticky: L(`Масата ${DRIVER} kg е приета. Част от силата поемат и краката на педалите, затова коланите носят малко по-малко.`, `The mass of ${DRIVER} kg is assumed. The legs on the pedals take part of the force, so the belts carry a little less.`),
+    },
+    formula: 'F = m · a',
+    illustration: seatFig,
+  },
+  {
+    id: 'steering-wheel',
+    title: L('Волан вместо табло', 'A steering wheel for a dashboard'),
+    sentences: [
+      L(
+        `За да завият предните колела докрай, воланът се завърта на ${TURN.toFixed(0)}°, а те – само на ${((LOCK.inner + LOCK.outer) / 2).toFixed(1)}°. ==Предавката е около ${ratio.toFixed(0)} : 1==. В повечето завои стига малка част от това и ръцете не се местят.`,
+        `To steer the front wheels fully, the steering wheel turns by ${TURN.toFixed(0)}° and they by only ${((LOCK.inner + LOCK.outer) / 2).toFixed(1)}°. ==The ratio is about ${ratio.toFixed(0)} : 1==. Most corners need a small part of that, and the hands stay where they are.`,
+      ),
+      L(
+        'Затова воланът ((не е кръгъл)) и на него има всичко: предавки, съединител, настройки, екран. Връзката с колелата е само **механична** – вал, зъбно колело и рейка.',
+        'That is why it ((is not round)) and carries everything: gears, clutch, settings, a display. The link to the wheels is purely **mechanical**: a shaft, a pinion and a rack.',
+      ),
+      L(
+        'Оборотите растат по-бързо, отколкото човек чете числа. Затова над екрана светват лампички и при последната пилотът ==дърпа дясното перо==. Лявото връща предавката.',
+        'The revs rise faster than anyone can read numbers. So lights come on above the display, and at the last one the driver ==pulls the right paddle==. The left one goes back down.',
+      ),
+      L(
+        'Педалите са само два. Съединителят трябва __само при тръгване__ и затова е перо под пръстите. Педалът за газ не дърпа нищо: датчиците му само казват какво иска кракът.',
+        'There are only two pedals. The clutch is needed __only to set off__, so it is a paddle under the fingers. The throttle pedal pulls nothing: its sensors only tell what the foot wants.',
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 7 – лампичките светват една след друга, после се сменя предавката', 'fig. 7 – the lights come on one after the other, then the gear changes'),
+      formulaNote: L('i – предавка на кормилото, φ – завъртане на волана, δ – среден ъгъл на предните колела', 'i – steering ratio, φ – turn of the steering wheel, δ – mean angle of the front wheels'),
+      sticky: L('Скоростите, при които се сменя, са примерни. За всяка писта се избира друго.', 'The speeds at which the gears change are an example. They are chosen anew for every track.'),
+    },
+    formula: 'i = φ / δ',
+    illustration: wheelFig,
   },
 ];

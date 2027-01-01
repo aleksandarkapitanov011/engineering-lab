@@ -34,10 +34,10 @@ const outer = (axle: 'front' | 'rear', before: string[]): AssemblyStep[] => [
 ];
 
 export const assembly: AssemblyDef = {
-  parTimeSec: 380,
+  parTimeSec: 430,
   steps: [
     step('steeringRack', [], ['Рейката се закрепва напречно в носещото тяло, пред краката на пилота.', 'The rack is fixed across the survival cell, ahead of the driver’s feet.'], ['Валът и кормилният прът са закачени за рейката – първо тях.', 'The column and the track rod are joined to the rack – those first.']),
-    step('steeringColumn', ['steeringRack'], ['Зъбното колело в края на вала влиза в рейката – първо нея.', 'The pinion at the end of the column fits into the rack – that first.']),
+    step('steeringColumn', ['steeringRack'], ['Зъбното колело в края на вала влиза в рейката – първо нея.', 'The pinion at the end of the column fits into the rack – that first.'], ['Воланът и подложките са около вала – първо тях.', 'The steering wheel and the padding are round the column – those first.']),
     step('masterCylinders', [], ['Двете помпи се завинтват за пода на кабината, пред краката на пилота.', 'The two cylinders are bolted to the floor of the cockpit, ahead of the driver’s feet.'], ['Педалът и тръбите са закачени за помпите – първо тях.', 'The pedal and the lines are joined to the cylinders – those first.']),
     step('brakePedal', ['masterCylinders'], ['Педалът ляга на оста си, а двата му пръта влизат в помпите – първо тях.', 'The pedal goes onto its pivot and its two rods into the cylinders – those first.']),
     step('rearBrakeControl', [], ['Управлението се завинтва отстрани на скоростната кутия.', 'The control is bolted to the side of the gearbox.'], ['Дългата тръба свършва в него – първо нея.', 'The long line ends in it – that first.']),
@@ -48,6 +48,13 @@ export const assembly: AssemblyDef = {
     step('driveShaftR', ['rearUprightR'], ['Полуоската влиза в шарнира на скоростната кутия и в шенкела – първо шенкела.', 'The drive shaft fits into the joint of the gearbox and into the upright – the upright first.'], ['Обтекателят е около нея – първо него.', 'The cover is round it – that first.']),
     step('shaftCoverR', ['driveShaftR'], ['Обтекателят се затваря около полуоската – първо нея.', 'The cover closes round the drive shaft – that first.']),
     ...outer('rear', ['toeLinkR', 'shaftCoverR']),
+    step('heelRest', [], ['Опората за петите стъпва на крачетата си върху пода, зад педалите.', 'The heel rest stands on its feet on the floor, behind the pedals.']),
+    step('throttlePedal', ['heelRest'], ['Педалът за газ стои вдясно, до спирачния. Към него води само кабел от датчиците.', 'The throttle pedal stands on the right, beside the brake pedal. Only the wire of its sensors leads to it.']),
+    step('legPadding', ['steeringColumn', 'brakePedal', 'throttlePedal'], ['Подложките обграждат краката и вала – първо вала и педалите зад тях.', 'The padding surrounds the legs and the column – the column and the pedals beyond it first.']),
+    step('extinguisher', [], ['Бутилката се закрепва на пода, точно под коленете.', 'The bottle is fixed to the floor, right under the knees.'], ['Седалката е над нея – първо нея.', 'The seat is over it – that first.']),
+    step('seat', ['legPadding', 'extinguisher'], ['Седалката влиза отгоре и ляга на два болта. Под нея вече трябва да е пожарогасителят.', 'The seat goes in from above and rests on two bolts. The extinguisher must already be beneath it.'], ['Коланите минават през седалката – първо тях.', 'The belts pass through the seat – those first.']),
+    step('harness', ['seat'], ['Шестте ленти минават през прорезите на седалката и се закрепват за тялото – първо седалката.', 'The six straps pass through the slots of the seat and are fixed to the cell – the seat first.'], ['Подглавникът стои над раменните колани – първо него.', 'The headrest stands over the shoulder belts – that first.']),
+    step('steeringWheel', ['steeringColumn', 'harness'], ['Воланът е последен: пилотът вече седи закопчан и го надява на шлиците на вала.', 'The steering wheel comes last: the driver sits strapped in and pushes it onto the splines of the column.']),
     step('floor', ['brakeLines'], ['Колата е на стойки: дъното се вдига отдолу и се завинтва за носещото тяло. Всичко друго ляга върху него.', 'The car stands on trestles: the floor is lifted from below and bolted to the survival cell. Everything else rests on it.'], ['Кутиите, дъската и дифузорът са закрепени за дъното – първо тях.', 'The pods, the plank and the diffuser are fixed to the floor – those first.']),
     step('plank', ['floor'], ['Дъската се завинтва под дъното – първо дъното.', 'The plank is screwed on under the floor – the floor first.']),
     step('diffuser', ['floor'], ['Дифузорът продължава дъното назад – първо дъното.', 'The diffuser carries the floor on to the back – the floor first.']),
@@ -64,7 +71,7 @@ export const assembly: AssemblyDef = {
     ...both('mirrors', (s) => [`bodyWinglets${s}`], ['Огледалото стъпва до кабината, а външният му край ляга върху крилцата – първо тях.', 'The mirror stands beside the cockpit, and its outer end rests on the winglets – those first.']),
     step('halo', [], ['Дъгата се завинтва в три точки за носещото тяло.', 'The halo is bolted to the survival cell at three points.'], ['Подглавникът и ветробранът са под нея – първо тях.', 'The headrest and the wind deflector are beneath it – those first.']),
     step('windscreen', ['halo'], ['Ветробранът се напасва зад средната подпора на дъгата – първо дъгата.', 'The deflector is fitted behind the halo’s middle strut – the halo first.']),
-    step('headrest', ['halo'], ['Подглавникът е последен в кабината: слага се след като пилотът е седнал под дъгата.', 'The headrest is the last thing in the cockpit: it goes in once the driver sits under the halo.']),
+    step('headrest', ['halo', 'harness'], ['Подглавникът е последен в кабината: слага се след като пилотът е седнал под дъгата.', 'The headrest is the last thing in the cockpit: it goes in once the driver sits under the halo.']),
     step('probe', [], ['Тръбата се завинтва отгоре на тялото, пред кабината, където въздухът още е чист.', 'The probe is screwed on top of the body ahead of the cockpit, where the air is still clean.']),
     step('hatch', ['frontHeave', 'frontRollBar', 'frontUpperArmR', 'frontPushrodR'], ['Капакът затваря кобилиците и пружините – първо всичко под него.', 'The hatch closes in the rockers and the springs – everything under it first.']),
     step('nose', ['steeringRack'], ['Носът се закача с няколко бързи закопчалки за предната стена на тялото и затваря рейката зад себе си – първо нея.', 'The nose is held by a few quick fasteners on the front wall of the survival cell and closes in the rack – that first.'], ['Крилото виси на носа – първо него.', 'The wing hangs on the nose – that first.']),

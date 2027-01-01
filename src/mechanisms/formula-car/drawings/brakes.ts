@@ -101,7 +101,7 @@ function render(): string {
     { t: L(`Приет коефициент на триене ${fmt(MU_PAD, 2)}; размерите на дисковете са избрани в границите на правилата.`, `Assumed coefficient of friction ${fmt(MU_PAD, 2)}; the sizes of the discs are chosen within the limits of the rules.`) },
     { t: L(`Лост на педала ${fmt(RATIO, 1)} : 1, главни помпи ⌀${PEDAL.bore} mm.`, `Pedal ratio ${fmt(RATIO, 1)} : 1, master cylinders ⌀${PEDAL.bore} mm.`) },
   ], 190);
-  s += titleBlock(410, 287, { name: lt(L('Спирачки', 'Brakes')), material: '—', scale: '1:4', number: 'EL-FC-003', author: 'Mechanical Design', date: '2026', sheet: '3/3' });
+  s += titleBlock(410, 287, { name: lt(L('Спирачки', 'Brakes')), material: '—', scale: '1:4', number: 'EL-FC-003', author: 'Mechanical Design', date: '2026', sheet: '3/4' });
   return s + sheetEnd();
 }
 
