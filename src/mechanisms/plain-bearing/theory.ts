@@ -1,14 +1,18 @@
 /**
  * Notebook pages of the plain bearing: how the shaft lifts on its oil wedge, the Sommerfeld number that gathers the
  * load, the clearance, the oil and the speed into one figure, the heat balance that sets the working temperature, the
- * oil ring that feeds the bearing without a pump, and the mixed friction below the transition speed. The figures
- * (theoryFigs.ts) are drawn with the model itself; every number comes from params.ts and the engineering library.
+ * oil ring that feeds the bearing without a pump, and the mixed friction below the transition speed; then, after the
+ * Model-tab tools, what gives way first when the load climbs and how the pressure lies on the white metal. The figures
+ * (theoryFigs.ts) are drawn with the model itself; every number comes from params.ts, the engineering library and the
+ * tools.
  */
 import type { TheoryPage } from '../../core/types';
 import { L } from '../common/notebook3d';
-import { ALPHA, AREA, B, CLEARANCE, D, DEFAULT_CONFIG, HOUSING, J0, LIMITS, OIL, PSI, RING, RING_DROP, RING_RATIO, RPM, analyse } from './params';
+import { ALPHA, AREA, B, CLEARANCE, D, DEFAULT_CONFIG, HOUSING, J0, LIMITS, LINING, OIL, PSI, RING, RING_DROP, RING_RATIO, RPM, SEIZE_H, analyse, liningYield } from './params';
 import { heatCapacity } from './drawings/assembly';
-import { heatFig, ringFig, sommerfeldFig, stribeckFig, wedgeFig } from './theoryFigs';
+import { heatFig, ladderFig, ringFig, shellFig, sommerfeldFig, stribeckFig, wedgeFig } from './theoryFigs';
+import { filmOf } from './film';
+import { failureLoads } from './overload';
 
 const f0 = (x: number): string => x.toFixed(0);
 const f1 = (x: number): string => x.toFixed(1);
@@ -17,6 +21,12 @@ const P = J0.point;
 const FAST = analyse({ ...DEFAULT_CONFIG, rpm: 1500 });
 const SLOW = analyse({ ...DEFAULT_CONFIG, rpm: 300 });
 const THIN = analyse({ ...DEFAULT_CONFIG, vg: 32 });
+const FAIL = failureLoads(J0);
+const AT_MIXED = analyse({ ...DEFAULT_CONFIG, load: FAIL.mixed });
+const FILM = filmOf(J0);
+const NARROW = analyse({ ...DEFAULT_CONFIG, width: 30 });
+const WIDE = analyse({ ...DEFAULT_CONFIG, width: 90 });
+const kN = (F: number): string => f1(F / 1000);
 const dip = HOUSING.oilY - (-RING_DROP - RING.innerD / 2 - RING.section);
 
 export const theory: TheoryPage[] = [
@@ -164,5 +174,63 @@ export const theory: TheoryPage[] = [
     },
     formula: 'h<sub>0</sub>(n<sub>tr</sub>) = h<sub>lim</sub>',
     illustration: stribeckFig,
+  },
+  {
+    id: 'ladder',
+    title: L('Кое поддава първо', 'What gives way first'),
+    sentences: [
+      L(
+        `Ремъкът е обтегнат твърде силно и товарът расте. Лагерът не се чупи – първо __спира да плава__: при ==${kN(FAIL.mixed)} kN== (${f1(FAIL.mixed / J0.cfg.load)}·F) слоят пада под h_lim = ${LIMITS.hLim} µm и бабитът започва да се износва.`,
+        `The belt is pulled too tight and the load grows. The bearing does not break – first it __stops floating__: at ==${kN(FAIL.mixed)} kN== (${f1(FAIL.mixed / J0.cfg.load)}·F) the film falls under h_lim = ${LIMITS.hLim} µm and the white metal starts to wear.`,
+      ),
+      L(
+        `Слоят изтънява и от товара, и от топлината: при ${kN(FAIL.mixed)} kN маслото е ${f0(AT_MIXED.point.T)} °C вместо ${f0(P.T)} – по-рядко, затова носи по-малко. Над ${kN(FAIL.pressure)} kN средният натиск минава ${LIMITS.pLim} MPa, над ${kN(FAIL.temperature)} kN маслото минава ${LIMITS.TLim} °C и почва да старее.`,
+        `The film thins both under the load and from the heat: at ${kN(FAIL.mixed)} kN the oil is at ${f0(AT_MIXED.point.T)} °C instead of ${f0(P.T)} – thinner, so it carries less. Past ${kN(FAIL.pressure)} kN the mean pressure passes ${LIMITS.pLim} MPa, past ${kN(FAIL.temperature)} kN the oil passes ${LIMITS.TLim} °C and starts to age.`,
+      ),
+      L(
+        `Бабитът е мек и омеква още с топлината. При ${kN(FAIL.lining)} kN върхът на налягането стига границата му на провлачане и той __пълзи__ под вала.`,
+        `White metal is soft and softens further as it warms. At ${kN(FAIL.lining)} kN the peak of the pressure reaches its yield and it __creeps__ under the shaft.`,
+      ),
+      L(
+        `При **${kN(FAIL.seizure)} kN** слоят е ${SEIZE_H} µm – колкото неравностите. Металът се допира по цялата ширина, триенето скача, бабитът се разтапя и валът __заяжда__.`,
+        `At **${kN(FAIL.seizure)} kN** the film is ${SEIZE_H} µm – as high as the roughness. The metal touches across the width, the friction leaps, the white metal melts and the shaft __seizes__.`,
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 6 – товарът расте; бабитът е оцветен спрямо своята граница при всяка температура', 'fig. 6 – the load climbs; the white metal is coloured against its own limit at every temperature'),
+      formulaNote: L(`σ0,2 на бабита ${f0(liningYield(20))} MPa при 20 °C, ${f0(liningYield(P.T))} при ${f0(P.T)} °C; h_lim и ${SEIZE_H} µm – ориентировъчно`, `σ0.2 of the white metal ${f0(liningYield(20))} MPa at 20 °C, ${f0(liningYield(P.T))} at ${f0(P.T)} °C; h_lim and ${SEIZE_H} µm – estimated`),
+      sticky: L('Плъзгащият лагер се оразмерява за масления слой, не за якостта – металът под вала би издържал много повече.', 'A plain bearing is sized for its oil film, not its strength – the metal under the shaft would take far more.'),
+    },
+    formula: 'F<sub>mixed</sub> < F<sub>p̄</sub> < F<sub>T</sub> < F<sub>σ0.2</sub> < F<sub>seize</sub>',
+    illustration: ladderFig,
+  },
+  {
+    id: 'shell',
+    title: L('Налягането по бабита', 'The pressure on the white metal'),
+    sentences: [
+      L(
+        `Средният натиск p̄ = F / (B·D) = ${f2(J0.pMean)} MPa е само сметка. Под вала налягането е ==${f1(FILM.pMax)} MPa== – ${f1(FILM.pMax / J0.pMean)} пъти повече, в тясна ивица малко преди най-тънкия слой.`,
+        `The mean pressure p̄ = F / (B·D) = ${f2(J0.pMean)} MPa is only a sum. Under the shaft the pressure is ==${f1(FILM.pMax)} MPa== – ${f1(FILM.pMax / J0.pMean)} times more, in a narrow band a little before the thinnest film.`,
+      ),
+      L(
+        `По ширината то е най-голямо в средата и пада до нула при краищата: там маслото __изтича встрани__ – ${f0(100 * P.film.sideShare)} % от него. Затова краищата на бабита почти не носят.`,
+        `Across the width it is highest in the middle and falls to nothing at the sides: there the oil __runs out sideways__ – ${f0(100 * P.film.sideShare)} % of it. That is why the edges of the white metal carry almost nothing.`,
+      ),
+      L(
+        `Тясна вложка B = 30 mm носи ${f1(NARROW.pMean)} MPa средно, но под вала – ${f1(filmOf(NARROW).pMax)} MPa, а слоят пада на ${f1(NARROW.point.h0)} µm. Широка B = 90 свежда върха до ${f1(filmOf(WIDE).pMax)} MPa и дава ${f1(WIDE.point.h0)} µm, но се загрява до ${f0(WIDE.point.T)} °C.`,
+        `A narrow B = 30 mm shell carries ${f1(NARROW.pMean)} MPa on average but ${f1(filmOf(NARROW).pMax)} MPa under the shaft, and its film falls to ${f1(NARROW.point.h0)} µm. A wide B = 90 brings the peak down to ${f1(filmOf(WIDE).pMax)} MPa and gives ${f1(WIDE.point.h0)} µm, but warms to ${f0(WIDE.point.T)} °C.`,
+      ),
+      L(
+        `Затова се избира **B/D ≈ 0,5 … 1**: тук ${B}/${D} = ${f2(B / D)}. По-тясно – маслото бяга; по-широко – валът се огъва и допира ръба.`,
+        `That is why **B/D ≈ 0.5 … 1** is chosen: here ${B}/${D} = ${f2(B / D)}. Narrower – the oil runs away; wider – the shaft bends and touches the edge.`,
+      ),
+    ],
+    annotations: {
+      caption: L('фиг. 7 – бабитът на долната вложка, оцветен по налягането; p по ширината при B = 30 … 90 mm', 'fig. 7 – the white metal of the lower shell coloured by the pressure; p across the width for B = 30 … 90 mm'),
+      formulaNote: L(`налягането – от уравнението на Рейнолдс при ε = ${f2(P.film.eps)}; бабит ${LINING.name}`, `the pressure – from the Reynolds equation at ε = ${f2(P.film.eps)}; white metal ${LINING.name}`),
+      sticky: L('Износеният бабит го показва сам: лъскава ивица в средата на долната вложка, краищата – матови и нови.', 'Worn white metal shows it itself: a shiny band in the middle of the lower shell, the edges dull and new.'),
+    },
+    formula: `p<sub>max</sub> ≈ ${f1(FILM.pMax / J0.pMean)}·p̄,  p(±B/2) = 0`,
+    illustration: shellFig,
   },
 ];

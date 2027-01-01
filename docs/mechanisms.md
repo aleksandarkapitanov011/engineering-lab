@@ -757,11 +757,15 @@ The housing, the shells, the seals, the cap, the bolts and the oil are static (o
 assembly); the shaft is on the body `shaft`, the ring on `ring` 25 mm below it, driven on its bore (internal gear
 40/130, which is the slip). The assembly order: the lower shell, the shaft lowered by crane onto the oiled shell
 (pushing it in over the dry white metal is wrong), the split ring screwed round the shaft, the upper shell, the
-seals, the cap, the bolts to 180 N·m in turn, the oil to the line (too much or VG 22 is wrong). 5 theory pages drawn
+seals, the cap, the bolts to 180 N·m in turn, the oil to the line (too much or VG 22 is wrong). 7 theory pages drawn
 with the model (`theoryFigs.ts`: the bearing cut across as it starts, beside the journal in its clearance ×250 with
 the film pressure round it; the speed sweeping So along ε(So); the warm-up from cold over five hours with the housing
-coloured by its temperature; the ring cut through, carrying oil dots up; μ against n with the mixed-friction field),
-a lesson at three levels, 3 drawings (the assembly in section A–A along the shaft and B–B across it through the
+coloured by its temperature; the ring cut through, carrying oil dots up; μ against n with the mixed-friction field;
+after the tools, the load climbing 10 → 46 kN with the lower lining cut across and painted by p / σ0.2(T) beside a
+ladder of the overload's failure loads, and the lower shell seen from above painted by the stress tool's own field
+for B = 30 … 90 mm beside p across the width), a lesson at three levels with 6 more questions on the tools (what
+gives way first, the pressure across the width, peak against mean, the cap bolts, oil whirl at a light load, the
+lining softening with heat), 3 drawings (the assembly in section A–A along the shaft and B–B across it through the
 ring, the parts list; the lower shell with the lining, the window and the joint face; the calculation sheet with the
 heat balance, h₀ against n, the polar pressure plot and the tables).
 

@@ -3,8 +3,10 @@
  * bearing cut across while the shaft starts and lifts on its oil wedge, beside the journal in its clearance (drawn
  * large) with the film pressure round it; the Sommerfeld number sweeping with the speed along the curve of ε; the
  * housing warming up from cold until the friction heat leaves through its walls; the oil ring turning slower than the
- * shaft and carrying oil up; and the friction against speed, with the mixed friction below the transition speed.
- * Every number comes from params.ts and the engineering library.
+ * shaft and carrying oil up; and the friction against speed, with the mixed friction below the transition speed; then,
+ * for the Model-tab tools, the load climbing until the film, the oil and the white metal give way one after another,
+ * and the pressure across the white metal for shells of every width. Every number comes from params.ts, the
+ * engineering library and the tools' own fields.
  */
 import * as THREE from 'three';
 import type { IllustrationHandle } from '../../core/types';
@@ -12,7 +14,10 @@ import { svg } from '../../ui/illus';
 import { bearingAt, filmTable, solveFilm } from '../../core/engineering';
 import { BLUE, GREEN, INK, OIL as OIL_INK, ORANGE, PENCIL, RED, T, V, card, flowDots, fmt, frame, inkPlot, line, modelFigure, pathOf, polyPath, ramp, text, type ModelFig } from '../common/notebook3d';
 import { plainBearing } from './index';
-import { ALPHA, AREA, B, D, HOUSING, J0, LIMITS, RING, RING_DROP, RING_RATIO, RPM } from './params';
+import { ALPHA, AREA, B, D, HOUSING, J0, LIMITS, RING, RING_DROP, RING_RATIO, RPM, analyse, liningYield } from './params';
+import { filmOf } from './film';
+import { failureLoads } from './overload';
+import { filmStressFields, liningAllow } from './stress';
 import { heatCapacity } from './drawings/assembly';
 import { OIL_LITRES } from './parts';
 
@@ -285,6 +290,129 @@ export function stribeckFig(host: HTMLElement): IllustrationHandle {
       read2.textContent = T('всяко пускане и спиране минава през смесеното триене', 'every start and stop passes through mixed friction');
       f.stage.textContent = T('5 · пускане и смесено триене', '5 · starting and mixed friction');
       frame(f, onAxis(f, 0, -10, 0), V(0.8, 0.45, 0.85), 220, 0.33, -0.04);
+    };
+  });
+}
+
+// ------------------------------------------------------------------ 6. What gives way first
+
+export function ladderFig(host: HTMLElement): IllustrationHandle {
+  return modelFigure(host, model, (f) => {
+    // The shaft is left out: the lining of the lower shell is seen inside the cut, painted against its own yield.
+    f.keep(['base', 'shellLower', 'oil']);
+    across(f);
+    const fail = failureLoads(J0);
+    const ov = f.c.overlay;
+    card(ov, 228, 150, 166, 138);
+    const g0 = 242;
+    const g1 = 382;
+    const fMax = 50000;
+    const gx = (v: number): number => g0 + ((g1 - g0) * Math.min(v, fMax)) / fMax;
+    svg('rect', { x: g0, y: 196, width: g1 - g0, height: 12, fill: 'none', stroke: PENCIL, 'stroke-width': 0.8 }, ov);
+    const bar = svg('rect', { x: g0, y: 196, width: 0, height: 12, fill: GREEN, opacity: 0.7 }, ov);
+    const rungs: [number, string, string][] = [
+      [fail.mixed, BLUE, T('h_lim', 'h_lim')],
+      [fail.temperature, ORANGE, T('T_lim', 'T_lim')],
+      [fail.lining, ORANGE, T('бабит', 'lining')],
+      [fail.seizure, RED, T('заяжда', 'seizes')],
+    ];
+    rungs.forEach(([v, c, lab], i) => {
+      line(ov, gx(v), 190, gx(v), 214, { stroke: c, 'stroke-width': 1.4 });
+      text(ov, gx(v), i % 2 ? 226 : 186, lab, { size: 8.5, color: c });
+    });
+    text(ov, 311, 168, T('товар, kN – кое поддава', 'load, kN – what gives way'), { size: 10 });
+    text(ov, 236, 246, T(`смесено триене: ${fmt(fail.mixed / 1000, 1)}`, `mixed friction: ${fmt(fail.mixed / 1000, 1)}`), { size: 9, anchor: 'start', color: BLUE });
+    text(ov, 236, 262, T(`масло ${LIMITS.TLim} °C: ${fmt(fail.temperature / 1000, 1)}`, `oil at ${LIMITS.TLim} °C: ${fmt(fail.temperature / 1000, 1)}`), { size: 9, anchor: 'start', color: ORANGE });
+    text(ov, 236, 278, T(`заяждане: ${fmt(fail.seizure / 1000, 1)}`, `seizure: ${fmt(fail.seizure / 1000, 1)}`), { size: 9, anchor: 'start', color: RED });
+    const read = text(ov, 12, 270, '', { size: 13, anchor: 'start' });
+    const read2 = text(ov, 12, 288, '', { size: 10, anchor: 'start', color: PENCIL });
+    f.leader(() => onAxis(f, -8, -D / 2 - 1, -12), T('бабитът под вала', 'the white metal under the shaft'), -30, 40, { color: RED });
+    let painted = -1;
+    return (t) => {
+      f.turn(0);
+      // 14 s: the load climbs from 10 kN to past the seizure, holds and lets go. The lining is painted by the
+      // film pressure over the yield of the warm white metal at each load.
+      const u = t % 14;
+      const k = u < 10 ? ramp(0, 10, u) : u < 12 ? 1 : 1 - ramp(12, 14, u);
+      const load = J0.cfg.load + (1.05 * fail.seizure - J0.cfg.load) * k;
+      const step = Math.round(((load - J0.cfg.load) / (fail.seizure - J0.cfg.load)) * 16);
+      const j = analyse({ ...J0.cfg, load });
+      if (step !== painted) {
+        painted = step;
+        const js = analyse({ ...J0.cfg, load: J0.cfg.load + ((fail.seizure - J0.cfg.load) * step) / 16 });
+        const [lining] = filmStressFields(js);
+        const y = liningYield(js.point.T);
+        f.stress(new Map([['shellLower', (q: [number, number, number]) => Math.max(0.01, lining.stress(q) / y)]]), 1);
+      }
+      bar.setAttribute('width', (gx(load) - g0).toFixed(1));
+      const past = rungs.filter(([v]) => load >= v);
+      bar.setAttribute('fill', past.length ? past[past.length - 1][1] : GREEN);
+      read.textContent = T(
+        `${fmt(load / 1000, 1)} kN: h₀ ${fmt(j.point.h0, 1)} µm, ${fmt(j.point.T, 0)} °C`,
+        `${fmt(load / 1000, 1)} kN: h₀ ${fmt(j.point.h0, 1)} µm, ${fmt(j.point.T, 0)} °C`,
+      );
+      read.setAttribute('fill', j.point.h0 < LIMITS.hLim ? RED : INK);
+      read2.textContent =
+        load >= fail.seizure
+          ? T('слоят е колкото неравностите – лагерът заяжда', 'the film is as high as the roughness – the bearing seizes')
+          : load >= fail.lining
+            ? T('бабитът се провлича под върха на налягането', 'the white metal yields under the peak of the pressure')
+            : load >= fail.temperature
+              ? T(`маслото е над ${LIMITS.TLim} °C`, `the oil is over ${LIMITS.TLim} °C`)
+              : load >= fail.mixed
+                ? T('смесено триене – бабитът се износва', 'mixed friction – the white metal wears')
+                : T('валът плава на масло', 'the shaft floats on oil');
+      f.stage.textContent = T('6 · кое поддава първо', '6 · what gives way first');
+      frame(f, onAxis(f, 0, -30, 0), V(1, 0.5, 0.3), 120, 0.36, -0.05);
+    };
+  });
+}
+
+// ------------------------------------------------------------------ 7. The pressure on the white metal
+
+export function shellFig(host: HTMLElement): IllustrationHandle {
+  return modelFigure(host, model, (f) => {
+    // From above into the lower shell, the shaft lifted away: the lining painted by the stress tool's own field.
+    f.keep(['base', 'shellLower']);
+    const ov = f.c.overlay;
+    card(ov, 226, 104, 168, 184);
+    const pl = inkPlot(ov, { x0: 256, x1: 382, y0: 250, y1: 132, xMin: -45, xMax: 45, yMax: 24, xTicks: [-45, 0, 45], yTicks: [0, 8, 16, 24], xLabel: T('по оста, mm', 'along the axis, mm'), yLabel: 'p, MPa', size: 8 });
+    const curve = svg('path', { fill: RED, 'fill-opacity': 0.18, stroke: RED, 'stroke-width': 2 }, ov);
+    const mean = svg('path', { fill: 'none', stroke: ORANGE, 'stroke-width': 1.4, 'stroke-dasharray': '4 2' }, ov);
+    text(ov, 310, 120, T('под вала, по ширината', 'under the shaft, across the width'), { size: 9 });
+    const note = text(ov, 310, 280, '', { size: 8.5, color: PENCIL });
+    const read = text(ov, 12, 270, '', { size: 13, anchor: 'start' });
+    const read2 = text(ov, 12, 288, '', { size: 10, anchor: 'start', color: PENCIL });
+    f.leader(() => onAxis(f, 0, -D / 2 - 1, -10), T('върхът – в средата', 'the peak – in the middle'), -30, -60, { color: RED });
+    f.leader(() => onAxis(f, B / 2, -D / 2 - 1, -10), T('краят – нула', 'the side – nothing'), -60, -30, { color: BLUE });
+    let painted = -1;
+    return (t) => {
+      f.turn(0);
+      // The width of the shells sweeps 30 … 90 mm in steps of 5; the 3D shells stay 60 wide.
+      const w = 30 + 5 * Math.round(6 - 6 * Math.cos(t * 0.4));
+      const j = analyse({ ...J0.cfg, width: w });
+      const fl = filmOf(j);
+      if (w !== painted) {
+        painted = w;
+        f.fields(filmStressFields(j).map((q) => ({ ...q, allowable: liningAllow(J0) })), 1);
+      }
+      const half = w / 2;
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= 30; i++) {
+        const x = -half + (w * i) / 30;
+        pts.push([pl.x(x), pl.y(Math.min(24, fl.p(fl.psiPeak, x / half)))]);
+      }
+      curve.setAttribute('d', `${pathOf(pts)}L${pl.x(half)} ${pl.y(0)}L${pl.x(-half)} ${pl.y(0)}Z`);
+      mean.setAttribute('d', pathOf([[pl.x(-half), pl.y(j.pMean)], [pl.x(half), pl.y(j.pMean)]]));
+      read.textContent = T(`B ${fmt(w, 0)}: p̄ ${fmt(j.pMean, 2)}, под вала ${fmt(fl.pMax, 1)} MPa`, `B ${fmt(w, 0)}: p̄ ${fmt(j.pMean, 2)}, under the shaft ${fmt(fl.pMax, 1)} MPa`);
+      read.setAttribute('fill', j.point.h0 < LIMITS.hLim ? RED : INK);
+      read2.textContent = T(
+        `h₀ ${fmt(j.point.h0, 1)} µm; ${fmt(100 * j.point.film.sideShare, 0)} % от маслото изтича встрани`,
+        `h₀ ${fmt(j.point.h0, 1)} µm; ${fmt(100 * j.point.film.sideShare, 0)} % of the oil runs out at the sides`,
+      );
+      note.textContent = T(`B/D = ${fmt(w / D, 2)}; връх / средно ${fmt(fl.pMax / j.pMean, 1)}`, `B/D = ${fmt(w / D, 2)}; peak / mean ${fmt(fl.pMax / j.pMean, 1)}`);
+      f.stage.textContent = T('7 · налягането по бабита', '7 · the pressure on the white metal');
+      frame(f, onAxis(f, 0, -30, 0), V(0.45, 1, 0.55), 95, 0.36, -0.04);
     };
   });
 }

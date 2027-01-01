@@ -126,8 +126,8 @@ describe('plain bearing – the drawings', () => {
 });
 
 describe('plain bearing – the notebook and the lesson', () => {
-  it('has five theory pages and a lesson whose printed answers match the engineering library', () => {
-    expect(plainBearing.theory.map((t) => t.id)).toEqual(['wedge', 'sommerfeld', 'heat', 'ring', 'mixed']);
+  it('has seven theory pages and a lesson whose printed answers match the engineering library', () => {
+    expect(plainBearing.theory.map((t) => t.id)).toEqual(['wedge', 'sommerfeld', 'heat', 'ring', 'mixed', 'ladder', 'shell']);
     expect(checkLesson(plainBearing.lesson!)).toEqual([]);
     expect(plainBearing.quiz).toBe(plainBearing.lesson!.quiz);
     for (const l of ['beginner', 'intermediate', 'engineer'] as const) expect(lessonAt(plainBearing.lesson!, l).quiz.length).toBeGreaterThanOrEqual(3);

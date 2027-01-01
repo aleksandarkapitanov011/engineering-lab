@@ -8,8 +8,10 @@
 import type { LessonDef, Level, Paragraph } from '../../core/education';
 import type { LText } from '../../core/types';
 import { oilViscosityNu, petroffMu, sommerfeld } from '../../core/engineering';
-import { ALPHA, AREA, B, BORE_TOL, CAP_BOLT, CLEARANCE, D, DEFAULT_CONFIG, HOUSING, J0, LIMITS, LINING, LOAD, OIL, PSI, RING, RING_RATIO, RPM, SHAFT_STEEL, SHAFT_TOL, analyse } from './params';
+import { ALPHA, AREA, B, BORE_TOL, CAP_BOLT, CLEARANCE, D, DEFAULT_CONFIG, HOUSING, J0, LIMITS, LINING, LOAD, OIL, PSI, RING, RING_RATIO, RPM, SHAFT_STEEL, SHAFT_TOL, WHIRL_EPS, analyse, liningYield } from './params';
 import { OIL_LITRES } from './parts';
+import { filmOf } from './film';
+import { failureLoads } from './overload';
 
 const L = (bg: string, en: string): LText => ({ bg, en });
 const p = (bg: string, en: string, level: Level = 'beginner'): Paragraph => ({ text: L(bg, en), level });
@@ -21,6 +23,11 @@ const SLOW = analyse({ ...DEFAULT_CONFIG, rpm: 300 });
 const THIN = analyse({ ...DEFAULT_CONFIG, vg: 32 });
 const TIGHT = analyse({ ...DEFAULT_CONFIG, psi: PSI.min });
 const LOOSE = analyse({ ...DEFAULT_CONFIG, psi: PSI.max });
+const FAIL = failureLoads(J0);
+const FILM = filmOf(J0);
+const UP = filmOf(J0, 'up');
+const LIGHT = analyse({ ...DEFAULT_CONFIG, load: 2000 });
+const deg = (r: number): number => (r * 180) / Math.PI;
 /** The values the worked examples are given, rounded as printed. */
 const ETA = 0.0162;
 const PSI_PM = 1.244;
@@ -523,6 +530,85 @@ export const lesson: LessonDef = {
       correct: 0,
       explain: L(`При ${DEFAULT_CONFIG.ambient} °C VG ${OIL.vg} има ν = ${nb(oilViscosityNu(OIL.vg, DEFAULT_CONFIG.ambient), 0)} mm²/s: триене ${nb(J0.cold.Pf, 0)} W вместо ${nb(P.Pf, 0)} W. Затова лагерът сам се затопля до баланса.`, `At ${DEFAULT_CONFIG.ambient} °C VG ${OIL.vg} has ν = ${ne(oilViscosityNu(OIL.vg, DEFAULT_CONFIG.ambient), 0)} mm²/s: ${ne(J0.cold.Pf, 0)} W of friction instead of ${ne(P.Pf, 0)} W. So the bearing warms itself up to the balance.`),
     },
+    {
+      level: 'beginner',
+      q: L('Товарът расте. Какво поддава първо в плъзгащия лагер?', 'The load grows. What gives way first in the plain bearing?'),
+      options: [
+        L('Масленият слой става по-тънък от неравностите и бабитът се износва', 'The oil film gets thinner than the roughness and the white metal wears'),
+        L('Болтовете на капака се скъсват', 'The cap bolts break'),
+        L('Валът се огъва', 'The shaft bends'),
+      ],
+      correct: 0,
+      explain: L(
+        `Смесено триене при ${nb(FAIL.mixed / 1000, 1)} kN; бабитът се провлича чак при ${nb(FAIL.lining / 1000, 1)}, а заяждане – при ${nb(FAIL.seizure / 1000, 1)} kN.`,
+        `Mixed friction at ${ne(FAIL.mixed / 1000, 1)} kN; the white metal yields only at ${ne(FAIL.lining / 1000, 1)} and it seizes at ${ne(FAIL.seizure / 1000, 1)} kN.`,
+      ),
+    },
+    {
+      level: 'beginner',
+      q: L('Къде е най-голямо налягането по ширината на вложката?', 'Where is the pressure highest across the width of the shell?'),
+      options: [L('В средата', 'In the middle'), L('При краищата', 'At the edges'), L('Еднакво е навсякъде', 'It is the same everywhere')],
+      correct: 0,
+      explain: L(
+        `При краищата маслото изтича встрани и налягането пада до нула; в средата е ${nb(FILM.pMax, 1)} MPa.`,
+        `At the edges the oil runs out sideways and the pressure falls to nothing; in the middle it is ${ne(FILM.pMax, 1)} MPa.`,
+      ),
+    },
+    {
+      level: 'intermediate',
+      q: L(`Средният натиск е ${nb(J0.pMean, 2)} MPa. Колко е най-голямото налягане под вала?`, `The mean pressure is ${ne(J0.pMean, 2)} MPa. What is the highest pressure under the shaft?`),
+      options: [
+        L(`Около ${nb(FILM.pMax, 1)} MPa`, `About ${ne(FILM.pMax, 1)} MPa`),
+        L(`${nb(J0.pMean, 2)} MPa`, `${ne(J0.pMean, 2)} MPa`),
+        L(`Около ${nb(J0.pMean / 2, 1)} MPa`, `About ${ne(J0.pMean / 2, 1)} MPa`),
+      ],
+      correct: 0,
+      explain: L(
+        `Налягането е събрано в тясна ивица пред най-тънкия слой и пада до нула встрани: връх ${nb(FILM.pMax / J0.pMean, 1)}·p̄.`,
+        `The pressure gathers in a narrow band before the thinnest film and falls to nothing at the sides: a peak of ${ne(FILM.pMax / J0.pMean, 1)}·p̄.`,
+      ),
+    },
+    {
+      level: 'intermediate',
+      q: L('Защо болтовете на капака не носят товара, когато той е към основата?', 'Why do the cap bolts carry none of the load when it points into the base?'),
+      options: [
+        L('Долната вложка предава товара право в основата', 'The lower shell passes the load straight into the base'),
+        L('Болтовете са твърде слаби', 'The bolts are too weak'),
+        L('Маслото поема товара само', 'The oil takes the load by itself'),
+      ],
+      correct: 0,
+      explain: L(
+        `Болтовете само затварят капака с предварителното затягане. Ако товарът е към капака, слоят отива в горната вложка (на ${nb(deg(UP.psiMin), 0)}° от върха) – там е прозорецът – и болтовете поемат по F/2.`,
+        `The bolts only close the cap with their preload. If the load points to the cap, the film moves into the upper shell (${ne(deg(UP.psiMin), 0)}° from the top) – where the window is – and the bolts take F/2 each.`,
+      ),
+    },
+    {
+      level: 'engineer',
+      q: L('Защо лек товар 2 kN е опасен за този лагер?', 'Why is a light 2 kN load dangerous for this bearing?'),
+      options: [
+        L(`Валът е почти в средата (ε ${nb(LIGHT.point.film.eps, 2)}) – слоят не го държи и той се върти в кръг (маслен вихър)`, `The shaft is nearly centred (ε ${ne(LIGHT.point.film.eps, 2)}) – the film does not hold it and it whirls round`),
+        L('Маслото се прегрява', 'The oil overheats'),
+        L('Смесено триене', 'Mixed friction'),
+      ],
+      correct: 0,
+      explain: L(
+        `Под ε ≈ ${nb(WHIRL_EPS, 1)} масленият слой не дърпа вала към едно място и той може да обикаля с около половината от оборотите.`,
+        `Below ε ≈ ${ne(WHIRL_EPS, 1)} the film no longer pulls the shaft to one place and it may orbit at about half the speed.`,
+      ),
+    },
+    {
+      level: 'engineer',
+      q: L('Защо бабитът поддава при по-малък товар, когато лагерът е по-топъл?', 'Why does the white metal give way at a smaller load when the bearing is warmer?'),
+      options: [
+        L('Границата му на провлачане пада с температурата', 'Its yield falls with the temperature'),
+        L('Бабитът се разширява и хлабината изчезва', 'The white metal expands and the clearance disappears'),
+        L('Маслото става по-гъсто', 'The oil gets thicker'),
+      ],
+      correct: 0,
+      explain: L(
+        `σ0,2 е около ${nb(liningYield(20), 0)} MPa при 20 °C и ${nb(liningYield(P.T), 0)} MPa при ${nb(P.T, 0)} °C (ориентировъчно); а по-топлото масло прави и слоя по-тънък, и върха по-висок.`,
+        `σ0.2 is about ${ne(liningYield(20), 0)} MPa at 20 °C and ${ne(liningYield(P.T), 0)} MPa at ${ne(P.T, 0)} °C (estimated); and the warmer oil makes the film thinner and the peak higher as well.`,
+      ),
+    },
   ],
 };
-
