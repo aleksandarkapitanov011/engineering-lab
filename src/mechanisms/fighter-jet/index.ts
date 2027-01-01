@@ -13,6 +13,7 @@ import { N2_MAX, engineAt, type Cycle } from './cycle';
 import { ELECTRICS } from './electrics';
 import { BODIES, SPOOLS, TEETH, engineFrame } from './engine';
 import { createForces } from './forces';
+import { createStress } from './stress';
 import { motions } from './motion';
 import { S } from './params';
 import { CANOPY, ENGINE_COVERS, GEAR_DOORS, SKIN, makeParts } from './parts';
@@ -113,6 +114,7 @@ export const fighterJet: Mechanism = {
     { label: L('Газ пред турбината', 'Gas before the turbine'), value: (s) => cycle(s, (c) => `${fmt(Math.round((c.st['4'].t - 273) / 5) * 5)} °C`) },
   ],
   forces: createForces(parts.map((p) => p.id)),
+  stress: createStress(),
   assembly,
   drawings,
   theory,

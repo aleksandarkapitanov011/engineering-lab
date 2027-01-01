@@ -103,15 +103,15 @@ can be a pull request of its own. Size: S, M, L, XL against one another.
       afterburner; nozzle; supersonic intake
 - [x] Systems: hydraulics; landing gear strut
 - [x] Quiz with explanations
-- [ ] **Pull request**: all four tabs complete, both languages, offline, checked for collisions
+- [x] **Pull request**: all four tabs complete, both languages, offline, checked for collisions
 
 ### 7. Forces – M
 - [x] Take-off, climb, turn, landing: arrows on the jet, values and checks
 
 ### 8. FEM – XL
-- [ ] Wing spar, wing attachment lug, stabiliser shaft, main leg, torque link, wheel axle, actuator rod, fan blade,
+- [x] Wing spar, wing attachment lug, stabiliser shaft, main leg, torque link, wheel axle, actuator rod, fan blade,
       compressor disc, turbine disc, engine mount, accessory gear tooth
-- [ ] Each checked against a known solution, with a convergence study
+- [x] Each checked against a known solution, with a convergence study
 
 ### 9. Heat – XL
 - [ ] Brakes after landing and a rejected take-off; turbine blade with cooling; combustion chamber wall;
@@ -428,6 +428,35 @@ the model's slider. The physics is the notebook's (`physics.ts`, `notebook/aero.
 - **The model stands level** with its wheels down, since the panel shows it at rest: in the air the arrows are drawn in the jet's own axes, so
   the weight leans, and the landing gear fades.
 - **Places of the arrows.** The drag is drawn above the back, clear of the others, though it is worked out at the height of the centre of gravity.
+
+## The strength (`stress.ts`, `stress*.ts`)
+
+Twelve parts, one at a time, in plane stress with the bike's solver (`superbike/fea.ts`, `feaBodies.ts`). Every part but the gear tooth
+is a free body: the forces of its supports are worked out too, and nothing holds it. `stressKit.ts` has the tools, `stressWing.ts`,
+`stressGear.ts` and `stressEngine.ts` the parts, `stressStudy.ts` the peaks on four meshes (a test works them out again).
+
+| Part | Checked against | Difference |
+|---|---|---|
+| Main spar, stabiliser shaft, strut and barrel of the leg, wheel axle | beam theory | 1–4% |
+| Torque link | I-beam | 1% |
+| Wing lug | published factor 2.75·(Ro/Ri − 1)^−0.675 for a close-fitting pin | 9% |
+| Actuator rod | F/A | 0.1% |
+| Fan blade | ρω²·∫A·r dr / A | 0.1% |
+| Compressor and turbine disc | exact solution for a turning disc of changing thickness (itself tested on a flat disc) | 1–3% |
+| Engine mount's collar | thin ring, three redundants | 5% |
+| Gear tooth | ISO 6336, YF·YS | under 1% |
+
+- **Published.** The lug's factor: Kathiresan, Hsu and Brussat, *Advanced Life Analysis Methods*, vol. II, US Air Force, 1984 (DTIC ADA150420).
+- **Calculated.** Lift outside the body for an elliptical spread over the span; the push of the runway from the strut's travel at the chosen sinking
+  speed (`touchDown` in `landing.ts`); the forces in the leg, links and jack from their places in the 3D model; speeds and power from the cycle.
+- **Assumed.** The main spar takes 40% of the bending; a wing with its fuel has 500 kg; a stabiliser carries 2% of weight × load factor; the sections
+  of spar, lug and shaft; bores and walls of the leg and axle; the metals; two fifths of a turbine blade are channels; an engine of 1050 kg, 55% of
+  it on the front collar; a generator of 40 kW and five times its torque in a short circuit. Safety asked for: 1.5, of turning discs 1.2.
+- **Left out.** Heat stresses (stage 9), the sweep of the wing, the twist of the blade, fatigue, buckling of the skin. The bending of the blade by the
+  air is added by hand.
+- **Not in the 3D model.** Spar and lug lie under the skin, and the shaft is drawn as a thin rod: the colours are on the skin over them. The
+  drawn torque links had no plate between their bars and would have folded sideways: both links got one.
+- **On the phone.** Nothing is worked out before the panel is opened; then the chosen part at once, the others a few milliseconds at a time.
 
 ## Risks
 

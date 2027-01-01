@@ -26,11 +26,11 @@ const LEG_MASS = (SHARE * LANDING.mass) / 2;
 const PRELOAD = LEG_MASS * G * ((STRUT.gas - STRUT.out) / STRUT.gas) ** 1.1;
 export const gasForce = (s: number): number => PRELOAD * (STRUT.gas / (STRUT.gas - s)) ** 1.1;
 
-/** The strut after touch-down, every 5 ms: how far it is pressed in from its full length (m), and its force (N). The wing lets go of the jet in 0.9 s. */
-export const impact: { s: number; force: number }[] = (() => {
+/** The strut after a touch-down at `sink` m/s, every 5 ms: how far it is pressed in from its full length (m), and its force (N). The wing lets go of the jet in 0.9 s. */
+export function touchDown(sink: number): { s: number; force: number }[] {
   const out: { s: number; force: number }[] = [];
   const dt = 0.0005;
-  let [s, v] = [0, LANDING.sink];
+  let [s, v] = [0, sink];
   for (let i = 0; i <= 8000; i++) {
     const force = Math.max(0, gasForce(s) + (v > 0 ? STRUT.in : -STRUT.back) * v * v);
     if (i % 10 === 0) out.push({ s, force });
@@ -38,7 +38,8 @@ export const impact: { s: number; force: number }[] = (() => {
     s = Math.max(0, s + v * dt);
   }
   return out;
-})();
+}
+export const impact = touchDown(LANDING.sink);
 /** (Shown at half the speed it happens at.) */
 export const SLOW = 0.5;
 /** The moments of the motion, s. */
