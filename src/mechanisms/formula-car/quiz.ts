@@ -1,6 +1,6 @@
 import type { QuizQuestion } from '../../core/types';
 import { fmt } from '../../i18n';
-import { V_WEIGHT, corner, downforce } from './physics';
+import { V_WEIGHT, braking, corner, downforce } from './physics';
 
 const L = (bg: string, en: string) => ({ bg, en });
 const kN = (v: number): string => `${fmt(downforce(v) / 1000, 1)} kN`;
@@ -43,5 +43,33 @@ export const quiz: QuizQuestion[] = [
     options: [L('За да не пречат на въздуха около колата', 'So that they do not disturb the air round the car'), L('За да са на топло', 'To keep them warm'), L('За да се върти колелото по-бързо', 'So that the wheel can turn faster'), L('За да пазят пилота при удар', 'To protect the driver in a crash')],
     correct: 0,
     explain: L('Към дъното и крилата трябва да стига спокоен въздух. Навън остават само тънки пръти с форма на крило, а прътът и кобилицата предават движението навътре.', 'The floor and the wings need calm air. Only thin rods shaped like wings stay outside, and the pushrod and the rocker carry the movement inwards.'),
+  },
+  {
+    q: L('Защо пилотът натиска спирачката най-силно в началото, а после я отпуска?', 'Why does the driver brake hardest at the start and then ease off?'),
+    options: [
+      L('С намаляването на скоростта въздухът притиска по-слабо и гумите държат по-малко', 'As the speed drops, the air presses less and the tyres hold less'),
+      L('За да пести накладките', 'To save the pads'),
+      L('Течността се нагрява и налягането пада само', 'The fluid gets hot and the pressure drops by itself'),
+      L('За да изстинат дисковете', 'To let the discs cool'),
+    ],
+    correct: 0,
+    explain: L(
+      `Границата я поставят гумите: около ${fmt(braking(300).g, 1)} g при 300 km/h и само ${fmt(braking(80).g, 1)} g при 80 km/h. С еднакво силен натиск докрай колелата биха блокирали.`,
+      `The tyres set the limit: about ${fmt(braking(300).g, 1)} g at 300 km/h and only ${fmt(braking(80).g, 1)} g at 80 km/h. Pressed equally hard to the end, the wheels would lock.`,
+    ),
+  },
+  {
+    q: L('Защо задните спирачки се управляват от компютър?', 'Why are the rear brakes controlled by a computer?'),
+    options: [
+      L('Отзад спира и електрическата машина и дисковете трябва да дадат само разликата', 'The electric machine brakes there too, and the discs must give only the difference'),
+      L('Пилотът няма сила да натисне и двете помпи', 'The driver is not strong enough to press both cylinders'),
+      L('За да не блокират колелата при никакво спиране', 'So that the wheels never lock'),
+      L('Задните дискове са без течност', 'The rear discs have no fluid'),
+    ],
+    correct: 0,
+    explain: L(
+      'Моментът на машината се мени със скоростта. Компютърът нагласява налягането така, че педалът да действа винаги еднакво. Система против блокиране в този клас не е разрешена.',
+      'The torque of the machine changes with the speed. The computer sets the pressure so that the pedal always works the same. An anti-lock system is not allowed in this class.',
+    ),
   },
 ];

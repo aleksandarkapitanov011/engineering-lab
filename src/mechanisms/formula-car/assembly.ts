@@ -25,8 +25,12 @@ function corner(axle: 'front' | 'rear', rod: string, inner: string[], rodHint: T
 /** Then what goes round the brake, and the hub. */
 const outer = (axle: 'front' | 'rear', before: string[]): AssemblyStep[] => [
   step(`${axle}DuctsR`, [`${axle}UprightR`, `${axle}PushrodR`, ...before], ['Въздуховодите се завинтват за шенкела, след като всички пръти са закачени.', 'The ducts are screwed to the upright once all the rods are joined.'], ['Барабанът се опира на тях – първо него.', 'The drum rests on them – that first.']),
-  step(`${axle}DrumR`, [`${axle}DuctsR`], ['Барабанът затваря пространството около спирачката – първо въздуховодите.', 'The drum closes the space round the brake – the ducts first.'], ['Главината минава през барабана – първо нея.', 'The hub passes through the drum – that first.']),
-  step(`${axle}HubR`, [`${axle}DrumR`], ['Главината влиза отвън, през барабана, в лагера на шенкела.', 'The hub goes in from outside, through the drum, into the bearing of the upright.'], ['Колелото стои върху главината – първо него.', 'The wheel sits on the hub – that first.']),
+  step(`${axle}DiscR`, [`${axle}DuctsR`], ['Дискът се държи срещу шенкела, докато главината мине през камбаната му.', 'The disc is held against the upright until the hub passes through its bell.'], ['Главината минава през камбаната на диска – първо нея.', 'The hub passes through the bell of the disc – that first.']),
+  step(`${axle}HubR`, [`${axle}DiscR`], ['Главината влиза отвън, през камбаната на диска, в лагера на шенкела.', 'The hub goes in from outside, through the bell of the disc, into the bearing of the upright.'], ['Барабанът и колелото са пред главината – първо тях.', 'The drum and the wheel are in front of the hub – those first.']),
+  step(`${axle}CaliperR`, [`${axle}HubR`], ['Апаратът се надява отзад върху диска и се завинтва с два болта за шенкела – дискът вече трябва да е на главината.', 'The caliper slides over the disc from behind and is fixed to the upright with two bolts – the disc must be on the hub.'], ['Накладките и маркучът са в апарата – първо тях.', 'The pads and the hose are in the caliper – those first.']),
+  step(`${axle}PadsR`, [`${axle}CaliperR`], ['Накладките влизат през прозорците на апарата, от двете страни на диска.', 'The pads go in through the windows of the caliper, one on each side of the disc.']),
+  step(`${axle}BrakeHoseR`, [`${axle}CaliperR`, `${axle}UpperArmR`], ['Маркучът излиза от горната вилица и се завинтва в апарата – първо двете.', 'The hose comes out of the upper wishbone and is screwed into the caliper – both of those first.']),
+  step(`${axle}DrumR`, [`${axle}PadsR`, `${axle}BrakeHoseR`], ['Барабанът затваря спирачката – първо накладките и маркуча.', 'The drum closes the brake – the pads and the hose first.'], ['Колелото обхваща барабана – първо него.', 'The wheel goes round the drum – that first.']),
 ];
 
 export const assembly: AssemblyDef = {
@@ -34,13 +38,17 @@ export const assembly: AssemblyDef = {
   steps: [
     step('steeringRack', [], ['Рейката се закрепва напречно в носещото тяло, пред краката на пилота.', 'The rack is fixed across the survival cell, ahead of the driver’s feet.'], ['Валът и кормилният прът са закачени за рейката – първо тях.', 'The column and the track rod are joined to the rack – those first.']),
     step('steeringColumn', ['steeringRack'], ['Зъбното колело в края на вала влиза в рейката – първо нея.', 'The pinion at the end of the column fits into the rack – that first.']),
+    step('masterCylinders', [], ['Двете помпи се завинтват за пода на кабината, пред краката на пилота.', 'The two cylinders are bolted to the floor of the cockpit, ahead of the driver’s feet.'], ['Педалът и тръбите са закачени за помпите – първо тях.', 'The pedal and the lines are joined to the cylinders – those first.']),
+    step('brakePedal', ['masterCylinders'], ['Педалът ляга на оста си, а двата му пръта влизат в помпите – първо тях.', 'The pedal goes onto its pivot and its two rods into the cylinders – those first.']),
+    step('rearBrakeControl', [], ['Управлението се завинтва отстрани на скоростната кутия.', 'The control is bolted to the side of the gearbox.'], ['Дългата тръба свършва в него – първо нея.', 'The long line ends in it – that first.']),
+    step('brakeLines', ['masterCylinders', 'rearBrakeControl'], ['Тръбите свързват помпите с вилиците и с управлението отзад – първо двете.', 'The lines join the cylinders to the wishbones and to the control at the back – both of those first.'], ['Дъното затваря тръбата отдолу – първо него.', 'The floor closes the line in from below – that first.']),
     ...corner('front', 'trackRodR', ['steeringRack'], ['Кормилният прът свързва рейката с шенкела – първо двете.', 'The track rod joins the rack to the upright – both of those first.']),
     ...outer('front', ['trackRodR']),
     ...corner('rear', 'toeLinkR', [], ['Напречният прът държи посоката на шенкела – първо него.', 'The toe link holds the direction of the upright – the upright first.']),
     step('driveShaftR', ['rearUprightR'], ['Полуоската влиза в шарнира на скоростната кутия и в шенкела – първо шенкела.', 'The drive shaft fits into the joint of the gearbox and into the upright – the upright first.'], ['Обтекателят е около нея – първо него.', 'The cover is round it – that first.']),
     step('shaftCoverR', ['driveShaftR'], ['Обтекателят се затваря около полуоската – първо нея.', 'The cover closes round the drive shaft – that first.']),
     ...outer('rear', ['toeLinkR', 'shaftCoverR']),
-    step('floor', [], ['Колата е на стойки: дъното се вдига отдолу и се завинтва за носещото тяло. Всичко друго ляга върху него.', 'The car stands on trestles: the floor is lifted from below and bolted to the survival cell. Everything else rests on it.'], ['Кутиите, дъската и дифузорът са закрепени за дъното – първо тях.', 'The pods, the plank and the diffuser are fixed to the floor – those first.']),
+    step('floor', ['brakeLines'], ['Колата е на стойки: дъното се вдига отдолу и се завинтва за носещото тяло. Всичко друго ляга върху него.', 'The car stands on trestles: the floor is lifted from below and bolted to the survival cell. Everything else rests on it.'], ['Кутиите, дъската и дифузорът са закрепени за дъното – първо тях.', 'The pods, the plank and the diffuser are fixed to the floor – those first.']),
     step('plank', ['floor'], ['Дъската се завинтва под дъното – първо дъното.', 'The plank is screwed on under the floor – the floor first.']),
     step('diffuser', ['floor'], ['Дифузорът продължава дъното назад – първо дъното.', 'The diffuser carries the floor on to the back – the floor first.']),
     step('crashBox', [], ['Удароопорната част се закача за корпуса на скоростната кутия.', 'The crash structure is bolted to the casing of the gearbox.'], ['Крилото и изпускателната тръба стоят върху нея – първо тях.', 'The wing and the exhaust pipe stand on it – those first.']),
@@ -61,7 +69,7 @@ export const assembly: AssemblyDef = {
     step('hatch', ['frontHeave', 'frontRollBar', 'frontUpperArmR', 'frontPushrodR'], ['Капакът затваря кобилиците и пружините – първо всичко под него.', 'The hatch closes in the rockers and the springs – everything under it first.']),
     step('nose', ['steeringRack'], ['Носът се закача с няколко бързи закопчалки за предната стена на тялото и затваря рейката зад себе си – първо нея.', 'The nose is held by a few quick fasteners on the front wall of the survival cell and closes in the rack – that first.'], ['Крилото виси на носа – първо него.', 'The wing hangs on the nose – that first.']),
     step('frontWing', ['nose'], ['Крилото виси на носа – първо носа.', 'The wing hangs on the nose – the nose first.']),
-    ...both('frontWheel', (s) => (s === 'R' ? ['frontHubR'] : []), ['Колелото се надява на главината и се затяга с една гайка.', 'The wheel slides onto the hub and is tightened with one nut.']),
-    ...both('rearWheel', (s) => (s === 'R' ? ['floor', 'rearHubR'] : ['floor']), ['Задното колело е последно: с него до дъното се стига трудно.', 'The rear wheel comes last: with it on, the floor is hard to reach.']),
+    ...both('frontWheel', (s) => (s === 'R' ? ['frontDrumR'] : []), ['Колелото се надява на главината и се затяга с една гайка.', 'The wheel slides onto the hub and is tightened with one nut.']),
+    ...both('rearWheel', (s) => (s === 'R' ? ['floor', 'rearDrumR'] : ['floor']), ['Задното колело е последно: с него до дъното се стига трудно.', 'The rear wheel comes last: with it on, the floor is hard to reach.']),
   ],
 };

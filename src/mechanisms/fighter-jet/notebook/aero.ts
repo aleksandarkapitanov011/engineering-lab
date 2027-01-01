@@ -108,13 +108,13 @@ export const CORNER = stallSpeed() * Math.sqrt(N_MAX);
 // ---------------------------------------------------------------------------------------------- take-off and landing
 
 /** Part of the engines' thrust on the bench left once they are in the jet; rolling and braking friction of the tyres. */
-const INSTALLED = 0.92;
-const ROLLING = 0.025;
-const BRAKING = 0.3;
+export const INSTALLED = 0.92;
+export const ROLLING = 0.025;
+export const BRAKING = 0.3;
 /** Drag coefficient on the runway: legs, flaps and doors out; with the air brakes too. Lift while all wheels roll. */
-const CD_RUN = C_D0 + 0.05;
-const CD_BRAKES = CD_RUN + 0.03;
-const CL_RUN = 0.3;
+export const CD_RUN = C_D0 + 0.05;
+export const CD_BRAKES = CD_RUN + 0.03;
+export const CL_RUN = 0.3;
 /** Drag coefficient times area of the braking parachute, m². */
 export const CHUTE = 9;
 export const V_LIFT_OFF = 1.15 * stallSpeed(MASS, CL_FLAPS);

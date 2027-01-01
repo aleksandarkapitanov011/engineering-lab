@@ -12,6 +12,7 @@ import { CREDIT, FACTORY_GREY, PAINT, loadJet } from './glb';
 import { N2_MAX, engineAt, type Cycle } from './cycle';
 import { ELECTRICS } from './electrics';
 import { BODIES, SPOOLS, TEETH, engineFrame } from './engine';
+import { createForces } from './forces';
 import { motions } from './motion';
 import { S } from './params';
 import { CANOPY, ENGINE_COVERS, GEAR_DOORS, SKIN, makeParts } from './parts';
@@ -65,6 +66,8 @@ const cycle = (s: Map<string, number>, show: (c: Cycle) => string, still = '–'
   return c ? show(c) : still;
 };
 
+const parts = makeParts();
+
 export const fighterJet: Mechanism = {
   kind: 'mechanism',
   id: 'fighter-jet',
@@ -72,7 +75,7 @@ export const fighterJet: Mechanism = {
   title: L('Изтребител', 'Fighter jet'),
   subtitle: L('Двумоторен изтребител: двигатели, крила, кормила, кабина и колесник', 'Twin-engine jet: engines, wings, control surfaces, cockpit and landing gear'),
   thumbnail,
-  parts: makeParts(),
+  parts,
   // The jet comes finished (scripts/bake-model.mjs); loadJet is only for building it again.
   preload: packed(() => fighterJet, `${import.meta.env.BASE_URL}models/fighter-jet.pack?v=${__MODELS_VERSION__}`, loadJet),
   loadingTips: [
@@ -109,6 +112,7 @@ export const fighterJet: Mechanism = {
     { label: L('Тяга на един двигател', 'Thrust of one engine'), value: (s) => cycle(s, (c) => `${fmt(c.thrust / 1000, 1)} kN`, spool(s) > 0 ? lt(L('запуск', 'starting')) : '0 kN') },
     { label: L('Газ пред турбината', 'Gas before the turbine'), value: (s) => cycle(s, (c) => `${fmt(Math.round((c.st['4'].t - 273) / 5) * 5)} °C`) },
   ],
+  forces: createForces(parts.map((p) => p.id)),
   assembly,
   drawings,
   theory,

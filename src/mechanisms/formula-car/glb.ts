@@ -31,6 +31,14 @@ const LOOKS = {
   spring: { color: '#d08a1e', metalness: 0.3, roughness: 0.38, clearcoat: 0.6 },
   rubber: { color: '#17181a', metalness: 0, roughness: 0.82 },
   magnesium: { color: '#4a4e54', metalness: 0.85, roughness: 0.36 },
+  /** Carbon fibre in carbon; the colours of the faces and of the holes come with the shape. */
+  disc: { color: '#ffffff', metalness: 0.1, roughness: 0.5, vertexColors: true },
+  pad: { color: '#2d2c2b', metalness: 0.05, roughness: 0.85 },
+  titanium: { color: '#8f8a80', metalness: 0.88, roughness: 0.36 },
+  nickel: { color: '#a9a392', metalness: 0.95, roughness: 0.27 },
+  braid: { color: '#7d8186', metalness: 0.75, roughness: 0.5 },
+  anodised: { color: '#1f4f94', metalness: 0.85, roughness: 0.32 },
+  tank: { color: '#d8d3c0', metalness: 0, roughness: 0.4 },
   nut: { color: '#b3201c', metalness: 0.75, roughness: 0.32, clearcoat: 0.5 },
 } satisfies Record<string, THREE.MeshPhysicalMaterialParameters>;
 export type Look = keyof typeof LOOKS;

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
@@ -56,6 +57,29 @@ beforeAll(async () => {
   const outside = readFileSync(resolve(__dirname, '../public/models/formula-engine-outside.glb'));
   await readBay(outside.buffer.slice(outside.byteOffset, outside.byteOffset + outside.length) as ArrayBuffer);
 });
+
+/** All triangles of an object in the car's millimetres. */
+function surface(o: THREE.Object3D): MeshBVH {
+  o.updateMatrixWorld(true);
+  const pos: number[] = [];
+  const v = new THREE.Vector3();
+  o.traverse((q) => {
+    const m = q as THREE.Mesh;
+    if (!m.isMesh) return;
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+    const at = g.getAttribute('position');
+    for (let i = 0; i < at.count; i++) pos.push(...v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).divideScalar(S).toArray());
+  });
+  return new MeshBVH(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)));
+}
+/** Smallest distance (mm) from the corners of `a` to the surface of `b`. */
+function gap(a: MeshBVH, b: MeshBVH): number {
+  const at = a.geometry.getAttribute('position');
+  const v = new THREE.Vector3();
+  let min = Infinity;
+  for (let i = 0; i < at.count; i++) min = Math.min(min, b.closestPointToPoint(v.fromBufferAttribute(at, i), undefined, 0, min)?.distance ?? Infinity);
+  return min;
+}
 
 describe('formula car', () => {
   it('stands on four equal wheels of the published size, as wide as the rules allow', () => {
@@ -126,10 +150,19 @@ describe('formula car', () => {
       // The bodywork does come close; only the front ducts reach into the wheel.
       expect(beside).toBeGreaterThan(100);
       if (axle === 'front') expect(checked).toBeGreaterThan(0);
-      // The drum clears the barrel and stops short of the wheel's panel.
-      const drum = ends(brakeDrum(axle, 'R', ctx));
+    }
+  });
+
+  it('keeps the brake drums clear of the turning wheels on all sides', () => {
+    for (const axle of ['front', 'rear'] as Axle[]) {
       expect(R_DRUM).toBeLessThan(RIM.seat - 3.5 - 10);
-      expect(drum.max.z).toBeLessThan(outer - 185 - 10);
+      const turning = wheel(axle, 'R', ctx);
+      turning.position.set(AXLES[axle].x * S, R_TYRE * S, AXLES[axle].z * S);
+      turning.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1));
+      const drum = surface(brakeDrum(axle, 'R', ctx));
+      const rim = surface(turning);
+      // Both are bodies of revolution: the nearest place is at a corner of one of the two.
+      expect(Math.min(gap(drum, rim), gap(rim, drum)), axle).toBeGreaterThan(5);
     }
   });
 

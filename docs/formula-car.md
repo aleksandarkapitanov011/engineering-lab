@@ -1,7 +1,7 @@
 # Formula car – roadmap and notes (`src/mechanisms/formula-car/`)
 
 „Болид“ / “Formula car”: the next complex model after the [superbike](superbike.md) and the [fighter jet](fighter-jet.md).
-Stages 1, 2 and 5 are done. Tick a box in the commit that finishes it; when a stage is done, move its facts to the
+Stages 1, 2, 3 and 5 are done. Tick a box in the commit that finishes it; when a stage is done, move its facts to the
 notes below the roadmap.
 
 ## Rules for this model
@@ -22,7 +22,8 @@ notes below the roadmap.
   theory page and quiz
 - [x] 2. Working suspension: uprights, hubs, joints, pushrods, rockers, springs, dampers, anti-roll bars, drive shafts;
   steering; motions over a bump, over a kerb and from lock to lock
-- [ ] 3. Brakes: discs, calipers, brake by wire at the rear
+- [x] 3. Brakes: discs, calipers, pads, hoses, pedal with two master cylinders, lines, brake by wire at the rear; a motion,
+  a drawing and two pages of theory
 - [ ] 4. Cockpit: seat, belts, steering wheel, pedals; the inside of the survival cell
 - [x] 5. Engine: 90° V6 with turbocharger, valve train, intake, exhaust, pumps and electric machine; motions, drawings and
   theory: [formula-engine.md](formula-engine.md)
@@ -43,24 +44,25 @@ The order may change; each stage waits for the owner's word.
 | `glb.ts` | loads `formula-car.glb`, gives each part its materials; the author's credit |
 | `suspension.ts` | the joints (`POINTS`) and where every link goes for a travel of the wheel and of the rack |
 | `suspensionParts.ts` | uprights, hubs, rockers, springs, anti-roll bars, rack, column, drive shafts, gearbox casing; puts them where `suspension.ts` says |
+| `brakes.ts` | discs, calipers, pads, hoses that bend with the wheel, pedal, master cylinders, lines, rear control; puts them where the brake is on |
 | `engineBay.ts` | the light outside of the engine and the bay of the fuel tank it is bolted to |
-| `motion.ts` | the three motions and their hump |
+| `motion.ts` | the four motions, the hump, the stop that is shown |
 | `wheels.ts` | tyre, rim, cover ring, nut and brake drum, built in code once per axle |
-| `parts.ts` | the 80 parts, their texts, the exploded view, what the buttons take off |
-| `physics.ts` | downforce, grip, speed in a corner |
+| `parts.ts` | the 100 parts, their texts, the exploded view, what the buttons take off |
+| `physics.ts` | downforce, grip, speed in a corner, braking |
 | `assembly.ts`, `drawing.ts`, `drawings/`, `theory.ts`, `theoryFigs.ts`, `quiz.ts` | the other tabs |
 
 `tests/formula-car.test.ts` checks the wheels against the bodywork, the numbers and the texts;
 `tests/formula-car-suspension.test.ts` checks that every link keeps its length and that nothing runs through anything at rest
-and in the extreme poses.
+and in the extreme poses; `tests/formula-car-brakes.test.ts` checks the brakes against the published limits and the energy.
 
 ## Weight
 
 | | Source | In the app |
 |---|---|---|
-| Triangles | 2,169,985 | 302,000 on screen: 145,000 bodywork, 88,000 wheels, drums and suspension, 70,000 engine and tank bay |
-| File | 62.9 MB | 1.22 MB (`formula-car.pack`, what a phone downloads) |
-| Draw calls | 112 | 169 for the whole view |
+| Triangles | 2,169,985 | 352,000 on screen: 145,000 bodywork, 88,000 wheels, drums and suspension, 49,000 brakes, 70,000 engine and tank bay |
+| File | 62.9 MB | 1.33 MB (`formula-car.pack`, what a phone downloads) |
+| Draw calls | 112 | 218 for the whole view |
 
 The mean shift of the surface against the source is 0.1 mm on the shell and at most 0.2 mm on any part; the largest is
 1.6 mm on the shell, 2.4 mm on the floor and 3.6 mm at one corner of the wind deflector, which is sunk in the shell (measured
@@ -109,6 +111,21 @@ turned. Everything a motion needs is a matrix from the rest pose.
 - The two rods that hold the front hinge of the rear upper arm go behind the exhaust pipes.
 - In the assembly the right corner of each axle is put together joint by joint; the left one is on the car already.
 
+## The brakes
+
+- One pedal, two master cylinders, two circuits. The balance bar in the pedal shares the push. The front circuit splits at a
+  tee behind the front bulkhead. The rear one runs through the cockpit and past the engine to the valve block on the
+  gearbox casing, which sets the pressure in the rear calipers.
+- The pipes end at the hinges of the upper wishbones; inside the arms the line is not drawn. A flexible hose comes out of the
+  arm near its outer end and goes through the drum to the caliper. `poseHose` bends it: its corners move with the arm at one
+  end, with the upright at the other, and with both in between.
+- The way of the long line was searched for in the free room of the finished car. Where it has to pass a wall of the
+  survival cell there is a union on each side of the wall, so nothing cuts through the skin.
+- The front drum is stepped: at the hub its face lies further in than at the rim, because the closed panel of the wheel is a
+  cone. Drum and wheel are at least 5 mm apart (tested).
+- The holes in the rim of the disc are drawn as shallow dark cones, three rows of 60; a real disc has about a thousand.
+- In the motion the stop from 300 to 80 km/h is stretched from about 2 s to 4 s; the pads move by their true 1 mm.
+
 ## Source and credit
 
 - “2026 Formula 1 Car” by Abu Saif (abuhossain844),
@@ -155,6 +172,18 @@ Frame: mm, x forward, y up, z to the driver's right, ground at y = 0, x = 0 unde
 | Steering angle; radius of the corner | about 12.6°; about 15 m | calculated |
 | Torsion springs | ⌀26 × 230 mm, G = 80 GPa | **assumed** |
 | Rate at the wheel, front / rear | 280 / 460 N/mm | calculated from the springs, without the heave element and the tyre |
+| Front disc; rear disc | ⌀335 × 32 mm; ⌀275 × 32 mm | chosen within the published limits: ⌀325–345 and ⌀260–280, at most 34 mm thick [3] |
+| Pistons, front / rear | 6 × ⌀36 / 4 × ⌀36 mm | **assumed**; at most four pairs are allowed [3] |
+| Friction of the pads; heat capacity, density of the discs | 0.45; 1500 J/(kg·K), 1.8 g/cm³ | **assumed**, usual for carbon in carbon |
+| Height of the centre of mass; share of the front axle | 300 mm; 46 % | **assumed** |
+| Torque at 100 bar, front / rear | 3850 / 2070 N·m each | calculated |
+| Rear torque at 150 bar | 3110 N·m each | calculated; at least 2500 N·m is required [3] |
+| Braking at 300 / 80 km/h | 4.9 / 1.9 g, without the drag of the air | calculated from μ and c·A |
+| Share of the front axle under braking | 61 % | calculated |
+| Pressure in the front calipers at 300 / 80 km/h | 105 / 41 bar | calculated |
+| Electric machine on the rear axle | up to 350 kW | published [2] |
+| From 300 to 80 km/h | 2.6 MJ in 2.1 s, 24 % of it into the machine | calculated, as if the battery had room for all of it |
+| Mass of a disc without bell, front / rear | 2.8 / 2.0 kg | calculated, 15 % taken off for the holes |
 | Load on the halo, “more than ten such cars” | about 125 kN | from memory, **not looked up** |
 
 The figures of the engine are in [formula-engine.md](formula-engine.md).
@@ -162,13 +191,19 @@ The figures of the engine are in [formula-engine.md](formula-engine.md).
 1. [Technical regulations 2026, issue 8](https://www.fia.com/sites/default/files/fia_2026_formula_1_technical_regulations_issue_8_-_2024-06-24.pdf)
 2. [Power unit regulations 2026, issue 2](https://www.fia.com/sites/default/files/fia_2026_formula_1_technical_regulations_pu_-_issue_2_-_2023-03-03.pdf)
 
+3. Technical regulations 2026, section C, issue 20 of 2026-08-05, articles C11.1 to C11.6, read at
+   <https://tracinginsights.com/fia-docs/regulations/2026/technical/c11-1> and the pages after it
+
 ## Known gaps
 
 - The shell is a skin: in the pods and in the nose there is nothing yet, the tank bay behind the driver is a plain box, and the cockpit has only a
   headrest. Its inside shows the colour of the outside.
 - The roots of the arms are sunk into the skin, as in the source; the hinges inside are not modelled.
 - The steering column ends at the splines: the wheel comes with the cockpit (stage 4). The gearbox is only a casing (stage 7).
-- The brake drum is one piece in the assembly; a real one is split round the arms.
+- The brake drum is one piece in the assembly; a real one is split round the arms. No air ducts lead from it to the disc.
+- The brake lines are not drawn inside the wishbones. The pads carry no wear sensors, the calipers no temperature sensors.
+- The heat of the discs is a mean over the whole disc; how it spreads and cools comes with stage 10.
+- The balance of the brakes cannot be adjusted by the user yet.
 - The motions hold the body still; body roll and the rates of the heave elements are not calculated.
 - The engine cover is one piece round the rear arms; a real one is split there. In the exploded view it passes them.
 - Panels, winglets and arms are sunk a few millimetres into what carries them, as in the source. Nothing touches the wheels.
